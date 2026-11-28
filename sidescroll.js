@@ -19113,7 +19113,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
         else if ((step.action === 'drop' || step.action === 'release') && (seqComponentPlace(run.p, actor).holding || []).includes(step.asset)) {
           // Let go: where the hand is at the step's own time (not the last frame drawn).
           if (step.action === 'release') { const at = seqPropPlaceAt(key, step.asset, seqStepTime(run, step, now)); if (at) seqPropLast.set(`${key}|${step.asset}`, at); }
-          seqDropProp(key, step.asset, seqCharacterNow(run, actor) || (p => ({ x: p.x, z: p.depth, facing: p.facing }))(seqComponentPlace(run.p, actor)), !!run.instant, step.action === 'release');
+          seqDropProp(key, step.asset, seqCharacterNow(run, actor) || (p => ({ x: p.x, z: p.depth, facing: p.facing }))(seqComponentPlace(run.p, actor)), !!run.instant, step.action === 'release', step);
         }
         seqSavedFor(key).holding = holding;
         saveStoryProgress();
@@ -19525,6 +19525,10 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     const prefix = `${placedId}:`;
     for (const key of Object.keys(seqProgress.components)) if (key.startsWith(prefix)) delete seqProgress.components[key];
     for (const [name, source] of Object.entries(collectedState.worn || {})) if (source === `seq:${placedId}` || source === `story:${placedId}`) setWorn(name, null);
+    // A prop one of its characters left, picked up and held (or since put down) goes back too.
+    if (collectedState.held?.from === `seq:${placedId}`) collectedState.held = null;
+    collectedState.dropped = collectedState.dropped.filter(d => d.from !== `seq:${placedId}`);
+    saveCollected();
     for (const key of Object.keys(seqProgress.fired)) if (key.startsWith(prefix)) delete seqProgress.fired[key];
     if (r) for (const l of r.body.logic) for (const step of seqEvents.get(l.event)?.steps || [])
       if (step.type === 'flag' && step.value && step.flag) delete seqProgress.flags[step.flag];
@@ -19727,15 +19731,17 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   // where they landed (play progress `dropped` on the component that dropped them).
   let seqPropFalls = []; // {key, index, from, t0, duration}
   const wrapAngle = a => Math.atan2(Math.sin(a), Math.cos(a));
-  function seqDropProp(key, name, frame, instant, stay = false) {
+  function seqDropProp(key, name, frame, instant, stay = false, step = null) {
     const saved = seqSavedFor(key);
+    // The step's "Player can take it" condition goes with it (read when the player reaches it).
+    const take = step?.takeWhen ? { takeWhen: step.takeWhen, ...(step.notYet ? { notYet: step.notYet } : {}) } : {};
     const last = seqPropLast.get(`${key}|${name}`);
     // Let go: it stays exactly where it was last drawn in the hand (height, depth and angle
     // too). Without a last drawn place (skipped before it was ever seen) it is dropped.
     if (stay && last) {
       const r = v => Math.round(v * 1000) / 1000;
       (saved.dropped ||= []).push({ asset: name, x: r(last.x), z: r((frame?.z ?? last.z - CHARACTER_GAMEPLAY_Z_BIAS)), rot: r(last.rot), flip: !!last.flip,
-        w: r(last.w), h: r(last.h), stay: { y: r(last.y), z: r(last.z) } });
+        w: r(last.w), h: r(last.h), stay: { y: r(last.y), z: r(last.z) }, ...take });
       return;
     }
     const h = last?.h || propHeightOf(name), w = last?.w || h * (assetAspect[name] || 1);
@@ -19745,7 +19751,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     const tall = h > w, choices = tall ? [Math.PI / 2, -Math.PI / 2] : [0, Math.PI];
     const rest = choices.reduce((best, c) => Math.abs(wrapAngle(rot - c)) < Math.abs(wrapAngle(rot - best)) ? c : best, choices[0]);
     const drop = { asset: name, x: Math.round(x * 1000) / 1000, z: Math.round(z * 1000) / 1000, rot: Math.round(rest * 1000) / 1000, flip: !!last?.flip,
-      w: Math.round(w * 1000) / 1000, h: Math.round(h * 1000) / 1000 };
+      w: Math.round(w * 1000) / 1000, h: Math.round(h * 1000) / 1000, ...take };
     (saved.dropped ||= []).push(drop);
     if (!instant && last) seqPropFalls.push({ key, index: saved.dropped.length - 1, from: last, t0: storyNow(), duration: 0.45 });
   }
@@ -21075,6 +21081,13 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       const base = storyGroundY(place.x, place.depth) + (c.lift || 0) - assetGroundLineDefault(place.asset) * h;
       consider({ asset: place.asset, x: place.x, y: base + h * 0.54, z: place.depth, seq: { p, c } }, Math.max(0.12, w * 0.5));
     }
+    // Props a story character dropped or let go of (Prop step), e.g. an axe left in a block.
+    for (const [key, saved] of Object.entries(seqProgress.components)) for (const d of saved?.dropped || []) {
+      if (!assetHasAction(d.asset) || seqPropFalls.some(f => f.key === key)) continue;
+      const y = d.stay ? d.stay.y : droppedRestY(d);
+      const across = Math.abs(Math.cos(d.rot)) * d.w + Math.abs(Math.sin(d.rot)) * d.h; // its width as turned (an axe handle sticks out)
+      consider({ asset: d.asset, x: d.x, y, z: d.z, left: { key, d } }, Math.max(0.12, across * 0.5));
+    }
     for (const drop of collectedState.dropped) { // things she put down (Hold)
       if (!assetHasAction(drop.asset)) continue;
       const h = propHeightOf(drop.asset), w = h * (assetAspect[drop.asset] || 1);
@@ -21102,7 +21115,8 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       if (raw && typeof raw.objects === 'object') return { objects: { ...raw.objects }, worn: raw.worn && typeof raw.worn === 'object' ? { ...raw.worn } : {},
         held: raw.held && typeof raw.held.asset === 'string' ? { asset: raw.held.asset, from: String(raw.held.from || '') } : null,
         dropped: Array.isArray(raw.dropped) ? raw.dropped.filter(d => d && typeof d.asset === 'string' && Number.isFinite(d.x) && Number.isFinite(d.z))
-          .map(d => ({ id: String(d.id || ''), asset: d.asset, x: d.x, ...(Number.isFinite(d.y) ? { y: d.y } : {}), z: d.z, flip: !!d.flip })) : [] };
+          .map(d => ({ id: String(d.id || ''), asset: d.asset, x: d.x, ...(Number.isFinite(d.y) ? { y: d.y } : {}), z: d.z, flip: !!d.flip,
+            ...(/^seq:/.test(d.from || '') ? { from: d.from } : {}) })) : [] };
     } catch (_) {}
     return { objects: {}, worn: {}, held: null, dropped: [] };
   })();
@@ -21170,6 +21184,9 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       seqSavedFor(compKey(p.id, comp.id)).hidden = true;
       saveStoryProgress();
       setWorn(target.asset, `seq:${p.id}`);
+    } else if (target.left) {
+      const pid = takeLeftProp(target); if (!pid) return false;
+      setWorn(target.asset, `seq:${pid}`);
     } else if (target.obj?.id) {
       collectedState.objects[target.obj.id] = target.asset;
       setWorn(target.asset, target.obj.id);
@@ -21182,9 +21199,19 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   }
   // A sequence object's "Can be taken" condition: '' when it can be taken, else what she thinks.
   function seqTakeRefusal(target) {
-    const comp = target?.seq?.c;
+    const comp = target?.seq?.c || target?.left?.d; // a sequence object, or a prop a story character left
     if (!comp?.takeWhen || Seq.conditionMet(comp.takeWhen, seqProgress.flags)) return '';
     return comp.notYet || "I can't take that yet.";
+  }
+  // A prop a story character left: taken out of that component's progress. Returns the
+  // sequence's id (where it came from, so that sequence's Reset gives it back).
+  function takeLeftProp(target) {
+    const { key, d } = target.left, saved = seqProgress.components[key];
+    if (!saved?.dropped?.includes(d)) return null;
+    saved.dropped = saved.dropped.filter(x => x !== d);
+    if (!saved.dropped.length) delete saved.dropped;
+    saveStoryProgress();
+    return key.split(':')[0];
   }
   // Pick up: the copy leaves the world and goes in the inventory (or is put on).
   function collectTarget(target) {
@@ -21204,6 +21231,10 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       if (!addInventoryItem(target.asset, 1, seqItemSource(p.id))) return false;
       seqSavedFor(compKey(p.id, comp.id)).hidden = true;
       saveStoryProgress();
+    } else if (target.left) {
+      const pid = target.left.key.split(':')[0];
+      if (!addInventoryItem(target.asset, 1, seqItemSource(pid))) return false;
+      takeLeftProp(target);
     } else if (target.obj?.id) {
       if (!addInventoryItem(target.asset, 1, collectSource(target.obj.id))) return false;
       collectedState.objects[target.obj.id] = target.asset;
@@ -21229,7 +21260,10 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     if (collectedState.held || carriedObject || interactionState) return say(handsFullText());
     if (target.drop) {
       collectedState.dropped = collectedState.dropped.filter(d => d !== target.drop);
-      collectedState.held = { asset: target.asset, from: target.drop.id || 'drop' };
+      collectedState.held = { asset: target.asset, from: target.drop.from || target.drop.id || 'drop' };
+    } else if (target.left) {
+      const pid = takeLeftProp(target); if (!pid) return say("I can't take that.");
+      collectedState.held = { asset: target.asset, from: `seq:${pid}` }; // that sequence's Reset takes it back
     } else if (target.obj?.id) {
       collectedState.objects[target.obj.id] = target.asset;
       collectedState.held = { asset: target.asset, from: target.obj.id };
@@ -21242,7 +21276,8 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   function putDownHeld() {
     const name = collectedState.held?.asset; if (!name || jumping) return false;
     const facing = character.lastFacing >= 0 ? 1 : -1, x = camera.x + character.screenOffsetX + facing * 0.35;
-    collectedState.dropped.push({ id: `d-${Date.now().toString(36)}`, asset: name,
+    const from = collectedState.held?.from;
+    collectedState.dropped.push({ id: `d-${Date.now().toString(36)}`, asset: name, ...(/^seq:/.test(from || '') ? { from } : {}),
       x: Math.round(x * 1000) / 1000, y: Math.round((Number(character.y) || 0) * 1000) / 1000, // the floor she stands on (a deck, not the terrain under it)
       z: Math.round((Number(character.z) || pathZ) * 1000) / 1000, flip: facing < 0 });
     collectedState.held = null;
@@ -22516,7 +22551,10 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   function progressReset(item) { if (item.kind === 'puzzle') progressResetPuzzle(item.marker); else seqResetSequence(item.id); }
   function knownStoryFlags() {
     const out = new Set(Object.keys(seqProgress.flags || {}));
-    for (const e of seqState.events) for (const st of e.steps) if (st.type === 'flag' && st.flag) out.add(st.flag);
+    for (const e of seqState.events) for (const st of e.steps) {
+      if (st.type === 'flag' && st.flag) out.add(st.flag);
+      for (const f of Seq.conditionFlags(st.takeWhen)) out.add(f); // Prop step: Player can take it
+    }
     for (const { body } of seqResolved) {
       for (const l of body.logic) { for (const f of Seq.conditionFlags(l.condition)) out.add(f); if (l.when?.flag) out.add(l.when.flag); }
       for (const c of body.components) for (const f of [...Seq.conditionFlags(c.active), ...Seq.conditionFlags(c.takeWhen)]) out.add(f);

@@ -140,7 +140,7 @@
     .map(s => [s.id, s.name]);
   function knownFlags() {
     const out = new Set(Object.keys(host.progress().flags || {}));
-    for (const e of draft.events) for (const s of e.steps) if (s.type === 'flag' && s.flag) out.add(s.flag);
+    for (const e of draft.events) for (const s of e.steps) { if (s.type === 'flag' && s.flag) out.add(s.flag); for (const f of Seq.conditionFlags(s.takeWhen)) out.add(f); }
     for (const b of [...draft.templates.map(t => t.body), ...draft.placed.map(p => p.body).filter(Boolean)])
       { for (const l of b.logic) { for (const f of Seq.conditionFlags(l.condition)) out.add(f); if (l.when?.flag) out.add(l.when.flag); }
         for (const c of b.components) for (const f of [...Seq.conditionFlags(c.active), ...Seq.conditionFlags(c.takeWhen)]) out.add(f); }
@@ -338,8 +338,11 @@
             return p ? [k ? ', ' : '', linkBtn(`${p.name} · line ${i + 1}`, () => open('line', r.line, { placed: r.placed }), 'small')] : []; }))
             : el('small', { class: 'warn', text: 'no sequence runs this event' }));
       });
-      const READ = { when: 'When it is set', only: 'Only while', barrier: 'Barrier', take: 'Can be taken' };
+      const READ = { when: 'When it is set', only: 'Only while', barrier: 'Barrier', take: 'Can be taken', leftTake: 'Player can take it' };
       const reads = v.reads.map(r => {
+        if (r.type === 'leftTake') { const e = eventById(r.event);
+          return el('div', { class: 'sidescroll-flag-row' }, linkBtn(`✦ ${e?.name || '…'} · ${(Seq.PROP_ACTIONS[e?.steps[r.step]?.action] || 'Prop').toLowerCase()}`, () => { open('event', r.event); openTimeline(e?.steps[r.step] || null); }),
+            el('small', { text: READ.leftTake })); }
         const p = placedById(r.placed);
         if (!p) return null;
         if (r.type === 'when' || r.type === 'only') {
@@ -894,6 +897,11 @@
           el('div', { class: 'sidescroll-story-field' }, el('span', { text: 'Prop' }),
             el('div', { class: 'sidescroll-seq-item' }, el('div', { class: 'sidescroll-seq-current', text: s.asset ? `⚒ ${propLabel(s.asset)}` : 'None chosen' }),
               btn(s.asset ? 'Change…' : 'Choose…', () => chooseProp(`prop-${index}`, 'Which prop?', name => { s.asset = name; change(); })))));
+        // Dropped / let go: whether the player may pick it up (needs Collect, Hold or Wear in Asset Lab).
+        if (s.action === 'drop' || s.action === 'release') {
+          rows.push(conditionField(s, 'takeWhen', 'Player can take it', ['Any time', 'While flag is set', 'While flag is not set'], 'step.prop.takeWhen'),
+            ...(s.takeWhen ? [field('Until then the player thinks', textInput(s, 'notYet', 160))] : []));
+        } else { delete s.takeWhen; delete s.notYet; }
         break;
       }
       case 'object':
@@ -1541,7 +1549,7 @@
     const body = bodyOf(p), index = Flow.flagIndex(storyForIndex(), { interactions: interactionsNow(), bodyOf });
     const mine = new Set(body.components.filter(c => c.kind === 'object').map(c => c.asset));
     const g = Flow.sequenceGraph(body, { events: draft.events, interactions: interactionsNow(), x: c => p.x + (c.dx || 0),
-      readElsewhere: f => (index.get(f)?.reads || []).some(r => r.placed !== p.id),
+      readElsewhere: f => (index.get(f)?.reads || []).some(r => r.placed ? r.placed !== p.id : (r.runIn || []).some(x => x.placed !== p.id)),
       setElsewhere: f => (index.get(f)?.sets || []).some(s => (s.type === 'interaction' ? !mine.has(s.asset) : s.runIn.some(r => r.placed !== p.id))) });
     return { body, g, L: Flow.layout(g) };
   }
@@ -1963,7 +1971,7 @@
     if (panel.hidden) return;
     statusEl = el('span', { class: 'sidescroll-story-status' });
     const pages = { sequence: sequencePage, component: componentPage, line: linePage, event: eventPage };
-    const page = (pages[view.page] || listPage)();
+    const page = (pages[view.page] || listPage)().filter(x => x != null); // an empty slot (no menu, no template) is not text
     // ‹ Back (inner pages) names where it goes: a component or line → its sequence; an event
     // opened from a line → that line (else its sequence); anything else → the list.
     const p = placedById(view.placed), retP = placedById(view.returnTo);

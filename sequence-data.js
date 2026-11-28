@@ -203,6 +203,12 @@
         // keeps where.
         out.asset = propName(raw.asset);
         out.action = PROP_ACTIONS[raw.action] ? raw.action : 'give';
+        // Dropped / let go: the player may pick it up (its Asset Lab interactions), only while
+        // `takeWhen` holds; until then they think `notYet`.
+        if (out.action === 'drop' || out.action === 'release') {
+          const takeWhen = normaliseCondition(raw.takeWhen); if (takeWhen) out.takeWhen = takeWhen;
+          const notYet = text(raw.notYet, 160); if (notYet && takeWhen) out.notYet = notYet;
+        }
         break;
       case 'look':
         // A saved look (Menu → Looks) or '' = the base look; blends over `seconds`.
@@ -334,7 +340,8 @@
   // ---- Play progress -----------------------------------------------------------
   // {flags:{name:true}, fired:{"<placed id>:<line id>":true},
   //  components:{"<placed id>:<component id>":{x, depth, facing, animation, hidden,
-  //    holding:[asset], dropped:[{asset, x, z, rot, flip, w, h, stay?:{y, z}}]}} (props: Prop step; stay = Let go),
+  //    holding:[asset], dropped:[{asset, x, z, rot, flip, w, h, stay?:{y, z}, takeWhen?, notYet?}]}} (props: Prop step; stay = Let go;
+  //    the player can pick one up — it leaves the list),
   //  taken:{"<placed id>":{item id: count}} — items its events took from the player,
   //  look:{id, by} — the look a Look step set (by = placed sequence id); none = base,
   //  running:{"<placed id>:<line id>":true} — lines whose event has taken control and not
@@ -366,7 +373,10 @@
           .map(d => ({ asset: d.asset, x: round(Number(d.x)), z: round(clamp(d.z, DEPTH[0], DEPTH[1], 0)), rot: round(Number(d.rot)), flip: !!d.flip,
             w: round(clamp(d.w, 0.01, 20, 1)), h: round(clamp(d.h, 0.01, 20, 1)),
             // Let go: where it was left in the hand (height and drawn depth), so it stays put.
-            ...(d.stay && Number.isFinite(Number(d.stay.y)) && Number.isFinite(Number(d.stay.z)) ? { stay: { y: round(Number(d.stay.y)), z: round(Number(d.stay.z)) } } : {}) }));
+            ...(d.stay && Number.isFinite(Number(d.stay.y)) && Number.isFinite(Number(d.stay.z)) ? { stay: { y: round(Number(d.stay.y)), z: round(Number(d.stay.z)) } } : {}),
+            // The step's "Player can take it" condition, copied when it was dropped.
+            ...(normaliseCondition(d.takeWhen) ? { takeWhen: normaliseCondition(d.takeWhen) } : {}),
+            ...(normaliseCondition(d.takeWhen) && text(d.notYet, 160) ? { notYet: text(d.notYet, 160) } : {}) }));
         if (dropped.length) c.dropped = dropped;
       }
       out.components[k] = c;

@@ -189,6 +189,10 @@
       if (s.type === 'flag' && s.flag) get(s.flag).sets.push({ type: 'step', event: e.id, step: i, value: !!s.value, runIn: runners.get(e.id) || [] });
     });
     for (const [asset, entry] of Object.entries(ctx.interactions || {})) for (const [action, a] of Object.entries(entry || {})) if (a?.flag) get(a.flag).sets.push({ type: 'interaction', asset, action });
+    // A Prop step's "Player can take it" (a dropped / let-go prop) waits for its flags.
+    for (const e of story.events || []) e.steps.forEach((s, i) => {
+      for (const f of condFlags(s.takeWhen)) get(f).reads.push({ type: 'leftTake', event: e.id, step: i, runIn: runners.get(e.id) || [] });
+    });
     for (const p of story.placed || []) {
       const b = bodyOf(p); if (!b) continue;
       for (const l of b.logic) {
@@ -226,11 +230,11 @@
     }
     const links = new Map(); // "a>b" → flags
     let world = false;
-    for (const [f, v] of index) for (const r of v.reads) {
+    for (const [f, v] of index) for (const r of v.reads) for (const to of r.placed ? [r.placed] : (r.runIn || []).map(x => x.placed)) {
       const from = setters.get(f) || new Set();
       if (!from.size) { world = world || v.sets.some(s => s.type === 'interaction'); }
-      for (const a of from) if (a !== r.placed) {
-        const k = `${a}>${r.placed}`;
+      for (const a of from) if (a !== to) {
+        const k = `${a}>${to}`;
         if (!links.has(k)) links.set(k, new Set());
         links.get(k).add(f);
       }
