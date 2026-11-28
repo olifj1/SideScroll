@@ -362,7 +362,12 @@ the **Prop** step (`{actor, action 'give'|'take'|'drop'|'release', asset}`) deci
 `storyHeldProps` draws each with `drawPropAt` (centred billboard, follows the hand); a drop
 (`seqDropProp`) falls and lies on the ground (progress `components["sq:c"].dropped`, drawn by
 `drawSeqDroppedProps`); **Let go** (`release`) records it where it was last drawn in the hand (`seqPropLast`) with
-`stay: {y, z}` and no fall, so it stays put (an axe left in a block); skipped before it was ever drawn = a drop. It is placed
+`stay: {y, z}` and no fall, so it stays put (an axe left in a block); skipped before it was ever drawn = a drop. **The player can take it** (dropped or let go): `nearestInspectable`
+offers every `dropped` entry (reach by its turned width, as `target.left {key, d}`) whose asset has an interaction; the
+step's `takeWhen` / `notYet` (Drop / Let go only, *Player can take it*) are copied into the entry and checked by
+`seqTakeRefusal`; `takeLeftProp` removes it from progress; collect → item source `seq:<id>`, hold → `held.from` /
+put-down `dropped[].from` `seq:<id>`, wear → `seq:<id>`, so `seqResetSequence` takes it back (flag readers:
+`flagIndex` type `leftTake`, `runIn`). It is placed
 where the hand is at the step's **scheduled** time (`seqStepTime(run, step, now)` = run start + pauses + `at`, not the
 frame that ran it), worked out by `seqPropPlaceAt` → `storyPoseAt` (read-only pose at a time; `storyBlendedPose` records
 what was drawn) → `storyHeldProps`. A looping Animate step starts its animation from its first frame at its scheduled

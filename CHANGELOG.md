@@ -4,6 +4,13 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 `docs/patch-notes/`; history before that is in `docs/archive/SIDESCROLL_TASKS.md`.
 
 ## Unreleased
+- **The player can pick up what a story character left.** A prop a character dropped or let go of
+  (Prop step) can be picked up when its asset has Pick up, Hold or Put on in Asset Lab → Interactions
+  (the axe left in the chopping block). Drop / Let go steps have **Player can take it**: any time, or
+  only while a flag is (not) set, with what the player thinks until then. Picked up, it is gone for
+  good; that sequence's Reset puts it back in place and takes it from the player (held, put down
+  elsewhere, in the bag or worn). Flags used there show on the Flags page and story map.
+- Fixed: the Story editor's sequence page showed a stray "nullnull" under ▶ Play.
 - **Design Lab rewritten.** The design document is now 9 sections and 56 entries (was 10 and ~150, 22k
   words → 10k): The game in brief, The story, The hidden truth, Characters, Places (each with Look ·
   What happens · How it plays · How it's built · The machine here), How it plays, Look, sound & feel,

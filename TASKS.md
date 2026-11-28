@@ -92,6 +92,12 @@ or delete steps once confirmed on the phone; if one fails, tell Claude the secti
 step and move it to **Now** as a bug. Before starting: close/reopen the Home Screen
 app and make a Project Backup.
 
+**0cr. Taking a prop a story character left (28 Nov)** — FatherGoesToTown
+- [ ] Asset Lab → the axe → Interactions → *When taken*: Hold (or Pick up). In the Story editor, open the event's Let go step: set **Player can take it** → *While flag is set* with the flag that means "Dad has gone" (and a line such as "Dad will want that back").
+- [ ] Play: before the flag, walking up to the axe in the block shows the dot and Action gives the line; after it, Action picks the axe up (held in the hand, or in the bag).
+- [ ] Put it down elsewhere, then ⚑ Progress → Reset on FatherGoesToTown: the axe is back with Dad, not on the floor or in the player's hand.
+- [ ] The sequence page no longer shows "nullnull" under ▶ Play.
+
 **0cq. Design Lab rewrite (28 Nov)** — Design Lab
 - [ ] Open Design Lab: the status line says *New design document · your previous copy is kept in backups*, and the front page shows 9 numbered sections.
 - [ ] Read it through; tell Claude anything missing, wrong or still hard to follow.

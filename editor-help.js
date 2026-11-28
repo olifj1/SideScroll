@@ -45,6 +45,7 @@
     'step.prop.give': { title: 'Hold it', text: 'The character takes it in hand, held as its grip in Character Lab → Props says (it follows the hand in every animation).' },
     'step.prop.take': { title: 'Put it away', text: 'The character stops holding it (it is put away).' },
     'step.prop.drop': { title: 'Drop it', text: 'It falls from the hand and lies on the ground there. Progress → Reset on this sequence puts it back.' },
+    'step.prop.takeWhen': { title: 'Player can take it', text: 'What it was dropped or left as can be picked up by the player when the asset has Pick up, Hold or Put on (Asset Lab → Interactions); with none it just stays there. Choose a flag to allow it only once the story is ready — until then Inspect still works, without Pick up, and the player thinks the line below. Picked up, it leaves the scene for good; Progress → Reset on this sequence puts it back (and takes it from the player).' },
     'step.prop.release': { title: 'Let go', text: 'The character lets go and it stays exactly where the hand left it, at the same height and angle: an axe left in a chopping block, a lantern hung on a hook. Time it with the animation so the hand is where the thing should stay. Progress → Reset on this sequence puts it back.' },
     'step.object.show': { title: 'Appears', text: 'It appears. Set “Hidden at the start” on the object for things that appear later.' },
     'step.object.hide': { title: 'Disappears', text: 'It disappears (the note picked up, the food eaten). Progress → Reset on the sequence brings it back.' },
