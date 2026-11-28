@@ -871,6 +871,10 @@
   const wearFields = $('assetlab-wear-fields'), wearHoldsBtn = $('assetlab-wear-holds');
   const wearRefuseEl = $('assetlab-wear-refuse'), wearRefuseRow = $('assetlab-wear-refuse-row');
   const holdFields = $('assetlab-hold-fields'), holdLayerEl = $('assetlab-hold-layer');
+  const inspectThoughtBtn = $('assetlab-inspect-thought'), collectHoldableBtn = $('assetlab-collect-holdable');
+  const takeSayRow = $('assetlab-take-say-row'), takeSayEl = $('assetlab-take-say');
+  const useListEl = $('assetlab-use-list'), useAddBtn = $('assetlab-use-add'), useNoRow = $('assetlab-use-no-row'), useNoEl = $('assetlab-use-no');
+  const combineBlock = $('assetlab-combine-block'), combineListEl = $('assetlab-combine-list'), combineAddBtn = $('assetlab-combine-add');
   const takeChoiceEl = $('assetlab-take-choice'), takeFlagRow = $('assetlab-take-flag-row'), takeFlagEl = $('assetlab-take-flag'), takeMixedEl = $('assetlab-take-mixed');
   // ⓘ (editor-help.js) on every heading / control marked data-help.
   document.querySelectorAll('[data-help]').forEach(node => { const b = window.SideScrollHelp?.button(node.dataset.help); if (b) node.append(b); });
@@ -885,11 +889,12 @@
   }
   const pressed = (btn, on) => { btn.classList.toggle('active', !!on); btn.setAttribute('aria-pressed', String(!!on)); };
   const fill = (el, v) => { if (document.activeElement !== el) el.value = v || ''; };
-  // Taking it is one choice. The game applies Wear before Hold before Collect, so with older
-  // data where several are on, the one that wins is the one shown.
-  const TAKES = ['wear', 'hold', 'collect'];
+  // Taking it is one choice. The game applies Wear, then the bag (which may also allow holding
+  // from it: collect + hold), then the hand.
+  const TAKES = ['wear', 'collect', 'hold'];
   const TAKE_NAME = { collect: 'Into the bag', hold: 'In the hand', wear: 'Worn' };
   const takeOf = entry => TAKES.find(k => entry[k]) || 'none';
+  const holdableOf = entry => takeOf(entry) === 'collect' && !!entry.hold;
   function syncInteractions() {
     const section = $('assetlab-interactions-section');
     const asset = state.asset;
@@ -901,20 +906,114 @@
     inspectTitleEl.placeholder = asset.label || asset.name;
     fill(inspectTitleEl, inspect?.title); fill(inspectTextEl, inspect?.text); fill(inspectFlagEl, inspect?.flag);
     pressed(inspectLargeBtn, inspect?.large);
-    const take = takeOf(entry);
+    pressed(inspectThoughtBtn, inspect?.thought);
+    const take = takeOf(entry), holdable = holdableOf(entry);
     takeChoiceEl?.querySelectorAll('[data-take]').forEach(b => pressed(b, b.dataset.take === take));
-    const also = TAKES.filter(k => k !== take && entry[k]);
+    const also = TAKES.filter(k => k !== take && entry[k] && !(k === 'hold' && holdable));
     takeMixedEl.hidden = !also.length;
     takeMixedEl.textContent = also.length ? `Also set from before: ${also.map(k => TAKE_NAME[k]).join(', ')} (the game uses ${TAKE_NAME[take]}). Choose again to tidy it.` : '';
     const collect = entry.collect || null, hold = entry.hold || null, wear = entry.wear || null;
-    collectFields.hidden = take !== 'collect'; holdFields.hidden = take !== 'hold'; wearFields.hidden = take !== 'wear';
+    collectFields.hidden = take !== 'collect'; holdFields.hidden = !(take === 'hold' || holdable); wearFields.hidden = take !== 'wear';
+    pressed(collectHoldableBtn, holdable);
     collectLabelEl.placeholder = asset.label || asset.name;
     fill(collectLabelEl, collect?.label); fill(collectDescEl, collect?.description);
-    if (take === 'hold' && document.activeElement !== holdLayerEl) fillHoldLayers(hold?.layer);
+    if ((take === 'hold' || holdable) && document.activeElement !== holdLayerEl) fillHoldLayers(hold?.layer);
     pressed(wearHoldsBtn, wear?.holdsInventory); wearRefuseRow.hidden = !wear?.holdsInventory;
     fill(wearRefuseEl, wear?.refuse);
     takeFlagRow.hidden = take === 'none';
     fill(takeFlagEl, take === 'none' ? '' : entry[take]?.flag);
+    takeSayRow.hidden = take === 'none';
+    fill(takeSayEl, take === 'none' ? '' : entry[take]?.say);
+    renderUseRules(entry);
+    const resetBtn = $('assetlab-interactions-reset');
+    if (resetBtn) resetBtn.hidden = !Interactions.hasDefault?.(asset.name);
+    combineBlock.hidden = take !== 'collect';
+    if (take === 'collect') renderCombineRules(entry);
+  }
+  // ---- Use with / Combines with (lists of rules) ----------------------------------------
+  // Items: every asset (built-in and imported) plus the game's built-in items and the
+  // repaired cart wheel (a carried object, not in Asset Lab's list).
+  function itemOptions() {
+    const seen = new Set(), out = [];
+    const add = (name, label) => { if (name && !seen.has(name)) { seen.add(name); out.push([name, label || name]); } };
+    const ints = Interactions?.load() || {};
+    for (const a of ASSETS) if (ints[a.name]?.collect || ints[a.name]?.hold) add(a.name, `${a.label || a.name} · item`);
+    add('forest-key', 'Forest Key · item'); add('cart-wheel-ready', 'Cart Wheel (with pin) · carried');
+    for (const a of ASSETS) add(a.name, a.label || a.name);
+    return out.sort((x, y) => (y[1].includes(' · ') - x[1].includes(' · ')));
+  }
+  const statesOf = name => Object.keys(assetStateStore?.[canonicalStateAssetName(name)]?.states || {});
+  const ruleSelect = (options, value, onPick) => {
+    const sel = document.createElement('select');
+    sel.replaceChildren(...options.map(([v, t]) => Object.assign(document.createElement('option'), { value: v, textContent: t })));
+    sel.value = value ?? '';
+    if (sel.value !== String(value ?? '') && value) { sel.append(Object.assign(document.createElement('option'), { value, textContent: value })); sel.value = value; }
+    sel.addEventListener('change', () => onPick(sel.value));
+    return sel;
+  };
+  const ruleText = (value, placeholder, max, onSet) => {
+    const input = Object.assign(document.createElement('input'), { type: 'text', value: value || '', placeholder, maxLength: max });
+    input.addEventListener('change', () => onSet(input.value));
+    return input;
+  };
+  const ruleToggle = (label, on, onSet) => {
+    const b = Object.assign(document.createElement('button'), { type: 'button', className: 'assetlab-rule-toggle', textContent: label });
+    pressed(b, on); b.addEventListener('click', () => onSet(!on));
+    return b;
+  };
+  const ruleRow = (label, node) => { const row = document.createElement('label'); row.className = 'assetlab-rule-row'; const span = document.createElement('span'); span.textContent = label; row.append(span, node); return row; };
+  function saveRules(key, rules) {
+    const asset = state.asset; if (!Interactions || !asset) return;
+    const entry = Interactions.get(asset.name) || {};
+    if (rules?.length) entry[key] = rules; else delete entry[key];
+    writeStore(Interactions.KEY, Interactions.set(asset.name, entry));
+    syncInteractions();
+  }
+  function renderUseRules(entry) {
+    const rules = (entry.use || []).map(r => ({ ...r }));
+    const items = itemOptions(), assets = [['', 'Stays as it is'], ...ASSETS.map(a => [a.name, a.label || a.name]), ['cart-wheel-ready', 'Cart Wheel (with pin)']];
+    const save = () => saveRules('use', rules);
+    useListEl.replaceChildren(...rules.map((r, k) => {
+      const card = document.createElement('div'); card.className = 'assetlab-rule';
+      const head = document.createElement('div'); head.className = 'assetlab-rule-head';
+      const title = document.createElement('strong'); title.textContent = `Rule ${k + 1}`;
+      const del = Object.assign(document.createElement('button'), { type: 'button', textContent: '×', title: 'Remove this rule', className: 'assetlab-rule-x' });
+      del.addEventListener('click', () => { rules.splice(k, 1); save(); });
+      head.append(title, del);
+      const becomesAsset = r.becomes?.asset || '', states = statesOf(becomesAsset || state.asset.name);
+      card.append(head,
+        ruleRow('Item', ruleSelect(items, r.item, v => { r.item = v; save(); })),
+        ruleRow('The player thinks', ruleText(r.say, 'That fits.', 200, v => { r.say = v; save(); })),
+        ruleToggle('Item is used up', r.consume !== false, v => { r.consume = v; save(); }),
+        ruleRow('This becomes', ruleSelect(assets, becomesAsset, v => { r.becomes = v ? { asset: v } : (r.becomes?.state ? { state: r.becomes.state } : undefined); if (!r.becomes) delete r.becomes; save(); })),
+        ...(states.length ? [ruleRow('In state', ruleSelect([['', 'Its usual state'], ...states.map(x => [x, x])], r.becomes?.state || '', v => { r.becomes = { ...(r.becomes || {}), ...(v ? { state: v } : {}) }; if (!v) delete r.becomes.state; if (!Object.keys(r.becomes).length) delete r.becomes; save(); }))] : []),
+        ruleRow('Gives the player', ruleSelect([['', 'Nothing'], ...items], r.gives || '', v => { if (v) r.gives = v; else delete r.gives; save(); })),
+        ruleRow('Sets story flag', ruleText(r.flag, 'e.g. cart-fixed', 40, v => { r.flag = v; save(); })),
+        ruleRow('Hint (inspected while having it)', ruleText(r.hint, 'I think that would fit.', 200, v => { r.hint = v; save(); })));
+      return card;
+    }));
+    useNoRow.hidden = !rules.length && !entry.useNo;
+    fill(useNoEl, entry.useNo);
+  }
+  function renderCombineRules(entry) {
+    const rules = (entry.combine || []).map(r => ({ ...r }));
+    const items = itemOptions().filter(([, label]) => label.includes(' · item'));
+    const save = () => saveRules('combine', rules);
+    combineListEl.replaceChildren(...rules.map((r, k) => {
+      const card = document.createElement('div'); card.className = 'assetlab-rule';
+      const head = document.createElement('div'); head.className = 'assetlab-rule-head';
+      const title = document.createElement('strong'); title.textContent = `Recipe ${k + 1}`;
+      const del = Object.assign(document.createElement('button'), { type: 'button', textContent: '×', title: 'Remove this recipe', className: 'assetlab-rule-x' });
+      del.addEventListener('click', () => { rules.splice(k, 1); save(); });
+      head.append(title, del);
+      card.append(head,
+        ruleRow('With', ruleSelect(items, r.with, v => { r.with = v; save(); })),
+        ruleRow('Makes', ruleSelect(items, r.makes, v => { r.makes = v; save(); })),
+        ruleRow('The player thinks', ruleText(r.say, 'That works.', 200, v => { r.say = v; save(); })),
+        ruleToggle('Keep this item', !!r.keep, v => { r.keep = v; save(); }),
+        ruleToggle('Keep the other item', !!r.keepOther, v => { r.keepOther = v; save(); }));
+      return card;
+    }));
   }
   // patch null = turn the action off; otherwise merge into it (turning it on).
   function saveAction(action, patch) {
@@ -932,9 +1031,10 @@
     const asset = state.asset;
     if (!Interactions || !asset) return;
     const entry = Interactions.get(asset.name) || {};
-    const flag = TAKES.map(k => entry[k]?.flag).find(Boolean);
-    for (const k of TAKES) if (k !== take) delete entry[k];
-    if (take !== 'none') entry[take] = { ...(entry[take] || {}), ...(flag && !entry[take]?.flag ? { flag } : {}) };
+    const flag = TAKES.map(k => entry[k]?.flag).find(Boolean), say = TAKES.map(k => entry[k]?.say).find(Boolean);
+    const keepHold = take === 'collect' && holdableOf(entry);
+    for (const k of TAKES) if (k !== take && !(k === 'hold' && keepHold)) delete entry[k];
+    if (take !== 'none') entry[take] = { ...(entry[take] || {}), ...(flag && !entry[take]?.flag ? { flag } : {}), ...(say && !entry[take]?.say ? { say } : {}) };
     writeStore(Interactions.KEY, Interactions.set(asset.name, entry));
     syncInteractions();
   }
@@ -946,6 +1046,27 @@
     inspectTextEl.addEventListener('input', () => saveAction('inspect', { text: inspectTextEl.value }));
     inspectFlagEl.addEventListener('change', () => { saveAction('inspect', { flag: inspectFlagEl.value }); inspectFlagEl.value = current('inspect')?.flag || ''; });
     takeChoiceEl?.addEventListener('click', ev => { const b = ev.target.closest('[data-take]'); if (b) chooseTake(b.dataset.take); });
+    inspectThoughtBtn?.addEventListener('click', () => saveAction('inspect', { thought: !current('inspect')?.thought }));
+    collectHoldableBtn?.addEventListener('click', () => saveAction('hold', current('hold') ? null : {}));
+    takeSayEl?.addEventListener('change', () => {
+      const take = takeOf(Interactions.get(state.asset?.name) || {});
+      if (take !== 'none') saveAction(take, { say: takeSayEl.value });
+    });
+    $('assetlab-interactions-reset')?.addEventListener('click', () => {
+      if (!state.asset || !confirm('Put this asset\u2019s interactions back to the built-in setup (the cart puzzle)?')) return;
+      writeStore(Interactions.KEY, Interactions.reset(state.asset.name));
+      syncInteractions();
+    });
+    useAddBtn?.addEventListener('click', () => {
+      const entry = Interactions.get(state.asset?.name) || {};
+      saveRules('use', [...(entry.use || []), { item: itemOptions()[0]?.[0] || '', consume: true }]);
+    });
+    useNoEl?.addEventListener('change', () => { const entry = Interactions.get(state.asset?.name) || {}; entry.useNo = useNoEl.value; writeStore(Interactions.KEY, Interactions.set(state.asset.name, entry)); syncInteractions(); });
+    combineAddBtn?.addEventListener('click', () => {
+      const entry = Interactions.get(state.asset?.name) || {};
+      const items = itemOptions().filter(([, l]) => l.includes(' · item'));
+      saveRules('combine', [...(entry.combine || []), { with: items.find(([n]) => n !== state.asset.name)?.[0] || '', makes: items[0]?.[0] || '' }]);
+    });
     collectLabelEl.addEventListener('input', () => saveAction('collect', { label: collectLabelEl.value }));
     collectDescEl.addEventListener('input', () => saveAction('collect', { description: collectDescEl.value }));
     wearHoldsBtn.addEventListener('click', () => saveAction('wear', { holdsInventory: !current('wear')?.holdsInventory }));

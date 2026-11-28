@@ -7391,37 +7391,107 @@ document.addEventListener('keydown',event=>{
     return '<span class="sidescroll-inventory-thumb" aria-hidden="true">◇</span>';
   }
 
+  // ---- The Items panel (docs/ITEMS_PLAN.md) ------------------------------------------
+  // A grid of what is in the bag (and what is in the hand) and a pane for the chosen item.
+  // Modes: browse (Look, Hold / Put away, Use…, Combine…); combine (choose the second item);
+  // use (choose what to use on a thing, from its Inspect view); offer (an event asks for an item).
+  const itemsUi = { mode: 'browse', selected: null, combineFrom: null, target: null, run: null, reply: '' };
+  const inventoryBannerEl = document.getElementById('sidescroll-inventory-banner');
+  const inventoryDetailEl = document.getElementById('sidescroll-inventory-detail');
+  const inventoryKickerEl = document.querySelector('#sidescroll-inventory-panel .sidescroll-inventory-kicker');
+  const inventoryTitleEl = document.getElementById('sidescroll-inventory-title');
+  function openItems(mode = 'browse', opts = {}) {
+    Object.assign(itemsUi, { mode, combineFrom: opts.combineFrom || null, target: opts.target || null, run: opts.run || null, reply: '' });
+    if (mode !== 'combine') itemsUi.selected = null;
+    if (!inventoryOpen) setInventoryOpen(true); else renderInventory();
+  }
+  function heldNow() { try { return collectedState?.held || null; } catch (_) { return null; } } // (not yet defined during start-up)
+  function itemThumb(itemId) {
+    const def = inventoryDef(itemId);
+    if (def && !def.collectable) { const span = document.createElement('span'); span.innerHTML = inventoryThumbMarkup(def); return span.firstElementChild; }
+    const thumb = document.createElement('span'), img = document.createElement('img');
+    thumb.className = 'sidescroll-inventory-thumb'; img.alt = ''; thumb.append(img);
+    assetPictureUrl(itemId).then(url => { if (url) img.src = url; });
+    return thumb;
+  }
   function renderInventory() {
     const total = inventoryTotalCount();
     try { syncInventoryAvailable(); } catch (_) {} // (not yet defined during start-up)
     if (inventoryCountEl) inventoryCountEl.textContent = String(total);
     if (!inventoryListEl || !inventoryEmptyEl) return;
+    const mode = itemsUi.mode, held = heldNow();
+    const entries = Object.entries(inventoryState.items || {}).filter(([,state]) => (Number(state?.count) || 0) > 0).map(([id, st]) => ({ id, count: Math.max(1, Number(st.count) || 1) }));
+    // What is in the hand shows first (it can be used or put away), except when offering.
+    const cards = [...(held && mode !== 'offer' && mode !== 'combine' ? [{ id: held.asset, count: 1, hand: true }] : []), ...entries];
+    if (itemsUi.selected && !cards.some(c => c.id === itemsUi.selected && !!c.hand === !!itemsUi.selectedHand)) { itemsUi.selected = null; itemsUi.selectedHand = false; }
+    if (!itemsUi.selected && cards.length) {
+      const first = cards.find(c => mode !== 'combine' || c.id !== itemsUi.combineFrom || c.count > 1) || cards[0];
+      itemsUi.selected = first.id; itemsUi.selectedHand = !!first.hand;
+    }
     inventoryListEl.innerHTML = '';
-    const entries = Object.entries(inventoryState.items || {}).filter(([,state]) => (Number(state?.count) || 0) > 0);
-    inventoryEmptyEl.hidden = entries.length > 0;
-    for (const [itemId, state] of entries) {
-      const def = inventoryDef(itemId) || { label:itemId, description:'Collected item.' };
-      const label = def.collectable ? def.label : (collectibleConfig(itemId).label || def.label);
-      const card = document.createElement(def.collectable ? 'button' : 'div');
-      card.className = 'sidescroll-inventory-item';
-      card.dataset.itemId = itemId;
-      if (def.collectable) {
-        // Collected assets: their own picture; tap to look at it again.
-        card.type = 'button';
-        card.classList.add('openable');
-        const thumb = document.createElement('span'), img = document.createElement('img');
-        thumb.className = 'sidescroll-inventory-thumb'; img.alt = ''; thumb.append(img);
-        assetPictureUrl(itemId).then(url => { if (url) img.src = url; });
-        const copy = document.createElement('span'), name = document.createElement('strong'), desc = document.createElement('small'), qty = document.createElement('b');
-        copy.className = 'sidescroll-inventory-item-copy'; name.textContent = label; desc.textContent = def.description || '';
-        qty.className = 'sidescroll-inventory-qty'; qty.textContent = `×${Math.max(1, Number(state.count) || 1)}`;
-        copy.append(name, desc); card.append(thumb, copy, qty);
-        card.addEventListener('click', ev => { ev.preventDefault(); openInspect({ asset:itemId, fromInventory:true }); });
-      } else {
-        card.innerHTML = `${inventoryThumbMarkup(def)}<span class="sidescroll-inventory-item-copy"><strong>${label}</strong><small>${def.description || ''}</small></span><b class="sidescroll-inventory-qty">×${Math.max(1, Number(state.count) || 1)}</b>`;
-      }
+    inventoryEmptyEl.hidden = cards.length > 0;
+    for (const c of cards) {
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'sidescroll-inventory-item openable';
+      card.dataset.itemId = c.id;
+      const chosen = itemsUi.selected === c.id && !!itemsUi.selectedHand === !!c.hand;
+      card.classList.toggle('selected', chosen);
+      card.classList.toggle('in-hand', !!c.hand);
+      card.setAttribute('aria-pressed', String(chosen));
+      const copy = document.createElement('span'), name = document.createElement('strong');
+      copy.className = 'sidescroll-inventory-item-copy'; name.textContent = itemLabel(c.id); copy.append(name);
+      card.append(itemThumb(c.id), copy);
+      if (c.hand) { const tag = document.createElement('b'); tag.className = 'sidescroll-inventory-qty'; tag.textContent = 'In hand'; card.append(tag); }
+      else if (c.count > 1) { const qty = document.createElement('b'); qty.className = 'sidescroll-inventory-qty'; qty.textContent = `×${c.count}`; card.append(qty); }
+      card.addEventListener('click', ev => { ev.preventDefault(); itemsUi.selected = c.id; itemsUi.selectedHand = !!c.hand; itemsUi.reply = ''; renderInventory(); });
       inventoryListEl.appendChild(card);
     }
+    // Heading and banner for the mode.
+    const run = mode === 'offer' ? (itemsUi.run && !itemsUi.run.done && itemsUi.run.prompt?.ask ? itemsUi.run : seqAskRun()) : null;
+    const ask = run?.prompt?.ask || null;
+    if (inventoryKickerEl) inventoryKickerEl.textContent = mode === 'offer' ? 'OFFER' : mode === 'combine' ? 'COMBINE' : mode === 'use' ? 'USE' : 'ITEMS';
+    if (inventoryTitleEl) inventoryTitleEl.textContent = mode === 'offer' ? 'Offer something' : mode === 'combine' ? `${itemLabel(itemsUi.combineFrom)} with…` : mode === 'use' ? `Use on ${assetDisplayName(itemsUi.target?.asset || '')}` : 'Items';
+    if (inventoryBannerEl) {
+      const who = run ? seqAskSpeaker(run) : '';
+      const text = itemsUi.reply ? `${who ? `${who}: ` : ''}“${itemsUi.reply}”` : ask ? [who, ask.want].filter(Boolean).join(' ') || 'They want something from you.' : '';
+      inventoryBannerEl.textContent = text;
+      inventoryBannerEl.hidden = !text;
+      inventoryBannerEl.classList.toggle('reply', !!itemsUi.reply);
+    }
+    renderItemDetail(run);
+  }
+  function renderItemDetail(run) {
+    if (!inventoryDetailEl) return;
+    inventoryDetailEl.innerHTML = '';
+    const mode = itemsUi.mode, id = itemsUi.selected, inHand = !!itemsUi.selectedHand;
+    const button = (label, fn, primary = false) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; if (primary) b.className = 'primary'; b.addEventListener('click', ev => { ev.preventDefault(); fn(); }); return b; };
+    const actions = document.createElement('div'); actions.className = 'sidescroll-inventory-actions';
+    if (id) {
+      const def = inventoryDef(id) || {}, collect = assetCollect(id);
+      const name = document.createElement('strong'), desc = document.createElement('small');
+      name.textContent = itemLabel(id); desc.textContent = collect?.description || def.description || '';
+      inventoryDetailEl.append(name, desc);
+      if (mode === 'offer') actions.append(button('Offer', () => offerItem(run, id), true));
+      else if (mode === 'combine') actions.append(button('Combine', () => { if (combineItems(itemsUi.combineFrom, id)) { itemsUi.mode = 'browse'; itemsUi.combineFrom = null; } renderInventory(); }, true), button('Cancel', () => { itemsUi.mode = 'browse'; renderInventory(); }));
+      else if (mode === 'use') actions.append(button('Use', () => { const t = itemsUi.target; setInventoryOpen(false); useItemOn(t, inHand ? handItem() : { item: id, kind: 'bag' }); }, true), button('Cancel', () => setInventoryOpen(false)));
+      else {
+        actions.append(button('Look', () => openInspect({ asset: id, fromInventory: true })));
+        if (inHand) {
+          if (assetCollect(id)) actions.append(button('Put away', () => { if (!putAwayHeld()) showPuzzleThought(carryRefusal(), 3000); renderInventory(); }));
+          else actions.append(button('Put down', () => { setInventoryOpen(false); putDownHeld(); }));
+        } else if (holdableItem(id)) actions.append(button('Hold', () => { if (holdFromBag(id)) { itemsUi.selected = id; itemsUi.selectedHand = true; } renderInventory(); }, true));
+        actions.append(button('Use…', () => {
+          const target = nearestUseTarget();
+          setInventoryOpen(false);
+          if (!target) { showPuzzleThought("There's nothing to use that on here.", 3200); return; }
+          useItemOn(target, inHand ? handItem() : { item: id, kind: 'bag' });
+        }));
+        if (!inHand) actions.append(button('Combine…', () => openItems('combine', { combineFrom: id })));
+      }
+    }
+    if (mode === 'offer') actions.append(button('Nothing', () => declineOffer(run)));
+    inventoryDetailEl.append(actions);
   }
 
   function flashInventoryAdd(itemId) {
@@ -7442,6 +7512,7 @@ document.addEventListener('keydown',event=>{
 
   function setInventoryOpen(open) {
     inventoryOpen = !!open;
+    if (!inventoryOpen) Object.assign(itemsUi, { mode: 'browse', combineFrom: null, target: null, run: null, reply: '' });
     if (inventoryPanel) inventoryPanel.hidden = !inventoryOpen;
     if (inventoryBtn) inventoryBtn.setAttribute('aria-expanded', String(inventoryOpen));
     document.body.classList.toggle('sidescroll-inventory-open', inventoryOpen);
@@ -15331,6 +15402,11 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       if (count > 0) owned.push([itemId, count]);
     }
     for (const [itemId, count] of owned) removeInventoryItem(itemId, count, instance.id);
+    // Its pieces in the player's hand, or put down elsewhere, go back too.
+    const mine = v => v === `puzzle:${instance.id}` || v === instance.id;
+    if (collectedState.held && (mine(collectedState.held.from) || mine(collectedState.held.bag))) collectedState.held = null;
+    collectedState.dropped = collectedState.dropped.filter(d => !mine(d.from) && !mine(d.bag));
+    saveCollected();
   }
 
   function resetSelectedPuzzleFromManagement() {
@@ -15345,7 +15421,6 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     applyPuzzleStart(instance, { persistRuntime:true });
     setInventoryOpen(false);
     shownPuzzleThoughts.clear(); thoughtTriggerInside.clear();
-    wheelCombinePrimed.clear();
     hintEl.classList.remove('puzzle-thought');
     hintEl.textContent = 'Puzzle reset to its saved Start State';
     hintEl.classList.remove('hidden');
@@ -15376,7 +15451,6 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       setInventoryOpen(false);
       positionPlayerAtPuzzleEntry(instance);
       shownPuzzleThoughts.clear(); thoughtTriggerInside.clear();
-      wheelCombinePrimed.clear();
       hintEl.classList.remove('puzzle-thought');
       hintEl.textContent = 'Test reset to the setup you started this test with · reward removed';
     } else {
@@ -15390,7 +15464,6 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       setInventoryOpen(false);
       positionPlayerAtPuzzleEntry(instance);
       shownPuzzleThoughts.clear(); thoughtTriggerInside.clear();
-      wheelCombinePrimed.clear();
       hintEl.classList.remove('puzzle-thought');
       hintEl.textContent = 'Puzzle reset to its saved start · completion reward reset too';
     }
@@ -16526,11 +16599,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     if (!interactionState) {
       const context = nearestPuzzleContextAction();
       contextHintObject = context?.obj || null;
-      if (contextHintObject && !contextHintObject.deleted) {
-        const ox = objectXNear(contextHintObject, rootX);
-        const oy = contextHintObject.y + Math.max(0.18, contextHintObject.sy * 0.54);
-        dot(projectWorldPoint(ox, oy, contextHintObject.z), true);
-      }
+      if (context?.target) dot(projectWorldPoint(context.target.x, context.target.y, context.target.z), true);
     }
 
     if (!carriedObject && !interactionState && !contextHintObject) {
@@ -17219,20 +17288,12 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       && (objectHasBehaviour(obj, 'stackable') || obj.gameplayType === 'crate');
   }
 
-  function isBrokenHandcart(obj) {
-    return !!obj && !obj.deleted && canonicalStateAssetName(obj.assetName)==='handcart' && (obj.assetState || inferredAssetState(obj.assetName))==='broken';
-  }
-
   function isLooseCartWheel(obj) {
     return !!obj && !obj.deleted && obj.assetName === 'cart-wheel-loose';
   }
 
   function isReadyCartWheel(obj) {
     return !!obj && !obj.deleted && obj.assetName === 'cart-wheel-ready';
-  }
-
-  function isAxlePinObject(obj) {
-    return !!obj && !obj.deleted && obj.assetName === 'axle-pin';
   }
 
   function nearestGameplayObject(predicate, range = ACTION_RANGE) {
@@ -17256,117 +17317,24 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     return best ? { obj:best, distance:bestDistance } : null;
   }
 
+  // Using what is in the hands (held, or a carried object such as the repaired wheel) on
+  // something near that has a Use with rule for it (Asset Lab → Interactions → Use with).
+  // The cart puzzle is built from these rules (asset-interactions.js DEFAULTS).
   function nearestPuzzleContextAction() {
     if (editLocked() || inventoryOpen || interactionState || jumping) return null;
-    const broken = nearestGameplayObject(isBrokenHandcart, 0.82);
-    if (carriedObject && isReadyCartWheel(carriedObject) && broken?.obj) {
-      return { type:'use-wheel', label:'USE', obj:broken.obj };
-    }
-    const axlePin = !carriedObject ? nearestGameplayObject(isAxlePinObject, 0.72) : null;
-    if (axlePin?.obj) {
-      return { type:'pickup-axle-pin', label:'PICK UP', obj:axlePin.obj };
-    }
-    if (!carriedObject) {
-      const looseWheel = nearestGameplayObject(isLooseCartWheel, 0.74)?.obj || null;
-      if (looseWheel) {
-        if (inventoryItemCount('axle-pin') > 0 && wheelCombinePrimed.has(looseWheel.id)) {
-          return { type:'combine-wheel', label:'COMBINE', obj:looseWheel };
-        }
-        return { type:'inspect-wheel', label:'INSPECT', obj:looseWheel };
-      }
-      const readyWheel = nearestGameplayObject(isReadyCartWheel, 0.74)?.obj || null;
-      if (readyWheel) return { type:'pickup-ready-wheel', label:'PICK UP', obj:readyWheel };
-    }
-    if (broken?.obj) {
-      return { type:'inspect-broken-cart', label:'INSPECT', obj:broken.obj };
-    }
-    return null;
+    const hand = handItem();
+    if (!hand) return null;
+    const target = nearestUseTarget(t => !!useRuleFor(t.asset, hand.item));
+    return target ? { type: 'use', label: 'USE', obj: target.obj || null, target, hand } : null;
   }
-
   function performPuzzleContextAction(action) {
-    if (!action?.type) return false;
-    if (puzzleThoughtTimer) {
-      clearTimeout(puzzleThoughtTimer);
-      puzzleThoughtTimer = 0;
-    }
+    if (action?.type !== 'use') return false;
+    if (puzzleThoughtTimer) { clearTimeout(puzzleThoughtTimer); puzzleThoughtTimer = 0; }
     hintEl.classList.remove('puzzle-thought');
-    if (action.type === 'pickup-axle-pin' && action.obj) {
-      action.obj.deleted = true;
-      recordObjectEdit(action.obj);
-      addInventoryItem('axle-pin', 1, action.obj.puzzleInstanceId || action.obj.id || null);
-      showPuzzleThought('A solid metal axle pin. This looks like it belongs to a wheel.', 4300);
-      return true;
-    }
-    if (action.type === 'inspect-wheel' && action.obj && isLooseCartWheel(action.obj)) {
-      if (inventoryItemCount('axle-pin') > 0) {
-        wheelCombinePrimed.add(action.obj.id);
-        showPuzzleThought('I think my axle pin will fit that wheel.', 4300);
-      } else {
-        showPuzzleThought('A loose cart wheel. It looks usable, but it needs a way to attach.', 4300);
-      }
-      return true;
-    }
-    if (action.type === 'combine-wheel' && action.obj && isLooseCartWheel(action.obj)) {
-      if ((inventoryItemCount('axle-pin') || 0) <= 0) return false;
-      removeInventoryItem('axle-pin', 1);
-      const wheel = action.obj;
-      wheel.assetName = 'cart-wheel-ready';
-      wheel.texture = textures['cart-wheel-ready'];
-      wheel.groundLine = assetGroundLineDefault('cart-wheel-ready');
-      wheel.collision = behaviourCollisionFor('cart-wheel-ready', wheel.sx, wheel.sy, wheel.collision);
-      wheelCombinePrimed.delete(wheel.id);
-      recordObjectEdit(wheel);
-      showPuzzleThought('That fits. I think I can try this on the cart now.', 4700);
-      return true;
-    }
-    if (action.type === 'pickup-ready-wheel' && action.obj && isReadyCartWheel(action.obj)) {
-      startPickup(action.obj);
-      return true;
-    }
-    if (action.type === 'use-wheel' && action.obj && carriedObject && isReadyCartWheel(carriedObject)) {
-      const cart = action.obj;
-      const facingFlip = objectVisualFlip(cart);
-      cart.assetName = 'handcart';
-      cart.texture = textures.handcart;
-      cart.gameplayType = 'pushable';
-      cart.assetState = 'repaired';
-      cart.groundLine = assetGroundLineDefault('handcart','repaired');
-      cart.sx = cart.sy * (assetAspect.handcart || (620 / 255));
-      // The abandoned cart can be authored off the road. Repair is the moment
-      // it becomes a gameplay vehicle: snap it to the path and preserve the
-      // way it was visually facing before the state swap.
-      cart.flip = facingFlip !== !!assetVisualTransform('handcart','repaired').flip;
-      cart.gameplayLayerLocked = true;
-      cart.freePlacement = false;
-      cart.z = pathZ;
-      cart.y = playSurfaceYAt(cart.x) - cart.groundLine * cart.sy;
-      cart.runtimeRotation = 0;
-      cart.cartRailAnimating = false;
-      cart.cartRailLocked = false;
-      cart.cartRailElapsed = 0;
-      cart.collision = behaviourCollisionFor('handcart', cart.sx, cart.sy, cart.collision,'repaired');
-      cart.collisionOverride = false;
-      recordObjectEdit(cart);
-      carriedObject.deleted = true;
-      recordObjectEdit(carriedObject);
-      carriedObject = null;
-      interactionState = null;
-      settleGameplayCrates();
-      showPuzzleThought('That did it. The cart should move now.', 4000);
-      return true;
-    }
-    if (action.type === 'inspect-broken-cart') {
-      const text = carriedObject && isReadyCartWheel(carriedObject)
-        ? 'This repaired wheel looks like it should fit the cart.'
-        : 'A broken cart. Maybe it would work with a new wheel.';
-      showPuzzleThought(text, 4300);
-      return true;
-    }
-    return false;
+    return useItemOn(action.target, action.hand);
   }
 
   const shownPuzzleThoughts = new Set();
-  const wheelCombinePrimed = new Set();
   let puzzleThoughtTimer = 0;
 
   function showPuzzleThought(text, duration = 4200) {
@@ -19130,6 +19098,10 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
         // Waits (even while control is taken) until the player presses Action.
         run.prompt = { label: step.label || 'Talk' };
         return Infinity;
+      case 'ask':
+        // Ask for an item: waits like Wait for Action; Action opens the Items panel to offer one.
+        run.prompt = { label: step.label || 'Offer', ask: step };
+        return Infinity;
       case 'screen':
         if (step.action === 'fade-out') seqSetFade(true, step.seconds, run);
         else if (step.action === 'fade-in') seqSetFade(false, step.seconds, run);
@@ -19260,7 +19232,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   function storyActionTrigger() {
     if (!Seq || editLocked() || storyPaused()) return null;
     const waiting = seqPromptRun();
-    if (waiting) return { label: waiting.prompt.label, fire: () => answerSeqPrompt(waiting) };
+    if (waiting) return { label: waiting.prompt.label, fire: () => (waiting.prompt.ask ? openItems('offer', { run: waiting }) : answerSeqPrompt(waiting)) };
     if (carriedObject || storyControlLocked()) return null;
     const px = storyPlayerX(), r = colliderWorld().radius;
     for (const { p, body } of seqResolved) {
@@ -19378,6 +19350,9 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     } else if (step.type === 'effect') {
       const actor = step.actor ? seqBound(run, step.actor) : null;
       if (actor && seqEffectEndsHidden(step)) seqSavedFor(compKey(run.p.id, actor.id)).hidden = true;
+    } else if (step.type === 'ask') {
+      // Completed at once (Progress → Complete): counted as accepted, nothing taken.
+      if (step.flag) { seqProgress.flags[step.flag] = true; saveStoryProgress(); }
     } else if (SEQ_INSTANT_STEPS.has(step.type) || (step.type === 'animate' && step.mode === 'loop')) {
       seqStartStep(run, step, now);
     }
@@ -19407,7 +19382,8 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   // Events started some other way (a flag, a zone) run as usual; if one takes
   // control, Skip shows again.
   const seqSkippableRuns = () => seqRuns.filter(run => !run.done && seqControlLocks.has(run.id));
-  const seqCanSkip = () => !!Seq && !editLocked() && !storyPaused() && seqSkippableRuns().length > 0;
+  // Not while an event waits for an item: skipping must not get the player past a trade.
+  const seqCanSkip = () => !!Seq && !editLocked() && !storyPaused() && seqSkippableRuns().length > 0 && !seqRuns.some(r => !r.done && r.prompt?.ask);
   function seqFinishRunNow(run, now) {
     run.instant = true; run.prompt = null;
     // Walks and one-off animations of the characters it uses land where they end.
@@ -19472,6 +19448,8 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       const r = seqResolved.find(x => x.p.id === placedId), l = r?.body.logic.find(x => x.id === lineId);
       const event = l && seqEvents.get(l.event);
       if (!event) continue;
+      // Closed while asking for an item that was not given: the line plays again next time.
+      if (event.steps.some(st => st.type === 'ask' && !(st.flag && seqProgress.flags[st.flag]))) { delete seqProgress.fired[seqLineKey(r.p, l)]; continue; }
       const run = { id: ++seqRunSerial, p: r.p, body: r.body, line: l, event, index: 0, active: [], instant: true };
       for (const step of seqStepOrder(event)) seqApplyStepInstant(run, step, now);
       done.push({ p: r.p, line: l });
@@ -19526,8 +19504,8 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     for (const key of Object.keys(seqProgress.components)) if (key.startsWith(prefix)) delete seqProgress.components[key];
     for (const [name, source] of Object.entries(collectedState.worn || {})) if (source === `seq:${placedId}` || source === `story:${placedId}`) setWorn(name, null);
     // A prop one of its characters left, picked up and held (or since put down) goes back too.
-    if (collectedState.held?.from === `seq:${placedId}`) collectedState.held = null;
-    collectedState.dropped = collectedState.dropped.filter(d => d.from !== `seq:${placedId}`);
+    if (collectedState.held?.from === `seq:${placedId}` || collectedState.held?.bag === `seq:${placedId}`) collectedState.held = null;
+    collectedState.dropped = collectedState.dropped.filter(d => d.from !== `seq:${placedId}` && d.bag !== `seq:${placedId}`);
     saveCollected();
     for (const key of Object.keys(seqProgress.fired)) if (key.startsWith(prefix)) delete seqProgress.fired[key];
     if (r) for (const l of r.body.logic) for (const step of seqEvents.get(l.event)?.steps || [])
@@ -20229,7 +20207,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     looks: () => (Looks ? Looks.list() : []).map(l => ({ id: l.id, name: l.name })),
     effects: () => [...effectAssets.values()].map(e => ({ id: e.name, name: e.label, character: !!Effects?.isCharacterEffect(e.art), states: (e.art.states || []).map(st => ({ id: st.id, name: st.name })) })),
     items: () => [...Object.values(INVENTORY_ITEM_DEFS).map(d => ({ id: d.id, label: collectibleConfig(d.id)?.label || d.label || d.id })),
-      ...Object.keys(assetInteractions).filter(name => assetCollect(name)).map(name => ({ id: name, label: inventoryDef(name).label }))],
+      ...Object.keys(assetInteractions).filter(name => assetCollect(name) && !INVENTORY_ITEM_DEFS[name]).map(name => ({ id: name, label: inventoryDef(name).label }))],
     // Assets a character can hold (Prop step, a component's "Holds"): every
     // asset with a picture; `held` = some character has a hold set up for it
     // in Character Lab → Props (listed first). [{id, name, group, held}].
@@ -21061,6 +21039,14 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   // placed copy, {…, seq:{p, c}} for a sequence object.
   function nearestInspectable() {
     if (!Interactions || carriedObject || interactionState || climbState || editLocked() || inspectOpen) return null;
+    return nearestTargetWhere(assetHasAction);
+  }
+  // A placed copy's name for its interactions: a broken handcart is "handcart-broken" whichever
+  // way it was placed (Asset Lab lists it as its own asset).
+  const interactionName = obj => (canonicalStateAssetName(obj.assetName) === 'handcart' && (obj.assetState || inferredAssetState(obj.assetName)) === 'broken') ? 'handcart-broken' : obj.assetName;
+  // The nearest thing in reach whose asset passes `test`: placed copies, sequence objects, props
+  // story characters left, and things the player put down.
+  function nearestTargetWhere(test) {
     const px = camera.x + character.screenOffsetX, reach = colliderWorld().radius + INSPECT_REACH;
     let best = null, bestD = Infinity;
     const consider = (target, halfWidth) => {
@@ -21069,27 +21055,27 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       if (d <= reach && d < bestD) { bestD = d; best = target; }
     };
     for (const obj of allSceneObjects()) {
-      if (!obj || obj.deleted || obj.hidden || !obj.assetName || !assetHasAction(obj.assetName)) continue;
+      if (!obj || obj.deleted || obj.hidden || !obj.assetName || obj.carried || obj === carriedObject || !test(interactionName(obj))) continue;
       const sy = Number(obj.sy) || 1;
-      consider({ asset: obj.assetName, x: objectXNear(obj, px), y: obj.y + Math.max(0.18, sy * 0.54), z: obj.z ?? pathZ, obj }, Math.max(0.12, (Number(obj.sx) || 1) * 0.5));
+      consider({ asset: interactionName(obj), x: objectXNear(obj, px), y: obj.y + Math.max(0.18, sy * 0.54), z: obj.z ?? pathZ, obj }, Math.max(0.12, (Number(obj.sx) || 1) * 0.5));
     }
     for (const { p, body } of seqResolved) for (const c of body.components) {
       if (c.kind !== 'object') continue;
       const place = seqComponentPlace(p, c);
-      if (place.hidden || !assetHasAction(place.asset)) continue;
+      if (place.hidden || !test(place.asset)) continue;
       const h = propHeightOf(place.asset) * (c.size || 1), w = h * (assetAspect[place.asset] || 1);
       const base = storyGroundY(place.x, place.depth) + (c.lift || 0) - assetGroundLineDefault(place.asset) * h;
       consider({ asset: place.asset, x: place.x, y: base + h * 0.54, z: place.depth, seq: { p, c } }, Math.max(0.12, w * 0.5));
     }
     // Props a story character dropped or let go of (Prop step), e.g. an axe left in a block.
     for (const [key, saved] of Object.entries(seqProgress.components)) for (const d of saved?.dropped || []) {
-      if (!assetHasAction(d.asset) || seqPropFalls.some(f => f.key === key)) continue;
+      if (!test(d.asset) || seqPropFalls.some(f => f.key === key)) continue;
       const y = d.stay ? d.stay.y : droppedRestY(d);
       const across = Math.abs(Math.cos(d.rot)) * d.w + Math.abs(Math.sin(d.rot)) * d.h; // its width as turned (an axe handle sticks out)
       consider({ asset: d.asset, x: d.x, y, z: d.z, left: { key, d } }, Math.max(0.12, across * 0.5));
     }
     for (const drop of collectedState.dropped) { // things she put down (Hold)
-      if (!assetHasAction(drop.asset)) continue;
+      if (!test(drop.asset)) continue;
       const h = propHeightOf(drop.asset), w = h * (assetAspect[drop.asset] || 1);
       consider({ asset: drop.asset, x: drop.x, y: (Number.isFinite(drop.y) ? drop.y : storyGroundY(drop.x, drop.z)) + h * 0.5, z: drop.z, drop }, Math.max(0.12, w * 0.5));
     }
@@ -21113,10 +21099,10 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     try {
       const raw = JSON.parse(localStorage.getItem(COLLECTED_STORAGE_KEY) || 'null');
       if (raw && typeof raw.objects === 'object') return { objects: { ...raw.objects }, worn: raw.worn && typeof raw.worn === 'object' ? { ...raw.worn } : {},
-        held: raw.held && typeof raw.held.asset === 'string' ? { asset: raw.held.asset, from: String(raw.held.from || '') } : null,
+        held: raw.held && typeof raw.held.asset === 'string' ? { asset: raw.held.asset, from: String(raw.held.from || ''), ...(typeof raw.held.bag === 'string' && raw.held.bag ? { bag: raw.held.bag } : {}) } : null,
         dropped: Array.isArray(raw.dropped) ? raw.dropped.filter(d => d && typeof d.asset === 'string' && Number.isFinite(d.x) && Number.isFinite(d.z))
           .map(d => ({ id: String(d.id || ''), asset: d.asset, x: d.x, ...(Number.isFinite(d.y) ? { y: d.y } : {}), z: d.z, flip: !!d.flip,
-            ...(/^seq:/.test(d.from || '') ? { from: d.from } : {}) })) : [] };
+            ...(/^(seq|puzzle):/.test(d.from || '') ? { from: d.from } : {}), ...(typeof d.bag === 'string' && d.bag ? { bag: d.bag } : {}) })) : [] };
     } catch (_) {}
     return { objects: {}, worn: {}, held: null, dropped: [] };
   })();
@@ -21193,8 +21179,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       syncCollectedObjects();
     } else return false;
     setInteractionFlag(w.flag);
-    hintEl.textContent = `Put on ${assetDisplayName(target.asset)}`;
-    hintEl.classList.remove('hidden');
+    tookSay(w.say, `Put on ${assetDisplayName(target.asset)}`);
     return true;
   }
   // A sequence object's "Can be taken" condition: '' when it can be taken, else what she thinks.
@@ -21217,8 +21202,10 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   function collectTarget(target) {
     const notYet = seqTakeRefusal(target);
     if (notYet && (assetWear(target.asset) || assetHold(target.asset) || assetCollect(target.asset))) { showPuzzleThought(notYet, 3200); return true; }
+    // Worn wins; then the bag (an item that can also be held goes into the bag: Items → Hold);
+    // then the hand.
     if (assetWear(target?.asset)) return wearTarget(target);
-    if (assetHold(target?.asset)) return holdTarget(target);
+    if (assetHold(target?.asset) && !assetCollect(target?.asset)) return holdTarget(target);
     const c = assetCollect(target?.asset);
     if (!c) return false;
     if (!canCarry()) {
@@ -21235,6 +21222,17 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       const pid = target.left.key.split(':')[0];
       if (!addInventoryItem(target.asset, 1, seqItemSource(pid))) return false;
       takeLeftProp(target);
+    } else if (target.drop) {
+      // Something the player put down: back into the bag, where it came from.
+      if (!addInventoryItem(target.asset, 1, target.drop.bag || target.drop.from || null)) return false;
+      collectedState.dropped = collectedState.dropped.filter(d => d !== target.drop);
+      saveCollected();
+    } else if (target.obj?.puzzleInstanceId) {
+      // A puzzle's own piece (the axle pin): taken out of the puzzle, so the puzzle's Reset
+      // brings it back and takes the item away.
+      if (!addInventoryItem(target.asset, 1, target.obj.puzzleInstanceId)) return false;
+      target.obj.deleted = true;
+      recordObjectEdit(target.obj);
     } else if (target.obj?.id) {
       if (!addInventoryItem(target.asset, 1, collectSource(target.obj.id))) return false;
       collectedState.objects[target.obj.id] = target.asset;
@@ -21242,9 +21240,14 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       syncCollectedObjects();
     } else return false;
     setInteractionFlag(c.flag);
-    hintEl.textContent = `Picked up ${inventoryDef(target.asset)?.label || target.asset}`;
-    hintEl.classList.remove('hidden');
+    tookSay(c.say, `Picked up ${inventoryDef(target.asset)?.label || target.asset}`);
     return true;
+  }
+  // What the player thinks on taking something (Asset Lab: "Says when taken"), else a short note.
+  function tookSay(line, note) {
+    if (line) { showPuzzleThought(line, 4300); return; }
+    hintEl.textContent = note;
+    hintEl.classList.remove('hidden');
   }
   // ---- Hold (Asset Lab → Hold): carried in her hand, put down on the floor -----------
   // One thing at a time, not the inventory. A placed copy picked up is taken out of the
@@ -21264,6 +21267,10 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     } else if (target.left) {
       const pid = takeLeftProp(target); if (!pid) return say("I can't take that.");
       collectedState.held = { asset: target.asset, from: `seq:${pid}` }; // that sequence's Reset takes it back
+    } else if (target.obj?.puzzleInstanceId) {
+      target.obj.deleted = true;
+      recordObjectEdit(target.obj);
+      collectedState.held = { asset: target.asset, from: `puzzle:${target.obj.puzzleInstanceId}` };
     } else if (target.obj?.id) {
       collectedState.objects[target.obj.id] = target.asset;
       collectedState.held = { asset: target.asset, from: target.obj.id };
@@ -21271,13 +21278,14 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     } else return say("I can't take that.");
     saveCollected();
     setInteractionFlag(h.flag);
-    return say(`Picked up ${assetDisplayName(target.asset)}`);
+    tookSay(h.say, `Picked up ${assetDisplayName(target.asset)}`);
+    return true;
   }
   function putDownHeld() {
     const name = collectedState.held?.asset; if (!name || jumping) return false;
     const facing = character.lastFacing >= 0 ? 1 : -1, x = camera.x + character.screenOffsetX + facing * 0.35;
-    const from = collectedState.held?.from;
-    collectedState.dropped.push({ id: `d-${Date.now().toString(36)}`, asset: name, ...(/^seq:/.test(from || '') ? { from } : {}),
+    const from = collectedState.held?.from, bag = collectedState.held?.bag;
+    collectedState.dropped.push({ id: `d-${Date.now().toString(36)}`, asset: name, ...(/^(seq|puzzle):/.test(from || '') ? { from } : {}), ...(bag ? { bag } : {}),
       x: Math.round(x * 1000) / 1000, y: Math.round((Number(character.y) || 0) * 1000) / 1000, // the floor she stands on (a deck, not the terrain under it)
       z: Math.round((Number(character.z) || pathZ) * 1000) / 1000, flip: facing < 0 });
     collectedState.held = null;
@@ -21350,6 +21358,178 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     syncInventoryAvailable();
   }  syncInventoryAvailable();
 
+  // ---- Items: hand, use, combine, offer (docs/ITEMS_PLAN.md) ---------------------------
+  // What is in the player's hands: a carried object (the repaired wheel) or a held asset.
+  function handItem() {
+    if (carriedObject && !carriedObject.deleted) return { item: carriedObject.assetName, kind: 'carried' };
+    const held = playerHeldName();
+    return held ? { item: held, kind: 'held' } : null;
+  }
+  const playerHasItem = item => !!item && (inventoryItemCount(item) > 0 || handItem()?.item === item);
+  const useRuleFor = (asset, item) => (assetInteractions[asset]?.use || []).find(r => r.item === item) || null;
+  const usableAsset = name => !!(assetInteractions[name]?.use || assetInteractions[name]?.useNo);
+  function nearestUseTarget(test = t => usableAsset(t.asset)) {
+    if (!Interactions || interactionState || climbState || editLocked() || inspectOpen) return null;
+    return nearestTargetWhere(name => usableAsset(name) && test({ asset: name }));
+  }
+  // One of an item out of the bag, keeping where it came from (a puzzle, a sequence…).
+  function takeOneFromBag(item) {
+    const sources = inventoryState.items?.[item]?.sources || {};
+    const src = Object.keys(sources).find(k => Number(sources[k]) > 0) || null;
+    removeInventoryItem(item, 1, src);
+    return src;
+  }
+  // Where an item given by a thing came from (so that thing's Reset takes it back).
+  function giveSourceFor(target) {
+    if (target?.seq) return seqItemSource(target.seq.p.id);
+    if (target?.left) return seqItemSource(target.left.key.split(':')[0]);
+    if (target?.obj?.puzzleInstanceId) return target.obj.puzzleInstanceId;
+    return null;
+  }
+  // A placed copy becomes another asset (and state): picture, floor line, collision and what it
+  // does. Something that becomes pushable is put on the path (the repaired cart).
+  function swapObjectAsset(obj, asset, state) {
+    const facingFlip = objectVisualFlip(obj);
+    const aspectBefore = assetAspect[obj.assetName] || 1;
+    obj.assetName = asset;
+    if (textures[asset]) obj.texture = textures[asset];
+    obj.assetState = state || inferredAssetState(asset);
+    obj.groundLine = assetGroundLineDefault(asset, obj.assetState);
+    const aspect = assetAspect[asset];
+    if (aspect && Math.abs(aspect - aspectBefore) > 1e-3) { obj.sx = obj.sy * aspect; obj.baseSx = obj.sx; }
+    obj.flip = facingFlip !== !!assetVisualTransform(asset, obj.assetState).flip;
+    obj.collision = behaviourCollisionFor(asset, obj.sx, obj.sy, obj.collision, obj.assetState);
+    obj.collisionOverride = false;
+    if (objectHasBehaviour(obj, 'pushable')) {
+      obj.gameplayType = 'pushable';
+      obj.gameplayLayerLocked = true;
+      obj.freePlacement = false;
+      obj.z = pathZ;
+      obj.y = playSurfaceYAt(obj.x) - obj.groundLine * obj.sy;
+      obj.runtimeRotation = 0;
+      obj.cartRailAnimating = false; obj.cartRailLocked = false; obj.cartRailElapsed = 0;
+    }
+    recordObjectEdit(obj);
+  }
+  // Use an item ({item, kind: 'bag' | 'held' | 'carried'}) on a thing in the world.
+  function useItemOn(target, hand) {
+    if (!target || !hand?.item) return false;
+    const rule = useRuleFor(target.asset, hand.item);
+    if (!rule) { showPuzzleThought(assetInteractions[target.asset]?.useNo || "That won't work.", 3600); return true; }
+    if (rule.consume) {
+      if (hand.kind === 'carried' && carriedObject) {
+        carriedObject.deleted = true;
+        recordObjectEdit(carriedObject);
+        carriedObject = null;
+        interactionState = null;
+      } else if (hand.kind === 'held') {
+        collectedState.held = null;
+        saveCollected();
+      } else takeOneFromBag(hand.item);
+    }
+    const to = rule.becomes;
+    if (to && (to.asset || to.state)) {
+      if (target.obj) swapObjectAsset(target.obj, to.asset || target.obj.assetName, to.state || null);
+      else if (target.seq && to.asset) { seqSavedFor(compKey(target.seq.p.id, target.seq.c.id)).asset = to.asset; saveStoryProgress(); }
+      else if (target.left && to.asset) { target.left.d.asset = to.asset; saveStoryProgress(); }
+      else if (target.drop && to.asset) { target.drop.asset = to.asset; saveCollected(); }
+    }
+    if (rule.gives && inventoryDef(rule.gives)) addInventoryItem(rule.gives, 1, giveSourceFor(target));
+    setInteractionFlag(rule.flag);
+    if (typeof settleGameplayCrates === 'function') settleGameplayCrates();
+    showPuzzleThought(rule.say || `Used the ${itemLabel(hand.item).toLowerCase()}.`, 4300);
+    renderInventory();
+    return true;
+  }
+  const itemLabel = id => { const def = inventoryDef(id); return def?.collectable ? def.label : (def ? (collectibleConfig(id).label || def.label) : assetDisplayName(id)); };
+  // Combine: this + other → what either item's rule makes.
+  function combineRule(a, b) {
+    const own = (assetInteractions[a]?.combine || []).find(r => r.with === b);
+    if (own) return { makes: own.makes, say: own.say, keepA: !!own.keep, keepB: !!own.keepOther };
+    const theirs = (assetInteractions[b]?.combine || []).find(r => r.with === a);
+    if (theirs) return { makes: theirs.makes, say: theirs.say, keepA: !!theirs.keepOther, keepB: !!theirs.keep };
+    return null;
+  }
+  function combineItems(a, b) {
+    const rule = combineRule(a, b);
+    const enough = a === b ? inventoryItemCount(a) >= 2 : inventoryItemCount(a) > 0 && inventoryItemCount(b) > 0;
+    if (!rule || !rule.makes || !inventoryDef(rule.makes) || !enough) { showPuzzleThought("Those don't go together.", 3200); return false; }
+    let src = null;
+    if (!rule.keepA) src = takeOneFromBag(a);
+    if (!rule.keepB) { const s2 = takeOneFromBag(b); src ||= s2; }
+    addInventoryItem(rule.makes, 1, src);
+    showPuzzleThought(rule.say || `Made ${itemLabel(rule.makes)}.`, 4000);
+    itemsUi.selected = rule.makes;
+    return true;
+  }
+  // Hold (an item that goes in the bag and can be held): out of the bag into the hand.
+  const holdableItem = id => !!(assetHold(id) && assetCollect(id));
+  function holdFromBag(item) {
+    if (!holdableItem(item) || inventoryItemCount(item) <= 0) return false;
+    if (activeCharacterRig() !== Rig) { showPuzzleThought("I can't carry that.", 3000); return false; }
+    if (carriedObject || interactionState) { showPuzzleThought(handsFullText(), 3000); return false; }
+    if (collectedState.held && !putAwayHeld()) { showPuzzleThought(handsFullText(), 3000); return false; }
+    const bag = takeOneFromBag(item);
+    collectedState.held = { asset: item, from: 'bag', ...(bag ? { bag } : {}) };
+    saveCollected();
+    setInteractionFlag(assetHold(item)?.flag);
+    return true;
+  }
+  // Put away: what is in the hand back into the bag (only things that go in the bag).
+  function putAwayHeld() {
+    const held = collectedState.held;
+    if (!held || !assetCollect(held.asset) || !canCarry()) return false;
+    const from = held.from || '';
+    const src = held.bag || (from.startsWith('puzzle:') ? from.slice(7) : from.startsWith('seq:') ? from : collectedState.objects[from] ? collectSource(from) : null);
+    collectedState.held = null;
+    saveCollected();
+    addInventoryItem(held.asset, 1, src);
+    return true;
+  }
+
+  // ---- Ask for an item (event step `ask`): the offer -----------------------------------
+  const seqAskRun = () => seqRuns.find(run => !run.done && run.prompt?.ask) || null;
+  function seqAskSpeaker(run) {
+    const actor = run.prompt?.ask?.actor ? seqBound(run, run.prompt.ask.actor) : null;
+    return actor?.name || '';
+  }
+  // The player offers an item: accepted ones are taken (unless the step keeps them out of it),
+  // its reply is said, the flag set and the event carries on; anything else gets "no".
+  function offerItem(run, item) {
+    const step = run?.prompt?.ask;
+    if (!step || inventoryItemCount(item) <= 0) return false;
+    const yes = step.accepts.find(a => a.item === item);
+    if (!yes) {
+      const line = step.no || "That's no use to me.";
+      showStorySpeech(seqAskSpeaker(run), line, 3);
+      itemsUi.reply = line;
+      renderInventory();
+      return false;
+    }
+    if (step.take) {
+      takeOneFromBag(item);
+      const taken = ((seqProgress.taken ||= {})[run.p.id] ||= {});
+      taken[item] = (taken[item] || 0) + 1; // the sequence's Reset gives it back
+    }
+    if (step.flag) seqProgress.flags[step.flag] = true;
+    saveStoryProgress();
+    if (yes.reply) showStorySpeech(seqAskSpeaker(run), yes.reply, 3);
+    answerSeqPrompt(run);
+    setInventoryOpen(false);
+    return true;
+  }
+  // Nothing: the event stops here (nothing after it runs, no finish lines) and its line may
+  // fire again later (walk away and come back).
+  function declineOffer(run) {
+    if (!run) { setInventoryOpen(false); return; }
+    run.prompt = null;
+    seqEndRun(run, true);
+    seqRuns = seqRuns.filter(r => r !== run);
+    delete seqProgress.fired[seqLineKey(run.p, run.line)];
+    saveStoryProgress();
+    setInventoryOpen(false);
+  }
+
   function assetDisplayName(name) {
     const imported = AssetLib?.get?.(name);
     if (imported) return imported.label || name;
@@ -21381,7 +21561,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       <div class="sidescroll-inspect-picture" hidden><img alt=""></div>
       <strong class="sidescroll-inspect-title"></strong>
       <p class="sidescroll-inspect-text"></p>
-      <div class="sidescroll-inspect-actions"><button type="button" data-inspect-take hidden>Pick up</button><button type="button" data-inspect-leave>Leave</button></div>
+      <div class="sidescroll-inspect-actions"><button type="button" data-inspect-take hidden>Pick up</button><button type="button" data-inspect-use hidden>Use an item…</button><button type="button" data-inspect-leave>Leave</button></div>
     </div>`;
     inspectEl.querySelector('[data-inspect-leave]').addEventListener('click', ev => { ev.preventDefault(); closeInspect(); });
     inspectEl.querySelector('[data-inspect-take]').addEventListener('click', ev => {
@@ -21389,6 +21569,13 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       const target = inspectOpen?.target;
       closeInspect();
       if (target) collectTarget(target);
+    });
+    // Use an item…: the Items panel, to choose what to use on this thing.
+    inspectEl.querySelector('[data-inspect-use]').addEventListener('click', ev => {
+      ev.preventDefault();
+      const target = inspectOpen?.target;
+      closeInspect();
+      if (target) openItems('use', { target });
     });
     inspectEl.addEventListener('pointerdown', ev => ev.stopPropagation());
     document.body.appendChild(inspectEl);
@@ -21398,27 +21585,40 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   // Pick up when collectable) or an inventory item (always its picture; Close).
   function openInspect(target) {
     const inspect = assetInspect(target?.asset), collect = assetCollect(target?.asset);
-    if (!inspect && !(target?.fromInventory && collect)) return false; // no Inspect: picked up / put on straight away
+    if (!inspect && !(target?.fromInventory && (collect || inventoryDef(target.asset)))) return false; // no Inspect: picked up / put on straight away
+    // Show as a thought: the player thinks it (or a Use with hint, when they have that item),
+    // then takes it if it can be taken.
+    if (inspect?.thought && !target.fromInventory) {
+      const hint = (assetInteractions[target.asset]?.use || []).find(r => r.hint && playerHasItem(r.item))?.hint;
+      showPuzzleThought(hint || inspect.text || inspect.title || assetDisplayName(target.asset), 4300);
+      setInteractionFlag(inspect.flag);
+      if (assetWear(target.asset) || assetHold(target.asset) || collect) collectTarget(target);
+      return true;
+    }
     const el = inspectView();
     const fromInventory = !!target.fromInventory;
     const large = fromInventory || !!inspect?.large;
     const picture = el.querySelector('.sidescroll-inspect-picture'), img = picture.querySelector('img');
     el.classList.toggle('large', large);
-    el.querySelector('.sidescroll-inspect-title').textContent = inspect?.title || (collect?.label) || assetDisplayName(target.asset);
-    const body = inspect?.text || (fromInventory ? collect?.description : '') || '';
+    const def = fromInventory ? inventoryDef(target.asset) : null;
+    el.querySelector('.sidescroll-inspect-title').textContent = inspect?.title || (collect?.label) || def?.label || assetDisplayName(target.asset);
+    const body = inspect?.text || (fromInventory ? (collect?.description || def?.description) : '') || '';
     const textEl = el.querySelector('.sidescroll-inspect-text');
     textEl.textContent = body;
     textEl.hidden = !body;
     picture.hidden = !large;
     img.removeAttribute('src');
     const takeBtn = el.querySelector('[data-inspect-take]');
-    const wear = assetWear(target.asset), hold = !wear && assetHold(target.asset);
+    const wear = assetWear(target.asset), hold = !wear && !collect && assetHold(target.asset);
     // Wear: Put on. Hold: Pick up, unless her hands are full. Collect: Pick up, unless there is nothing to carry it in yet.
     const blockedText = (wear || hold || collect) && seqTakeRefusal(target) || (hold ? ((collectedState.held || carriedObject) ? handsFullText() : '') : (!wear && collect && !canCarry() ? carryRefusal() : ''));
     takeBtn.hidden = fromInventory || !(wear || hold || collect) || !!blockedText;
     takeBtn.textContent = wear ? 'Put on' : 'Pick up';
     if (blockedText && !fromInventory) { textEl.textContent = body ? `${body}\n\n${blockedText}` : blockedText; textEl.hidden = false; }
     el.querySelector('[data-inspect-leave]').textContent = fromInventory ? 'Close' : 'Leave';
+    // Use an item…: on a thing that has Use with rules (or a "that won't work" line), with something in the bag.
+    const usable = !fromInventory && (assetInteractions[target.asset]?.use || assetInteractions[target.asset]?.useNo) && inventoryTotalCount() > 0;
+    el.querySelector('[data-inspect-use]').hidden = !usable;
     const token = {};
     inspectOpen = { asset: target.asset, token, target: fromInventory ? null : target };
     if (large) assetPictureUrl(target.asset).then(url => { if (url && inspectOpen?.token === token) img.src = url; });
@@ -22559,7 +22759,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       for (const l of body.logic) { for (const f of Seq.conditionFlags(l.condition)) out.add(f); if (l.when?.flag) out.add(l.when.flag); }
       for (const c of body.components) for (const f of [...Seq.conditionFlags(c.active), ...Seq.conditionFlags(c.takeWhen)]) out.add(f);
     }
-    for (const entry of Object.values(assetInteractions)) for (const a of Object.values(entry)) if (a?.flag) out.add(a.flag);
+    for (const entry of Object.values(assetInteractions)) for (const a of Object.values(entry).flat()) if (a?.flag) out.add(a.flag);
     return [...out].sort();
   }
   function renderProgressWindow() {

@@ -52,7 +52,7 @@
       else if (w.type === 'finish' && nodes.has(`l:${w.line}`)) edge(`l:${w.line}`, me, 'finish');
       for (const f of condFlags(l.condition)) edge(flagNode(f).id, me, 'only', { unset: l.condition?.when === 'unset' });
       const e = events.get(l.event);
-      for (const s of e?.steps || []) if (s.type === 'flag' && s.flag) edge(me, flagNode(s.flag).id, s.value ? 'sets' : 'clears');
+      for (const s of e?.steps || []) if ((s.type === 'flag' || s.type === 'ask') && s.flag) edge(me, flagNode(s.flag).id, s.type === 'ask' || s.value ? 'sets' : 'clears');
     });
     // The player's own actions on this sequence's objects (Asset Lab → Interactions) can set flags.
     for (const c of body.components) {
@@ -186,9 +186,9 @@
       for (const l of b.logic) if (l.event) { if (!runners.has(l.event)) runners.set(l.event, []); runners.get(l.event).push({ placed: p.id, line: l.id }); }
     }
     for (const e of story.events || []) e.steps.forEach((s, i) => {
-      if (s.type === 'flag' && s.flag) get(s.flag).sets.push({ type: 'step', event: e.id, step: i, value: !!s.value, runIn: runners.get(e.id) || [] });
+      if ((s.type === 'flag' || s.type === 'ask') && s.flag) get(s.flag).sets.push({ type: 'step', event: e.id, step: i, value: s.type === 'ask' || !!s.value, runIn: runners.get(e.id) || [] });
     });
-    for (const [asset, entry] of Object.entries(ctx.interactions || {})) for (const [action, a] of Object.entries(entry || {})) if (a?.flag) get(a.flag).sets.push({ type: 'interaction', asset, action });
+    for (const [asset, entry] of Object.entries(ctx.interactions || {})) for (const [action, a] of Object.entries(entry || {})) for (const one of [a].flat()) if (one?.flag) get(one.flag).sets.push({ type: 'interaction', asset, action });
     // A Prop step's "Player can take it" (a dropped / let-go prop) waits for its flags.
     for (const e of story.events || []) e.steps.forEach((s, i) => {
       for (const f of condFlags(s.takeWhen)) get(f).reads.push({ type: 'leftTake', event: e.id, step: i, runIn: runners.get(e.id) || [] });

@@ -92,6 +92,14 @@ or delete steps once confirmed on the phone; if one fails, tell Claude the secti
 step and move it to **Now** as a bug. Before starting: close/reopen the Home Screen
 app and make a Project Backup.
 
+**0cs. Items: hold, use, combine, trade (28 Nov)** — needs the bag worn first
+- [ ] Cart: Action at the loose wheel thinks "needs a way to attach"; pick up the axle pin ("A solid metal axle pin…"); Action at the wheel again thinks "I think my axle pin will fit"; **Items → Axle Pin → Use…** next to the wheel fits it ("That fits…"); pick up the wheel, walk to the broken cart: Action reads **USE** and repairs it ("That did it…"), then PUSH works as before.
+- [ ] ⚑ Progress → Reset on Broken Bridge: the pin, the loose wheel and the broken cart come back, and the pin leaves the bag.
+- [ ] Asset Lab → the axe (or bread) → Into the bag → **Can be held**: in the game, Items → the item → **Hold** puts it in the hand; **Put away** puts it back; Action while holding puts it down, and picking it up again puts it in the bag.
+- [ ] Asset Lab → an item → **Combines with** another item → makes a third: Items → Combine… → pick the other → Combine.
+- [ ] Story: in Blocked Path, replace Wait for Action with **Ask for an item** (accepts an item, a reply, a flag; a Barrier until the flag is set). In play, Action reads OFFER and opens Items: a wrong item gets "That's no use to me." and it waits; the right one is taken and the event carries on; **Nothing** ends it, and walking out of and back into the zone asks again.
+- [ ] The Items panel looks right on the phone (grid, buttons, the banner) and the Items button shows in the editor's ▶ Play.
+
 **0cr. Taking a prop a story character left (28 Nov)** — FatherGoesToTown
 - [ ] Asset Lab → the axe → Interactions → *When taken*: Hold (or Pick up). In the Story editor, open the event's Let go step: set **Player can take it** → *While flag is set* with the flag that means "Dad has gone" (and a line such as "Dad will want that back").
 - [ ] Play: before the flag, walking up to the axe in the block shows the dot and Action gives the line; after it, Action picks the axe up (held in the hand, or in the bag).

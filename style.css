@@ -16388,3 +16388,40 @@ p.sidescroll-seq-sentence{padding:7px 9px;border-radius:8px;background:rgba(255,
 .assetlab-take-choice .assetlab-behaviour{min-height:40px;display:flex;justify-content:center;text-align:center;font-weight:800;}
 .assetlab-take-mixed{color:#ffc35a;}
 .assetlab-interactions .ss-help-card{margin:4px 0;}
+
+/* Items panel (28 Nov): grid + detail pane, modes browse / combine / use / offer (docs/ITEMS_PLAN.md). */
+body[data-game-id="game-16"] .sidescroll-inventory-panel{width:min(560px,66vw);display:flex;flex-direction:column;overflow:hidden;}
+body[data-game-id="game-16"] .sidescroll-inventory-banner{margin:0 0 10px;padding:7px 10px;border-radius:10px;background:rgba(214,191,126,.16);color:#efe0b0;font-size:13px;line-height:1.35;}
+body[data-game-id="game-16"] .sidescroll-inventory-banner.reply{background:rgba(222,128,110,.18);color:#f3c9bd;}
+body[data-game-id="game-16"] .sidescroll-inventory-body{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:12px;min-height:0;flex:1 1 auto;}
+body[data-game-id="game-16"] .sidescroll-inventory-grid{min-height:0;overflow:auto;}
+body[data-game-id="game-16"] .sidescroll-inventory-panel .sidescroll-inventory-list{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;}
+body[data-game-id="game-16"] .sidescroll-inventory-panel .sidescroll-inventory-item{padding:5px;text-align:center;}
+body[data-game-id="game-16"] .sidescroll-inventory-panel .sidescroll-inventory-item .sidescroll-inventory-thumb{height:50px;margin-bottom:4px;font-size:24px;}
+body[data-game-id="game-16"] .sidescroll-inventory-panel .sidescroll-inventory-item .sidescroll-inventory-thumb img{width:100%;height:100%;object-fit:contain;padding:4px;box-sizing:border-box;}
+body[data-game-id="game-16"] .sidescroll-inventory-panel .sidescroll-inventory-item-copy strong{font-size:10px;line-height:1.15;white-space:normal;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;}
+body[data-game-id="game-16"] .sidescroll-inventory-panel .sidescroll-inventory-qty{position:absolute;top:4px;right:5px;font-size:10px;}
+body[data-game-id="game-16"] .sidescroll-inventory-item.selected{border-color:rgba(214,191,126,.85);background:rgba(214,191,126,.14);}
+body[data-game-id="game-16"] .sidescroll-inventory-item.in-hand{border-style:dashed;}
+body[data-game-id="game-16"] .sidescroll-inventory-detail{display:flex;flex-direction:column;gap:6px;min-height:0;overflow:auto;}
+body[data-game-id="game-16"] .sidescroll-inventory-detail strong{font-size:15px;}
+body[data-game-id="game-16"] .sidescroll-inventory-detail small{color:rgba(234,243,240,.70);font-size:12px;line-height:1.4;}
+body[data-game-id="game-16"] .sidescroll-inventory-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;}
+body[data-game-id="game-16"] .sidescroll-inventory-actions button{min-height:34px;padding:0 12px;border:1px solid rgba(229,240,237,.22);border-radius:10px;background:rgba(255,255,255,.06);color:#edf4f1;font:inherit;font-size:13px;font-weight:700;}
+body[data-game-id="game-16"] .sidescroll-inventory-actions button.primary{background:#d6bf7e;border-color:#d6bf7e;color:#1b2526;}
+/* The Items button and panel work in the editor's ▶ Play too. */
+body[data-game-id="game-16"].sidescroll-editing.sidescroll-edit-playing #sidescroll-inventory:not([hidden]){display:inline-flex!important;}
+/* Asset Lab → Interactions: Use with / Combines with rule cards. */
+.assetlab-rule-list{display:grid;gap:8px;margin:6px 0;}
+.assetlab-rule{display:grid;gap:6px;padding:8px;border:1px solid rgba(238,243,241,.12);border-radius:10px;background:rgba(255,255,255,.03);}
+.assetlab-rule-head{display:flex;justify-content:space-between;align-items:center;}
+.assetlab-rule-head strong{font-size:10px;letter-spacing:.04em;}
+.assetlab-rule-x{width:28px;height:28px;border:1px solid rgba(238,243,241,.14);border-radius:8px;background:transparent;color:#efc0b7;font-size:16px;}
+.assetlab-rule-row{display:grid;gap:3px;}
+.assetlab-rule-row span{font-size:8.5px;font-weight:800;letter-spacing:.04em;color:rgba(225,235,232,.6);}
+.assetlab-rule-row select,.assetlab-rule-row input{width:100%;min-height:32px;border:1px solid rgba(235,243,240,.16);border-radius:8px;padding:0 8px;background:rgba(10,18,18,.55);color:#eef5f2;font:700 11px -apple-system,BlinkMacSystemFont,sans-serif;box-sizing:border-box;}
+.assetlab-rule-toggle{min-height:32px;border:1px solid rgba(238,243,241,.12);border-radius:8px;background:rgba(255,255,255,.025);color:#eef3f1;font:800 10px -apple-system,BlinkMacSystemFont,sans-serif;text-align:left;padding:0 9px;}
+.assetlab-rule-toggle.active{background:rgba(111,155,145,.18);border-color:rgba(158,202,191,.34);}
+.assetlab-rule-add{width:100%;min-height:34px;margin:4px 0;border:1px dashed rgba(238,243,241,.22);border-radius:9px;background:transparent;color:#cfe3dd;font:800 10px -apple-system,BlinkMacSystemFont,sans-serif;}
+/* Story editor: Ask for an item → accepted items. */
+.sidescroll-seq-askrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) auto;gap:5px;align-items:center;margin:4px 0;}

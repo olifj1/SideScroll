@@ -43,7 +43,8 @@
     prop:    { label: 'Prop', help: 'a character takes an asset in its hand (an axe), puts it away or drops it on the ground', roles: { actor: 'character' } },
     look:    { label: 'Look', help: 'changes the world\u2019s look (fog and colour) to a saved look, or back to the base look', roles: {} },
     object:  { label: 'Object', help: 'an object appears, disappears or changes to another asset (the note picked up, the food eaten)', roles: { actor: 'object' } },
-    wear:    { label: 'Wear', help: 'the player puts on or takes off something worn (the bag; Asset Lab → Wear)', roles: {} }
+    wear:    { label: 'Wear', help: 'the player puts on or takes off something worn (the bag; Asset Lab → Wear)', roles: {} },
+    ask:     { label: 'Ask for an item', help: 'a character waits for the player to offer an item from the bag; the right one is accepted, anything else gets “no”', roles: { actor: 'character' } }
   });
   const OBJECT_ACTIONS = Object.freeze({ show: 'Appears', hide: 'Disappears', swap: 'Changes to…' });
   const PLAYER = 'player'; // Say: the player speaks (the character being played)
@@ -178,6 +179,19 @@
         out.action = raw.action === 'off' ? 'off' : 'on';
         out.asset = propName(raw.asset);
         break;
+      case 'ask': {
+        // Ask for an item: waits (like Wait for Action) until the player offers one it accepts.
+        // accepts: [{item, reply}]; take: the item leaves the bag; flag: set when accepted;
+        // no: what it says to anything else; want: the Items panel's banner.
+        out.want = text(raw.want, 80, '');
+        out.label = text(raw.label, 14, 'Offer');
+        out.accepts = (Array.isArray(raw.accepts) ? raw.accepts : []).slice(0, 12)
+          .map(a => ({ item: text(a?.item, 60, ''), ...(text(a?.reply, 160, '') ? { reply: text(a.reply, 160, '') } : {}) })).filter(a => a.item);
+        out.take = raw.take !== false;
+        const f = flagName(raw.flag); if (f) out.flag = f;
+        out.no = text(raw.no, 160, '');
+        break;
+      }
       case 'item':
         // Items given are tagged with the sequence (Progress → Reset takes them back).
         out.item = text(raw.item, 60, 'forest-key');
