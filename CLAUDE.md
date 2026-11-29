@@ -201,7 +201,8 @@ other takes the same slot). `ActionSlots.isHookedUp`
 counts a slot used by any Hold.
 **Items** (28 Nov, `docs/ITEMS_PLAN.md`; same store): `say` on collect / hold / wear (thought when taken,
 `tookSay`); collect + hold = **into the bag, can be held** (Asset Lab *Can be held*; `takeOf` order Wear > Collect >
-Hold; Items → Hold = `holdFromBag` → `held {asset, from 'bag', bag: source}`, Put away = `putAwayHeld`; put-down
+Hold; the game's `collectTarget` picks such an item up into the hand (`holdTarget`, which also uses the collect
+flag / say) unless `hold.toBag` (*Picked up into the bag*); Asset Lab's hand → bag switch keeps `hold`; Items → Hold = `holdFromBag` → `held {asset, from 'bag', bag: source}`, Put away = `putAwayHeld`; put-down
 entries keep `bag` / `from`); `inspect.thought` (think it; a Use rule's `hint` when the player has its item; then
 take it if takeable); `use: [{item, say, consume, becomes {asset, state}, gives, flag, hint}]` + `useNo` on the asset
 used *on*; `combine: [{with, makes, say, keep, keepOther}]` on an item (`combineRule` reads either side).

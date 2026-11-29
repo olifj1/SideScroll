@@ -92,6 +92,11 @@ or delete steps once confirmed on the phone; if one fails, tell Claude the secti
 step and move it to **Now** as a bug. Before starting: close/reopen the Home Screen
 app and make a Project Backup.
 
+**0cw. The axe in the bag and the hand (29 Nov)** — Asset Lab → the axe → Interactions
+- [ ] The published axe has **Arm pose = Chop** and no Hand button action, which is why it chopped all the time and the button said PUT DOWN. Set Arm pose to *None* and **Hand button** → *Plays an action* → Chop.
+- [ ] With *Into the bag* + **Can be held**: taking the axe from the block puts it in Aureli's hand ("I should be careful with this"), the button says CHOP and chops; press and hold → **Put in bag**; Items → the axe → **Hold** gives it back with Chop.
+- [ ] Switch When taken to *In the hand* and back to *Into the bag*: the Hand button setting is still there. *Picked up into the bag* makes taking it go straight to the bag.
+
 **0cv. Chop as an overlay (29 Nov)** — Asset Lab → the axe → Interactions → Hand button
 - [ ] If the axe's **Arm pose** was WoodChop, Aureli no longer chops all the time while holding it; the chop plays only on a tap. In Asset Lab, set Arm pose to *None* (or a holding pose) and the Hand button to WoodChop; picking the same action in both clears the other.
 - [ ] **Plays on** shows *Arms and upper body* for the axe. In the game, Chop while walking: the legs keep walking and the arms (and back) chop; standing still the feet stay put.
