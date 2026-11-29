@@ -196,7 +196,8 @@ calls `putDownHeld` first (Action reads PICK UP), so `handsFullText` is only for
 custom action slot) → `applyHoldLayer(pose)` in `drawRigCharacter` (after the base / climb pose, before
 push / carry): the character's animation for that slot (`GameCharacters.slotAnimation` / `clipFor` /
 `sampleBipedClip`, looping on its own clock) replaces the holding hand's channels (grip hand near → `aHand*`,
-far → `bHand*`), blended over `HOLD_LAYER_BLEND`; no animation for the slot = unchanged. `ActionSlots.isHookedUp`
+far → `bHand*`), blended over `HOLD_LAYER_BLEND`; no animation for the slot = unchanged; a layer equal to the hand action's slot is ignored (Asset Lab clears one when the
+other takes the same slot). `ActionSlots.isHookedUp`
 counts a slot used by any Hold.
 **Items** (28 Nov, `docs/ITEMS_PLAN.md`; same store): `say` on collect / hold / wear (thought when taken,
 `tookSay`); collect + hold = **into the bag, can be held** (Asset Lab *Can be held*; `takeOf` order Wear > Collect >

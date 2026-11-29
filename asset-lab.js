@@ -1086,7 +1086,11 @@
     collectDescEl.addEventListener('input', () => saveAction('collect', { description: collectDescEl.value }));
     wearHoldsBtn.addEventListener('click', () => saveAction('wear', { holdsInventory: !current('wear')?.holdsInventory }));
     wearRefuseEl.addEventListener('input', () => saveAction('wear', { refuse: wearRefuseEl.value }));
-    holdLayerEl?.addEventListener('change', () => saveAction('hold', { layer: holdLayerEl.value || null }));
+    holdLayerEl?.addEventListener('change', () => {
+      // One slot can't be both: the Arm pose loops while held, the hand button's action plays on a tap.
+      const layer = holdLayerEl.value || null, act = current('hold')?.action;
+      saveAction('hold', { layer, ...(layer && act?.kind === 'animate' && act.slot === layer ? { action: null } : {}) });
+    });
     const saveHandAction = patch => {
       const cur = current('hold')?.action || {};
       const next = { ...cur, ...patch };
@@ -1097,7 +1101,9 @@
       const first = (window.SideScrollActionSlots?.list?.() || []).find(sl => !sl.builtIn);
       if (kind === 'light') saveHandAction({ kind, slot: undefined, label: had.kind === 'light' && had.label ? had.label : 'Light' });
       else if (kind === 'animate') {
-        const slot = had.slot || first?.id || '';
+        const layer = current('hold')?.layer;
+        const slot = had.slot || (window.SideScrollActionSlots?.list?.() || []).find(sl => !sl.builtIn && sl.id !== layer)?.id || first?.id || '';
+        if (slot && slot === layer) saveAction('hold', { layer: null });
         saveHandAction({ kind, slot, label: had.kind === 'animate' && had.label ? had.label : ((window.SideScrollActionSlots?.list?.() || []).find(sl => sl.id === slot)?.name || 'Use') });
       } else saveHandAction({ kind: '' });
     });
@@ -1106,6 +1112,7 @@
       // The button word follows the action unless it was typed.
       const had = current('hold')?.action || {}, oldName = (window.SideScrollActionSlots?.list?.() || []).find(sl => sl.id === had.slot)?.name;
       saveHandAction({ slot, ...(name && (!had.label || had.label === oldName) ? { label: name } : {}) });
+      if (slot && current('hold')?.layer === slot) saveAction('hold', { layer: null });
     });
     holdActionLabelEl?.addEventListener('change', () => saveHandAction({ label: holdActionLabelEl.value }));
     $('assetlab-hold-action-body')?.addEventListener('change', e => saveHandAction({ body: e.target.value || undefined }));
