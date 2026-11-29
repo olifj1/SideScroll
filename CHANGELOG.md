@@ -4,6 +4,9 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 `docs/patch-notes/`; history before that is in `docs/archive/SIDESCROLL_TASKS.md`.
 
 ## Unreleased
+- **A hand action no longer loops.** If an item's *Arm pose* is the same action as its hand button (e.g. both
+  WoodChop), the game no longer loops it while the item is held; it plays only on a tap. Asset Lab now keeps the two
+  apart: choosing that action for one clears it from the other.
 - **Hand actions are overlays.** A hand-button action (Chop) now plays on the arms and upper body by default,
   over walking or standing, like the lantern's arm pose. Asset Lab → Interactions → Hand button → **Plays on**:
   Arms only, Arms and upper body, or Whole body (which holds the player still, as before).

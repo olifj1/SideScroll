@@ -21442,8 +21442,9 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   const HAND_CHANNELS = { near: ['aHandX', 'aHandY', 'aHandAngle'], far: ['bHandX', 'bHandY', 'bHandAngle'] };
   let holdLayerAmount = 0, holdLayerClock = 0, holdLayerLast = null;
   function holdLayerSample(now) {
-    const name = playerHeldName(), slot = name ? assetHold(name)?.layer : null;
-    if (!slot || !GameCharacters?.clipFor) return null;
+    const name = playerHeldName(), heldAs = name ? assetHold(name) : null, slot = heldAs?.layer || null;
+    // The hand button's action plays only on a tap: an Arm pose set to the same slot would loop it.
+    if (!slot || !GameCharacters?.clipFor || (heldAs.action?.kind === 'animate' && heldAs.action.slot === slot)) return null;
     const id = currentCharacterVariant;
     const key = GameCharacters.slotAnimation?.(id, slot) || slot;
     const clip = GameCharacters.clipFor(id, key);

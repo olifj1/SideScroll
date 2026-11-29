@@ -93,6 +93,7 @@ step and move it to **Now** as a bug. Before starting: close/reopen the Home Scr
 app and make a Project Backup.
 
 **0cv. Chop as an overlay (29 Nov)** — Asset Lab → the axe → Interactions → Hand button
+- [ ] If the axe's **Arm pose** was WoodChop, Aureli no longer chops all the time while holding it; the chop plays only on a tap. In Asset Lab, set Arm pose to *None* (or a holding pose) and the Hand button to WoodChop; picking the same action in both clears the other.
 - [ ] **Plays on** shows *Arms and upper body* for the axe. In the game, Chop while walking: the legs keep walking and the arms (and back) chop; standing still the feet stay put.
 - [ ] Try *Arms only* (the back stays upright) and *Whole body* (she stops to chop, as before).
 
