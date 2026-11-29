@@ -21107,7 +21107,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
         held: raw.held && typeof raw.held.asset === 'string' ? { asset: raw.held.asset, from: String(raw.held.from || ''), ...(typeof raw.held.bag === 'string' && raw.held.bag ? { bag: raw.held.bag } : {}), ...(raw.held.off ? { off: true } : {}) } : null,
         dropped: Array.isArray(raw.dropped) ? raw.dropped.filter(d => d && typeof d.asset === 'string' && Number.isFinite(d.x) && Number.isFinite(d.z))
           .map(d => ({ id: String(d.id || ''), asset: d.asset, x: d.x, ...(Number.isFinite(d.y) ? { y: d.y } : {}), z: d.z, flip: !!d.flip,
-            ...(/^(seq|puzzle):/.test(d.from || '') ? { from: d.from } : {}), ...(typeof d.bag === 'string' && d.bag ? { bag: d.bag } : {}), ...(d.off ? { off: true } : {}) })) : [] };
+            ...(typeof d.from === 'string' && d.from && d.from.length <= 160 ? { from: d.from } : {}), ...(typeof d.bag === 'string' && d.bag ? { bag: d.bag } : {}), ...(d.off ? { off: true } : {}) })) : [] };
     } catch (_) {}
     return { objects: {}, worn: {}, held: null, dropped: [] };
   })();
@@ -21294,7 +21294,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     const name = collectedState.held?.asset; if (!name || jumping) return false;
     const facing = character.lastFacing >= 0 ? 1 : -1, x = camera.x + character.screenOffsetX + facing * 0.35;
     const from = collectedState.held?.from, bag = collectedState.held?.bag, off = !!collectedState.held?.off;
-    collectedState.dropped.push({ id: `d-${Date.now().toString(36)}`, asset: name, ...(/^(seq|puzzle):/.test(from || '') ? { from } : {}), ...(bag ? { bag } : {}), ...(off ? { off: true } : {}),
+    collectedState.dropped.push({ id: `d-${Date.now().toString(36)}`, asset: name, ...(from && from !== 'drop' ? { from } : {}), ...(bag ? { bag } : {}), // keeps where it first came from (a placed copy too), so Reset can take it back ...(off ? { off: true } : {}),
       x: Math.round(x * 1000) / 1000, y: Math.round((Number(character.y) || 0) * 1000) / 1000, // the floor she stands on (a deck, not the terrain under it)
       z: Math.round((Number(character.z) || pathZ) * 1000) / 1000, flip: facing < 0 });
     collectedState.held = null;
@@ -21483,6 +21483,9 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     for (const id of Object.keys(collectedState.objects)) removeInventoryFromSource(collectSource(id));
     collectedState = { objects: {}, worn: {}, held: null, dropped: [] };
     saveCollected();
+    // A fresh start: the bag is emptied too (items whose origin was lost — a held thing put down and
+    // picked up before 29 Nov, or one handed back by a sequence's Reset — would otherwise stay).
+    restoreInventory(null, { persist: true });
     syncCollectedObjects();
     syncInventoryAvailable();
   }  syncInventoryAvailable();
@@ -22905,7 +22908,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     const all = make('div', 'sidescroll-progress-all');
     all.append(
       button('Complete all', () => { if (!confirm('Complete every puzzle and sequence (end states, items given)?')) return; for (const it of items) progressComplete(it); after('Everything completed'); }, 'complete'),
-      button('Reset all', () => { if (!confirm('Reset every puzzle and sequence and clear all story flags (items they gave are taken back)?')) return; for (const it of items) progressReset(it); resetStoryProgress(); resetCollected(); after('Everything reset · a fresh start'); }, 'danger'));
+      button('Reset all', () => { if (!confirm('Reset every puzzle and sequence and clear all story flags? The bag is emptied too.')) return; for (const it of items) progressReset(it); resetStoryProgress(); resetCollected(); after('Everything reset · a fresh start'); }, 'danger'));
     root.append(all);
     root.append(make('div', 'sidescroll-editor-asset-group', 'Puzzles and sequences, in journey order'));
     if (!items.length) root.append(make('p', 'sidescroll-progress-help', 'Nothing placed yet.'));

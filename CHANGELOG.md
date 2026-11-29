@@ -4,6 +4,9 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 `docs/patch-notes/`; history before that is in `docs/archive/SIDESCROLL_TASKS.md`.
 
 ## Unreleased
+- **Reset all empties the bag.** Progress → Reset all now starts the bag empty. Before, an item could stay: a held
+  thing that had been put down and picked up again lost track of where it came from, so the reset couldn't take it
+  back (the lantern). Put-down things now remember where they first came from.
 - **Anything held can go in the bag.** Every item the player can hold (the lantern too, not only bag items) can be
   put in the bag: press and hold the hand button → **Put in bag**, or Items → the item in hand → **Put in bag** (Put
   down is there too); Items → **Hold** takes it out again. Press and hold on the hand button is now judged by how long
