@@ -92,6 +92,10 @@ or delete steps once confirmed on the phone; if one fails, tell Claude the secti
 step and move it to **Now** as a bug. Before starting: close/reopen the Home Screen
 app and make a Project Backup.
 
+**0cv. Chop as an overlay (29 Nov)** — Asset Lab → the axe → Interactions → Hand button
+- [ ] **Plays on** shows *Arms and upper body* for the axe. In the game, Chop while walking: the legs keep walking and the arms (and back) chop; standing still the feet stay put.
+- [ ] Try *Arms only* (the back stays upright) and *Whole body* (she stops to chop, as before).
+
 **0cu. The hand button (29 Nov)** — Asset Lab → the lantern and the axe → Interactions → In the hand
 - [ ] Lantern: set **Hand button** to *Turns its light on and off*. In the game, holding it, a round button beside Action shows the lantern and LIGHT; a tap turns its glow off (the picture greys) and on again. Put it down while off: it stays dark; pick it up: still off.
 - [ ] Axe: set *In the hand* (or Into the bag + Can be held), **Hand button** *Plays an action* → WoodChop (button word Chop). Aureli needs a WoodChop animation (Character Lab → Animate) to swing; then a tap swings once and she can't walk during it. With nothing to chop it still swings.

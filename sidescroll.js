@@ -21329,7 +21329,12 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   let handAction = null; // {slot, clip, start, duration, hit, item}
   let handPress = null, handIconFor = '';
   const handActionOf = name => assetHold(name)?.action || null;
-  const handLocked = () => !!handAction;
+  // A whole-body action holds her still; an overlay (arms, or arms and upper body) lets her walk.
+  const handLocked = () => !!handAction && handAction.body === 'whole';
+  const HAND_OVERLAY_CHANNELS = {
+    arms: ['aHandX', 'aHandY', 'aHandAngle', 'bHandX', 'bHandY', 'bHandAngle'],
+    upper: ['aHandX', 'aHandY', 'aHandAngle', 'bHandX', 'bHandY', 'bHandAngle', 'spineBend', 'neckBend', 'headTilt']
+  };
   function handLabel(name) {
     const act = handActionOf(name);
     if (act?.kind === 'light') return (act.label || 'Light').toUpperCase();
@@ -21355,14 +21360,14 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   }
   function handTap() {
     const name = playerHeldName();
-    if (!name || handAction || storyControlLocked() || editLocked() || jumping || climbState) return;
+    if (!name || handAction || storyControlLocked() || editLocked() || climbState) return;
     const act = handActionOf(name);
     if (act?.kind === 'light') {
       if (collectedState.held.off) delete collectedState.held.off; else collectedState.held.off = true;
       saveCollected();
       return;
     }
-    if (act?.kind === 'animate') { startHandAction(name, act.slot); return; }
+    if (act?.kind === 'animate') { if (!(jumping && act.body === 'whole')) startHandAction(name, act.slot); return; }
     putDownHeld();
   }
   // The action plays her animation for the slot once (it swings even with nothing in reach); half
@@ -21373,7 +21378,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     const clip = GameCharacters?.clipFor?.(id, key) || null;
     const based = (GameCharacters?.animationsFor?.(id) || []).find(a => a.key === key)?.basedOn || 'idle';
     const duration = clip ? (STORY_CYCLE_MS.biped[based] || 1400) / 1000 : 0;
-    handAction = { item, key, clip, start: performance.now() / 1000, duration, hit: false };
+    handAction = { item, key, clip, start: performance.now() / 1000, duration, hit: false, body: handActionOf(item)?.body || 'upper' };
     if (!clip) finishHandHit();
   }
   function finishHandHit() {
@@ -21392,7 +21397,13 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     const sample = GameCharacters.sampleBipedClip({ family: 'biped', sparseClips: { [handAction.key]: handAction.clip } }, handAction.key, Math.min(0.999, t / handAction.duration), Rig);
     if (!sample) return pose;
     const w = Math.max(0, Math.min(1, t / 0.12, (handAction.duration - t) / 0.15));
-    return blendPose(pose, sample, w);
+    if (handAction.body === 'whole') return blendPose(pose, sample, w);
+    // Overlay: only these channels come from the action; legs and hips keep walking / standing.
+    const out = { ...pose };
+    for (const c of HAND_OVERLAY_CHANNELS[handAction.body] || HAND_OVERLAY_CHANNELS.upper) {
+      const a = Number(pose[c]) || 0, b = Number(sample[c]) || 0; out[c] = a + (b - a) * w;
+    }
+    return out;
   }
   function setHandMenu(open) {
     if (!handMenu) return;

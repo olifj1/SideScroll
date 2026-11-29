@@ -59,7 +59,9 @@ holds gets its own button.
 - **Tap:** the item's own action, set in Asset Lab → Interactions → *Hand button*
   (`hold.action`):
   - *Plays an action* (`{kind:'animate', slot, label}`): her animation for that action
-    slot plays once (movement, Jump and Action wait for it); half way through, the
+    slot plays once, as an overlay: *Plays on* (`body`) Arms only, Arms and upper body
+    (the default: arms, back, neck, head) or Whole body (movement, Jump and Action wait
+    for it); the legs keep walking or standing otherwise. Half way through, the
     item is used on whatever in reach has a Use with rule for it (a log pile that
     becomes split logs). With nothing in reach it still swings. A character with no
     animation for the slot just uses the item.

@@ -923,6 +923,9 @@
     const act = hold?.action || null;
     if (holdActionEl && document.activeElement !== holdActionEl) holdActionEl.value = act?.kind || '';
     $('assetlab-hold-action-slot-row').hidden = act?.kind !== 'animate';
+    $('assetlab-hold-action-body-row').hidden = act?.kind !== 'animate';
+    const bodyEl = $('assetlab-hold-action-body');
+    if (bodyEl && document.activeElement !== bodyEl) bodyEl.value = act?.body || '';
     $('assetlab-hold-action-label-row').hidden = !act;
     if (holdActionSlotEl && document.activeElement !== holdActionSlotEl) {
       const slots = (window.SideScrollActionSlots?.list?.() || []).filter(sl => !sl.builtIn);
@@ -1105,6 +1108,7 @@
       saveHandAction({ slot, ...(name && (!had.label || had.label === oldName) ? { label: name } : {}) });
     });
     holdActionLabelEl?.addEventListener('change', () => saveHandAction({ label: holdActionLabelEl.value }));
+    $('assetlab-hold-action-body')?.addEventListener('change', e => saveHandAction({ body: e.target.value || undefined }));
     takeFlagEl?.addEventListener('change', () => {
       const take = takeOf(Interactions.get(state.asset?.name) || {});
       if (take === 'none') return;

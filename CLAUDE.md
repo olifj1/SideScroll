@@ -187,8 +187,9 @@ Biped only; not while `editLocked()`; `resetCollected` clears held and dropped.
 **Hand button** (29 Nov, `docs/ITEMS_PLAN.md` → 6; `#sidescroll-hand` + `#sidescroll-hand-menu` in play.html, `syncHandButton`
 each frame after `updateActionUI`): shown while `playerHeldName()` (biped). Tap = `handTap` by `hold.action` (Asset Lab →
 Interactions → Hand button, kept by `cleanHold`): `animate` → `startHandAction` (one-shot `handAction`, the slot's clip
-sampled over its `basedOn` cycle, applied by `applyHandAction` after `applyHoldLayer`; `handLocked()` stops moving, Jump and
-Action; at 55 % `finishHandHit` → `useItemOn(nearestUseTarget(useRuleFor…), {kind 'held'})`), `light` → toggles `held.off`
+sampled over its `basedOn` cycle, applied by `applyHandAction` after `applyHoldLayer` as an overlay of `HAND_OVERLAY_CHANNELS`
+by `action.body` — 'arms', '' = upper (arms, spineBend, neckBend, headTilt), 'whole' = the whole pose; only whole makes
+`handLocked()` stop moving, Jump and Action; at 55 % `finishHandHit` → `useItemOn(nearestUseTarget(useRuleFor…), {kind 'held'})`), `light` → toggles `held.off`
 (carried to / from `dropped[].off`; `drawPropAt` skips `notePropLight` for `tr.dark`), none → `putDownHeld`. Press and hold
 (`HAND_HOLD_MS`) → menu Put down / Put in bag (`putAwayHeld`, collectable only). **Quick swap:** `holdTarget` while holding
 calls `putDownHeld` first (Action reads PICK UP), so `handsFullText` is only for a carried box. **Arm pose:** `hold.layer` (a

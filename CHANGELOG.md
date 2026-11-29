@@ -4,6 +4,9 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 `docs/patch-notes/`; history before that is in `docs/archive/SIDESCROLL_TASKS.md`.
 
 ## Unreleased
+- **Hand actions are overlays.** A hand-button action (Chop) now plays on the arms and upper body by default,
+  over walking or standing, like the lantern's arm pose. Asset Lab → Interactions → Hand button → **Plays on**:
+  Arms only, Arms and upper body, or Whole body (which holds the player still, as before).
 - **The hand button.** While the player holds something, a round button beside Action shows it (docs/ITEMS_PLAN.md
   → The hand button). A tap does the item's own action, set in Asset Lab → Interactions → **Hand button**: play an
   action such as Chop (and use the item on whatever in reach has a Use with rule for it), or turn its light on and
