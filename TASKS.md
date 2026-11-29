@@ -92,6 +92,9 @@ or delete steps once confirmed on the phone; if one fails, tell Claude the secti
 step and move it to **Now** as a bug. Before starting: close/reopen the Home Screen
 app and make a Project Backup.
 
+**0cy. Reset all empties the bag (29 Nov)**
+- [ ] Editor → ⚑ Progress → **Reset all**: the lantern (and anything else) is gone from Items, and it is back where it was placed.
+
 **0cx. Lantern and axe into the bag (29 Nov)** — wearing the bag
 - [ ] Holding the lantern: press and hold the hand button (about half a second) → the menu shows **Put down** and **Put in bag**; Put in bag empties her hand and the lantern is in Items; Items → it → **Hold** gives it back. Same for the axe.
 - [ ] Items while holding something: the item in hand shows **Put in bag** and **Put down**.

@@ -164,7 +164,8 @@ outside player mode) `{objects: {object id: asset}}` with inventory source `coll
 `syncCollectedObjects()` (each frame, after `updatePuzzleRewards`) takes such copies out of the scene
 lists while not `editLocked()` and puts scene copies back while editing (puzzle copies are rebuilt when
 they stream). A sequence object picked up is hidden in its story progress, with source `seq:<id>`, so
-that sequence's Reset gives it back. Progress → Reset all calls `resetCollected()`. Flags: Inspect /
+that sequence's Reset gives it back. Progress → Reset all calls `resetCollected()` (which also empties the bag: `restoreInventory(null, {persist:true})`;
+put-down entries keep their `from` — a placed copy's id too — so a later Put in bag keeps its source). Flags: Inspect /
 Collect `flag` is set in story progress when inspected / picked up (`setInteractionFlag`) and listed by
 both flag pickers. **Wear** (wins over Collect; the view's button says *Put on*): `wearTarget` takes the copy
 out like a collect but records `collectedState.worn[asset] = source` (same key) instead of an inventory
