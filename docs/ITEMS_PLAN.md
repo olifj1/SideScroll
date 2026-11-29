@@ -59,6 +59,11 @@ used to be hard-coded, is now built from the same rules.
   becomes Can be held); unticking and ticking Can be held brings them back in the same visit.
   *Arm pose* says that it loops all the time (Chop belongs in Hand button).
 
+## 8. Anything held fits in the bag (29 Nov 2026, later)
+- Every asset that can be held is also an item (`inventoryDef` falls back to `hold`), so Put in bag works for
+  hold-only things (the lantern); Items → Hold takes it out again. The held item's Items card shows Put in bag and
+  Put down. Press and hold is decided by the time held at release (`HAND_HOLD_MS`), not only by a timer.
+
 ## 6. The hand button (29 Nov 2026)
 Agreed on 29 Nov: Action stays for the world (pick up, talk, inspect, open); what she
 holds gets its own button.

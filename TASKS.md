@@ -92,6 +92,11 @@ or delete steps once confirmed on the phone; if one fails, tell Claude the secti
 step and move it to **Now** as a bug. Before starting: close/reopen the Home Screen
 app and make a Project Backup.
 
+**0cx. Lantern and axe into the bag (29 Nov)** — wearing the bag
+- [ ] Holding the lantern: press and hold the hand button (about half a second) → the menu shows **Put down** and **Put in bag**; Put in bag empties her hand and the lantern is in Items; Items → it → **Hold** gives it back. Same for the axe.
+- [ ] Items while holding something: the item in hand shows **Put in bag** and **Put down**.
+- [ ] A quick tap still does the item's action (Light / Chop); only a longer hold opens the menu.
+
 **0cw. The axe in the bag and the hand (29 Nov)** — Asset Lab → the axe → Interactions
 - [ ] The published axe has **Arm pose = Chop** and no Hand button action, which is why it chopped all the time and the button said PUT DOWN. Set Arm pose to *None* and **Hand button** → *Plays an action* → Chop.
 - [ ] With *Into the bag* + **Can be held**: taking the axe from the block puts it in Aureli's hand ("I should be careful with this"), the button says CHOP and chops; press and hold → **Put in bag**; Items → the axe → **Hold** gives it back with Chop.

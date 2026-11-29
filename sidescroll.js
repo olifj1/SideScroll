@@ -5971,7 +5971,8 @@ document.addEventListener('keydown',event=>{
   // (its id is the asset name; name and description from Asset Lab).
   function inventoryDef(itemId) {
     if (INVENTORY_ITEM_DEFS[itemId]) return INVENTORY_ITEM_DEFS[itemId];
-    const c = assetCollect(itemId);
+    // Anything that can be held can also go in the bag (29 Nov): a held-only item (the lantern) is an item too.
+    const c = assetCollect(itemId) || (assetHold(itemId) ? {} : null);
     if (!c) return null;
     return { id:itemId, label:c.label || assetDisplayName(itemId), asset:itemId, description:c.description || '', collectable:true };
   }
@@ -7478,8 +7479,8 @@ document.addEventListener('keydown',event=>{
       else {
         actions.append(button('Look', () => openInspect({ asset: id, fromInventory: true })));
         if (inHand) {
-          if (assetCollect(id)) actions.append(button('Put away', () => { if (!putAwayHeld()) showPuzzleThought(carryRefusal(), 3000); renderInventory(); }));
-          else actions.append(button('Put down', () => { setInventoryOpen(false); putDownHeld(); }));
+          actions.append(button('Put in bag', () => { if (!putAwayHeld()) showPuzzleThought(carryRefusal(), 3000); renderInventory(); }));
+          actions.append(button('Put down', () => { setInventoryOpen(false); putDownHeld(); }));
         } else if (holdableItem(id)) actions.append(button('Hold', () => { if (holdFromBag(id)) { itemsUi.selected = id; itemsUi.selectedHand = true; } renderInventory(); }, true));
         actions.append(button('Use…', () => {
           const target = nearestUseTarget();
@@ -21358,7 +21359,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       if (img) { img.removeAttribute('src'); assetPictureUrl(name).then(url => { if (url && handIconFor === name) img.src = url; }); }
     }
     const away = handMenu?.querySelector('[data-hand="away"]');
-    if (away) away.hidden = !assetCollect(name);
+    if (away) away.hidden = !inventoryDef(name);
   }
   function handTap() {
     const name = playerHeldName();
@@ -21412,17 +21413,22 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     handMenu.hidden = !open;
     if (open) syncHandButton();
   }
+  handBtn?.addEventListener('contextmenu', e => e.preventDefault()); // a long press must not open the system menu
   handBtn?.addEventListener('pointerdown', e => {
     e.preventDefault();
     try { handBtn.setPointerCapture?.(e.pointerId); } catch (_) {}
     const timer = setTimeout(() => { if (handPress) { handPress.menu = true; setHandMenu(true); } }, HAND_HOLD_MS);
-    handPress = { id: e.pointerId, timer, menu: false };
+    handPress = { id: e.pointerId, timer, menu: false, start: performance.now() };
   });
   const endHandPress = cancel => e => {
     if (!handPress || handPress.id !== e.pointerId) return;
     clearTimeout(handPress.timer);
+    // Judged by how long it was held, not by the timer alone: a busy frame can hold the timer up, and
+    // a long press the system cancels still counts as a press and hold.
+    const long = handPress.menu || performance.now() - handPress.start >= HAND_HOLD_MS;
     const wasMenu = handPress.menu; handPress = null;
-    if (!cancel && !wasMenu) { setHandMenu(false); handTap(); }
+    if (long) { if (!wasMenu) setHandMenu(true); return; }
+    if (!cancel) { setHandMenu(false); handTap(); }
   };
   handBtn?.addEventListener('pointerup', endHandPress(false));
   handBtn?.addEventListener('pointercancel', endHandPress(true));
@@ -21586,7 +21592,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     return true;
   }
   // Hold (an item that goes in the bag and can be held): out of the bag into the hand.
-  const holdableItem = id => !!(assetHold(id) && assetCollect(id));
+  const holdableItem = id => !!assetHold(id);
   function holdFromBag(item) {
     if (!holdableItem(item) || inventoryItemCount(item) <= 0) return false;
     if (activeCharacterRig() !== Rig) { showPuzzleThought("I can't carry that.", 3000); return false; }
@@ -21601,7 +21607,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   // Put away: what is in the hand back into the bag (only things that go in the bag).
   function putAwayHeld() {
     const held = collectedState.held;
-    if (!held || !assetCollect(held.asset) || !canCarry()) return false;
+    if (!held || !inventoryDef(held.asset) || !canCarry()) return false;
     const from = held.from || '';
     const src = held.bag || (from.startsWith('puzzle:') ? from.slice(7) : from.startsWith('seq:') ? from : collectedState.objects[from] ? collectSource(from) : null);
     collectedState.held = null;

@@ -191,7 +191,8 @@ sampled over its `basedOn` cycle, applied by `applyHandAction` after `applyHoldL
 by `action.body` — 'arms', '' = upper (arms, spineBend, neckBend, headTilt), 'whole' = the whole pose; only whole makes
 `handLocked()` stop moving, Jump and Action; at 55 % `finishHandHit` → `useItemOn(nearestUseTarget(useRuleFor…), {kind 'held'})`), `light` → toggles `held.off`
 (carried to / from `dropped[].off`; `drawPropAt` skips `notePropLight` for `tr.dark`), none → `putDownHeld`. Press and hold
-(`HAND_HOLD_MS`) → menu Put down / Put in bag (`putAwayHeld`, collectable only). **Quick swap:** `holdTarget` while holding
+(`HAND_HOLD_MS`, judged by time held at release too) → menu Put down / Put in bag (`putAwayHeld`; any holdable: `inventoryDef`
+falls back to `hold`, so hold-only assets are items too). **Quick swap:** `holdTarget` while holding
 calls `putDownHeld` first (Action reads PICK UP), so `handsFullText` is only for a carried box. **Arm pose:** `hold.layer` (a
 custom action slot) → `applyHoldLayer(pose)` in `drawRigCharacter` (after the base / climb pose, before
 push / carry): the character's animation for that slot (`GameCharacters.slotAnimation` / `clipFor` /
