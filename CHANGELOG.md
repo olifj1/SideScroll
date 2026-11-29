@@ -4,6 +4,11 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 `docs/patch-notes/`; history before that is in `docs/archive/SIDESCROLL_TASKS.md`.
 
 ## Unreleased
+- **The hand button.** While the player holds something, a round button beside Action shows it (docs/ITEMS_PLAN.md
+  → The hand button). A tap does the item's own action, set in Asset Lab → Interactions → **Hand button**: play an
+  action such as Chop (and use the item on whatever in reach has a Use with rule for it), or turn its light on and
+  off (remembered when it is put down); with none, a tap puts it down. Press and hold for **Put down** / **Put in
+  bag**. Holding something, Action by another thing to take swaps them (the held one is put down where she stands).
 - **One size for a held thing.** A grip's size (Character Lab → Props) is now **Size ×**, a multiple of the
   asset's height in Asset Lab: ×1 is the size it is on the floor, so changing the height in Asset Lab resizes
   it everywhere — in any character's hand, put down, or left in the block. A grip can still be bigger or

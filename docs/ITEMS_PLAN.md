@@ -1,4 +1,4 @@
-# Items: bag and hand, use, combine, offer (28 Nov 2026)
+# Items: bag and hand, use, combine, offer (28 Nov 2026; hand button 29 Nov)
 
 Agreed with the author on 28 Nov and built in one go. Everything is authored data
 (Asset Lab → Interactions, and one new event step), so the cart puzzle, which
@@ -50,6 +50,27 @@ used to be hard-coded, is now built from the same rules.
 - Asset Lab → Interactions → **Combines with** (on an item): `combine: [{with, makes,
   say, keep (this item), keepOther}]`. Either item's rule counts.
 - Items panel: choose an item → **Combine…** → choose the second → **Combine**.
+
+## 6. The hand button (29 Nov 2026)
+Agreed on 29 Nov: Action stays for the world (pick up, talk, inspect, open); what she
+holds gets its own button.
+- A round **hand button** beside Action, shown only while she holds something, with
+  the item's picture and a word.
+- **Tap:** the item's own action, set in Asset Lab → Interactions → *Hand button*
+  (`hold.action`):
+  - *Plays an action* (`{kind:'animate', slot, label}`): her animation for that action
+    slot plays once (movement, Jump and Action wait for it); half way through, the
+    item is used on whatever in reach has a Use with rule for it (a log pile that
+    becomes split logs). With nothing in reach it still swings. A character with no
+    animation for the slot just uses the item.
+  - *Turns its light on and off* (`{kind:'light'}`): the asset's own light (Interactions
+    → Light). Off is remembered: `held.off`, carried onto `dropped[].off` when put
+    down and back when picked up.
+  - Nothing set: the tap puts it down.
+- **Press and hold:** a small menu, **Put down** and **Put in bag** (bag-able items only).
+- **Quick swap:** holding something, Action by another thing that can be taken (it
+  reads PICK UP) puts the held thing down where she stands and takes the new one.
+  Action again by the first swaps back. This replaces "I'm already carrying…".
 
 ## The cart, as rules
 These are built-in defaults in `asset-interactions.js`, used until the author saves

@@ -16425,3 +16425,25 @@ body[data-game-id="game-16"].sidescroll-editing.sidescroll-edit-playing #sidescr
 .assetlab-rule-add{width:100%;min-height:34px;margin:4px 0;border:1px dashed rgba(238,243,241,.22);border-radius:9px;background:transparent;color:#cfe3dd;font:800 10px -apple-system,BlinkMacSystemFont,sans-serif;}
 /* Story editor: Ask for an item → accepted items. */
 .sidescroll-seq-askrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) auto;gap:5px;align-items:center;margin:4px 0;}
+
+/* SideScroll 29 Nov — the hand button (what she holds: tap = its action, press and hold = menu) */
+body[data-game-id="game-16"] .sidescroll-left-actions{position:relative;}
+body[data-game-id="game-16"] .sidescroll-hand-button{
+  position:absolute;left:calc(100% + 10px);bottom:0;width:58px;height:58px;padding:0;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
+  border:1.5px solid #a98966;border-radius:50%;background:rgba(239,227,212,.78);color:#6e5439;
+  touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;pointer-events:auto;
+}
+body[data-game-id="game-16"] .sidescroll-hand-button[hidden]{display:none!important;}
+body[data-game-id="game-16"] .sidescroll-hand-button img{width:30px;height:30px;object-fit:contain;pointer-events:none;}
+body[data-game-id="game-16"] .sidescroll-hand-button img:not([src]){visibility:hidden;}
+body[data-game-id="game-16"] .sidescroll-hand-button small{font-size:7.5px;font-weight:900;letter-spacing:.1em;line-height:1;max-width:52px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+body[data-game-id="game-16"] .sidescroll-hand-button.off img{filter:grayscale(.7) brightness(.75);}
+body[data-game-id="game-16"] .sidescroll-hand-button:active{transform:translateY(1px);}
+body[data-game-id="game-16"] .sidescroll-hand-menu{
+  position:absolute;left:calc(100% + 10px);bottom:66px;z-index:5;display:grid;gap:4px;padding:5px;min-width:118px;
+  border:1px solid rgba(169,137,102,.7);border-radius:12px;background:rgba(247,241,235,.96);box-shadow:0 6px 18px rgba(0,0,0,.22);pointer-events:auto;
+}
+body[data-game-id="game-16"] .sidescroll-hand-menu[hidden]{display:none!important;}
+body[data-game-id="game-16"] .sidescroll-hand-menu button{min-height:38px;padding:0 12px;border:0;border-radius:8px;background:#efe3d4;color:#6e5439;font-size:13px;font-weight:800;text-align:left;}
+body[data-game-id="game-16"] .sidescroll-hand-menu button[hidden]{display:none;}

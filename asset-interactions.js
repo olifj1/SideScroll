@@ -20,6 +20,8 @@
  * radius m, flicker 0–1, flickerSpeed, u, v }` makes every copy glow like a placed Light node, from
  * the point (u across, v up, 0–1) on its picture: placed copies, sequence objects, dropped props and
  * props held in a hand.
+ * The hand (29 Nov, docs/ITEMS_PLAN.md → The hand button): `hold.action` {kind 'animate' (slot,
+ * label) | 'light' (label)} is what tapping the hand button does while it is held.
  * Items (28 Nov, docs/ITEMS_PLAN.md):
  *  - `say` on collect / hold / wear: a line the player thinks when taking it.
  *  - collect + hold together: it goes into the bag and can be held from there (Items → Hold).
@@ -67,6 +69,15 @@
     const out = {};
     if (/^slot-[a-z0-9-]{3,60}$/.test(String(raw.layer || ''))) out.layer = raw.layer;
     const flag = flagName(raw.flag); if (flag) out.flag = flag;
+    // In the hand: what the hand button's tap does (29 Nov). 'animate' plays an action slot
+    // (and uses the item on what is in reach: its Use with rules); 'light' turns its light on
+    // and off; none = the tap puts it down. `label` is the button's word (e.g. Chop).
+    const kind = raw.action?.kind;
+    if (kind === 'light') out.action = { kind, ...(text(raw.action.label, 14).trim() ? { label: text(raw.action.label, 14).trim() } : {}) };
+    else if (kind === 'animate') {
+      const slot = /^(slot-[a-z0-9-]{3,60}|idle|walk|run|jump|climb)$/.test(String(raw.action.slot || '')) ? raw.action.slot : '';
+      out.action = { kind, ...(slot ? { slot } : {}), ...(text(raw.action.label, 14).trim() ? { label: text(raw.action.label, 14).trim() } : {}) };
+    }
     return withSay(out, raw);
   }
   const STATE = /^[a-z0-9][a-z0-9-]{0,39}$/;

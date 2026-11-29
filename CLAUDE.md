@@ -183,7 +183,15 @@ draws it through `playerHeldItems` → `storyHeldProps` (her grip, `Props.holdFo
 (mesh and parts paths); `putDownHeld` (Action while holding, unless an Inspect is in reach; not mid-jump);
 `drawPlayerDroppedProps` stands put-down things on the floor and `nearestInspectable` offers them again
 (`target.drop`). One thing at a time (`handsFullText`; box pick-up is never reached while holding).
-Biped only; not while `editLocked()`; `resetCollected` clears held and dropped. **Arm pose:** `hold.layer` (a
+Biped only; not while `editLocked()`; `resetCollected` clears held and dropped.
+**Hand button** (29 Nov, `docs/ITEMS_PLAN.md` → 6; `#sidescroll-hand` + `#sidescroll-hand-menu` in play.html, `syncHandButton`
+each frame after `updateActionUI`): shown while `playerHeldName()` (biped). Tap = `handTap` by `hold.action` (Asset Lab →
+Interactions → Hand button, kept by `cleanHold`): `animate` → `startHandAction` (one-shot `handAction`, the slot's clip
+sampled over its `basedOn` cycle, applied by `applyHandAction` after `applyHoldLayer`; `handLocked()` stops moving, Jump and
+Action; at 55 % `finishHandHit` → `useItemOn(nearestUseTarget(useRuleFor…), {kind 'held'})`), `light` → toggles `held.off`
+(carried to / from `dropped[].off`; `drawPropAt` skips `notePropLight` for `tr.dark`), none → `putDownHeld`. Press and hold
+(`HAND_HOLD_MS`) → menu Put down / Put in bag (`putAwayHeld`, collectable only). **Quick swap:** `holdTarget` while holding
+calls `putDownHeld` first (Action reads PICK UP), so `handsFullText` is only for a carried box. **Arm pose:** `hold.layer` (a
 custom action slot) → `applyHoldLayer(pose)` in `drawRigCharacter` (after the base / climb pose, before
 push / carry): the character's animation for that slot (`GameCharacters.slotAnimation` / `clipFor` /
 `sampleBipedClip`, looping on its own clock) replaces the holding hand's channels (grip hand near → `aHand*`,
