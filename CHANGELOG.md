@@ -4,6 +4,13 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 `docs/patch-notes/`; history before that is in `docs/archive/SIDESCROLL_TASKS.md`.
 
 ## Unreleased
+- **One size for a held thing.** A grip's size (Character Lab → Props) is now **Size ×**, a multiple of the
+  asset's height in Asset Lab: ×1 is the size it is on the floor, so changing the height in Asset Lab resizes
+  it everywhere — in any character's hand, put down, or left in the block. A grip can still be bigger or
+  smaller for one character. Grips saved before keep their size until changed (or *Match Asset Lab (×1)*).
+  Asset Lab's character preview uses the asset's height too.
+- **Asset Lab's player reference is the player.** The capsule beside the asset is now the Default player
+  character (Aureli), standing at game scale, labelled with its name.
 - **Items: hold, use, combine and trade.** Built from Asset Lab → Interactions (docs/ITEMS_PLAN.md):
   - An item that goes into the bag can also be **held** (Items → Hold / Put away).
   - A new **Items panel**: a grid and the chosen item's actions (Look, Hold, Use…, Combine…).

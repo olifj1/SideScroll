@@ -165,7 +165,7 @@
     function drawProp(geometry, setup, name) {
       const rec = propImage(name);
       if (!rec.ready) return;
-      const hold = Props.holdFor(setup, name, 0.8, setup?.scale), at = Props.place(geometry, hold);
+      const hold = Props.holdFor(setup, name, Props.assetHeight(name), setup?.scale), at = Props.place(geometry, hold);
       if (!at) return;
       const h = at.size, w = h * rec.aspect, c = Math.cos(at.angle), s = Math.sin(at.angle);
       const v = new Float32Array(20);
@@ -213,7 +213,7 @@
       if (opts.prop && Props && biped) {
         let geometry = null;
         try { geometry = Rig.geometry(pose, data.setup.rig); } catch (_) {}
-        const hold = Props.holdFor(data.setup, opts.prop, 0.8, data.setup?.scale);
+        const hold = Props.holdFor(data.setup, opts.prop, Props.assetHeight(opts.prop), data.setup?.scale);
         const nearArm = p => (p.nearArm ??= Rig.weightsAreNearArm(p.weights));
         if (geometry) props.push({ at: Rig.heldItemIndex(data.parts, Props.layerFor(hold), p => p.id, nearArm), draw: () => drawProp(geometry, data.setup, opts.prop) });
       }
@@ -257,7 +257,7 @@
       if (opts.prop && Props) {
         let geometry = null;
         try { geometry = Rig.geometry(pose, restRig); } catch (_) {}
-        const setup = setupOf(id), hold = Props.holdFor(setup, opts.prop, 0.8, scaleOf(id)), rec = propImage(opts.prop);
+        const setup = setupOf(id), hold = Props.holdFor(setup, opts.prop, Props.assetHeight(opts.prop), scaleOf(id)), rec = propImage(opts.prop);
         if (geometry && rec.ready) heldItems.push({ layer: Props.layerFor(hold), draw: () => {
           const at = Props.place(geometry, hold);
           if (!at) return;
@@ -280,7 +280,36 @@
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
       return result(id, box, top * 1.12, partsTex);
     }
-    return { render };
+    // The character standing (idle, or opts.animation) as a 2D canvas, for drawing beside
+    // assets at game size (Asset Lab's player reference): {canvas, metres (the image's height
+    // at game scale), ground (feet, from the bottom, 0–1), aspect}. null while it loads.
+    function image(id, opts = {}) {
+      const out = render(id, { animation: opts.animation ?? 'idle', phase: opts.phase || 0 });
+      if (!out) return null;
+      const canvas = document.createElement('canvas'), c2 = canvas.getContext('2d');
+      if (methodOf(id) === 'parts') {
+        canvas.width = partsCanvas.width; canvas.height = partsCanvas.height;
+        c2.drawImage(partsCanvas, 0, 0);
+      } else {
+        const w = target.w, h = target.h, px = new Uint8Array(w * h * 4);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, target.fb);
+        gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        canvas.width = w; canvas.height = h;
+        const data = c2.createImageData(w, h), row = w * 4;
+        for (let y = 0; y < h; y++) { // flip (GL rows run bottom-up) and un-premultiply
+          const from = (h - 1 - y) * row, to = y * row;
+          for (let i = 0; i < row; i += 4) {
+            const a = px[from + i + 3], k = a ? 255 / a : 0;
+            data.data[to + i] = Math.min(255, px[from + i] * k); data.data[to + i + 1] = Math.min(255, px[from + i + 1] * k);
+            data.data[to + i + 2] = Math.min(255, px[from + i + 2] * k); data.data[to + i + 3] = a;
+          }
+        }
+        c2.putImageData(data, 0, 0);
+      }
+      return { canvas, metres: out.metres, ground: out.ground, head: out.body?.[1] ?? 1, aspect: out.aspect };
+    }
+    return { render, image };
   }
 
   window.SideScrollCharacterPreview = Object.freeze({ characters, animations, holdsOf, propLabel, reasonOf, create });

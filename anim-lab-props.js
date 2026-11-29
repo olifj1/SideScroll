@@ -27,8 +27,8 @@
   function catalogue() {
     const imported = AssetLib ? AssetLib.list().filter(e => e.art?.kind !== 'effect') : [];
     return [
-      ...Props.BUILT_IN.map(a => ({ name: a.name, label: a.label, height: a.height, group: 'Built-in' })),
-      ...imported.map(e => ({ name: e.name, label: e.label, height: Number(e.height) || 1, group: e.group ? e.group.charAt(0) + e.group.slice(1).toLowerCase() : 'Imported' }))
+      ...Props.BUILT_IN.map(a => ({ name: a.name, label: a.label, height: Props.assetHeight(a.name), group: 'Built-in' })),
+      ...imported.map(e => ({ name: e.name, label: e.label, height: Props.assetHeight(e.name), group: e.group ? e.group.charAt(0) + e.group.slice(1).toLowerCase() : 'Imported' }))
     ];
   }
   const entryFor = name => catalogue().find(a => a.name === name) || null;
@@ -59,6 +59,10 @@
   const fits = s => !!Props.FAMILIES[s.family];
   const isActive = (s = state()) => s.mode === 'setup' && s.setupTool === 'props' && fits(s);
   const metres = (units, s = state()) => units * Props.BASE_SCALE * (Number(s.setup?.scale) || 1);
+  // The asset's height in Asset Lab: a grip's Size × is a multiple of it (×1 = as on the floor).
+  const heightOf = name => entryFor(name)?.height || Props.assetHeight(name);
+  const sized = (setup, name) => Props.holdFor(setup, name, heightOf(name), Number(setup?.scale) || 1);
+  const stored = (setup, name, hold) => Props.storeHold(hold, heightOf(name), Number(setup?.scale) || 1);
 
   // ---- Panel -------------------------------------------------------------------
   const section = document.createElement('section');
@@ -86,9 +90,11 @@
         <label>Along hand (m) <input type="number" data-props-number="x" inputmode="decimal" step="0.01"></label>
         <label>Across (m) <input type="number" data-props-number="y" inputmode="decimal" step="0.01"></label>
         <label>Angle ° <input type="number" data-props-number="angle" inputmode="decimal" step="1"></label>
-        <label>Height (m) <input type="number" data-props-number="size" inputmode="decimal" step="0.01" min="0.05"></label>
+        <label>Size × <input type="number" data-props-number="scale" inputmode="decimal" step="0.05" min="0.05"></label>
       </div>
+      <p class="animlab-contact-note" data-props-size-note></p>
       <div class="animlab-quickplay-actions">
+        <button type="button" data-props-match>Match Asset Lab (×1)</button>
         <button type="button" data-props-flip>Mirror</button>
         <button type="button" data-props-reset>Reset grip</button>
       </div>
@@ -105,7 +111,7 @@
         <button type="button" data-props-play>▶ Play</button>
       </div>
       <label class="animlab-props-check"><input type="checkbox" data-props-show> Show it in Animate and Play too</label>
-      <p class="animlab-contact-note">Save keeps the grip with this character. Props that no character has set up are held at the hand at their own height.</p>
+      <p class="animlab-contact-note">Save keeps the grip with this character. Its size is a multiple of the asset's height in Asset Lab, so changing the height there resizes it everywhere. Props that no character has set up are held at the hand at ×1.</p>
     </div>`;
   setupSection.insertAdjacentElement('afterend', section);
   const $ = sel => section.querySelector(sel);
@@ -126,9 +132,9 @@
     if (!selected) return;
     core.edit('setup', label, setup => {
       setup.holds ||= {};
-      const hold = Props.normaliseHold(setup.holds[selected] || Props.defaultHold(entryFor(selected)?.height, setup.scale));
+      const hold = sized(setup, selected);
       fn(hold, setup);
-      setup.holds[selected] = Props.normaliseHold(hold);
+      setup.holds[selected] = stored(setup, selected, hold);
     });
   }
   function select(name) { selected = name; persist(); render(); core.redrawOnly(); }
@@ -140,7 +146,7 @@
     const s = state();
     if (!holdsOf(s)[name]) core.edit('setup', `Add prop ${labelFor(name)}`, setup => {
       setup.holds ||= {};
-      setup.holds[name] = Props.defaultHold(entryFor(name)?.height, setup.scale);
+      setup.holds[name] = stored(setup, name, Props.defaultHold(heightOf(name), setup.scale));
     });
     select(name);
   });
@@ -149,14 +155,18 @@
   fineButton.addEventListener('click', () => { fine = !fine; render(); });
   $('[data-props-flip]').addEventListener('click', () => editHold('Mirror prop', h => { h.flip = !h.flip; }));
   $('[data-props-reset]').addEventListener('click', () => editHold('Reset prop grip', (h, setup) => {
-    Object.assign(h, Props.defaultHold(entryFor(selected)?.height, setup.scale, h.hand));
+    Object.assign(h, Props.defaultHold(heightOf(selected), setup.scale, h.hand));
   }));
+  $('[data-props-match]').addEventListener('click', () => editHold('Prop size ×1', h => { h.scale = 1; delete h.size; }));
   layerSelect.addEventListener('change', () => editHold('Prop drawn', h => { h.layer = layerSelect.value; }));
   numbers.forEach(input => input.addEventListener('change', () => {
     const v = Number(input.value);
     if (!Number.isFinite(v)) { render(); return; }
     const key = input.dataset.propsNumber, k = Props.BASE_SCALE * (Number(state().setup?.scale) || 1);
-    editHold('Prop value', h => { h[key] = key === 'angle' ? v : v / k; });
+    editHold('Prop value', h => {
+      if (key === 'scale') { h.scale = Math.max(0.05, v); delete h.size; }
+      else h[key] = key === 'angle' ? v : v / k;
+    });
   }));
   poseSelect.addEventListener('change', () => { poseClip = poseSelect.value; phase = 0; if (!poseClip) setPlaying(false); persist(); core.redrawOnly(); render(); });
   playButton.addEventListener('click', () => { if (!poseClip) return; setPlaying(!playing); render(); });
@@ -209,7 +219,7 @@
     if (!inStage && !elsewhere) return [];
     const holds = holdsOf(s);
     if (!holds[selected] && !inStage) return [];
-    const hold = Props.normaliseHold(holds[selected] || Props.defaultHold(entryFor(selected)?.height, s.setup?.scale));
+    const hold = sized(s.setup, selected);
     let geometry = null;
     try { geometry = args.adapter.rig.geometry(args.pose, args.restRig); } catch (_) { return []; }
     lastGeometry = geometry;
@@ -222,7 +232,7 @@
     const s = state();
     if (!isActive(s) || !selected) return;
     ev.preventDefault();
-    const hold = Props.normaliseHold(holdsOf(s)[selected] || Props.defaultHold(entryFor(selected)?.height, s.setup?.scale));
+    const hold = sized(s.setup, selected);
     let handAngle = 0;
     try { handAngle = Props.place(lastGeometry, hold)?.handAngle || 0; } catch (_) {}
     drag = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, start: hold, handAngle, tx: core.beginTransaction('setup', `${mode} prop`) };
@@ -240,7 +250,7 @@
     if (mode === 'move') { next.x = drag.start.x + c * dx + sn * dy; next.y = drag.start.y - sn * dx + c * dy; }
     else if (mode === 'turn') next.angle = drag.start.angle - (ev.clientX - drag.x) * (fine ? 0.1 : 0.4);
     else next.size = clamp(drag.start.size * Math.exp((ev.clientX - drag.x) * (fine ? 0.001 : 0.004)), 0.02, 3);
-    core.previewTransaction(drag.tx, setup => { setup.holds ||= {}; setup.holds[selected] = Props.normaliseHold(next); });
+    core.previewTransaction(drag.tx, setup => { setup.holds ||= {}; setup.holds[selected] = stored(setup, selected, next); });
   });
   const endDrag = cancel => ev => {
     if (!drag || drag.id !== ev.pointerId) return;
@@ -296,7 +306,7 @@
     playButton.textContent = playing ? '❚❚ Pause' : '▶ Play';
     playButton.disabled = !poseClip;
     showBox.checked = showOutside;
-    const hold = selected ? Props.normaliseHold(holds[selected] || Props.defaultHold(entryFor(selected)?.height, s.setup?.scale)) : null;
+    const hold = selected ? sized(s.setup, selected) : null;
     editor.hidden = !hold;
     if (!hold) return;
     title.textContent = labelFor(selected);
@@ -309,8 +319,12 @@
     for (const input of numbers) {
       if (document.activeElement === input) continue;
       const key = input.dataset.propsNumber;
-      input.value = key === 'angle' ? hold.angle.toFixed(1) : metres(hold[key], s).toFixed(2);
+      input.value = key === 'angle' ? hold.angle.toFixed(1) : key === 'scale' ? hold.scale.toFixed(2) : metres(hold[key], s).toFixed(2);
     }
+    // What ×1 is, and whether this grip is still an older fixed size.
+    const legacy = !!holds[selected] && holds[selected].scale === undefined;
+    $('[data-props-size-note]').textContent = `×1 = ${heightOf(selected).toFixed(2)} m, its height in Asset Lab; here ${metres(hold.size, s).toFixed(2)} m.` +
+      (legacy ? ' Set before 29 Nov as a fixed size: it follows Asset Lab once you change it or press Match.' : '');
   }
   core.subscribe(() => render());
   render();

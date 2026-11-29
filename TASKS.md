@@ -92,6 +92,12 @@ or delete steps once confirmed on the phone; if one fails, tell Claude the secti
 step and move it to **Now** as a bug. Before starting: close/reopen the Home Screen
 app and make a Project Backup.
 
+**0ct. Held things at one size (29 Nov)** — Character Lab → Props, the axe
+- [ ] For the father and for Aureli: select the axe and press **Match Asset Lab (×1)** (the note under the numbers says what ×1 is), then Save.
+- [ ] In the game the axe is the same size in the father's hand, in Aureli's hand, put down, and left in the chopping block (the block keeps the size it had in his hand).
+- [ ] Change the axe's height in Asset Lab: all of those follow it. *Size ×* (e.g. 1.2) makes it bigger for just that character.
+- [ ] Asset Lab: beside each asset, Aureli stands at game scale (labelled AURELI · GAME SCALE) instead of the capsule; Player Reference still hides / shows her.
+
 **0cs. Items: hold, use, combine, trade (28 Nov)** — needs the bag worn first
 - [ ] Cart: Action at the loose wheel thinks "needs a way to attach"; pick up the axle pin ("A solid metal axle pin…"); Action at the wheel again thinks "I think my axle pin will fit"; **Items → Axle Pin → Use…** next to the wheel fits it ("That fits…"); pick up the wheel, walk to the broken cart: Action reads **USE** and repairs it ("That did it…"), then PUSH works as before.
 - [ ] ⚑ Progress → Reset on Broken Bridge: the pin, the loose wheel and the broken cart come back, and the pin leaves the bag.

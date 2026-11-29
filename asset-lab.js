@@ -2026,14 +2026,50 @@
     ctx.restore();
   }
 
+  // The player reference: the Default player character (Character Lab → Settings → roles),
+  // standing at game scale (character-preview.js), with the old capsule until it has loaded.
+  const referenceImage = { id:null, img:null, since:0, last:0, gl:null, drawer:null };
+  function playerReference() {
+    const Preview = window.SideScrollCharacterPreview, Reg = window.SideScrollCharacters;
+    const id = Reg?.defaultPlayer?.() || 'char-1';
+    if (!Preview) return null;
+    const now = performance.now();
+    if (referenceImage.id !== id) Object.assign(referenceImage, { id, img:null, since:now, last:0 });
+    // Tried at most every 0.3 s while it loads, for up to 30 s (then the capsule stays).
+    if (referenceImage.img || now - referenceImage.last < 300 || now - referenceImage.since > 30000) return referenceImage.img;
+    referenceImage.last = now;
+    try {
+      if (!referenceImage.gl) {
+        const canvas = document.createElement('canvas');
+        referenceImage.gl = canvas.getContext('webgl', { premultipliedAlpha:false, preserveDrawingBuffer:true, alpha:true });
+        referenceImage.drawer = referenceImage.gl ? Preview.create(referenceImage.gl) : null;
+      }
+      referenceImage.img = referenceImage.drawer?.image(id) || null;
+    } catch (err) { console.error('[Asset Lab] Player reference failed.', err); referenceImage.since = -Infinity; }
+    if (!referenceImage.img) setTimeout(draw, 320); // still loading
+    else referenceImage.name = Reg?.name?.(id) || 'Player';
+    return referenceImage.img;
+  }
   function drawReference(r) {
     if(!state.showReference)return;
     const renders=Object.values(r.assetRenders);
     const right=Math.max(...renders.map(ar=>ar.drawX+ar.drawW));
+    const bottom=r.groundY;
+    const ref=playerReference();
+    if(ref){
+      // The character at game scale: its image is `metres` tall, its feet `ground` up from the bottom.
+      const h=ref.metres*r.ppm, w=h*ref.aspect, x=Math.min(r.w-w/2-8,right+Math.max(38,.45*r.ppm)+w*.25);
+      const top=bottom-(1-ref.ground)*h;
+      ctx.save(); ctx.globalAlpha=.92; ctx.drawImage(ref.canvas,x-w/2,top,w,h); ctx.globalAlpha=1;
+      ctx.fillStyle='rgba(215,255,247,.76)'; ctx.font='700 12px -apple-system,BlinkMacSystemFont,sans-serif'; ctx.textAlign='center';
+      ctx.fillText(`${String(referenceImage.name||'Player').toUpperCase()} · GAME SCALE`,x,Math.max(14,bottom-(ref.head-ref.ground)*h-10));
+      ctx.restore();
+      return;
+    }
     // Match the actual SideScroll rig scale (character.scale = 2.31). The
     // assembled idle rig is ~2.70 world metres from floor contact to head top.
     const height=2.70*r.ppm, radius=.28*r.ppm;
-    const x=Math.min(r.w-34,right+Math.max(38,.45*r.ppm)), bottom=r.groundY;
+    const x=Math.min(r.w-34,right+Math.max(38,.45*r.ppm));
     ctx.save(); ctx.strokeStyle='rgba(113,226,211,.65)'; ctx.fillStyle='rgba(113,226,211,.07)'; ctx.lineWidth=2;
     ctx.beginPath(); ctx.roundRect(x-radius,bottom-height,radius*2,height,Math.min(radius,18)); ctx.fill(); ctx.stroke();
     ctx.fillStyle='rgba(215,255,247,.76)'; ctx.font='700 12px -apple-system,BlinkMacSystemFont,sans-serif'; ctx.fillText('PLAYER · GAME SCALE',x-radius,bottom-height-8);

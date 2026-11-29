@@ -19685,7 +19685,9 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     for (const name of holding) {
       const texture = propTexture(name);
       if (!texture) continue;
-      const hold = Props.holdFor(setup, name, propHeightOf(name), mult), at = Props.place(geometry, hold);
+      // Sized as a multiple of the asset's height (Asset Lab), at this body's actual scale
+      // (a sequence component's own Scale included), so ×1 is the size it is on the floor.
+      const hold = Props.holdFor(setup, name, propHeightOf(name), (body.scale / BASE_CHARACTER_SCALE) || mult), at = Props.place(geometry, hold);
       if (!at) continue;
       const f = frame.facing < 0 ? -1 : 1, h = at.size * body.scale, w = h * (assetAspect[name] || 1);
       const tr = { x: body.x + at.x * body.scale * f, y: body.y + at.y * body.scale, z: body.z + CHARACTER_GAMEPLAY_Z_BIAS,

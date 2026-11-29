@@ -10,7 +10,10 @@
  *            (rig units, so it scales with the character)
  *     angle  degrees, turned from the hand bone (0 = the picture's top points
  *            across the hand, to its left)
- *     size   the prop's height in rig units (metres = size × 2.31 × the character's scale)
+ *     scale  its size as a multiple of the asset's height in Asset Lab (1 = the same size it is
+ *            on the floor), so one height in Asset Lab sizes it everywhere
+ *     size   (older grips, until edited) the prop's height in rig units
+ *            (metres = size × 2.31 × the character's scale)
  *     flip   mirror the picture
  *     layer  'hand' (default: near hand → behind the near arm, far hand → behind
  *            the body) | 'front' | 'back' | 'part:<part id>'
@@ -54,7 +57,10 @@
       x: round(num(r.x, -1.5, 1.5, 0.03)),
       y: round(num(r.y, -1.5, 1.5, 0)),
       angle: round(num(r.angle, -360, 360, 0), 100),
-      size: round(num(r.size, 0.02, 3, 0.3)),
+      // A multiple of the asset's height (scale), or, for grips saved before 29 Nov, a fixed
+      // height in rig units (size). resolve() works out the size to draw from either.
+      ...(r.scale !== undefined && r.scale !== null && Number.isFinite(Number(r.scale))
+        ? { scale: round(num(r.scale, 0.05, 5, 1)) } : { size: round(num(r.size, 0.02, 3, 0.3)) }),
       flip: !!r.flip,
       layer: typeof r.layer === 'string' && LAYER.test(r.layer) ? r.layer : 'hand'
     };
@@ -66,15 +72,43 @@
     for (const [name, hold] of Object.entries(raw).slice(0, MAX_HOLDS)) if (validName(name)) out[name] = normaliseHold(hold);
     return out;
   }
-  // A new hold for an asset `height` metres tall on a character of `scale`.
-  function defaultHold(height, scale = 1, hand = 'near') {
-    return normaliseHold({ hand, size: num(height, 0.05, 12, 0.8) / (BASE_SCALE * num(scale, 0.05, 20, 1)) });
+  // Rig units for an asset `height` metres tall on a character of `scale`.
+  const unitsFor = (height, scale) => num(height, 0.05, 12, 0.8) / (BASE_SCALE * num(scale, 0.05, 20, 1));
+  // A hold with `size` (rig units, what place() draws) worked out: scale × the asset's height,
+  // or an older grip's own size. Its `scale` is filled in too (what the older size amounts to).
+  function resolve(hold, height = 0.8, scale = 1) {
+    const out = normaliseHold(hold), units = unitsFor(height, scale);
+    if (out.scale !== undefined) out.size = out.scale * units;
+    else out.scale = round(out.size / units);
+    return out;
   }
-  // The character's hold for an asset; a default one when it has none (so a
-  // prop is never invisible just because nobody set it up in Character Lab).
+  // What to store for an edited hold: its size as a multiple of the asset's height.
+  function storeHold(hold, height = 0.8, scale = 1) {
+    const h = normaliseHold({ ...hold, scale: Number.isFinite(hold.size) ? hold.size / unitsFor(height, scale) : hold.scale });
+    delete h.size;
+    return h;
+  }
+  // A new hold: the asset's own size (×1).
+  function defaultHold(height, scale = 1, hand = 'near') {
+    return resolve({ hand, scale: 1 }, height, scale);
+  }
+  // The character's hold for an asset, sized (`size`, rig units); a default one when it has
+  // none (so a prop is never invisible just because nobody set it up in Character Lab).
   function holdFor(setup, name, height = 0.8, scale = 1) {
     const saved = setup?.holds?.[name];
-    return saved ? normaliseHold(saved) : defaultHold(height, scale);
+    return saved ? resolve(saved, height, scale) : defaultHold(height, scale);
+  }
+  // An asset's height in metres as Asset Lab sets it (its saved layout, else the imported or
+  // built-in height): what scale 1 means outside the game, which has its own defaultAssetHeight.
+  function assetHeight(name) {
+    try {
+      const layout = JSON.parse(localStorage.getItem('sidescroll.asset-layout.v1') || '{}') || {};
+      const h = Number(layout[name]?.defaultHeight);
+      if (Number.isFinite(h) && h > 0) return h;
+    } catch (_) {}
+    const imported = window.SideScrollAssetLibrary?.get?.(name);
+    if (Number(imported?.height) > 0) return Number(imported.height);
+    return BUILT_IN.find(a => a.name === name)?.height || 0.8;
   }
   // The draw-order layer for heldItemIndex ('auto' | 'front' | 'back' | 'part:…').
   const layerFor = hold => (hold.layer === 'hand' ? (hold.hand === 'far' ? 'back' : 'auto') : hold.layer);
@@ -102,6 +136,6 @@
   }
 
   window.SideScrollProps = Object.freeze({
-    HANDS, FAMILIES, BUILT_IN, BASE_SCALE, validName, normaliseHold, normaliseHolds, defaultHold, holdFor, layerFor, place, toHand
+    HANDS, FAMILIES, BUILT_IN, BASE_SCALE, validName, normaliseHold, normaliseHolds, defaultHold, holdFor, resolve, storeHold, assetHeight, layerFor, place, toHand
   });
 })();
