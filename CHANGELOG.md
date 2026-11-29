@@ -4,6 +4,10 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 `docs/patch-notes/`; history before that is in `docs/archive/SIDESCROLL_TASKS.md`.
 
 ## Unreleased
+- **Anything held can go in the bag.** Every item the player can hold (the lantern too, not only bag items) can be
+  put in the bag: press and hold the hand button → **Put in bag**, or Items → the item in hand → **Put in bag** (Put
+  down is there too); Items → **Hold** takes it out again. Press and hold on the hand button is now judged by how long
+  it was held, so a busy moment or a cancelled touch no longer turns it into a tap.
 - **Bag items that can be held go to the hand first.** An item set to Into the bag + **Can be held** (the axe) is now
   picked up into the player's hand, with its hand button ready; press and hold → **Put in bag**, and Items → Hold takes
   it out again. *Picked up into the bag* keeps the old way. In Asset Lab, switching from In the hand to Into the bag no
