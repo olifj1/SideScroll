@@ -189,6 +189,26 @@ push / carry): the character's animation for that slot (`GameCharacters.slotAnim
 `sampleBipedClip`, looping on its own clock) replaces the holding hand's channels (grip hand near → `aHand*`,
 far → `bHand*`), blended over `HOLD_LAYER_BLEND`; no animation for the slot = unchanged. `ActionSlots.isHookedUp`
 counts a slot used by any Hold.
+**Items** (28 Nov, `docs/ITEMS_PLAN.md`; same store): `say` on collect / hold / wear (thought when taken,
+`tookSay`); collect + hold = **into the bag, can be held** (Asset Lab *Can be held*; `takeOf` order Wear > Collect >
+Hold; Items → Hold = `holdFromBag` → `held {asset, from 'bag', bag: source}`, Put away = `putAwayHeld`; put-down
+entries keep `bag` / `from`); `inspect.thought` (think it; a Use rule's `hint` when the player has its item; then
+take it if takeable); `use: [{item, say, consume, becomes {asset, state}, gives, flag, hint}]` + `useNo` on the asset
+used *on*; `combine: [{with, makes, say, keep, keepOther}]` on an item (`combineRule` reads either side).
+`DEFAULTS` in asset-interactions.js = the cart puzzle (axle-pin, cart-wheel-loose, handcart-broken), used until an
+entry is saved for that asset (emptied = `{}`; `reset(name)` / Asset Lab *Back to the built-in setup*); `set()`
+returns what is stored (never write `load()` back). Game: `nearestTargetWhere(test)` (shared by
+`nearestInspectable` / `nearestUseTarget`; placed copies by `interactionName(obj)`: a broken handcart is
+`handcart-broken`), `handItem()` (carried object or held), `nearestPuzzleContextAction` = USE with the hand item,
+`useItemOn(target, {item, kind 'bag'|'held'|'carried'})` → `swapObjectAsset` (pushable result goes on the path),
+`combineItems`, `takeOneFromBag` (keeps sources). A puzzle's own piece taken into the bag / hand is `obj.deleted` +
+source / `held.from 'puzzle:<id>'`, so `removePuzzleOwnedInventoryItems` (puzzle Reset) takes it back. The cart's old
+hard-coded actions are gone. **Items panel** (`#sidescroll-inventory-panel`: banner, grid, `#sidescroll-inventory-detail`;
+`itemsUi` modes browse / combine / use / offer, `openItems(mode, opts)`, `renderInventory` / `renderItemDetail`);
+shown in the editor's ▶ Play too. **Ask for an item** (event step `ask`: `{actor, want, label, accepts:[{item, reply}],
+take, flag, no}`): `run.prompt = {label, ask}`; Action → `openItems('offer')`; `offerItem` (accepted: taken into progress
+`taken`, flag, reply, `answerSeqPrompt`; else `no`, keeps waiting); `declineOffer` (Nothing: `seqEndRun(run, true)`, the
+line's `fired` cleared). Skip is off while an ask waits; Complete sets its flag; recovery replays the line instead.
 **Asset light** (same store, `light: {color, strength, radius, flicker, flickerSpeed, u, v}`; `cleanLight`,
 `LIGHT_DEFAULT`; Asset Lab → **Light**, `syncAssetLight` / `saveAssetLight`, stage marker `drawAssetLight`):
 in the game `collectPointLights` adds a light for every placed copy (point `u` across / `v` up the picture,
@@ -724,6 +744,7 @@ Save/Revert). World Lab's `normaliseBiomeState` must keep `nearRows`.
 - `SIDESCROLL_ENGINE_UX_BIBLE.md` — architecture and UX rules (authoritative).
 - `CHARACTER_SYSTEM_DESIGN.md` — **agreed target** for characters: templates (instance / unique copy), actions, abilities, action paths. Read before any Character Lab work.
 - `STORY_EDITOR_UX_PLAN.md` — staged plan (27 Nov) for the Story editor: 1 tidy page + ⓘ Info, 2 restructure, 3 the **sequence flow view** (design there), 4 Asset Lab interactions, 5 flags overview, 6 story map — all built.
+- `ITEMS_PLAN.md` — items (28 Nov, built): bag and hand, the Items panel, Use with, Combine, Ask for an item; the cart as rules.
 - `SEQUENCE_SYSTEM_DESIGN.md` — **agreed target** (10 Nov) for story and world behaviour: sequences placed like puzzles (components + logic of *When → run event*), a game-wide events library with roles. The 8–9 Nov world characters / marks / triggers model is retired.
 - `SIDESCROLL_CHARACTER_AUTHORING.md` — Character Lab / rig / skin / animation system.
 - `SIDESCROLL_EXPORT_COVERAGE.md` — what is persisted and exported, per lab.

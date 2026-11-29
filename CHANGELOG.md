@@ -4,6 +4,18 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 `docs/patch-notes/`; history before that is in `docs/archive/SIDESCROLL_TASKS.md`.
 
 ## Unreleased
+- **Items: hold, use, combine and trade.** Built from Asset Lab → Interactions (docs/ITEMS_PLAN.md):
+  - An item that goes into the bag can also be **held** (Items → Hold / Put away).
+  - A new **Items panel**: a grid and the chosen item's actions (Look, Hold, Use…, Combine…).
+  - **Use with** rules on an asset: use an item from the hand (Action reads USE), from Items → Use…, or from an
+    Inspect view's *Use an item…*; the asset can become another asset or state, give an item and set a flag.
+  - **Combines with** recipes on items.
+  - *Show as a thought* for Inspect, and *Says when taken* for every take.
+  - A new event step, **Ask for an item**: a character waits for the player to offer something; the right item is
+    accepted, anything else gets "no" and it keeps waiting; Nothing ends the event so it can play again.
+  - The **cart puzzle** is now built from these rules (built-in defaults for the axle pin, the wheel and the broken
+    cart) instead of hard-coded actions. It plays the same way, except that the pin is fitted from the Items
+    panel (Items → Axle Pin → Use… by the wheel), and picking up the pin now needs the bag, like any other item.
 - **The player can pick up what a story character left.** A prop a character dropped or let go of
   (Prop step) can be picked up when its asset has Pick up, Hold or Put on in Asset Lab → Interactions
   (the axe left in the chopping block). Drop / Let go steps have **Player can take it**: any time, or

@@ -20,6 +20,17 @@
  * radius m, flicker 0–1, flickerSpeed, u, v }` makes every copy glow like a placed Light node, from
  * the point (u across, v up, 0–1) on its picture: placed copies, sequence objects, dropped props and
  * props held in a hand.
+ * Items (28 Nov, docs/ITEMS_PLAN.md):
+ *  - `say` on collect / hold / wear: a line the player thinks when taking it.
+ *  - collect + hold together: it goes into the bag and can be held from there (Items → Hold).
+ *  - `inspect.thought`: the inspect text is thought, not shown in a view.
+ *  - `use: [{item, say, consume, becomes?: {asset, state?}, gives?, flag?, hint?}]` — using an
+ *    item (from the bag, the hand or a carried object) on this asset; `useNo` is the line for
+ *    any other item. `hint`: thought on inspecting it while having that item.
+ *  - `combine: [{with, makes, say, keep, keepOther}]` — on an item: this + `with` → `makes`
+ *    (`keep` / `keepOther`: that item is not used up). Either item's rule counts.
+ * DEFAULTS: the built-in cart puzzle's rules, used until the author saves an entry for that
+ * asset (an entry saved empty, `{}`, means "nothing", not "the default").
  * Asset Lab edits it (Interactions section); the game reads it.
  */
 (() => {
@@ -34,27 +45,62 @@
   function cleanInspect(raw) {
     if (!raw || typeof raw !== 'object') return null;
     const out = { title: text(raw.title, 80).trim(), text: text(raw.text, 2000), large: !!raw.large };
+    if (raw.thought) out.thought = true; // thought by the player, not shown in a view
     const flag = flagName(raw.flag); if (flag) out.flag = flag;
     return out;
   }
+  const withSay = (out, raw) => { const say = text(raw.say, 200).trim(); if (say) out.say = say; return out; };
   function cleanCollect(raw) {
     if (!raw || typeof raw !== 'object') return null;
     const out = { label: text(raw.label, 60).trim(), description: text(raw.description, 400) };
     const flag = flagName(raw.flag); if (flag) out.flag = flag;
-    return out;
+    return withSay(out, raw);
   }
   function cleanWear(raw) {
     if (!raw || typeof raw !== 'object') return null;
     const out = { holdsInventory: !!raw.holdsInventory, refuse: text(raw.refuse, 120).trim() };
     const flag = flagName(raw.flag); if (flag) out.flag = flag;
-    return out;
+    return withSay(out, raw);
   }
   function cleanHold(raw) {
     if (!raw || typeof raw !== 'object') return null;
     const out = {};
     if (/^slot-[a-z0-9-]{3,60}$/.test(String(raw.layer || ''))) out.layer = raw.layer;
     const flag = flagName(raw.flag); if (flag) out.flag = flag;
-    return out;
+    return withSay(out, raw);
+  }
+  const STATE = /^[a-z0-9][a-z0-9-]{0,39}$/;
+  const itemName = v => (NAME.test(String(v || '')) ? String(v) : '');
+  // Use with: what happens when the player uses `item` on this asset.
+  function cleanUse(raw) {
+    if (!Array.isArray(raw)) return null;
+    const out = [];
+    for (const r of raw.slice(0, 16)) {
+      if (!r || typeof r !== 'object') continue;
+      const rule = { item: itemName(r.item), consume: r.consume !== false };
+      const say = text(r.say, 200).trim(); if (say) rule.say = say;
+      const hint = text(r.hint, 200).trim(); if (hint) rule.hint = hint;
+      const asset = itemName(r.becomes?.asset), state = STATE.test(String(r.becomes?.state || '')) ? r.becomes.state : '';
+      if (asset || state) rule.becomes = { ...(asset ? { asset } : {}), ...(state ? { state } : {}) };
+      const gives = itemName(r.gives); if (gives) rule.gives = gives;
+      const flag = flagName(r.flag); if (flag) rule.flag = flag;
+      out.push(rule);
+    }
+    return out.length ? out : null;
+  }
+  // Combines with (on an item): this + `with` → `makes`.
+  function cleanCombine(raw) {
+    if (!Array.isArray(raw)) return null;
+    const out = [];
+    for (const r of raw.slice(0, 16)) {
+      if (!r || typeof r !== 'object') continue;
+      const rule = { with: itemName(r.with), makes: itemName(r.makes) };
+      const say = text(r.say, 200).trim(); if (say) rule.say = say;
+      if (r.keep) rule.keep = true;
+      if (r.keepOther) rule.keepOther = true;
+      out.push(rule);
+    }
+    return out.length ? out : null;
   }
   const LIGHT_DEFAULT = Object.freeze({ color: [1, 0.78, 0.45], strength: 1.2, radius: 4, flicker: 0.15, flickerSpeed: 3, u: 0.5, v: 0.5 });
   function cleanLight(raw) {
@@ -79,12 +125,30 @@
     if (hold) out.hold = hold;
     const light = cleanLight(raw.light);
     if (light) out.light = light;
+    const use = cleanUse(raw.use);
+    if (use) out.use = use;
+    const useNo = text(raw.useNo, 200).trim();
+    if (useNo) out.useNo = useNo;
+    const combine = cleanCombine(raw.combine);
+    if (combine) out.combine = combine;
     return Object.keys(out).length ? out : null;
   }
+  // The built-in cart puzzle (it used to be hard-coded in the game).
+  const DEFAULTS = Object.freeze({
+    'axle-pin': { collect: { label: 'Axle Pin', description: 'A sturdy pin that looks like it belongs to a wheel.',
+      say: 'A solid metal axle pin. This looks like it belongs to a wheel.' } },
+    'cart-wheel-loose': { inspect: { title: '', text: 'A loose cart wheel. It looks usable, but it needs a way to attach.', large: false, thought: true },
+      use: [{ item: 'axle-pin', consume: true, say: 'That fits. I think I can try this on the cart now.',
+        hint: 'I think my axle pin will fit that wheel.', becomes: { asset: 'cart-wheel-ready' } }] },
+    'handcart-broken': { inspect: { title: '', text: 'A broken cart. Maybe it would work with a new wheel.', large: false, thought: true },
+      use: [{ item: 'cart-wheel-ready', consume: true, say: 'That did it. The cart should move now.',
+        hint: 'This repaired wheel looks like it should fit the cart.', becomes: { asset: 'handcart', state: 'repaired' } }] }
+  });
   function load() {
     let raw = {};
     try { raw = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (_) { raw = {}; }
     const out = {};
+    for (const [name, entry] of Object.entries(DEFAULTS)) if (!Object.prototype.hasOwnProperty.call(raw, name)) out[name] = cleanEntry(entry);
     for (const [name, entry] of Object.entries(raw)) {
       if (!NAME.test(name)) continue;
       const clean = cleanEntry(entry);
@@ -93,13 +157,26 @@
     return out;
   }
   function get(name) { return load()[name] || null; }
-  // Replace one asset's interactions (null / nothing set removes it). Returns the whole map.
+  // Replace one asset's interactions (null / nothing set removes it). Returns what is stored.
   function set(name, entry) {
     if (!NAME.test(String(name || ''))) return load();
-    const all = load(), clean = cleanEntry(entry);
-    if (clean) all[name] = clean; else delete all[name];
-    try { localStorage.setItem(KEY, JSON.stringify(all)); } catch (_) {}
-    return all;
+    let saved = {};
+    try { saved = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (_) { saved = {}; }
+    const clean = cleanEntry(entry);
+    // Only the device's own entries are written (not the defaults). An asset with a default
+    // that is emptied is kept as {} so the default does not come back.
+    if (clean) saved[name] = clean; else if (DEFAULTS[name]) saved[name] = {}; else delete saved[name];
+    try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (_) {}
+    return saved; // what is stored (the device's own entries, not the defaults)
   }
-  window.SideScrollInteractions = Object.freeze({ KEY, ACTIONS, LIGHT_DEFAULT, load, get, set, cleanEntry, cleanLight, flagName });
+  // Reset one asset to its built-in default (or to nothing).
+  function reset(name) {
+    let saved = {};
+    try { saved = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (_) { saved = {}; }
+    delete saved[name];
+    try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (_) {}
+    return saved;
+  }
+  const hasDefault = name => Object.prototype.hasOwnProperty.call(DEFAULTS, name);
+  window.SideScrollInteractions = Object.freeze({ KEY, ACTIONS, LIGHT_DEFAULT, DEFAULTS, load, get, set, reset, hasDefault, cleanEntry, cleanLight, flagName });
 })();

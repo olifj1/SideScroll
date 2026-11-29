@@ -140,12 +140,12 @@
     .map(s => [s.id, s.name]);
   function knownFlags() {
     const out = new Set(Object.keys(host.progress().flags || {}));
-    for (const e of draft.events) for (const s of e.steps) { if (s.type === 'flag' && s.flag) out.add(s.flag); for (const f of Seq.conditionFlags(s.takeWhen)) out.add(f); }
+    for (const e of draft.events) for (const s of e.steps) { if ((s.type === 'flag' || s.type === 'ask') && s.flag) out.add(s.flag); for (const f of Seq.conditionFlags(s.takeWhen)) out.add(f); }
     for (const b of [...draft.templates.map(t => t.body), ...draft.placed.map(p => p.body).filter(Boolean)])
       { for (const l of b.logic) { for (const f of Seq.conditionFlags(l.condition)) out.add(f); if (l.when?.flag) out.add(l.when.flag); }
         for (const c of b.components) for (const f of [...Seq.conditionFlags(c.active), ...Seq.conditionFlags(c.takeWhen)]) out.add(f); }
     // Flags set by inspecting / picking up assets (Asset Lab → Interactions).
-    for (const entry of Object.values(window.SideScrollInteractions?.load() || {})) for (const a of Object.values(entry)) if (a?.flag) out.add(a.flag);
+    for (const entry of Object.values(window.SideScrollInteractions?.load() || {})) for (const a of Object.values(entry).flat()) if (a?.flag) out.add(a.flag);
     return [...out].filter(Boolean).sort();
   }
   // A condition on story flags (a line's Only, a barrier's Blocks): Always / while set / while not
@@ -323,7 +323,7 @@
     const index = Flow ? Flow.flagIndex(storyForIndex(), { interactions: interactionsNow(), bodyOf }) : new Map();
     const names = knownFlags(), progress = host.progress().flags || {};
     const assetLabel = name => propLabel(name) || name;
-    const ACTION = { inspect: 'Inspect', collect: 'Pick up', hold: 'Hold', wear: 'Put on' };
+    const ACTION = { inspect: 'Inspect', collect: 'Pick up', hold: 'Hold', wear: 'Put on', use: 'Use with' };
     const linkBtn = (text, fn, cls = '') => el('button', { type: 'button', class: `sidescroll-flag-link ${cls}`, onclick: fn }, text);
     const lineOf = (pid, lid) => { const p = placedById(pid), b = p && bodyOf(p); const i = b ? b.logic.findIndex(l => l.id === lid) : -1; return { p, i }; };
     const card = f => {
@@ -370,7 +370,7 @@
 
   // ---- Sequence page -------------------------------------------------------------
   const KIND_ICON = { character: '☺', mark: '◆', zone: '⚑', object: '▢', barrier: '▮' };
-  const STEP_ICON = { move: '→', animate: '↻', face: '⇆', say: '❝', think: '☁', wait: '⏱', flag: '⚑', show: '◐', control: '✋', camera: '▣', screen: '▬', prompt: '◇', item: '✚', look: '◑', effect: '✺', prop: '⚒', object: '▢', wear: '◒' };
+  const STEP_ICON = { ask: '⇄', move: '→', animate: '↻', face: '⇆', say: '❝', think: '☁', wait: '⏱', flag: '⚑', show: '◐', control: '✋', camera: '▣', screen: '▬', prompt: '◇', item: '✚', look: '◑', effect: '✺', prop: '⚒', object: '▢', wear: '◒' };
 
   // ---- Steps: timing, summaries, beats, moving (step list and timeline) --------
   // A beat is a step and the "at the same time" steps after it; the next beat
@@ -389,7 +389,7 @@
       case 'animate': return s.mode === 'loop' ? { seconds: 0 } : { seconds: 1.2 * (s.times || 1), approx: true };
       case 'face': return { seconds: 0.3 };
       case 'effect': return { seconds: (s.delay || 0) + (s.keys || []).reduce((t, k) => t + k.seconds, 0) };
-      case 'prompt': return { seconds: 2, open: true };
+      case 'prompt': case 'ask': return { seconds: 2, open: true };
       default: return { seconds: 0 };
     }
   }
@@ -409,6 +409,7 @@
       case 'camera': return s.mode === 'back' ? 'Camera back' : `Camera → ${s.target ? roleName(e, s.target) : 'player'}`;
       case 'screen': return Seq.SCREEN_ACTIONS[s.action] || s.action;
       case 'prompt': return `Wait for Action “${s.label}”`;
+      case 'ask': return `${who} asks for ${s.accepts?.length ? s.accepts.map(a => itemName(a.item)).join(' / ') : 'an item'}`;
       case 'wear': return `${s.action === 'off' ? 'Take off' : 'Put on'} ${propLabel(s.asset) || '…'}`;
       case 'item': return `${s.give ? 'Give' : 'Take'} ${s.count > 1 ? `${s.count} × ` : ''}${s.item}`;
       case 'effect': return `${(host.effects?.() || []).find(x => x.id === s.asset)?.name || 'Effect'} on ${who}`;
@@ -430,7 +431,8 @@
   // props), then Player, Camera, Screen (fades, bars, unnamed captions), Look and
   // Game (control, flags, items, Wait for Action, waits). A step's row follows
   // from what it is, so rows never need arranging.
-  const CHAR_STEPS = ['say', 'move', 'animate', 'face', 'show', 'effect', 'prop'];
+  const CHAR_STEPS = ['say', 'move', 'animate', 'face', 'show', 'effect', 'prop', 'ask'];
+  const itemName = id => (host.items?.() || []).find(i => i.id === id)?.label || id || '…';
   const ROW_OF_TYPE = { think: 'player', wear: 'player', camera: 'camera', screen: 'screen', look: 'look' }; // else 'game'
   function rowKeyOf(s) {
     if (s.type === 'say') return s.actor === Seq.PLAYER ? 'player' : s.actor ? `role:${s.actor}` : 'screen';
@@ -443,6 +445,7 @@
     animate: { type: 'animate', label: 'Play an animation' }, face: { type: 'face', label: 'Turn to face' },
     show: { type: 'show', label: 'Appear / disappear' }, effect: { type: 'effect', label: 'Effect on it (dissolve…)' },
     prop: { type: 'prop', label: 'Hold / put away / drop a prop' }, think: { type: 'think', label: 'Think' },
+    ask: { type: 'ask', label: 'Ask the player for an item' },
     playerSay: { type: 'say', label: 'Say a line' }, caption: { type: 'say', label: 'Caption (no name shown)' },
     shot: { type: 'camera', label: 'Frame a shot', preset: { mode: 'shot' } }, back: { type: 'camera', label: 'Back to the player', preset: { mode: 'back' } },
     screen: { type: 'screen', label: 'Fade / letterbox bars' }, look: { type: 'look', label: 'Change the look' },
@@ -454,7 +457,7 @@
   };
   function timelineRows(e) {
     const rows = e.roles.filter(r => r.kind === 'character').map(r => ({ key: `role:${r.id}`, role: r.id, label: r.name, icon: '☺',
-      adds: ['say', 'move', 'animate', 'face', 'effect', 'prop', 'show'] }));
+      adds: ['say', 'move', 'animate', 'face', 'effect', 'prop', 'ask', 'show'] }));
     // Object placeholders: a row each (appear / disappear / change).
     for (const r of e.roles.filter(r => r.kind === 'object')) rows.push({ key: `role:${r.id}`, role: r.id, object: true, label: r.name, icon: '▢', adds: ['objectHide', 'objectShow', 'objectSwap'] });
     if (e.steps.some(s => rowKeyOf(s) === 'role:?')) rows.push({ key: 'role:?', label: 'No one chosen', icon: '?', adds: [] });
@@ -920,6 +923,26 @@
           looks.length ? null : help('No looks yet: make them in Menu → Looks (set Fog and Post, then “Save current as a new look”).'));
         break;
       }
+      case 'ask': {
+        // Ask for an item: who asks, what for (the banner), the items it takes (each with its own
+        // reply), whether the item is taken, the flag set when accepted, and its "no".
+        const items = host.items?.() || [];
+        s.label ||= 'Offer'; s.accepts ||= []; if (s.take === undefined) s.take = true;
+        rows.push(field('Who asks (character placeholder)', roleSelect('actor', 'character')),
+          field('What they want (shown above the items)', textInput(s, 'want', 80, null, 'e.g. wants payment to let you pass')),
+          el('div', { class: 'sidescroll-story-field', 'data-help-anchor': '' }, el('span', { class: 'sidescroll-seq-label' }, 'Accepts', info('step.ask.accepts')),
+            ...s.accepts.map((a, k) => el('div', { class: 'sidescroll-seq-askrow' },
+              select_(items.map(i => [i.id, i.label]), a.item, v => { a.item = v; change(); }),
+              el('input', { type: 'text', maxlength: 160, value: a.reply || '', placeholder: 'Reply, e.g. That will do.', oninput: ev => { a.reply = ev.target.value; change(false); }, onchange: () => change() }),
+              xBtn(() => { s.accepts.splice(k, 1); change(); }, 'Remove'))),
+            items.length ? btn('+ An item it accepts', () => { s.accepts.push({ item: items.find(i => !s.accepts.some(a => a.item === i.id))?.id || items[0].id }); change(); })
+              : help('No items yet: mark assets Into the bag in Asset Lab → Interactions.')),
+          segmented([['take', 'Takes the item'], ['keep', 'The player keeps it']], s.take === false ? 'keep' : 'take', v => { s.take = v === 'take'; change(); }),
+          field('Sets flag when accepted', flagInput(s.flag || '', v => { s.flag = v; change(); })),
+          field('To anything else it says', textInput(s, 'no', 160, null, 'That’s no use to me.')),
+          field('Action button reads', textInput(s, 'label', 14, null, 'e.g. Offer, Pay, Trade')));
+        break;
+      }
       case 'prompt':
         s.label ||= 'Talk';
         rows.push(field('Action button reads', textInput(s, 'label', 14, null, 'e.g. Talk, Ask, Give')));
@@ -935,7 +958,7 @@
       el('div', { class: 'sidescroll-story-inline' }, el('span', { text: 'Starts at' }),
         el('input', { type: 'number', min: 0, max: 900, step: 0.1, value: fmt(s.at || 0, 2), inputmode: 'decimal',
           onchange: ev => { const v = Number(ev.target.value); if (Number.isFinite(v)) { s.at = Math.max(0, Math.round(v * 20) / 20); sortTimed(e); change(); } } }), el('span', { text: 's' }),
-        info(s.type === 'prompt' ? 'step.at.prompt' : 'step.at'))
+        info(s.type === 'prompt' || s.type === 'ask' ? 'step.at.prompt' : 'step.at'))
     ];
     return el('div', { class: 'sidescroll-story-move sidescroll-seq-stepdetails' }, ...rows, ...timing);
   }
@@ -963,6 +986,7 @@
       case 'prop': return `${Seq.PROP_ACTIONS[s.action] || ''}: ${clip((host.props?.() || []).find(x => x.id === s.asset)?.name || s.asset || '…', 18)}`;
       case 'camera': return s.mode === 'back' ? 'Back to the player' : `Shot on ${s.target ? roleName(e, s.target) : 'the player'}`;
       case 'object': return objectActionText(s)[0].toUpperCase() + objectActionText(s).slice(1);
+      case 'ask': return `Asks for ${s.accepts?.length ? clip(s.accepts.map(a => itemName(a.item)).join(' / '), 30) : 'an item'}`;
       default: return stepSummary(e, s);
     }
   }
@@ -1106,7 +1130,7 @@
   }
   const TL = { label: 92, lane: 40, top: 22, minW: 64, snap: 0.1, magnet: 10, diamond: 22 };
   const PAD = TL.label + 12;
-  const openEnded = s => s.type === 'prompt';
+  const openEnded = s => s.type === 'prompt' || s.type === 'ask';
   // Seconds a step takes for placing others after it (open-ended: none).
   const runSeconds = s => (openEnded(s) ? 0 : stepTiming(s).seconds);
   const isInstant = s => { const t = stepTiming(s); return !t.open && t.seconds < 0.35; };
@@ -1903,6 +1927,7 @@
       case 'object': return `step.object.${['show', 'hide', 'swap'].includes(s.action) ? s.action : 'hide'}`;
       case 'look': return 'step.look';
       case 'prompt': return 'step.prompt';
+      case 'ask': return 'step.ask';
       case 'screen': return 'step.screen';
       default: return null;
     }

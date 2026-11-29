@@ -10,7 +10,7 @@
   <script>{const q=new URLSearchParams(location.search);if(q.get('mode')==='player'&&q.get('from')!=='world-lab')document.documentElement.classList.add('ss-player-launch');}</script>
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="style.css?v=1.1.130">
+  <link rel="stylesheet" href="style.css?v=1.1.133">
   <title>SideScroll</title>
 </head>
 <body class="modular-game ss-standalone-game" data-game-id="game-16">
@@ -164,13 +164,19 @@
           <aside class="sidescroll-inventory-panel" id="sidescroll-inventory-panel" hidden role="dialog" aria-modal="false" aria-labelledby="sidescroll-inventory-title">
             <div class="sidescroll-inventory-head">
               <div>
-                <span class="sidescroll-inventory-kicker">COLLECTED</span>
+                <span class="sidescroll-inventory-kicker">ITEMS</span>
                 <strong id="sidescroll-inventory-title">Items</strong>
               </div>
               <button id="sidescroll-inventory-close" type="button" aria-label="Close collected items">×</button>
             </div>
-            <div class="sidescroll-inventory-list" id="sidescroll-inventory-list"></div>
-            <p class="sidescroll-inventory-empty" id="sidescroll-inventory-empty">Nothing collected yet.</p>
+            <p class="sidescroll-inventory-banner" id="sidescroll-inventory-banner" hidden></p>
+            <div class="sidescroll-inventory-body">
+              <div class="sidescroll-inventory-grid">
+                <div class="sidescroll-inventory-list" id="sidescroll-inventory-list"></div>
+                <p class="sidescroll-inventory-empty" id="sidescroll-inventory-empty">Nothing collected yet.</p>
+              </div>
+              <div class="sidescroll-inventory-detail" id="sidescroll-inventory-detail"></div>
+            </div>
           </aside>
 
           <canvas class="sidescroll-editor-overlay" id="sidescroll-editor-overlay" aria-hidden="true"></canvas>
@@ -906,16 +912,16 @@
   <script src="character-game-runtime.js?v=1.1.105"></script>
   <script src="near-rows.js?v=1.1.46"></script>
   <script src="action-slots.js?v=1.1.123"></script>
-  <script src="sequence-data.js?v=1.1.131"></script>
-  <script src="asset-interactions.js?v=1.1.123"></script>
+  <script src="sequence-data.js?v=1.1.133"></script>
+  <script src="asset-interactions.js?v=1.1.133"></script>
   <script src="character-props.js?v=1.1.81"></script>
   <script src="looks.js?v=1.1.113"></script>
   <script src="effects.js?v=1.1.111"></script>
   <script src="asset-library.js?v=1.1.76"></script>
-  <script src="sidescroll.js?v=1.1.132"></script>
-  <script src="editor-help.js?v=1.1.131"></script>
-  <script src="story-flow.js?v=1.1.130"></script>
-  <script src="sequence-editor.js?v=1.1.131"></script>
+  <script src="sidescroll.js?v=1.1.133"></script>
+  <script src="editor-help.js?v=1.1.133"></script>
+  <script src="story-flow.js?v=1.1.133"></script>
+  <script src="sequence-editor.js?v=1.1.133"></script>
   <script src="editor-layout.js?v=1.1.124"></script>
   <script src="colour-picker.js?v=1.1.119"></script>
 </body>
