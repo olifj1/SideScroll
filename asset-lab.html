@@ -312,6 +312,22 @@
             <span><strong>Arm pose</strong><small>An action slot: each character's animation for it drives the holding arm</small></span>
             <select id="assetlab-hold-layer"></select>
           </label>
+          <label class="assetlab-select-row" data-help-anchor data-help="asset.hold.action">
+            <span><strong>Hand button</strong><small>Tapping it while held</small></span>
+            <select id="assetlab-hold-action">
+              <option value="">Puts it down</option>
+              <option value="animate">Plays an action (e.g. Chop)</option>
+              <option value="light">Turns its light on and off</option>
+            </select>
+          </label>
+          <label class="assetlab-select-row" id="assetlab-hold-action-slot-row" hidden>
+            <span><strong>Action</strong><small>The character's animation for it</small></span>
+            <select id="assetlab-hold-action-slot"></select>
+          </label>
+          <label class="assetlab-select-row assetlab-text-row" id="assetlab-hold-action-label-row" hidden>
+            <span><strong>Button word</strong><small>e.g. Chop, Light</small></span>
+            <input id="assetlab-hold-action-label" type="text" maxlength="14" autocomplete="off" placeholder="Chop">
+          </label>
         </div>
         <div id="assetlab-wear-fields" class="assetlab-interaction-fields" hidden>
           <div class="assetlab-behaviours" data-help-anchor data-help="asset.wear.holds"><button type="button" class="assetlab-behaviour" id="assetlab-wear-holds" aria-pressed="false">Holds the inventory</button></div>

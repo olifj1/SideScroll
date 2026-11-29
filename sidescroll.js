@@ -18538,7 +18538,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       pose = isQuadruped ? quadrupedPoseForClip('idle',idlePhase,quadrupedIdleFrames) : bipedPoseForClip('idle',idlePhase,charRig.sampleFrames(characterFrames, 0.02));
     }
     if (!isQuadruped && !climbState) pose = keepFeetAboveGround(crossfadeBipedPose(pose, currentJumpFrame() !== null ? 'jump' : (isWalking ? 'move' : 'idle')));
-    if (!isQuadruped) pose = applyHoldLayer(pose); // Hold → arm pose: the holding arm, over walk / run / jump / climb
+    if (!isQuadruped) pose = applyHandAction(applyHoldLayer(pose)); // Hold → arm pose: the holding arm, over walk / run / jump / climb; then a hand-button action (Chop)
 
     // Carry/push poses are biped-specific. Gameplay interaction remains
     // available to the quadruped test character, but its locomotion rig is not bent
@@ -19694,7 +19694,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
         rot: f > 0 ? at.angle : -at.angle, flip: f > 0 ? at.flip : !at.flip, w, h };
       seqPropLast.set(`${frame.key}|${name}`, tr);
       out.push({ layer: Props.layerFor(hold), top: tr.y + Math.max(w, h) / 2,
-        draw: z => drawPropAt(view, name, texture, { ...tr, z: z ?? tr.z }, body.opacity, body.tint) });
+        draw: z => drawPropAt(view, name, texture, { ...tr, z: z ?? tr.z, ...(frame.dark ? { dark: true } : {}) }, body.opacity, body.tint) });
     }
     return out;
   }
@@ -19705,7 +19705,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       x: tr.x, y: tr.y, z: tr.z, sx: tr.w, sy: tr.h, sz: 1, flip: tr.flip, runtimeRotation: tr.rot,
       opacity, shade: 1, tint: tint || [1, 1, 1], layer: 'character' };
     drawObject(obj, view, { force: true, x: tr.x, y: tr.y, z: tr.z, sx: tr.w, sy: tr.h, mesh: centredBillboardMesh });
-    if (opacity >= 0.9) notePropLight(name, tr); // faint editor ghosts (0.35) don't light
+    if (opacity >= 0.9 && !tr.dark) notePropLight(name, tr); // faint editor ghosts (0.35) and a light switched off (hand button) don't light
   }
   // Props a character dropped (Prop step → Drop): they fall and lie on the ground
   // where they landed (play progress `dropped` on the component that dropped them).
@@ -20382,7 +20382,9 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       return;
     }
     if (playerHeldName() && !(nearestInspectable() && assetInspect(nearestInspectable().asset))) {
-      actionLabel.textContent = 'PUT DOWN';
+      const near = nearestInspectable();
+      const takes = near && (assetHold(near.asset) || assetCollect(near.asset) || assetWear(near.asset));
+      actionLabel.textContent = takes ? 'PICK UP' : 'PUT DOWN';
       actionBtn.classList.add('carrying');
       return;
     }
@@ -21101,10 +21103,10 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     try {
       const raw = JSON.parse(localStorage.getItem(COLLECTED_STORAGE_KEY) || 'null');
       if (raw && typeof raw.objects === 'object') return { objects: { ...raw.objects }, worn: raw.worn && typeof raw.worn === 'object' ? { ...raw.worn } : {},
-        held: raw.held && typeof raw.held.asset === 'string' ? { asset: raw.held.asset, from: String(raw.held.from || ''), ...(typeof raw.held.bag === 'string' && raw.held.bag ? { bag: raw.held.bag } : {}) } : null,
+        held: raw.held && typeof raw.held.asset === 'string' ? { asset: raw.held.asset, from: String(raw.held.from || ''), ...(typeof raw.held.bag === 'string' && raw.held.bag ? { bag: raw.held.bag } : {}), ...(raw.held.off ? { off: true } : {}) } : null,
         dropped: Array.isArray(raw.dropped) ? raw.dropped.filter(d => d && typeof d.asset === 'string' && Number.isFinite(d.x) && Number.isFinite(d.z))
           .map(d => ({ id: String(d.id || ''), asset: d.asset, x: d.x, ...(Number.isFinite(d.y) ? { y: d.y } : {}), z: d.z, flip: !!d.flip,
-            ...(/^(seq|puzzle):/.test(d.from || '') ? { from: d.from } : {}), ...(typeof d.bag === 'string' && d.bag ? { bag: d.bag } : {}) })) : [] };
+            ...(/^(seq|puzzle):/.test(d.from || '') ? { from: d.from } : {}), ...(typeof d.bag === 'string' && d.bag ? { bag: d.bag } : {}), ...(d.off ? { off: true } : {}) })) : [] };
     } catch (_) {}
     return { objects: {}, worn: {}, held: null, dropped: [] };
   })();
@@ -21262,10 +21264,12 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     if (!h) return false;
     const say = text => { hintEl.textContent = text; hintEl.classList.remove('hidden'); return true; };
     if (activeCharacterRig() !== Rig) return say("I can't carry that.");
-    if (collectedState.held || carriedObject || interactionState) return say(handsFullText());
+    if (carriedObject || interactionState) return say(handsFullText());
+    // Quick swap: holding something, she puts it down where she stands and takes this instead.
+    if (collectedState.held && !putDownHeld()) return say(handsFullText());
     if (target.drop) {
       collectedState.dropped = collectedState.dropped.filter(d => d !== target.drop);
-      collectedState.held = { asset: target.asset, from: target.drop.from || target.drop.id || 'drop' };
+      collectedState.held = { asset: target.asset, from: target.drop.from || target.drop.id || 'drop', ...(target.drop.bag ? { bag: target.drop.bag } : {}), ...(target.drop.off ? { off: true } : {}) };
     } else if (target.left) {
       const pid = takeLeftProp(target); if (!pid) return say("I can't take that.");
       collectedState.held = { asset: target.asset, from: `seq:${pid}` }; // that sequence's Reset takes it back
@@ -21286,8 +21290,8 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   function putDownHeld() {
     const name = collectedState.held?.asset; if (!name || jumping) return false;
     const facing = character.lastFacing >= 0 ? 1 : -1, x = camera.x + character.screenOffsetX + facing * 0.35;
-    const from = collectedState.held?.from, bag = collectedState.held?.bag;
-    collectedState.dropped.push({ id: `d-${Date.now().toString(36)}`, asset: name, ...(/^(seq|puzzle):/.test(from || '') ? { from } : {}), ...(bag ? { bag } : {}),
+    const from = collectedState.held?.from, bag = collectedState.held?.bag, off = !!collectedState.held?.off;
+    collectedState.dropped.push({ id: `d-${Date.now().toString(36)}`, asset: name, ...(/^(seq|puzzle):/.test(from || '') ? { from } : {}), ...(bag ? { bag } : {}), ...(off ? { off: true } : {}),
       x: Math.round(x * 1000) / 1000, y: Math.round((Number(character.y) || 0) * 1000) / 1000, // the floor she stands on (a deck, not the terrain under it)
       z: Math.round((Number(character.z) || pathZ) * 1000) / 1000, flip: facing < 0 });
     collectedState.held = null;
@@ -21304,7 +21308,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       const texture = propTexture(d.asset); if (!texture) continue;
       const h = propHeightOf(d.asset), w = h * (assetAspect[d.asset] || 1);
       const y = (Number.isFinite(d.y) ? d.y : storyGroundY(d.x, d.z)) + h / 2 - assetGroundLineDefault(d.asset) * h;
-      drawPropAt(view, d.asset, texture, { x: d.x, y, z: d.z + CHARACTER_GAMEPLAY_Z_BIAS, rot: 0, flip: d.flip, w, h });
+      drawPropAt(view, d.asset, texture, { x: d.x, y, z: d.z + CHARACTER_GAMEPLAY_Z_BIAS, rot: 0, flip: d.flip, w, h, ...(d.off ? { dark: true } : {}) });
     }
   }
   // The prop in her hand, placed by her grip (the same code as story characters).
@@ -21312,8 +21316,111 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     const name = playerHeldName();
     if (!name || activeCharacterRig() !== Rig) return [];
     const facing = character.lastFacing >= 0 ? 1 : -1;
-    return storyHeldProps({ holding: [name], facing, id: currentCharacterVariant, key: 'player' }, pose, playerBody(), view);
+    return storyHeldProps({ holding: [name], facing, id: currentCharacterVariant, key: 'player', dark: !!collectedState.held?.off }, pose, playerBody(), view);
   }
+
+  // ---- The hand button (29 Nov, docs/ITEMS_PLAN.md → The hand button) ------------------------
+  // While she holds something, a round button beside Action shows it. Tap: its own action
+  // (Asset Lab → Interactions → Hand button: an animation such as Chop, or its light on / off),
+  // or put it down when it has none. Press and hold: Put down / Put in bag.
+  const handBtn = document.getElementById('sidescroll-hand');
+  const handMenu = document.getElementById('sidescroll-hand-menu');
+  const HAND_HOLD_MS = 420;
+  let handAction = null; // {slot, clip, start, duration, hit, item}
+  let handPress = null, handIconFor = '';
+  const handActionOf = name => assetHold(name)?.action || null;
+  const handLocked = () => !!handAction;
+  function handLabel(name) {
+    const act = handActionOf(name);
+    if (act?.kind === 'light') return (act.label || 'Light').toUpperCase();
+    if (act?.kind === 'animate') return (act.label || 'Use').toUpperCase();
+    return 'PUT DOWN';
+  }
+  function syncHandButton() {
+    if (!handBtn) return;
+    const name = !editLocked() && activeCharacterRig() === Rig ? playerHeldName() : null;
+    handBtn.hidden = !name;
+    if (!name) { if (handMenu) handMenu.hidden = true; return; }
+    const label = handLabel(name);
+    const small = handBtn.querySelector('small');
+    if (small && small.textContent !== label) small.textContent = label;
+    handBtn.classList.toggle('off', !!collectedState.held?.off && handActionOf(name)?.kind === 'light');
+    if (handIconFor !== name) {
+      handIconFor = name;
+      const img = handBtn.querySelector('img');
+      if (img) { img.removeAttribute('src'); assetPictureUrl(name).then(url => { if (url && handIconFor === name) img.src = url; }); }
+    }
+    const away = handMenu?.querySelector('[data-hand="away"]');
+    if (away) away.hidden = !assetCollect(name);
+  }
+  function handTap() {
+    const name = playerHeldName();
+    if (!name || handAction || storyControlLocked() || editLocked() || jumping || climbState) return;
+    const act = handActionOf(name);
+    if (act?.kind === 'light') {
+      if (collectedState.held.off) delete collectedState.held.off; else collectedState.held.off = true;
+      saveCollected();
+      return;
+    }
+    if (act?.kind === 'animate') { startHandAction(name, act.slot); return; }
+    putDownHeld();
+  }
+  // The action plays her animation for the slot once (it swings even with nothing in reach); half
+  // way through, the item is used on whatever in reach has a Use with rule for it.
+  function startHandAction(item, slot) {
+    const id = currentCharacterVariant;
+    const key = GameCharacters?.slotAnimation?.(id, slot) || slot;
+    const clip = GameCharacters?.clipFor?.(id, key) || null;
+    const based = (GameCharacters?.animationsFor?.(id) || []).find(a => a.key === key)?.basedOn || 'idle';
+    const duration = clip ? (STORY_CYCLE_MS.biped[based] || 1400) / 1000 : 0;
+    handAction = { item, key, clip, start: performance.now() / 1000, duration, hit: false };
+    if (!clip) finishHandHit();
+  }
+  function finishHandHit() {
+    if (!handAction || handAction.hit) return;
+    handAction.hit = true;
+    const target = nearestUseTarget(t => !!useRuleFor(t.asset, handAction.item));
+    if (target) useItemOn(target, { item: handAction.item, kind: 'held' });
+    if (!handAction.clip) handAction = null;
+  }
+  // Over the base pose while it plays (blends in and out).
+  function applyHandAction(pose) {
+    if (!handAction) return pose;
+    const t = performance.now() / 1000 - handAction.start;
+    if (!handAction.clip || t >= handAction.duration) { if (handAction.clip && !handAction.hit) finishHandHit(); handAction = null; return pose; }
+    if (!handAction.hit && t >= handAction.duration * 0.55) finishHandHit();
+    const sample = GameCharacters.sampleBipedClip({ family: 'biped', sparseClips: { [handAction.key]: handAction.clip } }, handAction.key, Math.min(0.999, t / handAction.duration), Rig);
+    if (!sample) return pose;
+    const w = Math.max(0, Math.min(1, t / 0.12, (handAction.duration - t) / 0.15));
+    return blendPose(pose, sample, w);
+  }
+  function setHandMenu(open) {
+    if (!handMenu) return;
+    handMenu.hidden = !open;
+    if (open) syncHandButton();
+  }
+  handBtn?.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    try { handBtn.setPointerCapture?.(e.pointerId); } catch (_) {}
+    const timer = setTimeout(() => { if (handPress) { handPress.menu = true; setHandMenu(true); } }, HAND_HOLD_MS);
+    handPress = { id: e.pointerId, timer, menu: false };
+  });
+  const endHandPress = cancel => e => {
+    if (!handPress || handPress.id !== e.pointerId) return;
+    clearTimeout(handPress.timer);
+    const wasMenu = handPress.menu; handPress = null;
+    if (!cancel && !wasMenu) { setHandMenu(false); handTap(); }
+  };
+  handBtn?.addEventListener('pointerup', endHandPress(false));
+  handBtn?.addEventListener('pointercancel', endHandPress(true));
+  handMenu?.addEventListener('click', e => {
+    const b = e.target.closest('[data-hand]'); if (!b) return;
+    e.preventDefault();
+    setHandMenu(false);
+    if (b.dataset.hand === 'down') putDownHeld();
+    else if (b.dataset.hand === 'away') { if (!putAwayHeld()) showPuzzleThought(carryRefusal(), 3000); }
+  });
+  document.addEventListener('pointerdown', e => { if (handMenu && !handMenu.hidden && !handMenu.contains(e.target) && e.target !== handBtn && !handBtn?.contains(e.target)) setHandMenu(false); }, true);
 
   // ---- Arm layer (Hold → Arm pose, an action slot) --------------------------------
   // While she holds something whose Hold names an action slot, her animation for that slot
@@ -21613,7 +21720,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     const takeBtn = el.querySelector('[data-inspect-take]');
     const wear = assetWear(target.asset), hold = !wear && !collect && assetHold(target.asset);
     // Wear: Put on. Hold: Pick up, unless her hands are full. Collect: Pick up, unless there is nothing to carry it in yet.
-    const blockedText = (wear || hold || collect) && seqTakeRefusal(target) || (hold ? ((collectedState.held || carriedObject) ? handsFullText() : '') : (!wear && collect && !canCarry() ? carryRefusal() : ''));
+    const blockedText = (wear || hold || collect) && seqTakeRefusal(target) || (hold ? (carriedObject ? handsFullText() : '') : (!wear && collect && !canCarry() ? carryRefusal() : ''));
     takeBtn.hidden = fromInventory || !(wear || hold || collect) || !!blockedText;
     takeBtn.textContent = wear ? 'Put on' : 'Pick up';
     if (blockedText && !fromInventory) { textEl.textContent = body ? `${body}\n\n${blockedText}` : blockedText; textEl.hidden = false; }
@@ -21642,7 +21749,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   function performAction() {
     if (inspectOpen) { closeInspect(); return; }
     if (seqPromptRun() && !editLocked()) { fireStoryTrigger(storyActionTrigger()); return; }
-    if (introLocked || storyControlLocked() || editLocked() || inventoryOpen || interactionState || autoDropStep || climbState) return;
+    if (introLocked || storyControlLocked() || handLocked() || editLocked() || inventoryOpen || interactionState || autoDropStep || climbState) return;
     if (pushingObject) { stopPush(); return; }
     const climbTarget = nearestActionClimbTarget();
     if (climbTarget && startClimb(climbTarget)) return;
@@ -21653,8 +21760,10 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     // Inspect (with Pick up in the view when collectable), or pick up straight away.
     const inspectTarget = nearestInspectable();
     if (playerHeldName()) {
-      // Holding something (Hold): she can still look at things; otherwise Action puts it down.
+      // Holding something (Hold): she can still look at things, and taking something else swaps
+      // (the held thing is put down where she stands); otherwise Action puts it down.
       if (inspectTarget && assetInspect(inspectTarget.asset) && openInspect(inspectTarget)) return;
+      if (inspectTarget && collectTarget(inspectTarget)) return;
       putDownHeld(); return;
     }
     if (inspectTarget && (openInspect(inspectTarget) || collectTarget(inspectTarget))) return;
@@ -21784,7 +21893,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     const keyDir = (keyRight ? 1 : 0) - (keyLeft ? 1 : 0);
     const usingKeys = keyDir !== 0;
     const terrainWalkEdit=!!(editMode&&editorScope==='terrain'&&terrainEditSession);
-    const rawAxis = (introLocked || storyControlLocked() || (editLocked()&&!terrainWalkEdit) || inventoryOpen || interactionState || autoDropStep || climbState) ? 0 : (usingKeys ? keyDir * (keyRun ? 1 : WALK_POINT) : driveAxis);
+    const rawAxis = (introLocked || storyControlLocked() || handLocked() || (editLocked()&&!terrainWalkEdit) || inventoryOpen || interactionState || autoDropStep || climbState) ? 0 : (usingKeys ? keyDir * (keyRun ? 1 : WALK_POINT) : driveAxis);
     const axisMag = Math.abs(rawAxis);
     const moveDir = axisMag > DRIVE_DEADZONE ? Math.sign(rawAxis) : 0;
 
@@ -22069,6 +22178,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
 
     updatePuzzleThoughts();
     updateActionUI();
+    syncHandButton();
     if (editMode || puzzleTestMode) updatePuzzlePanel();
     requestAnimationFrame(render);
   }
@@ -22127,7 +22237,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   }
 
   function triggerJump(){
-    if (introLocked || storyControlLocked() || editLocked() || inventoryOpen || jumping || jumpPrep || interactionState || pushingObject || climbState) return;
+    if (introLocked || storyControlLocked() || handLocked() || editLocked() || inventoryOpen || jumping || jumpPrep || interactionState || pushingObject || climbState) return;
     // Launch for this character's Jump height (gravity unchanged).
     const v = Math.sqrt(2 * JUMP_GRAVITY * (characterMotionSettings().jump || JUMP_VELOCITY * JUMP_VELOCITY / (2 * JUMP_GRAVITY)));
     const T = 2 * v / JUMP_GRAVITY, { L, M } = currentJumpTiming();

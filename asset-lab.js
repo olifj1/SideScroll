@@ -871,6 +871,7 @@
   const wearFields = $('assetlab-wear-fields'), wearHoldsBtn = $('assetlab-wear-holds');
   const wearRefuseEl = $('assetlab-wear-refuse'), wearRefuseRow = $('assetlab-wear-refuse-row');
   const holdFields = $('assetlab-hold-fields'), holdLayerEl = $('assetlab-hold-layer');
+  const holdActionEl = $('assetlab-hold-action'), holdActionSlotEl = $('assetlab-hold-action-slot'), holdActionLabelEl = $('assetlab-hold-action-label');
   const inspectThoughtBtn = $('assetlab-inspect-thought'), collectHoldableBtn = $('assetlab-collect-holdable');
   const takeSayRow = $('assetlab-take-say-row'), takeSayEl = $('assetlab-take-say');
   const useListEl = $('assetlab-use-list'), useAddBtn = $('assetlab-use-add'), useNoRow = $('assetlab-use-no-row'), useNoEl = $('assetlab-use-no');
@@ -918,6 +919,17 @@
     collectLabelEl.placeholder = asset.label || asset.name;
     fill(collectLabelEl, collect?.label); fill(collectDescEl, collect?.description);
     if ((take === 'hold' || holdable) && document.activeElement !== holdLayerEl) fillHoldLayers(hold?.layer);
+    // Hand button: what a tap does while it is held.
+    const act = hold?.action || null;
+    if (holdActionEl && document.activeElement !== holdActionEl) holdActionEl.value = act?.kind || '';
+    $('assetlab-hold-action-slot-row').hidden = act?.kind !== 'animate';
+    $('assetlab-hold-action-label-row').hidden = !act;
+    if (holdActionSlotEl && document.activeElement !== holdActionSlotEl) {
+      const slots = (window.SideScrollActionSlots?.list?.() || []).filter(sl => !sl.builtIn);
+      holdActionSlotEl.replaceChildren(...[['', 'Choose an action…'], ...slots.map(sl => [sl.id, sl.name])].map(([v, t]) => Object.assign(document.createElement('option'), { value: v, textContent: t })));
+      holdActionSlotEl.value = act?.slot || '';
+    }
+    fill(holdActionLabelEl, act?.label);
     pressed(wearHoldsBtn, wear?.holdsInventory); wearRefuseRow.hidden = !wear?.holdsInventory;
     fill(wearRefuseEl, wear?.refuse);
     takeFlagRow.hidden = take === 'none';
@@ -1072,6 +1084,27 @@
     wearHoldsBtn.addEventListener('click', () => saveAction('wear', { holdsInventory: !current('wear')?.holdsInventory }));
     wearRefuseEl.addEventListener('input', () => saveAction('wear', { refuse: wearRefuseEl.value }));
     holdLayerEl?.addEventListener('change', () => saveAction('hold', { layer: holdLayerEl.value || null }));
+    const saveHandAction = patch => {
+      const cur = current('hold')?.action || {};
+      const next = { ...cur, ...patch };
+      saveAction('hold', { action: next.kind ? next : null });
+    };
+    holdActionEl?.addEventListener('change', () => {
+      const kind = holdActionEl.value || '', had = current('hold')?.action || {};
+      const first = (window.SideScrollActionSlots?.list?.() || []).find(sl => !sl.builtIn);
+      if (kind === 'light') saveHandAction({ kind, slot: undefined, label: had.kind === 'light' && had.label ? had.label : 'Light' });
+      else if (kind === 'animate') {
+        const slot = had.slot || first?.id || '';
+        saveHandAction({ kind, slot, label: had.kind === 'animate' && had.label ? had.label : ((window.SideScrollActionSlots?.list?.() || []).find(sl => sl.id === slot)?.name || 'Use') });
+      } else saveHandAction({ kind: '' });
+    });
+    holdActionSlotEl?.addEventListener('change', () => {
+      const slot = holdActionSlotEl.value, name = (window.SideScrollActionSlots?.list?.() || []).find(sl => sl.id === slot)?.name;
+      // The button word follows the action unless it was typed.
+      const had = current('hold')?.action || {}, oldName = (window.SideScrollActionSlots?.list?.() || []).find(sl => sl.id === had.slot)?.name;
+      saveHandAction({ slot, ...(name && (!had.label || had.label === oldName) ? { label: name } : {}) });
+    });
+    holdActionLabelEl?.addEventListener('change', () => saveHandAction({ label: holdActionLabelEl.value }));
     takeFlagEl?.addEventListener('change', () => {
       const take = takeOf(Interactions.get(state.asset?.name) || {});
       if (take === 'none') return;

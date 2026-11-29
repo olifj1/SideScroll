@@ -92,6 +92,13 @@ or delete steps once confirmed on the phone; if one fails, tell Claude the secti
 step and move it to **Now** as a bug. Before starting: close/reopen the Home Screen
 app and make a Project Backup.
 
+**0cu. The hand button (29 Nov)** — Asset Lab → the lantern and the axe → Interactions → In the hand
+- [ ] Lantern: set **Hand button** to *Turns its light on and off*. In the game, holding it, a round button beside Action shows the lantern and LIGHT; a tap turns its glow off (the picture greys) and on again. Put it down while off: it stays dark; pick it up: still off.
+- [ ] Axe: set *In the hand* (or Into the bag + Can be held), **Hand button** *Plays an action* → WoodChop (button word Chop). Aureli needs a WoodChop animation (Character Lab → Animate) to swing; then a tap swings once and she can't walk during it. With nothing to chop it still swings.
+- [ ] To chop something: give an asset (e.g. a log pile) a **Use with** rule for the axe that turns it into another asset; tap Chop beside it — half way through the swing it changes.
+- [ ] Press and hold the hand button: **Put down** and (for bag-able things) **Put in bag**; a tap elsewhere closes the menu.
+- [ ] Holding the lantern beside the axe: Action reads PICK UP and swaps them (the lantern is put down where she stands); Action again by the lantern swaps back.
+
 **0ct. Held things at one size (29 Nov)** — Character Lab → Props, the axe
 - [ ] For the father and for Aureli: select the axe and press **Match Asset Lab (×1)** (the note under the numbers says what ×1 is), then Save.
 - [ ] In the game the axe is the same size in the father's hand, in Aureli's hand, put down, and left in the chopping block (the block keeps the size it had in his hand).
