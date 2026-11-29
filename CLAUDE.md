@@ -252,6 +252,9 @@ four-legged, via `character-game-runtime.js` `load` / `poseParts`) and parts-dra
 texture on the effect renderer's context (`canvasRenderer().gl`); `render(art, time, sample)` dissolves
 that instead of the picture. The sample carries `metres` / `ground` (2.31 × the game's scale, the game's
 sole lift: 0 for library characters), and Asset Lab's `computeRender` draws the effect at that size.
+`image(id)` (same drawer) gives a 2D canvas of the character standing, with `metres` / `ground` / `head`: Asset Lab's
+**player reference** (`playerReference` / `drawReference`) draws the Default player role's character that way at game
+scale beside the asset (the old 2.70 m capsule only while it loads).
 
 ## Character registry
 `character-registry.js` (`window.SideScrollCharacters`) is the one list of
