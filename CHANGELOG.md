@@ -4,6 +4,10 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 `docs/patch-notes/`; history before that is in `docs/archive/SIDESCROLL_TASKS.md`.
 
 ## Unreleased
+- **Bag items that can be held go to the hand first.** An item set to Into the bag + **Can be held** (the axe) is now
+  picked up into the player's hand, with its hand button ready; press and hold → **Put in bag**, and Items → Hold takes
+  it out again. *Picked up into the bag* keeps the old way. In Asset Lab, switching from In the hand to Into the bag no
+  longer loses the Hand button and Arm pose settings, and *Arm pose* says it loops all the time.
 - **A hand action no longer loops.** If an item's *Arm pose* is the same action as its hand button (e.g. both
   WoodChop), the game no longer loops it while the item is held; it plays only on a tap. Asset Lab now keeps the two
   apart: choosing that action for one clears it from the other.

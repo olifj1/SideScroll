@@ -916,6 +916,8 @@
     const collect = entry.collect || null, hold = entry.hold || null, wear = entry.wear || null;
     collectFields.hidden = take !== 'collect'; holdFields.hidden = !(take === 'hold' || holdable); wearFields.hidden = take !== 'wear';
     pressed(collectHoldableBtn, holdable);
+    const toBagBtn = $('assetlab-collect-tobag');
+    if (toBagBtn) { toBagBtn.hidden = !holdable; pressed(toBagBtn, !!entry.hold?.toBag); }
     collectLabelEl.placeholder = asset.label || asset.name;
     fill(collectLabelEl, collect?.label); fill(collectDescEl, collect?.description);
     if ((take === 'hold' || holdable) && document.activeElement !== holdLayerEl) fillHoldLayers(hold?.layer);
@@ -1042,12 +1044,14 @@
   }
   // Choosing how it is taken writes only that action (keeping its own settings if it had
   // them), carries the flag over, and removes the other two.
+  const holdStash = {};
   function chooseTake(take) {
     const asset = state.asset;
     if (!Interactions || !asset) return;
     const entry = Interactions.get(asset.name) || {};
     const flag = TAKES.map(k => entry[k]?.flag).find(Boolean), say = TAKES.map(k => entry[k]?.say).find(Boolean);
-    const keepHold = take === 'collect' && holdableOf(entry);
+    // Hand → bag keeps the hand settings (Hand button, Arm pose): it becomes "Into the bag, can be held".
+    const keepHold = take === 'collect' && (holdableOf(entry) || takeOf(entry) === 'hold');
     for (const k of TAKES) if (k !== take && !(k === 'hold' && keepHold)) delete entry[k];
     if (take !== 'none') entry[take] = { ...(entry[take] || {}), ...(flag && !entry[take]?.flag ? { flag } : {}), ...(say && !entry[take]?.say ? { say } : {}) };
     writeStore(Interactions.KEY, Interactions.set(asset.name, entry));
@@ -1062,7 +1066,12 @@
     inspectFlagEl.addEventListener('change', () => { saveAction('inspect', { flag: inspectFlagEl.value }); inspectFlagEl.value = current('inspect')?.flag || ''; });
     takeChoiceEl?.addEventListener('click', ev => { const b = ev.target.closest('[data-take]'); if (b) chooseTake(b.dataset.take); });
     inspectThoughtBtn?.addEventListener('click', () => saveAction('inspect', { thought: !current('inspect')?.thought }));
-    collectHoldableBtn?.addEventListener('click', () => saveAction('hold', current('hold') ? null : {}));
+    collectHoldableBtn?.addEventListener('click', () => {
+      // Ticked again: the hand settings it had come back (kept while unticked this session).
+      if (current('hold')) { holdStash[state.asset?.name] = current('hold'); saveAction('hold', null); }
+      else saveAction('hold', holdStash[state.asset?.name] || {});
+    });
+    $('assetlab-collect-tobag')?.addEventListener('click', () => saveAction('hold', { toBag: !current('hold')?.toBag || undefined }));
     takeSayEl?.addEventListener('change', () => {
       const take = takeOf(Interactions.get(state.asset?.name) || {});
       if (take !== 'none') saveAction(take, { say: takeSayEl.value });

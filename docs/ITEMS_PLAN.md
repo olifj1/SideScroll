@@ -51,6 +51,14 @@ used to be hard-coded, is now built from the same rules.
   say, keep (this item), keepOther}]`. Either item's rule counts.
 - Items panel: choose an item → **Combine…** → choose the second → **Combine**.
 
+## 7. Bag items that can be held (29 Nov 2026, later)
+- An item marked Into the bag + **Can be held** is picked up **into the hand** (its Hand button
+  works straight away); press and hold the hand button → Put in bag. *Picked up into the bag*
+  (`hold.toBag`) keeps the old way. Its bag flag and *Says when taken* line count for the hand too.
+- Asset Lab: switching *When taken* from In the hand to Into the bag keeps the hand settings (it
+  becomes Can be held); unticking and ticking Can be held brings them back in the same visit.
+  *Arm pose* says that it loops all the time (Chop belongs in Hand button).
+
 ## 6. The hand button (29 Nov 2026)
 Agreed on 29 Nov: Action stays for the world (pick up, talk, inspect, open); what she
 holds gets its own button.

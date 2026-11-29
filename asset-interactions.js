@@ -69,6 +69,8 @@
     const out = {};
     if (/^slot-[a-z0-9-]{3,60}$/.test(String(raw.layer || ''))) out.layer = raw.layer;
     const flag = flagName(raw.flag); if (flag) out.flag = flag;
+    // Into the bag + Can be held: picked up into the hand unless `toBag` (29 Nov).
+    if (raw.toBag) out.toBag = true;
     // In the hand: what the hand button's tap does (29 Nov). 'animate' plays an action slot
     // (and uses the item on what is in reach: its Use with rules); 'light' turns its light on
     // and off; none = the tap puts it down. `label` is the button's word (e.g. Chop).

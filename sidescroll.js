@@ -21206,10 +21206,11 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   function collectTarget(target) {
     const notYet = seqTakeRefusal(target);
     if (notYet && (assetWear(target.asset) || assetHold(target.asset) || assetCollect(target.asset))) { showPuzzleThought(notYet, 3200); return true; }
-    // Worn wins; then the bag (an item that can also be held goes into the bag: Items → Hold);
-    // then the hand.
+    // Worn wins; then the hand (an item that also goes into the bag is picked up into the hand,
+    // Put in bag from the hand button, unless Asset Lab says Picked up into the bag); then the bag.
     if (assetWear(target?.asset)) return wearTarget(target);
-    if (assetHold(target?.asset) && !assetCollect(target?.asset)) return holdTarget(target);
+    const holdAs = assetHold(target?.asset);
+    if (holdAs && (!assetCollect(target?.asset) || !holdAs.toBag)) return holdTarget(target);
     const c = assetCollect(target?.asset);
     if (!c) return false;
     if (!canCarry()) {
@@ -21283,8 +21284,9 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       syncCollectedObjects();
     } else return say("I can't take that.");
     saveCollected();
-    setInteractionFlag(h.flag);
-    tookSay(h.say, `Picked up ${assetDisplayName(target.asset)}`);
+    const bagAs = assetCollect(target.asset); // an item that also goes in the bag: its flag / line count too
+    setInteractionFlag(h.flag || bagAs?.flag);
+    tookSay(h.say || bagAs?.say, `Picked up ${assetDisplayName(target.asset)}`);
     return true;
   }
   function putDownHeld() {
