@@ -76,7 +76,10 @@
     if (kind === 'light') out.action = { kind, ...(text(raw.action.label, 14).trim() ? { label: text(raw.action.label, 14).trim() } : {}) };
     else if (kind === 'animate') {
       const slot = /^(slot-[a-z0-9-]{3,60}|idle|walk|run|jump|climb)$/.test(String(raw.action.slot || '')) ? raw.action.slot : '';
-      out.action = { kind, ...(slot ? { slot } : {}), ...(text(raw.action.label, 14).trim() ? { label: text(raw.action.label, 14).trim() } : {}) };
+      // body: what the animation drives — 'arms' (both arms, over walking / standing), 'upper'
+      // (arms, back, neck and head; the default) or 'whole' (everything; she stands still).
+      const body = ['arms', 'whole'].includes(raw.action.body) ? raw.action.body : '';
+      out.action = { kind, ...(slot ? { slot } : {}), ...(body ? { body } : {}), ...(text(raw.action.label, 14).trim() ? { label: text(raw.action.label, 14).trim() } : {}) };
     }
     return withSay(out, raw);
   }
