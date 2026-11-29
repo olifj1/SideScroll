@@ -165,7 +165,7 @@
     function drawProp(geometry, setup, name) {
       const rec = propImage(name);
       if (!rec.ready) return;
-      const hold = Props.holdFor(setup, name, 0.8, setup?.scale), at = Props.place(geometry, hold);
+      const hold = Props.holdFor(setup, name, Props.assetHeight(name), setup?.scale), at = Props.place(geometry, hold);
       if (!at) return;
       const h = at.size, w = h * rec.aspect, c = Math.cos(at.angle), s = Math.sin(at.angle);
       const v = new Float32Array(20);
@@ -213,7 +213,7 @@
       if (opts.prop && Props && biped) {
         let geometry = null;
         try { geometry = Rig.geometry(pose, data.setup.rig); } catch (_) {}
-        const hold = Props.holdFor(data.setup, opts.prop, 0.8, data.setup?.scale);
+        const hold = Props.holdFor(data.setup, opts.prop, Props.assetHeight(opts.prop), data.setup?.scale);
         const nearArm = p => (p.nearArm ??= Rig.weightsAreNearArm(p.weights));
         if (geometry) props.push({ at: Rig.heldItemIndex(data.parts, Props.layerFor(hold), p => p.id, nearArm), draw: () => drawProp(geometry, data.setup, opts.prop) });
       }
@@ -257,7 +257,7 @@
       if (opts.prop && Props) {
         let geometry = null;
         try { geometry = Rig.geometry(pose, restRig); } catch (_) {}
-        const setup = setupOf(id), hold = Props.holdFor(setup, opts.prop, 0.8, scaleOf(id)), rec = propImage(opts.prop);
+        const setup = setupOf(id), hold = Props.holdFor(setup, opts.prop, Props.assetHeight(opts.prop), scaleOf(id)), rec = propImage(opts.prop);
         if (geometry && rec.ready) heldItems.push({ layer: Props.layerFor(hold), draw: () => {
           const at = Props.place(geometry, hold);
           if (!at) return;

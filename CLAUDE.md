@@ -368,9 +368,14 @@ guarded by Save / Discard.
 `character-props.js` (`window.SideScrollProps`; loaded by play and walk-lab): any asset can be
 held. A character's **grip** for an asset is `setup.holds[asset name]` = `{hand 'near'|'far', x, y
 (prop centre from the wrist, along / across the wrist→hand bone, rig units), angle (°, from the
-hand bone), size (height, rig units; metres = × 2.31 × setup scale), flip, layer 'hand'|'front'|
-'back'|'part:…'}` (`place(geometry, hold)` → centre / angle in character space; `holdFor` gives a
-default grip when none is saved). Saved with the setup (Save), so packages, publishing and backup
+hand bone), scale (× the asset's height in Asset Lab: ×1 = its size on the floor), flip, layer 'hand'|'front'|
+'back'|'part:…'}`; grips saved before 29 Nov have `size` (rig units; metres = × 2.31 × setup scale) instead, kept
+until edited (`place(geometry, hold)` → centre / angle in character space; `holdFor(setup, name, height, scale)` /
+`resolve` give a sized hold — `size` worked out from `scale` × height ÷ (2.31 × scale) — and a default ×1 grip when
+none is saved; `storeHold` converts an edited hold back to `scale`; `assetHeight(name)` = Asset Lab's height outside
+the game). The game passes the body's real scale (`body.scale / BASE_CHARACTER_SCALE`, a component's Scale included),
+so ×1 is exactly `propHeightOf` (the height put-down things use). Character Lab → Props shows *Size ×* and *Match Asset
+Lab (×1)*. Saved with the setup (Save), so packages, publishing and backup
 carry it. Character Lab → **Props** stage (`anim-lab-props.js`, setupTool `'props'`, bipeds):
 add a prop (built-in `Props.BUILT_IN` + imported assets), Move / Turn / Size on the viewport pad,
 numbers, Mirror, hand, *Drawn*; preview in any animation (`core.setSetupPoseProvider`) and
