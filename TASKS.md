@@ -92,6 +92,9 @@ or delete steps once confirmed on the phone; if one fails, tell Claude the secti
 step and move it to **Now** as a bug. Before starting: close/reopen the Home Screen
 app and make a Project Backup.
 
+**0dd. Duplicate a character (30 Nov)**
+- [ ] Character Lab → Characters → Aureli → ••• → **Duplicate**: "Aureli copy" opens and looks and animates exactly like Aureli (Atlas, parts, Skin, props, animations); Aureli keeps the Default player role. Duplicating Hero 2 or the Fox works too.
+
 **0dc. Change a character's rig in place (30 Nov)**
 - [ ] Character Lab → the character started as a Quadruped → Setup → Rig → Template: the list shows *Quadruped (this rig)* and *Biped (change rig)*. Pick Biped → **Change to Biped** → confirm: it is now a Biped with the same name, Atlas and parts (fit them in Parts / Skin). Built-in characters (Hero 1 / Hero 2 / Fox) only list their own rig.
 
