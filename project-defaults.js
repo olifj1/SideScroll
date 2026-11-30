@@ -18,6 +18,24 @@
  */
 (() => {
   'use strict';
+  // Write stamps (30 Nov): code that reads a big saved value every frame (the character library is
+  // 300 KB) asks SideScrollStorageStamp(key) first and re-reads only when the key was written since
+  // — in this page (setItem / removeItem / clear) or another tab (storage event). Reading the text
+  // itself every frame copied it each time and made the game stutter on the phone.
+  try {
+    const sp = Object.getPrototypeOf(window.localStorage);
+    if (!sp.__sidescrollStamped) {
+      const stamps = new Map(); let epoch = 0;
+      const bump = key => stamps.set(String(key), (stamps.get(String(key)) || 0) + 1);
+      const set0 = sp.setItem, remove0 = sp.removeItem, clear0 = sp.clear;
+      sp.setItem = function (key, value) { bump(key); return set0.call(this, key, value); };
+      sp.removeItem = function (key) { bump(key); return remove0.call(this, key); };
+      sp.clear = function () { epoch++; return clear0.call(this); };
+      Object.defineProperty(sp, '__sidescrollStamped', { value: true });
+      window.addEventListener('storage', e => { if (e.key == null) epoch++; else bump(e.key); });
+      window.SideScrollStorageStamp = key => `${epoch}:${stamps.get(String(key)) || 0}`;
+    }
+  } catch (_) {}
   const defaults = window.SIDESCROLL_PROJECT_DEFAULTS?.storage;
   if (!defaults) return;
   let store = null;
