@@ -2153,7 +2153,9 @@
       template:template ? {id:template.id, name:template.name, revision:template.revision, builtIn:!!template.builtIn} : null,
       users:RigTemplates.usersOf(link.id, character.id).map(c => c.name),
       stale:RigTemplates.isStale(link, template), editable:!!currentAdapter().loadRestRig,
-      templates:RigTemplates.list(character.family).map(t => ({id:t.id, name:t.name})), editChoice:rigEditChoice};
+      templates:RigTemplates.list(character.family).map(t => ({id:t.id, name:t.name, family:t.family})), editChoice:rigEditChoice,
+      // A character you made can change rig family here (changeLibraryCharacterRig); built-in ones can't.
+      otherTemplates:libraryEntry(character.id)?RigTemplates.list(character.family==='biped'?'quadruped':'biped').map(t => ({id:t.id, name:t.name, family:t.family})):[]};
   }
   // Link to a template as an instance: take its proportions and rebind the skin
   // to them (art stays put; Undo restores). Bipeds only relink (fixed rig).
@@ -2885,14 +2887,11 @@
     id:entry.id,name:entry.name,family:entry.family,rigFamily:entry.rigFamily||characterProfile(entry.family)?.rigFamily,starter:entry.starter,
     createdAt:entry.createdAt,updatedAt:entry.updatedAt
   }));}
-  function createLibraryCharacter(name,starter='quadruped',prepare=null){
-    const displayName=safeCharacterName(name);
-    if(!displayName || !STARTERS[starter] || libraryEntries.length>=24 || selection.mode==='play')return false;
-    if(isDirty()){hint.textContent='Save or discard current edits before creating a character.';return false;}
+  // A starter's setup (rig, scale, collider…) and animations, fresh copies (for a new character, or
+  // a character moved onto the other rig).
+  function starterParts(starter){
     const family=STARTERS[starter].family;
     const rig=adapters[family].rig;
-    const id='user-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8);
-    const time=new Date().toISOString();
     let setup;
     // New quadrupeds start from the exported, working quadruped character supplied
     // 20 October 2026. A bundled, versioned snapshot is deliberately used
@@ -2928,6 +2927,16 @@
         ? normaliseSparseClip(clone(snapshot),family,clip,pristine[clip])
         : importSparseClip(pristine[clip],family,clip);
     }
+    return {family,setup,sparseClips};
+  }
+  function createLibraryCharacter(name,starter='quadruped',prepare=null){
+    const displayName=safeCharacterName(name);
+    if(!displayName || !STARTERS[starter] || libraryEntries.length>=24 || selection.mode==='play')return false;
+    if(isDirty()){hint.textContent='Save or discard current edits before creating a character.';return false;}
+    const family=STARTERS[starter].family;
+    const id='user-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8);
+    const time=new Date().toISOString();
+    const {setup,sparseClips}=starterParts(starter);
     const entry={id,name:displayName,starter,family,rigFamily:STARTERS[starter].rigFamily,setup,sparseClips,createdAt:time,updatedAt:time};
     if(typeof prepare==='function'){try{prepare(id,entry);}catch(err){console.error('[Anim Lab] Cannot prepare character:',err);return false;}}
     try{storeLibrary([...libraryEntries,entry]);}
@@ -2956,13 +2965,44 @@
       let map=null;try{map=JSON.parse(localStorage.getItem(DOC_KEY)||'null');}catch(_){}
       const doc=map?.characters?.[id];
       if(doc){map.characters[newId]=clone(doc);localStorage.setItem(DOC_KEY,JSON.stringify(map));}
-      const assembly=source.setup?.artLayout?.assembly;
-      if(assembly&&Array.isArray(assembly.instances)&&assembly.instances.length){
-        const instances=assembly.instances.map(({boneTarget,skinBinding,...rest})=>clone(rest));
-        entry.setup.artLayout=normaliseArtLayout(adapters[entry.family],{...(entry.setup.artLayout||{}),assembly:{enabled:assembly.enabled===true,instances}});
-      }
-      if(source.art&&starter===source.starter)entry.art=source.art;
+      carryPartsOnto(source,entry);
     });
+  }
+  // Parts as placed, without the rig links that belong to the old rig's bones.
+  function carryPartsOnto(source,entry){
+    const assembly=source.setup?.artLayout?.assembly;
+    if(!assembly||!Array.isArray(assembly.instances)||!assembly.instances.length)return;
+    const instances=assembly.instances.map(({boneTarget,skinBinding,...rest})=>clone(rest));
+    entry.setup.artLayout=normaliseArtLayout(adapters[entry.family],{...(entry.setup.artLayout||{}),assembly:{enabled:assembly.enabled===true,instances}});
+  }
+  // Change rig (30 Nov): a character you made, moved onto the other rig family in place (the Rig
+  // stage's template list offers both rigs). It keeps its id, name, roles, Atlas and parts as placed
+  // (minus rig links); the rig, animations and skin start again from that rig's starter. Saved at once.
+  function changeLibraryCharacterRig(id,templateId){
+    const source=libraryEntry(id),template=RigTemplates?.get(templateId);
+    if(!source||!template||isDirty()||selection.mode==='play')return false;
+    const starter=template.family;
+    if(!STARTERS[starter]||starter===source.family)return false;
+    const {family,setup,sparseClips}=starterParts(starter);
+    const entry={id,name:source.name,starter,family,rigFamily:STARTERS[starter].rigFamily,setup,sparseClips,
+      createdAt:source.createdAt,updatedAt:new Date().toISOString()};
+    carryPartsOnto(source,entry);
+    try{storeLibrary(libraryEntries.map(item=>item.id===id?entry:item));}
+    catch(err){console.error('[Anim Lab] Rig change failed:',err);return false;}
+    const c=CHARACTERS.find(item=>item.id===id);
+    if(c)Object.assign(c,{family,starter,atlas:STARTERS[starter].atlas});
+    delete customSparseBanks[id];delete customSampleBanks[id];delete extraAnimations[id];atlases.delete(id);
+    initialiseLibraryClips(entry);loadAtlas(id);
+    rigEditChoice=null;clipEditChoices.clear();pendingClipLinks.clear();conversionPreview=null;
+    if(!clipExists(id,selection.clip))selection.clip='walk';
+    if(selection.setupTool==='props'&&!propsStageFits(family))selection.setupTool='rig';
+    selection.frame=0;playPhase=0;playing=false;
+    setupDraft=defaultSetupFor(id);
+    saveEditorSelection();fitView(false);resetCheckpoint();draw();notify();
+    // A template other than the rig's own starter: link to it too (a normal, unsaved rig change).
+    if(rigLink().id!==template.id)useRigTemplate(template.id);
+    else hint.textContent=`${source.name} is now a ${starter==='biped'?'Biped':'Quadruped'} · fit the parts in Parts and Skin`;
+    return true;
   }
   // Everything needed to start a NEW library character from this one (Character
   // Library > Import > Add as copy). Built-in characters are expressed in the
@@ -3100,6 +3140,7 @@
     importLibraryCharacterDocument,
     createLibraryCharacter,
     copyLibraryCharacterAs,
+    changeLibraryCharacterRig,
     renameLibraryCharacter,
     deleteLibraryCharacter,
     renameCharacter,

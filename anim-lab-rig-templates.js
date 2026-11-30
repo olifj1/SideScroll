@@ -44,17 +44,27 @@
       : rt.link.mode === 'unique'
         ? `Own rig (started from ${name}). Rig edits change this character only.`
         : `Linked to ${name}. ${others}${rt.stale ? ' The template has changed since this character was saved.' : ''}`;
-    const digest = JSON.stringify(rt.templates);
+    // Both rigs are listed for a character you made (30 Nov): one from the other rig changes its
+    // rig family (asked first). Built-in characters list their own rig's templates only.
+    const digest = JSON.stringify([rt.templates, rt.otherTemplates]);
     if (select.dataset.signature !== digest) {
       select.dataset.signature = digest; select.replaceChildren();
-      for (const t of rt.templates) { const o = document.createElement('option'); o.value = t.id; o.textContent = t.name; select.appendChild(o); }
+      const familyName = f => f === 'quadruped' ? 'Quadruped' : 'Biped';
+      const group = (label, list) => {
+        const g = document.createElement('optgroup'); g.label = label;
+        for (const t of list) { const o = document.createElement('option'); o.value = t.id; o.textContent = t.name; o.dataset.family = t.family; g.appendChild(o); }
+        return g;
+      };
+      if (rt.otherTemplates?.length) select.append(group(`${familyName(rt.family)} (this rig)`, rt.templates), group(`${familyName(rt.otherTemplates[0].family)} (change rig)`, rt.otherTemplates));
+      else for (const t of rt.templates) { const o = document.createElement('option'); o.value = t.id; o.textContent = t.name; o.dataset.family = t.family; select.appendChild(o); }
     }
     if (document.activeElement !== select && select.dataset.character !== rt.characterId + rt.link.id) {
       select.value = rt.link.id; select.dataset.character = rt.characterId + rt.link.id;
     }
     const chosen = select.value || rt.link.id;
-    button('use').disabled = !(chosen !== rt.link.id || rt.link.mode === 'unique' || rt.stale);
-    button('use').textContent = chosen === rt.link.id && rt.stale ? 'Use updated template' : 'Use this template';
+    const otherRig = !!rt.otherTemplates?.some(t => t.id === chosen);
+    button('use').disabled = !(chosen !== rt.link.id || rt.link.mode === 'unique' || rt.stale) || (otherRig && s.dirty);
+    button('use').textContent = otherRig ? `Change to ${rt.family === 'biped' ? 'Quadruped' : 'Biped'}` : chosen === rt.link.id && rt.stale ? 'Use updated template' : 'Use this template';
     button('unique').disabled = !rt.editable || rt.link.mode === 'unique';
     button('save-as').disabled = !rt.editable;
     nameInput.disabled = !rt.editable;
@@ -95,10 +105,26 @@
     render();
   });
 
+  // Another rig family: ask, then change it in place (saved at once; Undo can't bring it back).
+  async function changeRig(rt, templateId) {
+    const to = rt.family === 'biped' ? 'Quadruped' : 'Biped';
+    if (core.getState().dirty) { core.setHint?.('Save or discard your edits first.'); return; }
+    const answer = await core.choose({kicker:'CHANGE RIG', title:`Make ${rt.characterName} a ${to}?`,
+      text:`${rt.characterName} keeps its name, roles, Atlas (the image and every part you cut out) and the parts as you placed them. Its rig, animations and Skin start again from the ${to} starter, so the parts need fitting to the new skeleton in Parts and Skin. This is saved straight away and Undo can't bring the old rig back (Characters → ••• → Copy as ${to} makes a copy instead).`,
+      choices:[{id:'change',label:`Change to ${to}`,primary:true},{id:'cancel',label:'Cancel'}]});
+    if (answer !== 'change') { select.value = rt.link.id; render(); return; }
+    if (!core.changeLibraryCharacterRig(rt.characterId, templateId)) core.setHint?.('The rig could not be changed.');
+    select.dataset.signature = ''; select.dataset.character = '';
+    render();
+  }
   select.addEventListener('change', render);
   section.addEventListener('click', event => {
     const action = event.target.closest('[data-rt]')?.dataset.rt;
-    if (action === 'use') core.useRigTemplate(select.value);
+    if (action === 'use') {
+      const rt = core.rigTemplateState(), chosen = select.value;
+      if (rt?.otherTemplates?.some(t => t.id === chosen)) { changeRig(rt, chosen); return; }
+      core.useRigTemplate(chosen);
+    }
     if (action === 'unique') core.makeRigUnique();
     if (action === 'save-as') {
       const name = nameInput.value.trim();
