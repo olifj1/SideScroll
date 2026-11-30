@@ -130,7 +130,8 @@
     button('new').disabled = button('duplicate').disabled = !structural;
     button('rename').disabled = locked || !current;
     const playedByGame = slots.some(slot => slot.builtIn && slot.animation === current?.key);
-    button('delete').disabled = !structural || !current || current.original || playedByGame;
+    // A starter animation can go once no action plays it (it is only taken off the list).
+    button('delete').disabled = !structural || !current || playedByGame || (current.original && current.slots.length > 0);
     note.textContent = s.mode !== 'animate' ? 'Open Animate to add or change animations.'
       : s.dirty ? 'Save or discard your key edits before adding or deleting animations.'
       : !current ? ''
@@ -156,7 +157,9 @@
     if (action === 'manage') { window.AnimLabAnimationManager?.open(); return; }
     if (action === 'duplicate') { const name = window.prompt('Name for the copy:', `${current?.name || 'Animation'} copy`); if (name !== null) core.createAnimation('duplicate', name); }
     if (action === 'rename' && current) { const name = window.prompt('Animation name:', current.name); if (name !== null) core.renameAnimation(current.key, name); }
-    if (action === 'delete' && current && window.confirm(`Delete ${current.name}? This can't be undone.`)) core.deleteAnimation(current.key);
+    if (action === 'delete' && current && window.confirm(current.original
+      ? `Remove ${current.name} from the list? It is the character's starter ${current.name.toLowerCase()} animation: it is kept, and comes back if an action plays it again.`
+      : `Delete ${current.name}? This can't be undone.`)) core.deleteAnimation(current.key);
     signature = ''; render();
   });
   core.subscribe(render);

@@ -288,7 +288,9 @@ with the other starter; `prepare` copies its `sidescroll.animlab.atlas-docs.v1` 
 parts assembly without `boneTarget` / `skinBinding`). **Change rig in place:** the Rig stage's Template list also offers
 the other family's templates for a library character (`rigTemplateState().otherTemplates`); choosing one asks, then
 `changeLibraryCharacterRig(id, templateId)` rebuilds the entry from `starterParts(starter)` keeping id, name, created,
-Atlas and parts (`carryPartsOnto`), saved at once.
+Atlas and parts (`carryPartsOnto`), saved at once. **Duplicate** (••• on any character, `duplicateCharacter`): a library
+entry is cloned whole, a built-in one is built from `characterCopySource`; the Atlas entry is copied; same registry category,
+no roles.
 The **Default player** role is the character a new game starts with (any playable
 character, library ones included; the game applies it when the device has no character
 choice saved) and the one Character Lab opens on (unless sessionStorage holds the
@@ -327,7 +329,8 @@ after the built-in before it in a saved order), others added in
 Settings ("not hooked up yet" until C5 code or a C6 action path uses them). Each
 character maps slots to its animations (`slotAnimations`; no entry = a built-in slot
 plays the animation of the same name). Animations the character made (`extraClips`,
-key `clip-…`) and names (`animationNames`) sit next to its clips; the game and Quick
+key `clip-…`) and names (`animationNames`) sit next to its clips; starter animations removed from the list are in
+`hiddenAnimations` (still stored; listed again while any slot plays them; `deleteAnimation` / `deleteCharacterAnimation`); the game and Quick
 Play resolve a slot through the map (`slotClips` in `character-game-runtime.js`,
 `evaluateClip` in `walk-lab.js`). `anim-lab-animation-list.js` is the Animate list
 (Actions with an animation menu each; Animations with New, Duplicate, Rename,

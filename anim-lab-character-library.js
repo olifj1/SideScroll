@@ -220,7 +220,9 @@
           select.value=entry.category;
           rename.disabled=blocked;exported.disabled=blocked||!packages;
           remove.disabled=blocked||entry.roles.length>0;
-          m.append(rename,select,up,down,exported,...(convert?[convert]:[]),remove);
+          const duplicate=makeButton('Duplicate','duplicate',entry.id);
+          duplicate.disabled=blocked||core.getLibraryCharacters().length>=24;
+          m.append(rename,select,up,down,duplicate,exported,...(convert?[convert]:[]),remove);
           if(entry.roles.length){
             const note=document.createElement('small');note.className='animlab-library-footnote';
             note.textContent=`${entry.roles.map(r=>r.name).join(', ')}: move ${entry.roles.length===1?'this role':'these roles'} to another character before deleting.`;
@@ -418,6 +420,12 @@
     }
     if(action==='up'||action==='down'){registry.move(id,action==='up'?-1:1);rerender();return;}
     if(action==='export'){await exportEntry(id);return;}
+    if(action==='duplicate'){
+      const newId=core.duplicateCharacter(id);
+      setStatus(newId?`Copy of ${entry.name} made and opened. Rename it from •••.`:'Save or discard edits first (and there is a limit of 24 characters).');
+      if(newId)setPanel(null);
+      rerender();return;
+    }
     if(action==='convert'){
       const to=entry.family==='quadruped'?'Biped':'Quadruped';
       if(!window.confirm(`Make a ${to} copy of “${entry.name}”?\n\nThe copy keeps the Atlas image and every part you cut out, and the parts as you placed them. It starts with the ${to} rig and its starter animations, so the parts need fitting to the new skeleton (Parts, then Skin). “${entry.name}” itself is not changed.`))return;
