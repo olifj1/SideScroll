@@ -916,6 +916,7 @@
     const collect = entry.collect || null, hold = entry.hold || null, wear = entry.wear || null;
     collectFields.hidden = take !== 'collect'; holdFields.hidden = !(take === 'hold' || holdable); wearFields.hidden = take !== 'wear';
     pressed(collectHoldableBtn, holdable);
+    pressed($('assetlab-collect-many'), !!entry.collect?.many);
     const toBagBtn = $('assetlab-collect-tobag');
     if (toBagBtn) { toBagBtn.hidden = !holdable; pressed(toBagBtn, !!entry.hold?.toBag); }
     collectLabelEl.placeholder = asset.label || asset.name;
@@ -1071,6 +1072,7 @@
       if (current('hold')) { holdStash[state.asset?.name] = current('hold'); saveAction('hold', null); }
       else saveAction('hold', holdStash[state.asset?.name] || {});
     });
+    $('assetlab-collect-many')?.addEventListener('click', () => saveAction('collect', { many: !current('collect')?.many || undefined }));
     $('assetlab-collect-tobag')?.addEventListener('click', () => saveAction('hold', { toBag: !current('hold')?.toBag || undefined }));
     takeSayEl?.addEventListener('change', () => {
       const take = takeOf(Interactions.get(state.asset?.name) || {});

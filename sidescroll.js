@@ -7415,20 +7415,36 @@ document.addEventListener('keydown',event=>{
     assetPictureUrl(itemId).then(url => { if (url) img.src = url; });
     return thumb;
   }
+  // Cards keep their place (30 Nov): the order things were first had (`inventoryState.order`), so
+  // holding, packing or using one never moves the others. What is in the hand keeps its card.
+  function inventoryCards() {
+    const held = heldNow();
+    const counts = {};
+    for (const [id, st] of Object.entries(inventoryState.items || {})) if ((Number(st?.count) || 0) > 0) counts[id] = Math.max(1, Number(st.count) || 1);
+    const order = Array.isArray(inventoryState.order) ? inventoryState.order : (inventoryState.order = []);
+    const have = id => counts[id] || held?.asset === id;
+    const fresh = Object.keys(counts).sort((a, b) => (Number(inventoryState.items[a]?.firstCollectedAt) || 0) - (Number(inventoryState.items[b]?.firstCollectedAt) || 0));
+    if (held?.asset) fresh.push(held.asset);
+    let changed = false;
+    for (const id of fresh) if (!order.includes(id)) { order.push(id); changed = true; }
+    if (changed) saveInventory();
+    return order.filter(have).map(id => ({ id, count: counts[id] || 0, hand: held?.asset === id }));
+  }
   function renderInventory() {
     const total = inventoryTotalCount();
     try { syncInventoryAvailable(); } catch (_) {} // (not yet defined during start-up)
     if (inventoryCountEl) inventoryCountEl.textContent = String(total);
     if (!inventoryListEl || !inventoryEmptyEl) return;
-    const mode = itemsUi.mode, held = heldNow();
-    const entries = Object.entries(inventoryState.items || {}).filter(([,state]) => (Number(state?.count) || 0) > 0).map(([id, st]) => ({ id, count: Math.max(1, Number(st.count) || 1) }));
-    // What is in the hand shows first (it can be used or put away), except when offering.
-    const cards = [...(held && mode !== 'offer' && mode !== 'combine' ? [{ id: held.asset, count: 1, hand: true }] : []), ...entries];
-    if (itemsUi.selected && !cards.some(c => c.id === itemsUi.selected && !!c.hand === !!itemsUi.selectedHand)) { itemsUi.selected = null; itemsUi.selectedHand = false; }
+    const mode = itemsUi.mode;
+    const cards = inventoryCards();
+    // The choice sticks even while its item is briefly gone (Hold takes it out of the bag a moment
+    // before it is in the hand); only what is shown falls back to the first card.
     if (!itemsUi.selected && cards.length) {
       const first = cards.find(c => mode !== 'combine' || c.id !== itemsUi.combineFrom || c.count > 1) || cards[0];
-      itemsUi.selected = first.id; itemsUi.selectedHand = !!first.hand;
+      itemsUi.selected = first.id;
     }
+    itemsUi.shown = cards.some(c => c.id === itemsUi.selected) ? itemsUi.selected : (cards[0]?.id || null);
+    const scroll = inventoryListEl.parentElement?.scrollTop || 0;
     inventoryListEl.innerHTML = '';
     inventoryEmptyEl.hidden = cards.length > 0;
     for (const c of cards) {
@@ -7436,18 +7452,20 @@ document.addEventListener('keydown',event=>{
       card.type = 'button';
       card.className = 'sidescroll-inventory-item openable';
       card.dataset.itemId = c.id;
-      const chosen = itemsUi.selected === c.id && !!itemsUi.selectedHand === !!c.hand;
+      const chosen = itemsUi.shown === c.id;
       card.classList.toggle('selected', chosen);
-      card.classList.toggle('in-hand', !!c.hand);
+      card.classList.toggle('in-hand', c.hand);
       card.setAttribute('aria-pressed', String(chosen));
       const copy = document.createElement('span'), name = document.createElement('strong');
       copy.className = 'sidescroll-inventory-item-copy'; name.textContent = itemLabel(c.id); copy.append(name);
       card.append(itemThumb(c.id), copy);
-      if (c.hand) { const tag = document.createElement('b'); tag.className = 'sidescroll-inventory-qty'; tag.textContent = 'In hand'; card.append(tag); }
-      else if (c.count > 1) { const qty = document.createElement('b'); qty.className = 'sidescroll-inventory-qty'; qty.textContent = `×${c.count}`; card.append(qty); }
-      card.addEventListener('click', ev => { ev.preventDefault(); itemsUi.selected = c.id; itemsUi.selectedHand = !!c.hand; itemsUi.reply = ''; renderInventory(); });
+      if (c.hand) { const tag = document.createElement('b'); tag.className = 'sidescroll-inventory-tag'; tag.textContent = 'In hand'; card.append(tag); }
+      const qty = c.count + (c.hand ? 1 : 0);
+      if (qty > 1) { const q = document.createElement('b'); q.className = 'sidescroll-inventory-qty'; q.textContent = `×${qty}`; card.append(q); }
+      card.addEventListener('click', ev => { ev.preventDefault(); itemsUi.selected = c.id; itemsUi.reply = ''; renderInventory(); });
       inventoryListEl.appendChild(card);
     }
+    if (inventoryListEl.parentElement) inventoryListEl.parentElement.scrollTop = scroll;
     // Heading and banner for the mode.
     const run = mode === 'offer' ? (itemsUi.run && !itemsUi.run.done && itemsUi.run.prompt?.ask ? itemsUi.run : seqAskRun()) : null;
     const ask = run?.prompt?.ask || null;
@@ -7460,39 +7478,114 @@ document.addEventListener('keydown',event=>{
       inventoryBannerEl.hidden = !text;
       inventoryBannerEl.classList.toggle('reply', !!itemsUi.reply);
     }
-    renderItemDetail(run);
+    renderItemDetail(run, cards);
+    try { quickSig = ''; syncQuickBar(); } catch (_) {} // (not yet defined during start-up)
   }
-  function renderItemDetail(run) {
+  // The buttons always sit in the same four places (30 Nov): Look · Hold / Pack · Use… · Combine…;
+  // one that doesn't apply to the chosen item is shown greyed. Other modes keep Look first and
+  // put their own verb second and Cancel (or Nothing) last. Nothing here closes the panel.
+  function renderItemDetail(run, cards = inventoryCards()) {
     if (!inventoryDetailEl) return;
     inventoryDetailEl.innerHTML = '';
-    const mode = itemsUi.mode, id = itemsUi.selected, inHand = !!itemsUi.selectedHand;
-    const button = (label, fn, primary = false) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; if (primary) b.className = 'primary'; b.addEventListener('click', ev => { ev.preventDefault(); fn(); }); return b; };
-    const actions = document.createElement('div'); actions.className = 'sidescroll-inventory-actions';
-    if (id) {
-      const def = inventoryDef(id) || {}, collect = assetCollect(id);
-      const name = document.createElement('strong'), desc = document.createElement('small');
-      name.textContent = itemLabel(id); desc.textContent = collect?.description || def.description || '';
-      inventoryDetailEl.append(name, desc);
-      if (mode === 'offer') actions.append(button('Offer', () => offerItem(run, id), true));
-      else if (mode === 'combine') actions.append(button('Combine', () => { if (combineItems(itemsUi.combineFrom, id)) { itemsUi.mode = 'browse'; itemsUi.combineFrom = null; } renderInventory(); }, true), button('Cancel', () => { itemsUi.mode = 'browse'; renderInventory(); }));
-      else if (mode === 'use') actions.append(button('Use', () => { const t = itemsUi.target; setInventoryOpen(false); useItemOn(t, inHand ? handItem() : { item: id, kind: 'bag' }); }, true), button('Cancel', () => setInventoryOpen(false)));
-      else {
-        actions.append(button('Look', () => openInspect({ asset: id, fromInventory: true })));
-        if (inHand) {
-          actions.append(button('Put in bag', () => { if (!putAwayHeld()) showPuzzleThought(carryRefusal(), 3000); renderInventory(); }));
-          actions.append(button('Put down', () => { setInventoryOpen(false); putDownHeld(); }));
-        } else if (holdableItem(id)) actions.append(button('Hold', () => { if (holdFromBag(id)) { itemsUi.selected = id; itemsUi.selectedHand = true; } renderInventory(); }, true));
-        actions.append(button('Use…', () => {
-          const target = nearestUseTarget();
-          setInventoryOpen(false);
-          if (!target) { showPuzzleThought("There's nothing to use that on here.", 3200); return; }
-          useItemOn(target, inHand ? handItem() : { item: id, kind: 'bag' });
-        }));
-        if (!inHand) actions.append(button('Combine…', () => openItems('combine', { combineFrom: id })));
-      }
+    const mode = itemsUi.mode, id = itemsUi.shown ?? itemsUi.selected;
+    const card = cards.find(c => c.id === id) || null;
+    const inHand = !!card?.hand, inBag = (card?.count || 0) > 0;
+    const button = (label, fn, { primary = false, off = false } = {}) => {
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = label;
+      if (primary) b.className = 'primary';
+      b.disabled = !!off || !fn;
+      if (fn) b.addEventListener('click', ev => { ev.preventDefault(); if (!b.disabled) fn(); });
+      return b;
+    };
+    const blank = () => { const b = button('', null); b.classList.add('blank'); b.setAttribute('aria-hidden', 'true'); return b; };
+    const name = document.createElement('strong'), desc = document.createElement('small');
+    const collect = id ? assetCollect(id) : null, def = id ? inventoryDef(id) || {} : {};
+    name.textContent = id ? itemLabel(id) : '';
+    desc.textContent = id ? (collect?.description || def.description || '') : '';
+    const copy = document.createElement('div'); copy.className = 'sidescroll-inventory-detail-copy'; copy.append(name, desc);
+    // Quick bar (30 Nov): pin a holdable item to a button beside Items that holds / packs it.
+    if (id && holdableItem(id) && mode === 'browse') {
+      const quick = quickItems(), on = quick.includes(id);
+      const pin = document.createElement('button');
+      pin.type = 'button'; pin.className = 'sidescroll-inventory-pin' + (on ? ' on' : '');
+      pin.textContent = on ? '★ Quick' : '☆ Quick';
+      pin.setAttribute('aria-pressed', String(on));
+      pin.disabled = !on && quick.length >= QUICK_MAX;
+      pin.title = pin.disabled ? `The quick bar holds ${QUICK_MAX}` : 'A button beside Items that holds and packs it';
+      pin.addEventListener('click', ev => { ev.preventDefault(); setQuick(id, !on); renderInventory(); });
+      copy.append(pin);
     }
-    if (mode === 'offer') actions.append(button('Nothing', () => declineOffer(run)));
-    inventoryDetailEl.append(actions);
+    const actions = document.createElement('div'); actions.className = 'sidescroll-inventory-actions';
+    const look = button('Look', () => openInspect({ asset: id, fromInventory: true }), { off: !id });
+    const used = { item: id, kind: inHand ? 'held' : 'bag' };
+    const useNow = target => { itemsUi.mode = 'browse'; itemsUi.target = null; useItemOn(target, inHand ? handItem() : used); renderInventory(); };
+    if (mode === 'offer') {
+      actions.append(look, button('Offer', () => offerItem(run, id), { primary: true, off: !id || !inBag }), blank(), button('Nothing', () => declineOffer(run)));
+    } else if (mode === 'combine') {
+      actions.append(look, button('Combine', () => { if (combineItems(itemsUi.combineFrom, id)) { itemsUi.mode = 'browse'; itemsUi.combineFrom = null; } renderInventory(); }, { primary: true, off: !id || !inBag }), blank(),
+        button('Cancel', () => { itemsUi.mode = 'browse'; renderInventory(); }));
+    } else if (mode === 'use') {
+      actions.append(look, button('Use', () => useNow(itemsUi.target), { primary: true, off: !id }), blank(),
+        button('Cancel', () => { itemsUi.mode = 'browse'; itemsUi.target = null; renderInventory(); }));
+    } else {
+      // Hold ↔ Pack: one button, the same place; it says where the item goes next.
+      const hand = inHand
+        ? button('Pack', () => { if (!putAwayHeld()) showPuzzleThought(carryRefusal(), 3000); renderInventory(); }, { off: !inventoryDef(id) })
+        : button('Hold', () => { holdFromBag(id); renderInventory(); }, { primary: holdableItem(id), off: !id || !holdableItem(id) });
+      actions.append(look, hand,
+        button('Use…', () => {
+          const target = nearestUseTarget();
+          if (!target) { showPuzzleThought("There's nothing to use that on here.", 3200); return; }
+          useNow(target);
+        }, { off: !id }),
+        button('Combine…', () => openItems('combine', { combineFrom: id }), { off: !id || !inBag }));
+    }
+    inventoryDetailEl.append(copy, actions);
+  }
+
+  // ---- Quick bar (30 Nov) -------------------------------------------------------------------
+  // Up to QUICK_MAX items pinned from Items (☆ Quick); each is a button beside Items: tap = hold it
+  // (out of the bag, putting away what was in the hand) or, when it is in the hand, pack it.
+  const QUICK_MAX = 3;
+  const quickBarEl = document.getElementById('sidescroll-quick');
+  let quickSig = '';
+  const quickItems = () => (Array.isArray(inventoryState.quick) ? inventoryState.quick : []).filter(id => holdableItem(id));
+  function setQuick(id, on) {
+    const list = quickItems().filter(q => q !== id);
+    if (on && list.length < QUICK_MAX) list.push(id);
+    inventoryState.quick = list;
+    saveInventory();
+    quickSig = ''; syncQuickBar();
+  }
+  function quickTap(id) {
+    if (editLocked() || storyControlLocked() || inventoryOffering()) return;
+    if (playerHeldName() === id) { if (!putAwayHeld()) showPuzzleThought(carryRefusal(), 3000); }
+    else if (inventoryItemCount(id) > 0) holdFromBag(id);
+    else return;
+    quickSig = ''; syncQuickBar();
+    if (inventoryOpen) renderInventory();
+  }
+  const inventoryOffering = () => inventoryOpen && itemsUi.mode === 'offer';
+  function syncQuickBar() {
+    if (!quickBarEl) return;
+    let held = null; try { held = playerHeldName(); } catch (_) {}
+    const list = quickItems();
+    const show = list.length > 0 && !editLocked() && !inventoryBtn?.hidden;
+    const sig = `${show}|${held}|${list.map(id => `${id}:${inventoryItemCount(id)}`).join(',')}`;
+    if (sig === quickSig) return;
+    quickSig = sig;
+    quickBarEl.hidden = !show;
+    quickBarEl.replaceChildren(...(show ? list.map(id => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'sidescroll-quick-item';
+      const inHand = held === id, has = inHand || inventoryItemCount(id) > 0;
+      b.classList.toggle('in-hand', inHand);
+      b.disabled = !has;
+      b.setAttribute('aria-label', `${itemLabel(id)}: ${inHand ? 'pack' : 'hold'}`);
+      b.append(itemThumb(id));
+      b.addEventListener('click', ev => { ev.preventDefault(); quickTap(id); });
+      return b;
+    }) : []));
   }
 
   function flashInventoryAdd(itemId) {
@@ -21210,6 +21303,9 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     // Worn wins; then the hand (an item that also goes into the bag is picked up into the hand,
     // Put in bag from the hand button, unless Asset Lab says Picked up into the bag); then the bag.
     if (assetWear(target?.asset)) return wearTarget(target);
+    // One of each thing (30 Nov), unless Asset Lab says it can be carried several times.
+    if ((assetHold(target?.asset) || assetCollect(target?.asset)) && !assetCollect(target.asset)?.many
+      && (inventoryItemCount(target.asset) > 0 || playerHeldName() === target.asset)) { showPuzzleThought('I already have one of those.', 3000); return true; }
     const holdAs = assetHold(target?.asset);
     if (holdAs && (!assetCollect(target?.asset) || !holdAs.toBag)) return holdTarget(target);
     const c = assetCollect(target?.asset);
@@ -21345,6 +21441,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     return 'PUT DOWN';
   }
   function syncHandButton() {
+    syncQuickBar();
     if (!handBtn) return;
     const name = !editLocked() && activeCharacterRig() === Rig ? playerHeldName() : null;
     handBtn.hidden = !name;
@@ -21916,6 +22013,9 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     const keyDir = (keyRight ? 1 : 0) - (keyLeft ? 1 : 0);
     const usingKeys = keyDir !== 0;
     const terrainWalkEdit=!!(editMode&&editorScope==='terrain'&&terrainEditSession);
+    // Moving closes Items (30 Nov), except while an event waits for an offer.
+    if (inventoryOpen && itemsUi.mode !== 'offer' && !introLocked && !storyControlLocked() && !editLocked()
+      && (usingKeys ? keyDir !== 0 : Math.abs(driveAxis) >= DRIVE_DEADZONE)) setInventoryOpen(false);
     const rawAxis = (introLocked || storyControlLocked() || handLocked() || (editLocked()&&!terrainWalkEdit) || inventoryOpen || interactionState || autoDropStep || climbState) ? 0 : (usingKeys ? keyDir * (keyRun ? 1 : WALK_POINT) : driveAxis);
     const axisMag = Math.abs(rawAxis);
     const moveDir = axisMag > DRIVE_DEADZONE ? Math.sign(rawAxis) : 0;

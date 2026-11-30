@@ -56,6 +56,7 @@
     if (!raw || typeof raw !== 'object') return null;
     const out = { label: text(raw.label, 60).trim(), description: text(raw.description, 400) };
     const flag = flagName(raw.flag); if (flag) out.flag = flag;
+    if (raw.many) out.many = true; // the player may carry more than one (30 Nov); else "I already have one of those."
     return withSay(out, raw);
   }
   function cleanWear(raw) {

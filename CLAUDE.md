@@ -218,7 +218,10 @@ returns what is stored (never write `load()` back). Game: `nearestTargetWhere(te
 source / `held.from 'puzzle:<id>'`, so `removePuzzleOwnedInventoryItems` (puzzle Reset) takes it back. The cart's old
 hard-coded actions are gone. **Items panel** (`#sidescroll-inventory-panel`: banner, grid, `#sidescroll-inventory-detail`;
 `itemsUi` modes browse / combine / use / offer, `openItems(mode, opts)`, `renderInventory` / `renderItemDetail`);
-shown in the editor's ▶ Play too. **Ask for an item** (event step `ask`: `{actor, want, label, accepts:[{item, reply}],
+shown in the editor's ▶ Play too; since 30 Nov a full-height left side panel (2-column grid, fixed footer
+buttons Look · Hold/Pack · Use… · Combine…, never closing itself; walking closes it), cards in `inventoryState.order`
+(`inventoryCards()`), the held item keeps its card; one of each unless `collect.many` (`collectTarget`); **quick bar**
+`#sidescroll-quick` (`inventoryState.quick`, ≤ `QUICK_MAX` 3, ☆ Quick in Items, `syncQuickBar` / `quickTap`). **Ask for an item** (event step `ask`: `{actor, want, label, accepts:[{item, reply}],
 take, flag, no}`): `run.prompt = {label, ask}`; Action → `openItems('offer')`; `offerItem` (accepted: taken into progress
 `taken`, flag, reply, `answerSeqPrompt`; else `no`, keeps waiting); `declineOffer` (Nothing: `seqEndRun(run, true)`, the
 line's `fired` cleared). Skip is off while an ask waits; Complete sets its flag; recovery replays the line instead.

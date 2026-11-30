@@ -59,6 +59,19 @@ used to be hard-coded, is now built from the same rules.
   becomes Can be held); unticking and ticking Can be held brings them back in the same visit.
   *Arm pose* says that it loops all the time (Chop belongs in Hand button).
 
+## 9. The Items side panel, one of each, quick bar (30 Nov 2026)
+- Items is a full-height panel on the left (the walk control stays usable; walking closes it, except while an
+  event waits for an offer). Two columns of whole pictures that scroll; a footer with the chosen item and four
+  buttons in fixed places — Look · Hold / Pack · Use… · Combine… — greyed when they don't apply; other modes keep
+  Look first, put their verb second and Cancel / Nothing last. Nothing in the panel closes it.
+- Cards keep their place: `inventoryState.order` (first had); the held item keeps its card (*In hand*). The choice
+  sticks while an item is briefly out of both (Hold takes it from the bag before it is in the hand).
+- One of each: picking up an asset already in the bag or hand says "I already have one of those." unless
+  `collect.many` (Asset Lab *Can carry more than one*).
+- Quick bar: `inventoryState.quick` (up to 3 holdable items, pinned with ☆ Quick in Items); a round button each beside
+  Items: tap = Hold (packing what is in the hand) or Pack when it is in the hand. Kept with the inventory (Reset all
+  clears it).
+
 ## 8. Anything held fits in the bag (29 Nov 2026, later)
 - Every asset that can be held is also an item (`inventoryDef` falls back to `hold`), so Put in bag works for
   hold-only things (the lantern); Items → Hold takes it out again. The held item's Items card shows Put in bag and
