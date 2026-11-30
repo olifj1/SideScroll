@@ -92,6 +92,12 @@ or delete steps once confirmed on the phone; if one fails, tell Claude the secti
 step and move it to **Now** as a bug. Before starting: close/reopen the Home Screen
 app and make a Project Backup.
 
+**0da. Items fixes and Camera Node One shot (30 Nov)**
+- [ ] Scroll Items to the axe at the bottom, Hold, then Pack: the list stays where it is.
+- [ ] Packing the item in the hand doesn't flash the Items button; picking up something new still does.
+- [ ] Use… on something it works on closes Items; on something it doesn't ("That won't work") Items stays open.
+- [ ] Editor → a Camera Node → **One shot · ON**: in play, walking through moves the camera the first time only; walking back through leaves it alone (until the game is reloaded).
+
 **0cz. Items side panel, one of each, quick bar (30 Nov)**
 - [ ] Items opens as a full-height panel on the left: two columns of pictures (each whole, not cropped) that scroll; the walk control on the right is still free.
 - [ ] Choosing different items never moves the buttons: Look · Hold / Pack · Use… · Combine… (greyed when they don't apply). Hold the lantern: its card stays where it was, now marked *In hand*, and the button says Pack; Pack puts it back, same place.

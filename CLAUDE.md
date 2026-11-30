@@ -220,7 +220,8 @@ hard-coded actions are gone. **Items panel** (`#sidescroll-inventory-panel`: ban
 `itemsUi` modes browse / combine / use / offer, `openItems(mode, opts)`, `renderInventory` / `renderItemDetail`);
 shown in the editor's ▶ Play too; since 30 Nov a full-height left side panel (2-column grid, fixed footer
 buttons Look · Hold/Pack · Use… · Combine…, never closing itself; walking closes it), cards in `inventoryState.order`
-(`inventoryCards()`), the held item keeps its card; one of each unless `collect.many` (`collectTarget`); **quick bar**
+(`inventoryCards()`; bag ↔ hand moves draw once via `inventoryStep`; Use closes only when `useItemOn` returns `true`, a
+refusal returns `'refused'`; Pack adds quietly), the held item keeps its card; one of each unless `collect.many` (`collectTarget`); **quick bar**
 `#sidescroll-quick` (`inventoryState.quick`, ≤ `QUICK_MAX` 3, ☆ Quick in Items, `syncQuickBar` / `quickTap`). **Ask for an item** (event step `ask`: `{actor, want, label, accepts:[{item, reply}],
 take, flag, no}`): `run.prompt = {label, ask}`; Action → `openItems('offer')`; `offerItem` (accepted: taken into progress
 `taken`, flag, reply, `answerSeqPrompt`; else `no`, keeps waiting); `declineOffer` (Nothing: `seqEndRun(run, true)`, the
@@ -642,7 +643,8 @@ setup; `saveLightSettings` writes the active look or the base. **Point lights:**
 `isEditorNodeObject`, hidden in play in `drawObject`). Each placed copy keeps its own
 `obj.pointLight` `{color, strength 0–3, radius 0.5–20 m, flicker 0–1, flickerSpeed}` (`cleanPointLight`;
 carried by `pointLightField(src)` on every save / copy / puzzle / World Group path beside the camera-node
-fields — a new path that copies node fields must carry it too). Selecting one opens the Light panel
+fields; it also carries a Camera Node's `cameraNodeOnce` (One shot: `spentCameraNodes` in `cameraNodeTargetForPlayer`,
+session-only like Thought nodes) — a new path that copies node fields must carry it too). Selecting one opens the Light panel
 (`#sidescroll-light-node-editor`, `syncLightNodeEditor`, called from `syncCameraNodeEditor`; inputs live,
 `change` = `recordObjectEdit`); the editor overlay draws its reach circle. Older lights made in Asset Lab
 (effect entries with `SHADERS.light`, `Effects.isLight`, `lightAssets`) still light the scene; Asset Lab
