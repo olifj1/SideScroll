@@ -128,7 +128,7 @@
         actions.append(btn('Go to', {amOpen:ref(c.id, a.key)}), btn('Rename', {amRename:ref(c.id, a.key)}),
           btn('Duplicate', {amDup:ref(c.id, a.key)}, blocked, why), btn('Add to library', {amAddLib:ref(c.id, a.key)}, blocked, why),
           btn('Delete', {amDelete:ref(c.id, a.key)}, !a.deletable || blocked,
-            a.original ? 'A character’s built-in animations stay' : !a.deletable ? 'Played by Idle / Walk / Run / Jump / Climb: pick another there first' : why));
+            a.original && !a.deletable ? 'A starter animation an action plays: pick another for it first' : !a.deletable ? 'Played by Idle / Walk / Run / Jump / Climb: pick another there first' : why));
         row.append(text, actions);
         body.append(row);
       }
@@ -176,7 +176,7 @@
     if (d.amRename) { const {cid, key, a} = anim(d.amRename); const name = window.prompt('Animation name:', a?.name || ''); if (name !== null) core.renameCharacterAnimation(cid, key, name); }
     if (d.amDup) { const {cid, key} = anim(d.amDup); core.duplicateCharacterAnimation(cid, key); }
     if (d.amAddLib) { const {cid, key, a} = anim(d.amAddLib); const name = window.prompt('Name in the library:', a?.name || ''); if (name && name.trim()) core.addAnimationToLibrary(cid, key, name.trim()); }
-    if (d.amDelete) { const {cid, key, a} = anim(d.amDelete); if (window.confirm(`Delete ${a?.name || 'this animation'}? This can't be undone.`)) core.deleteCharacterAnimation(cid, key); }
+    if (d.amDelete) { const {cid, key, a} = anim(d.amDelete); if (window.confirm(a?.original ? `Remove ${a.name} from the list? It is a starter animation: it is kept, and comes back if an action plays it again.` : `Delete ${a?.name || 'this animation'}? This can't be undone.`)) core.deleteCharacterAnimation(cid, key); }
     render();
   });
   core.subscribe(() => { if (dialog.open) render(); });

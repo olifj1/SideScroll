@@ -92,6 +92,10 @@ or delete steps once confirmed on the phone; if one fails, tell Claude the secti
 step and move it to **Now** as a bug. Before starting: close/reopen the Home Screen
 app and make a Project Backup.
 
+**0de. Remove unused starter animations (30 Nov)**
+- [ ] Character Lab → Eccentric → Animate: the list shows Idle, Walk, Run, Jump and the Father ones. Choose Idle → **Delete** → "Remove Idle from the list?" → it's gone (Walk, Run, Jump likewise); the Father ones keep playing. Close and reopen Character Lab: still gone.
+- [ ] Animation manager → Characters → Eccentric: the starter ones can be removed there too; one an action plays can't.
+
 **0dd. Duplicate a character (30 Nov)**
 - [ ] Character Lab → Characters → Aureli → ••• → **Duplicate**: "Aureli copy" opens and looks and animates exactly like Aureli (Atlas, parts, Skin, props, animations); Aureli keeps the Default player role. Duplicating Hero 2 or the Fox works too.
 

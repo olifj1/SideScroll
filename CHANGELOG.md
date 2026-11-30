@@ -4,6 +4,10 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 `docs/patch-notes/`; history before that is in `docs/archive/SIDESCROLL_TASKS.md`.
 
 ## Unreleased
+- **Unused starter animations can be removed.** A character's starter Idle / Walk / Run / Jump (or the quadruped's)
+  that no action plays can now be removed from its animation list (Animate → Delete, or the Animation manager). It is
+  kept underneath and comes back on its own if an action plays it again. Stored as `hiddenAnimations` beside the
+  character's animations.
 - **Duplicate a character.** Character Lab → Characters → ••• → **Duplicate** copies any character (built-in ones
   too) whole into a new one — rig, Atlas and parts, Skin, props and animations — named "… copy", in the same category,
   and opens it. Roles stay with the original.

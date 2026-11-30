@@ -108,6 +108,7 @@
         ...(entry.animationNames&&typeof entry.animationNames==='object'?{animationNames:entry.animationNames}:{}),
         ...(entry.extraClips&&typeof entry.extraClips==='object'?{extraClips:entry.extraClips}:{}),
         ...(entry.slotAnimations&&typeof entry.slotAnimations==='object'?{slotAnimations:entry.slotAnimations}:{}),
+        ...(Array.isArray(entry.hiddenAnimations)&&entry.hiddenAnimations.length?{hiddenAnimations:entry.hiddenAnimations.filter(k=>typeof k==='string').slice(0,8)}:{}),
         createdAt:String(entry.createdAt||''),updatedAt:String(entry.updatedAt||'')
       }));
     }catch(err){console.warn('[Anim Lab] Character library read failed; existing data not overwritten.',err);return [];}
@@ -808,6 +809,13 @@
   for (const character of CHARACTERS) if (!character.library) initialiseOriginalClips(character);
   const titleCase = s => s.charAt(0).toUpperCase() + s.slice(1);
   // Saved animation names of slot animations (extras carry their own).
+  // Starter animations (Idle, Walk…) the author removed from the list (30 Nov): they stay stored
+  // (every character keeps one of each), but are not listed while no action plays them.
+  function savedHiddenAnimations(characterId) {
+    const entry = libraryEntry(characterId);
+    const list = entry ? entry.hiddenAnimations : loadCharacterClips().characters[characterId]?.hiddenAnimations;
+    return Array.isArray(list) ? list : [];
+  }
   function savedAnimationNames(characterId) {
     const entry = libraryEntry(characterId);
     return (entry ? entry.animationNames : loadCharacterClips().characters[characterId]?.animationNames) || {};
@@ -846,7 +854,8 @@
     // library: the library animation it is linked to (follows), if any.
     const linked = key => { const link = clipLinkFor(character, key); return link?.mode === 'instance' && AnimationTemplates?.get(link.id) ? link.id : null; };
     return [
-      ...clipNamesForFamily(character.family).map(key => ({key, name:names[key] || titleCase(key), original:true, slots:usedBy(key), library:linked(key)})),
+      ...clipNamesForFamily(character.family).filter(key => !(savedHiddenAnimations(characterId).includes(key) && !usedBy(key).length))
+        .map(key => ({key, name:names[key] || titleCase(key), original:true, slots:usedBy(key), library:linked(key)})),
       ...(extraAnimations[characterId] || []).map(x => ({key:x.key, name:x.name, original:false, basedOn:x.basedOn, slots:usedBy(x.key), library:linked(x.key)}))
     ];
   }
@@ -867,7 +876,7 @@
     if (entry) {
       const next = clone(entry);
       const parts = {clips:next.sparseClips ||= {}, links:next.animationLinks ||= {}, names:next.animationNames ||= {}, extras:next.extraClips ||= {},
-        slotMap:next.slotAnimations ||= {}};
+        slotMap:next.slotAnimations ||= {}, hidden:next.hiddenAnimations ||= []};
       change(parts);
       next.updatedAt = new Date().toISOString();
       storeLibrary(libraryEntries.map(item => item.id === characterId ? next : item));
@@ -876,7 +885,7 @@
     const store = clone(loadCharacterClips());
     const record = store.characters[characterId] ||= {};
     change({clips:record.sparseClips ||= {}, links:record.links ||= {}, names:record.animationNames ||= {}, extras:record.extraClips ||= {},
-      slotMap:record.slotAnimations ||= {}});
+      slotMap:record.slotAnimations ||= {}, hidden:record.hiddenAnimations ||= []});
     storeCharacterClips(store);
   }
   // Saved animation-template links of a character, by slot.
@@ -1816,6 +1825,17 @@
   // plays them (assign another first); custom slots playing it are cleared.
   function deleteAnimation(key) {
     const character = currentCharacter(), extra = extraOf(character.id, key);
+    // A starter animation (Idle, Walk…) that no action plays: removed from the list. It stays stored
+    // and comes back by itself if an action is pointed at it again (e.g. its replacement is deleted).
+    if (!extra && clipNamesForFamily(character.family).includes(key)) {
+      if (animationEditBlocked() || slotList().some(slot => slot.animation === key)) return false;
+      const name = animationList().find(a => a.key === key)?.name || titleCase(key);
+      updateSavedAnimations(character.id, ({hidden}) => { if (!hidden.includes(key)) hidden.push(key); });
+      if (selection.clip === key) { selection.clip = animationList()[0]?.key || 'walk'; selection.frame = 0; saveEditorSelection(); resetCheckpoint(); }
+      hint.textContent = `${name} removed from the list`;
+      draw(); updateUi(); notify();
+      return true;
+    }
     if (!extra || animationEditBlocked() || BUILT_IN_SLOTS.some(slot => slotAnimation(character.id, slot) === key)) return false;
     updateSavedAnimations(character.id, ({extras, slotMap}) => {
       delete extras[key];
@@ -1997,6 +2017,11 @@
   function deleteCharacterAnimation(characterId, key) {
     if (characterId === selection.characterId) return deleteAnimation(key);
     const extra = extraOf(characterId, key);
+    if (!extra && clipNamesForFamily(characterById(characterId).family).includes(key)) {
+      if (slotList(characterId).some(slot => slot.animation === key)) return false;
+      updateSavedAnimations(characterId, ({hidden}) => { if (!hidden.includes(key)) hidden.push(key); });
+      notify(); return true;
+    }
     if (!extra || BUILT_IN_SLOTS.some(slot => slotAnimation(characterId, slot) === key)) return false;
     updateSavedAnimations(characterId, ({extras, slotMap}) => {
       delete extras[key];
@@ -2039,7 +2064,7 @@
       animations:animationList(c.id).map(a => {
         const link = clipLinkFor(c, a.key), t = link && AnimationTemplates?.get(link.id);
         return {key:a.key, name:a.name, original:a.original, slots:a.slots,
-          deletable:!a.original && !BUILT_IN_SLOTS.some(slot => slotAnimation(c.id, slot) === a.key),
+          deletable:a.original ? !a.slots.length : !BUILT_IN_SLOTS.some(slot => slotAnimation(c.id, slot) === a.key),
           status:!t ? 'own' : link.mode === 'instance' ? 'linked' : 'started', library:t ? {id:t.id, name:t.name} : null};
       })}));
     return {library, characters, dirty:isDirty(), mode:selection.mode};
