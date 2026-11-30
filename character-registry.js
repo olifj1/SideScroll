@@ -46,10 +46,15 @@
   // value holds every library character's animations (100+ KB), so parsed
   // values are kept and only rebuilt when the saved text changes.
   const readText = key => { try { return localStorage.getItem(key); } catch (_) { return null; } };
-  let regCache = { text: undefined, reg: null };
+  // Unchanged since the last read (SideScrollStorageStamp, project-defaults.js): skip reading the text.
+  const stampOf = key => window.SideScrollStorageStamp?.(key) ?? null;
+  let regCache = { text: undefined, reg: null, stamp: null };
   function current() { // read-only: callers must not change the result
+    const stamp = stampOf(KEY);
+    if (stamp !== null && stamp === regCache.stamp && regCache.reg) return regCache.reg;
     const text = readText(KEY);
-    if (text !== regCache.text || !regCache.reg) regCache = { text, reg: parseRegistry(text) };
+    if (text !== regCache.text || !regCache.reg) regCache = { text, reg: parseRegistry(text), stamp };
+    else regCache.stamp = stamp;
     return regCache.reg;
   }
   const load = () => clone(current());
@@ -76,17 +81,19 @@
   function save(reg) {
     localStorage.setItem(KEY, JSON.stringify({ schema: SCHEMA, categories: reg.categories, roles: reg.roles, characters: reg.characters }));
   }
-  let libraryCache = { text: undefined, entries: [] };
+  let libraryCache = { text: undefined, entries: [], stamp: null };
   function libraryEntries() { // id, name and starter of each library character
+    const stamp = stampOf(LIBRARY_KEY);
+    if (stamp !== null && stamp === libraryCache.stamp) return libraryCache.entries;
     const text = readText(LIBRARY_KEY);
-    if (text === libraryCache.text) return libraryCache.entries;
+    if (text === libraryCache.text) { libraryCache.stamp = stamp; return libraryCache.entries; }
     let entries = [];
     try {
       const lib = JSON.parse(text || 'null');
       if (Array.isArray(lib?.entries)) entries = lib.entries.filter(e => /^user-[a-z0-9-]{5,40}$/.test(e?.id))
         .map(e => ({ id: e.id, name: e.name, starter: e.starter }));
     } catch (_) {}
-    libraryCache = { text, entries };
+    libraryCache = { text, entries, stamp };
     return entries;
   }
 

@@ -91,6 +91,9 @@ The authored project ships as built-in defaults so a fresh install has it:
   bake tool and character imports map old names, so a key can be renamed safely. The bake tool builds in
   content + migration keys only and warns about any key it doesn't know. **Add a
   catalogue line whenever code introduces a new storage key.**
+- `project-defaults.js` also stamps every write (`window.SideScrollStorageStamp(key)`, bumped by setItem / removeItem /
+  clear and other tabs' storage events): code that reads a big key often (the character registry and library,
+  `savedCharacterSetups`) re-reads only when the stamp changes — never read a large key every frame without it.
 - `project-defaults.js` makes `localStorage.getItem(key)` return the built-in
   value when the device has no saved value for that key. Saved data always wins;
   removing a key (a lab's Reset) falls back to built-in content. A save of a value
@@ -225,7 +228,8 @@ refusal returns `'refused'`; Pack adds quietly), the held item keeps its card; o
 `#sidescroll-quick` (`inventoryState.quick`, ≤ `QUICK_MAX` 3, ☆ Quick in Items, `syncQuickBar` / `quickTap`). **Ask for an item** (event step `ask`: `{actor, want, label, accepts:[{item, reply}],
 take, flag, no}`): `run.prompt = {label, ask}`; Action → `openItems('offer')`; `offerItem` (accepted: taken into progress
 `taken`, flag, reply, `answerSeqPrompt`; else `no`, keeps waiting); `declineOffer` (Nothing: `seqEndRun(run, true)`, the
-line's `fired` cleared). Skip is off while an ask waits; Complete sets its flag; recovery replays the line instead.
+line's `fired` cleared). Skip is off while an ask waits; Complete sets its flag; recovery replays the line instead. The offer panel opens even when
+`syncInventoryAvailable` would hide Items (no bag, nothing carried), so Nothing is always reachable.
 **Asset light** (same store, `light: {color, strength, radius, flicker, flickerSpeed, u, v}`; `cleanLight`,
 `LIGHT_DEFAULT`; Asset Lab → **Light**, `syncAssetLight` / `saveAssetLight`, stage marker `drawAssetLight`):
 in the game `collectPointLights` adds a light for every placed copy (point `u` across / `v` up the picture,

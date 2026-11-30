@@ -92,6 +92,10 @@ or delete steps once confirmed on the phone; if one fails, tell Claude the secti
 step and move it to **Now** as a bug. Before starting: close/reopen the Home Screen
 app and make a Project Backup.
 
+**0df. Stutter and the Ask lock-up (30 Nov)**
+- [ ] Walk along the path for a while (and through the Blocked Path event): movement is smooth, without the regular stutter.
+- [ ] Reset all (no bag, nothing in it), go to the Blocked Path: when asked, Action opens Items with "Nothing to offer." and **Nothing** ends the conversation; the player is not stuck.
+
 **0de. Remove unused starter animations (30 Nov)**
 - [ ] Character Lab → Eccentric → Animate: the list shows Idle, Walk, Run, Jump and the Father ones. Choose Idle → **Delete** → "Remove Idle from the list?" → it's gone (Walk, Run, Jump likewise); the Father ones keep playing. Close and reopen Character Lab: still gone.
 - [ ] Animation manager → Characters → Eccentric: the starter ones can be removed there too; one an action plays can't.

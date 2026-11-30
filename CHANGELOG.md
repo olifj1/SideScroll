@@ -4,6 +4,13 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 `docs/patch-notes/`; history before that is in `docs/archive/SIDESCROLL_TASKS.md`.
 
 ## Unreleased
+- **Less stutter.** The game no longer reads the character library (about 300 KB) and the character registry from
+  saved data several times every frame, nor the character setups once a frame: `project-defaults.js` keeps a write
+  stamp per key (`SideScrollStorageStamp`) and those readers re-read only after a write. Each read copied the whole
+  text, so the more characters were published the more the game stuttered.
+- **An Ask for an item can't lock the game.** With no bag worn and nothing in it, the Items panel used to close the
+  moment an Ask opened it, leaving the player stuck with control taken (only quitting got out). The offer panel now
+  always opens (with *Nothing to offer.* and **Nothing**).
 - **Unused starter animations can be removed.** A character's starter Idle / Walk / Run / Jump (or the quadruped's)
   that no action plays can now be removed from its animation list (Animate → Delete, or the Animation manager). It is
   kept underneath and comes back on its own if an action plays it again. Stored as `hiddenAnimations` beside the

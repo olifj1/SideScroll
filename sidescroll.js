@@ -2792,13 +2792,17 @@ function characterVariantInfo(id = currentCharacterVariant) {
 }
 
 // Called every frame: parse the saved setup only when its text changes.
-var characterSetupCache = { text: undefined, value: {} }; // var: may be read before this line runs
+var characterSetupCache = { text: undefined, value: {}, stamp: null }; // var: may be read before this line runs
 function savedCharacterSetups() {
+  // Not written since the last read: no need to read the text again (project-defaults.js stamps).
+  const stamp = window.SideScrollStorageStamp?.(CHARACTER_SETUP_STORAGE_KEY) ?? null;
+  if (stamp !== null && stamp === characterSetupCache.stamp && characterSetupCache.text !== undefined) return characterSetupCache.value;
+  characterSetupCache.stamp = stamp;
   const text = localStorage.getItem(CHARACTER_SETUP_STORAGE_KEY);
   if (text !== characterSetupCache.text) {
     let value = {};
     try { value = JSON.parse(text || '{}') || {}; } catch (_) {}
-    characterSetupCache = { text, value };
+    characterSetupCache = { text, value, stamp };
   }
   return characterSetupCache.value;
 }
@@ -7457,6 +7461,7 @@ document.addEventListener('keydown',event=>{
     const scroll = inventoryListEl.parentElement?.scrollTop || 0;
     inventoryListEl.innerHTML = '';
     inventoryEmptyEl.hidden = cards.length > 0;
+    inventoryEmptyEl.textContent = mode === 'offer' ? 'Nothing to offer.' : 'Nothing collected yet.';
     for (const c of cards) {
       const card = document.createElement('button');
       card.type = 'button';
@@ -21270,7 +21275,9 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     if (!inventoryBtn) return;
     const show = canCarry() || inventoryTotalCount() > 0;
     inventoryBtn.hidden = !show;
-    if (!show && inventoryOpen) setInventoryOpen(false);
+    // An event asking for an item always gets the panel (with Nothing), even with no bag or nothing in it:
+    // closing it would leave the player stuck with control taken (30 Nov).
+    if (!show && inventoryOpen && itemsUi.mode !== 'offer') setInventoryOpen(false);
   }
   function setWorn(name, source) {
     if (!name) return;
