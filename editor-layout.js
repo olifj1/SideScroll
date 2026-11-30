@@ -58,8 +58,15 @@
     const bar = byId(BAR_ID); if (!bar) return;
     const more = ensureMore(bar);
     const tools = [...bar.querySelectorAll('.sidescroll-editor-tool')].filter(t => t !== more && !t.hidden);
+    // Write only what changes: this runs from a MutationObserver that watches `hidden` in the bar,
+    // so setting `more.hidden` to the same value every time kept it running every frame (a forced
+    // layout each frame, also in the game).
+    const setHidden = (el, on) => { if (el.hidden !== on) el.hidden = on; };
+    if (bar.hidden || !tools.length) {
+      for (const t of bar.querySelectorAll('.ss-overflowed')) t.classList.remove('ss-overflowed');
+      setHidden(more, true); setClass(bar, 'ss-more-open', false); return;
+    }
     for (const t of bar.querySelectorAll('.ss-overflowed')) t.classList.remove('ss-overflowed');
-    if (bar.hidden || !tools.length) { more.hidden = true; setClass(bar, 'ss-more-open', false); return; }
     const gap = parseFloat(getComputedStyle(bar).columnGap) || 5;
     const w = t => (t.getBoundingClientRect().width || 58) + gap;
     const room = bar.clientWidth;
@@ -77,7 +84,7 @@
       }
     }
     for (const t of out) t.classList.add('ss-overflowed');
-    more.hidden = !out.length;
+    setHidden(more, !out.length);
     // Estimates can be a few px out (padding, gaps): measure the real row and move more if needed.
     if (out.length && !moreOpen) {
       const del = byId('sidescroll-editor-delete');
@@ -87,7 +94,7 @@
     }
     if (!out.length) moreOpen = false;
     setClass(more, 'active', moreOpen);
-    const label = more.querySelector('small'); if (label) label.textContent = moreOpen ? 'LESS' : `MORE (${out.length})`;
+    const label = more.querySelector('small'); const text = moreOpen ? 'LESS' : `MORE (${out.length})`; if (label && label.textContent !== text) label.textContent = text;
     setClass(bar, 'ss-more-open', moreOpen && !!out.length);
   }
 

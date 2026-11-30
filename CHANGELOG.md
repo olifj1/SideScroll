@@ -4,6 +4,11 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 `docs/patch-notes/`; history before that is in `docs/archive/SIDESCROLL_TASKS.md`.
 
 ## Unreleased
+- **Less stutter (2).** The game rewrote the status line, the Action button and the Hand button on the page every
+  frame, and the editor toolbar's fitting (`fitToolbar` in `editor-layout.js`) set its More button's `hidden` every
+  time it ran — which its own watcher saw as a change, so it re-measured the page every frame, in the game too. Each
+  of these now writes only when something changes: a page relayout per frame (78 in 5 s) is down to 2–4. Stack
+  lookups loop the scene lists instead of copying all ~1,000 scene objects several times a frame.
 - **Less stutter.** The game no longer reads the character library (about 300 KB) and the character registry from
   saved data several times every frame, nor the character setups once a frame: `project-defaults.js` keeps a write
   stamp per key (`SideScrollStorageStamp`) and those readers re-read only after a write. Each read copied the whole

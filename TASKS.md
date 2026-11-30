@@ -92,6 +92,11 @@ or delete steps once confirmed on the phone; if one fails, tell Claude the secti
 step and move it to **Now** as a bug. Before starting: close/reopen the Home Screen
 app and make a Project Backup.
 
+**0dg. Less per-frame page work (30 Nov)**
+- [ ] Play through (walk, collect, hold the lantern / axe, run the events): it stays smooth, and doesn't get stuttery the further you get. If it still does, say roughly where it starts.
+- [ ] The Action button still changes as before (PICK UP, CLIMB, USE…), the Hand button shows while something is held, and the status line updates.
+- [ ] Editor: the object toolbar's **More** still appears when tools don't fit and opens / closes.
+
 **0df. Stutter and the Ask lock-up (30 Nov)**
 - [ ] Walk along the path for a while (and through the Blocked Path event): movement is smooth, without the regular stutter.
 - [ ] Reset all (no bag, nothing in it), go to the Blocked Path: when asked, Action opens Items with "Nothing to offer." and **Nothing** ends the conversation; the player is not stuck.
