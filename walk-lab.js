@@ -2968,6 +2968,49 @@
       carryPartsOnto(source,entry);
     });
   }
+  // Duplicate (30 Nov): any character, built-in ones too, copied whole into a new character you
+  // made — setup (rig, parts, skin, props), animations and the Atlas (same stored image). Roles stay
+  // with the original; the copy goes in the same category.
+  function duplicateCharacter(id){
+    const character=CHARACTERS.find(item=>item.id===id);
+    if(!character||isDirty()||selection.mode==='play'||libraryEntries.length>=24)return false;
+    const source=libraryEntry(id);
+    const newId='user-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8);
+    const time=new Date().toISOString();
+    const baseName=source?.name||character.label||'Character';
+    const name=safeCharacterName(`${String(baseName).slice(0,35)} copy`)||'Character copy';
+    let entry;
+    if(source)entry={...clone(source),id:newId,name,createdAt:time,updatedAt:time};
+    else{
+      const src=characterCopySource(id),family=character.family;
+      if(!src||!STARTERS[family])return false;
+      const sparseClips={};
+      for(const clip of clipNamesForFamily(family))
+        sparseClips[clip]=Array.isArray(src.sparseClips?.[clip]?.keys)?src.sparseClips[clip]:clone(sparseBanks[family][clip]);
+      entry={id:newId,name,starter:family,family,rigFamily:STARTERS[family].rigFamily,setup:clone(src.setup||{}),sparseClips,
+        ...(src.extraClips&&Object.keys(src.extraClips).length?{extraClips:src.extraClips}:{}),
+        ...(src.animationNames&&Object.keys(src.animationNames).length?{animationNames:src.animationNames}:{}),
+        ...(src.slotAnimations&&Object.keys(src.slotAnimations).length?{slotAnimations:src.slotAnimations}:{}),
+        legacyAtlasSource:src.legacyAtlasSource||null,...(src.art?{art:src.art}:{}),createdAt:time,updatedAt:time};
+    }
+    const DOC_KEY='sidescroll.animlab.atlas-docs.v1';
+    try{
+      let map=null;try{map=JSON.parse(localStorage.getItem(DOC_KEY)||'null');}catch(_){}
+      if(map?.characters?.[id]){map.characters[newId]=clone(map.characters[id]);localStorage.setItem(DOC_KEY,JSON.stringify(map));}
+      storeLibrary([...libraryEntries,entry]);
+    }catch(err){console.error('[Anim Lab] Duplicate failed:',err);alert('The copy could not be saved. Check available device storage.');return false;}
+    const category=Registry?.find?.(id)?.category;
+    if(category)try{Registry.setCategory(newId,category);}catch(_){}
+    CHARACTERS.push({id:newId,label:name,family:entry.family,starter:entry.starter,library:true,atlas:entry.art||STARTERS[entry.starter].atlas});
+    initialiseLibraryClips(entry);loadAtlas(newId);
+    selection.characterId=newId;selection.frame=0;playing=false;playPhase=0;conversionPreview=null;
+    rigEditChoice=null;clipEditChoices.clear();pendingClipLinks.clear();
+    if(!clipExists(newId,selection.clip))selection.clip='walk';
+    setupDraft=defaultSetupFor(newId);
+    saveEditorSelection();fitView(false);resetCheckpoint();draw();notify();
+    hint.textContent=`${name} made from ${baseName}. ${baseName} is unchanged.`;
+    return newId;
+  }
   // Parts as placed, without the rig links that belong to the old rig's bones.
   function carryPartsOnto(source,entry){
     const assembly=source.setup?.artLayout?.assembly;
@@ -3140,6 +3183,7 @@
     importLibraryCharacterDocument,
     createLibraryCharacter,
     copyLibraryCharacterAs,
+    duplicateCharacter,
     changeLibraryCharacterRig,
     renameLibraryCharacter,
     deleteLibraryCharacter,

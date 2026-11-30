@@ -4,6 +4,9 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 `docs/patch-notes/`; history before that is in `docs/archive/SIDESCROLL_TASKS.md`.
 
 ## Unreleased
+- **Duplicate a character.** Character Lab → Characters → ••• → **Duplicate** copies any character (built-in ones
+  too) whole into a new one — rig, Atlas and parts, Skin, props and animations — named "… copy", in the same category,
+  and opens it. Roles stay with the original.
 - **Change a character's rig in place.** Character Lab → Rig → Template lists both rigs for a character you made;
   choosing one from the other rig (e.g. Biped for a character started as a Quadruped) → **Change to Biped** asks,
   then moves the character onto that rig: same name, roles, Atlas and parts as placed (minus their old bone links);
