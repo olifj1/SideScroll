@@ -4,6 +4,10 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 `docs/patch-notes/`; history before that is in `docs/archive/SIDESCROLL_TASKS.md`.
 
 ## Unreleased
+- **Copy as Biped / Quadruped.** Character Lab → Characters → a character you made → ••• → **Copy as Biped** (or
+  Quadruped) makes a new character on the other rig that keeps the Atlas image, every cut-out part and the parts as
+  placed (without their old bone links and skin weights), with that rig's starter animations. The original is not
+  changed.
 - **Items fixes.** Use… closes Items only when the use worked (a "That won't work" keeps it open); Hold / Pack no
   longer scrolls the list back to the top (the panel is drawn once per move between bag and hand); packing what is
   in the hand no longer flashes the Items button as a new item.

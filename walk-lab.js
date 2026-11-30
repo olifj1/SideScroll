@@ -2885,7 +2885,7 @@
     id:entry.id,name:entry.name,family:entry.family,rigFamily:entry.rigFamily||characterProfile(entry.family)?.rigFamily,starter:entry.starter,
     createdAt:entry.createdAt,updatedAt:entry.updatedAt
   }));}
-  function createLibraryCharacter(name,starter='quadruped'){
+  function createLibraryCharacter(name,starter='quadruped',prepare=null){
     const displayName=safeCharacterName(name);
     if(!displayName || !STARTERS[starter] || libraryEntries.length>=24 || selection.mode==='play')return false;
     if(isDirty()){hint.textContent='Save or discard current edits before creating a character.';return false;}
@@ -2929,6 +2929,7 @@
         : importSparseClip(pristine[clip],family,clip);
     }
     const entry={id,name:displayName,starter,family,rigFamily:STARTERS[starter].rigFamily,setup,sparseClips,createdAt:time,updatedAt:time};
+    if(typeof prepare==='function'){try{prepare(id,entry);}catch(err){console.error('[Anim Lab] Cannot prepare character:',err);return false;}}
     try{storeLibrary([...libraryEntries,entry]);}
     catch(err){console.error('[Anim Lab] Cannot create character:',err);alert('Character could not be saved. Check available device storage.');return false;}
     CHARACTERS.push({id,label:displayName,family,starter,library:true,atlas:STARTERS[starter].atlas});
@@ -2939,6 +2940,29 @@
     saveEditorSelection();fitView(false);resetCheckpoint();draw();notify();
     hint.textContent=`${displayName} created from the ${family==='quadruped'?'Quadruped':'Biped'} starter. Other characters are unchanged.`;
     return id;
+  }
+  // Copy as the other rig (30 Nov): a new library character on the other family's starter rig and
+  // animations, keeping the original's Atlas (its image and every cut-out part) and its parts as
+  // placed, without their rig links (bone targets and skin weights belong to the old rig's bones).
+  // The original is left exactly as it was.
+  function copyLibraryCharacterAs(id){
+    const source=libraryEntry(id);
+    if(!source||isDirty()||selection.mode==='play')return false;
+    const starter=source.family==='quadruped'?'biped':'quadruped';
+    const suffix=starter==='biped'?' (Biped)':' (Quadruped)';
+    const name=safeCharacterName(`${source.name}`.slice(0,40-suffix.length)+suffix)||safeCharacterName(starter);
+    const DOC_KEY='sidescroll.animlab.atlas-docs.v1';
+    return createLibraryCharacter(name,starter,(newId,entry)=>{
+      let map=null;try{map=JSON.parse(localStorage.getItem(DOC_KEY)||'null');}catch(_){}
+      const doc=map?.characters?.[id];
+      if(doc){map.characters[newId]=clone(doc);localStorage.setItem(DOC_KEY,JSON.stringify(map));}
+      const assembly=source.setup?.artLayout?.assembly;
+      if(assembly&&Array.isArray(assembly.instances)&&assembly.instances.length){
+        const instances=assembly.instances.map(({boneTarget,skinBinding,...rest})=>clone(rest));
+        entry.setup.artLayout=normaliseArtLayout(adapters[entry.family],{...(entry.setup.artLayout||{}),assembly:{enabled:assembly.enabled===true,instances}});
+      }
+      if(source.art&&starter===source.starter)entry.art=source.art;
+    });
   }
   // Everything needed to start a NEW library character from this one (Character
   // Library > Import > Add as copy). Built-in characters are expressed in the
@@ -3075,6 +3099,7 @@
     characterCopySource,
     importLibraryCharacterDocument,
     createLibraryCharacter,
+    copyLibraryCharacterAs,
     renameLibraryCharacter,
     deleteLibraryCharacter,
     renameCharacter,

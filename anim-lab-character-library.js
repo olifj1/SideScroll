@@ -210,13 +210,17 @@
           up.disabled=index===0;down.disabled=index===members.length-1;
           const exported=makeButton('Export','export',entry.id);
           const remove=makeButton('Delete','delete',entry.id);
+          // Characters you made can be copied onto the other rig (parts kept, animations fresh).
+          const convert=core.getLibraryCharacters().some(c=>c.id===entry.id)
+            ? makeButton(entry.family==='quadruped'?'Copy as Biped':'Copy as Quadruped','convert',entry.id) : null;
+          if(convert)convert.disabled=blocked||core.getLibraryCharacters().length>=24;
           const select=document.createElement('select');select.dataset.action='category';select.dataset.characterId=entry.id;
           select.setAttribute('aria-label',`Category for ${entry.name}`);
           for(const c of categories){const o=document.createElement('option');o.value=c.id;o.textContent=c.name;select.appendChild(o);}
           select.value=entry.category;
           rename.disabled=blocked;exported.disabled=blocked||!packages;
           remove.disabled=blocked||entry.roles.length>0;
-          m.append(rename,select,up,down,exported,remove);
+          m.append(rename,select,up,down,exported,...(convert?[convert]:[]),remove);
           if(entry.roles.length){
             const note=document.createElement('small');note.className='animlab-library-footnote';
             note.textContent=`${entry.roles.map(r=>r.name).join(', ')}: move ${entry.roles.length===1?'this role':'these roles'} to another character before deleting.`;
@@ -414,6 +418,14 @@
     }
     if(action==='up'||action==='down'){registry.move(id,action==='up'?-1:1);rerender();return;}
     if(action==='export'){await exportEntry(id);return;}
+    if(action==='convert'){
+      const to=entry.family==='quadruped'?'Biped':'Quadruped';
+      if(!window.confirm(`Make a ${to} copy of “${entry.name}”?\n\nThe copy keeps the Atlas image and every part you cut out, and the parts as you placed them. It starts with the ${to} rig and its starter animations, so the parts need fitting to the new skeleton (Parts, then Skin). “${entry.name}” itself is not changed.`))return;
+      const newId=core.copyLibraryCharacterAs(id);
+      setStatus(newId?`${to} copy made and opened. Fit the parts to the ${to} rig in Parts and Skin; delete the old one when you are happy.`:'Save or discard edits first (and there is a limit of 24 characters).');
+      if(newId)setPanel(null);
+      rerender();return;
+    }
     if(action==='rename'){
       const proposed=window.prompt('Character name:',entry.name);
       if(proposed!==null)setStatus(core.renameCharacter(id,proposed)?'Character renamed.':'Save other edits before renaming.');
