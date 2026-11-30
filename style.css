@@ -16447,3 +16447,58 @@ body[data-game-id="game-16"] .sidescroll-hand-menu{
 body[data-game-id="game-16"] .sidescroll-hand-menu[hidden]{display:none!important;}
 body[data-game-id="game-16"] .sidescroll-hand-menu button{min-height:38px;padding:0 12px;border:0;border-radius:8px;background:#efe3d4;color:#6e5439;font-size:13px;font-weight:800;text-align:left;}
 body[data-game-id="game-16"] .sidescroll-hand-menu button[hidden]{display:none;}
+
+/* SideScroll 30 Nov — Items as a side panel: full height on the left (the walk control stays free on the
+   right; moving closes it), two columns of pictures that scroll, and a fixed footer with the chosen item and
+   four buttons that never move (Look · Hold / Pack · Use… · Combine…). */
+body[data-game-id="game-16"] .sidescroll-inventory-panel{
+  top:max(8px,env(safe-area-inset-top));bottom:max(8px,env(safe-area-inset-bottom));right:auto;
+  left:max(8px,calc(env(safe-area-inset-left) + 4px));
+  width:min(330px,44vw);max-height:none;padding:12px;border-radius:16px;
+  display:flex;flex-direction:column;overflow:hidden;
+}
+body[data-game-id="game-16"] .sidescroll-inventory-head{flex:0 0 auto;margin-bottom:8px;}
+body[data-game-id="game-16"] .sidescroll-inventory-banner{flex:0 0 auto;}
+body[data-game-id="game-16"] .sidescroll-inventory-body{display:flex;flex-direction:column;gap:8px;flex:1 1 auto;min-height:0;}
+body[data-game-id="game-16"] .sidescroll-inventory-grid{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:2px;}
+body[data-game-id="game-16"] .sidescroll-inventory-panel .sidescroll-inventory-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
+body[data-game-id="game-16"] .sidescroll-inventory-panel .sidescroll-inventory-item{position:relative;display:flex;flex-direction:column;align-items:stretch;gap:4px;min-height:0;padding:6px;text-align:center;}
+body[data-game-id="game-16"] .sidescroll-inventory-panel .sidescroll-inventory-item .sidescroll-inventory-thumb{
+  display:block;width:100%;height:auto;aspect-ratio:1/1;margin:0;overflow:hidden;border-radius:9px;background:rgba(0,0,0,.22);
+}
+/* The whole picture, never a crop. */
+body[data-game-id="game-16"] .sidescroll-inventory-panel .sidescroll-inventory-item .sidescroll-inventory-thumb img{
+  display:block;width:100%!important;height:100%!important;max-width:none;object-fit:contain!important;object-position:center;padding:8px;box-sizing:border-box;transform:none!important;
+}
+body[data-game-id="game-16"] .sidescroll-inventory-panel .sidescroll-inventory-item-copy strong{font-size:10.5px;letter-spacing:.04em;}
+body[data-game-id="game-16"] .sidescroll-inventory-panel .sidescroll-inventory-qty{position:absolute;top:9px;right:10px;font-size:11px;}
+body[data-game-id="game-16"] .sidescroll-inventory-tag{position:absolute;top:9px;left:10px;padding:2px 6px;border-radius:6px;background:#d6bf7e;color:#1b2526;font-size:9px;font-weight:900;letter-spacing:.04em;}
+body[data-game-id="game-16"] .sidescroll-inventory-item.in-hand{border-style:solid;}
+body[data-game-id="game-16"] .sidescroll-inventory-detail{flex:0 0 auto;overflow:visible;gap:6px;padding-top:8px;border-top:1px solid rgba(229,240,237,.14);}
+body[data-game-id="game-16"] .sidescroll-inventory-detail-copy{display:grid;gap:2px;min-height:36px;}
+body[data-game-id="game-16"] .sidescroll-inventory-detail-copy strong{font-size:14px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+body[data-game-id="game-16"] .sidescroll-inventory-detail-copy small{font-size:11.5px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+body[data-game-id="game-16"] .sidescroll-inventory-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:0;}
+body[data-game-id="game-16"] .sidescroll-inventory-actions button{min-height:38px;padding:0 4px;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+body[data-game-id="game-16"] .sidescroll-inventory-actions button:disabled{opacity:.32;}
+body[data-game-id="game-16"] .sidescroll-inventory-actions button.blank{visibility:hidden;}
+@media(max-width:760px){
+  body[data-game-id="game-16"] .sidescroll-inventory-panel{width:min(330px,58vw);}
+  body[data-game-id="game-16"] .sidescroll-inventory-panel .sidescroll-inventory-list{grid-template-columns:repeat(2,minmax(0,1fr));}
+}
+body[data-game-id="game-16"] .sidescroll-inventory-panel .sidescroll-inventory-item .sidescroll-inventory-thumb{aspect-ratio:5/4;}
+body[data-game-id="game-16"] .sidescroll-inventory-actions{grid-template-columns:.85fr .85fr .85fr 1.15fr;}
+body[data-game-id="game-16"] .sidescroll-inventory-detail-copy{grid-template-columns:minmax(0,1fr) auto;column-gap:8px;}
+body[data-game-id="game-16"] .sidescroll-inventory-detail-copy small{grid-column:1;}
+body[data-game-id="game-16"] .sidescroll-inventory-pin{grid-column:2;grid-row:1 / span 2;align-self:start;min-height:30px;padding:0 9px;border:1px solid rgba(229,240,237,.22);border-radius:9px;background:rgba(255,255,255,.05);color:#edf4f1;font:800 11px/1 -apple-system,BlinkMacSystemFont,sans-serif;white-space:nowrap;}
+body[data-game-id="game-16"] .sidescroll-inventory-pin.on{background:rgba(214,191,126,.2);border-color:#d6bf7e;color:#efe0b0;}
+body[data-game-id="game-16"] .sidescroll-inventory-pin:disabled{opacity:.35;}
+/* Quick bar beside Items: a round button per pinned item. */
+body[data-game-id="game-16"] .sidescroll-quick-bar{display:flex;gap:6px;align-items:center;pointer-events:auto;}
+body[data-game-id="game-16"] .sidescroll-quick-bar[hidden]{display:none!important;}
+body[data-game-id="game-16"].sidescroll-editing:not(.sidescroll-edit-playing) .sidescroll-quick-bar{display:none!important;}
+body[data-game-id="game-16"] .sidescroll-quick-item{width:40px;height:40px;padding:0;border:1px solid rgba(229,240,237,.28);border-radius:50%;background:rgba(18,29,31,.72);overflow:hidden;display:flex;align-items:center;justify-content:center;}
+body[data-game-id="game-16"] .sidescroll-quick-item .sidescroll-inventory-thumb{width:100%;height:100%;display:block;background:none;font-size:16px;line-height:40px;color:#edf4f1;}
+body[data-game-id="game-16"] .sidescroll-quick-item img{width:100%;height:100%;object-fit:contain;padding:6px;box-sizing:border-box;}
+body[data-game-id="game-16"] .sidescroll-quick-item.in-hand{border:2px solid #d6bf7e;background:rgba(214,191,126,.25);}
+body[data-game-id="game-16"] .sidescroll-quick-item:disabled{opacity:.35;}

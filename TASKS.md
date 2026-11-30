@@ -92,6 +92,13 @@ or delete steps once confirmed on the phone; if one fails, tell Claude the secti
 step and move it to **Now** as a bug. Before starting: close/reopen the Home Screen
 app and make a Project Backup.
 
+**0cz. Items side panel, one of each, quick bar (30 Nov)**
+- [ ] Items opens as a full-height panel on the left: two columns of pictures (each whole, not cropped) that scroll; the walk control on the right is still free.
+- [ ] Choosing different items never moves the buttons: Look · Hold / Pack · Use… · Combine… (greyed when they don't apply). Hold the lantern: its card stays where it was, now marked *In hand*, and the button says Pack; Pack puts it back, same place.
+- [ ] Use… and the other buttons leave Items open; walking (or the walk control) closes it.
+- [ ] With the lantern in the bag or hand, a second lantern says "I already have one of those." (Asset Lab → *Can carry more than one* allows it.)
+- [ ] Items → lantern → ☆ Quick, axe → ☆ Quick: two round buttons appear left of Items. Tap the axe one: she holds the axe (the lantern goes in the bag); tap again: packed.
+
 **0cy. Reset all empties the bag (29 Nov)**
 - [ ] Editor → ⚑ Progress → **Reset all**: the lantern (and anything else) is gone from Items, and it is back where it was placed.
 

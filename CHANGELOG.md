@@ -4,6 +4,15 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 `docs/patch-notes/`; history before that is in `docs/archive/SIDESCROLL_TASKS.md`.
 
 ## Unreleased
+- **Items is a side panel.** Full height on the left (the walk control stays free), two columns of whole pictures
+  that scroll, and a footer with the chosen item and four buttons that never move: **Look · Hold / Pack · Use… ·
+  Combine…** (greyed when they don't apply). One button moves an item between hand and bag (Hold ↔ Pack). Cards
+  keep their place (the order things were first had); the item in hand keeps its card, marked *In hand*. Nothing in
+  the panel closes it (Use… included); walking closes it.
+- **One of each.** Picking up something already in the bag or hand says "I already have one of those." Asset Lab →
+  Interactions → *Can carry more than one* allows several.
+- **Quick bar.** In Items, ☆ Quick pins a holdable item (up to 3) to a round button beside Items: tap holds it (packing
+  what was in the hand) or, if it is in the hand, packs it.
 - **Reset all empties the bag.** Progress → Reset all now starts the bag empty. Before, an item could stay: a held
   thing that had been put down and picked up again lost track of where it came from, so the reset couldn't take it
   back (the lantern). Put-down things now remember where they first came from.
