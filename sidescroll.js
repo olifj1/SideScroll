@@ -5934,6 +5934,9 @@ document.addEventListener('keydown',event=>{
     if (ASSET_LAB_REFRESH_KEYS.has(event.key)) refreshAssetLabAuthoringFromStorage();
   });
 
+  // The three scene lists, for read-only loops that run every frame (stacks): looping over them
+  // directly saves copying ~1,000 objects into a new array several times a frame.
+  const SCENE_LISTS = [backdrop, midfill, frontOccluders];
   function allSceneObjects() {
     return [...backdrop, ...midfill, ...frontOccluders];
   }
@@ -20457,73 +20460,84 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     return best;
   }
 
+  // Runs every frame: works out the Action button's label and look, and touches the DOM only when
+  // they change (a write every frame restyles the page each frame, which stutters on iPhone).
+  let actionUiShown = '';
   function updateActionUI() {
     if (!actionBtn || !actionLabel) return;
-    actionBtn.classList.remove('ready', 'carrying');
+    const { label, cls } = actionUiState();
+    const key = `${cls}|${label}`;
+    if (key === actionUiShown) return;
+    actionUiShown = key;
+    if (actionLabel.textContent !== label) actionLabel.textContent = label;
+    actionBtn.classList.toggle('ready', cls === 'ready');
+    actionBtn.classList.toggle('carrying', cls === 'carrying');
+  }
+  function actionUiState() {
+    let label = 'ACTION', cls = '';
     const waiting = !editLocked() ? seqPromptRun() : null;
     if (waiting) {
-      actionLabel.textContent = waiting.prompt.label.toUpperCase();
-      actionBtn.classList.add('ready');
-      return;
+      label = waiting.prompt.label.toUpperCase();
+      cls = 'ready';
+      return { label, cls };
     }
     if (climbState) {
-      actionLabel.textContent = 'CLIMBING';
-      actionBtn.classList.add('ready');
-      return;
+      label = 'CLIMBING';
+      cls = 'ready';
+      return { label, cls };
     }
     if (interactionState) {
-      actionLabel.textContent = interactionState.type === 'pickup' ? 'PICKING UP' : 'PUTTING DOWN';
-      actionBtn.classList.add('ready');
-      return;
+      label = interactionState.type === 'pickup' ? 'PICKING UP' : 'PUTTING DOWN';
+      cls = 'ready';
+      return { label, cls };
     }
     if (pushingObject) {
-      actionLabel.textContent = 'LET GO';
-      actionBtn.classList.add('ready');
-      return;
+      label = 'LET GO';
+      cls = 'ready';
+      return { label, cls };
     }
     const climbTarget = nearestActionClimbTarget();
     if (climbTarget) {
-      actionLabel.textContent = climbTarget.mode === 'up' ? 'CLIMB' : 'CLIMB DOWN';
-      actionBtn.classList.add('ready');
-      return;
+      label = climbTarget.mode === 'up' ? 'CLIMB' : 'CLIMB DOWN';
+      cls = 'ready';
+      return { label, cls };
     }
     const contextAction = nearestPuzzleContextAction();
     if (contextAction) {
-      actionLabel.textContent = contextAction.label;
-      actionBtn.classList.add(carriedObject ? 'carrying' : 'ready');
-      return;
+      label = contextAction.label;
+      cls = carriedObject ? 'carrying' : 'ready';
+      return { label, cls };
     }
     const storyTrigger = storyActionTrigger();
     if (storyTrigger) {
-      actionLabel.textContent = storyTrigger.label.toUpperCase();
-      actionBtn.classList.add('ready');
-      return;
+      label = storyTrigger.label.toUpperCase();
+      cls = 'ready';
+      return { label, cls };
     }
     if (playerHeldName() && !(nearestInspectable() && assetInspect(nearestInspectable().asset))) {
       const near = nearestInspectable();
       const takes = near && (assetHold(near.asset) || assetCollect(near.asset) || assetWear(near.asset));
-      actionLabel.textContent = takes ? 'PICK UP' : 'PUT DOWN';
-      actionBtn.classList.add('carrying');
-      return;
+      label = takes ? 'PICK UP' : 'PUT DOWN';
+      cls = 'carrying';
+      return { label, cls };
     }
     if (carriedObject) {
-      actionLabel.textContent = 'PUT DOWN';
-      actionBtn.classList.add('carrying');
-      return;
+      label = 'PUT DOWN';
+      cls = 'carrying';
+      return { label, cls };
     }
     const pushTarget = nearestActionPushable();
     if (pushTarget) {
-      actionLabel.textContent = 'PUSH';
-      actionBtn.classList.add('ready');
-      return;
+      label = 'PUSH';
+      cls = 'ready';
+      return { label, cls };
     }
     const near = nearestActionCrate();
     if (near) {
-      actionLabel.textContent = 'PICK UP';
-      actionBtn.classList.add('ready');
-    } else {
-      actionLabel.textContent = 'ACTION';
+      label = 'PICK UP';
+      cls = 'ready';
     }
+    return { label, cls };
   }
 
   function startPickup(obj) {
@@ -20596,7 +20610,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       const currentX = objectXNear(current, aroundX);
       let lower = null;
       let lowerTop = -Infinity;
-      for (const other of allSceneObjects()) {
+      for (const list of SCENE_LISTS) for (const other of list) {
         if (other === current || ignoredObjects?.has(other) || !isGameplayCrate(other)) continue;
         const ox = objectXNear(other, currentX);
         if (Math.abs(ox - currentX) > STACK_COLUMN_ALIGN_TOLERANCE) continue;
@@ -20624,7 +20638,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     for (let layer = 1; layer < 12; layer += 1) {
       let next = null;
       let bestDelta = Infinity;
-      for (const other of allSceneObjects()) {
+      for (const list of SCENE_LISTS) for (const other of list) {
         if (used.has(other) || other === carriedObject || ignoredObjects?.has(other) || !isGameplayCrate(other)) continue;
         const ox = objectXNear(other, anchorX);
         if (Math.abs(ox - anchorX) > STACK_COLUMN_ALIGN_TOLERANCE) continue;
@@ -20650,7 +20664,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     let bestDistance = EDITOR_STACK_SNAP_RADIUS + 0.0001;
     const seenAnchors = new Set();
 
-    for (const other of allSceneObjects()) {
+    for (const list of SCENE_LISTS) for (const other of list) {
       if (ignored.has(other) || !isGameplayCrate(other)) continue;
       const sameDepth = obj.gameplayLayerLocked && other.gameplayLayerLocked
         ? true
@@ -21470,8 +21484,8 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     syncQuickBar();
     if (!handBtn) return;
     const name = !editLocked() && activeCharacterRig() === Rig ? playerHeldName() : null;
-    handBtn.hidden = !name;
-    if (!name) { if (handMenu) handMenu.hidden = true; return; }
+    if (handBtn.hidden !== !name) handBtn.hidden = !name;
+    if (!name) { if (handMenu && !handMenu.hidden) handMenu.hidden = true; return; }
     const label = handLabel(name);
     const small = handBtn.querySelector('small');
     if (small && small.textContent !== label) small.textContent = label;
@@ -22315,16 +22329,16 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       const selected = selectedObject && !selectedObject.deleted
         ? `${selectedObject.category === 'gameplay' ? 'GAMEPLAY · ' : 'DRESSING · '}${selectedObject.assetName}${selectedObject.category === 'gameplay' && selectedObject.gameplayLayerLocked ? ' · GAME LAYER' : ''}${selectedObject.collision ? ' · COLLISION' : ''}${selectedDepth}`
         : (addAssetType ? `ADD ${addAssetType}` : 'tap scenery to select');
-      statusEl.textContent = `EDIT · ${runtimeBiomeBlendLabel(character.x)} · ${selected}`;
+      setStatusText(`EDIT · ${runtimeBiomeBlendLabel(character.x)} · ${selected}`);
     } else {
       const puzzle = activePuzzleNear(character.x);
       const puzzleLabel = puzzle ? ` · ${puzzle.def.label}${puzzle.solved ? ' ✓' : ''}` : '';
       const biomeLabel = runtimeBiomeBlendLabel(character.x);
-      statusEl.textContent = PLAYER_MODE
+      setStatusText(PLAYER_MODE
         ? `${biomeLabel} · ${motionLabel}${puzzleLabel}`
         : (debugDepth
           ? `Depth view · ${biomeLabel} · camera X ${camera.x.toFixed(1)}${puzzleLabel}`
-          : `${biomeLabel} · ${motionLabel} · camera X ${camera.x.toFixed(1)}${puzzleLabel}`);
+          : `${biomeLabel} · ${motionLabel} · camera X ${camera.x.toFixed(1)}${puzzleLabel}`));
     }
 
     updatePuzzleThoughts();
@@ -22333,6 +22347,9 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     if (editMode || puzzleTestMode) updatePuzzlePanel();
     requestAnimationFrame(render);
   }
+
+  // The status line is written every frame: only when its text changes.
+  function setStatusText(text) { if (statusEl && statusEl.textContent !== text) statusEl.textContent = text; }
 
   function setDriveAxis(value) {
     driveAxis = Rig.clamp(value, -1, 1);
