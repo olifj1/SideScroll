@@ -92,6 +92,12 @@ or delete steps once confirmed on the phone; if one fails, tell Claude the secti
 step and move it to **Now** as a bug. Before starting: close/reopen the Home Screen
 app and make a Project Backup.
 
+**0dc. Change a character's rig in place (30 Nov)**
+- [ ] Character Lab → the character started as a Quadruped → Setup → Rig → Template: the list shows *Quadruped (this rig)* and *Biped (change rig)*. Pick Biped → **Change to Biped** → confirm: it is now a Biped with the same name, Atlas and parts (fit them in Parts / Skin). Built-in characters (Hero 1 / Hero 2 / Fox) only list their own rig.
+
+**0db. Copy a character onto the other rig (30 Nov)**
+- [ ] Character Lab → Characters → the new (quadruped) character → ••• → **Copy as Biped**: a "(Biped)" copy opens, its Atlas shows the same image and every cut-out part, and Parts shows the parts where they were (they then need fitting to the biped skeleton in Parts and Skin). The quadruped one is unchanged.
+
 **0da. Items fixes and Camera Node One shot (30 Nov)**
 - [ ] Scroll Items to the axe at the bottom, Hold, then Pack: the list stays where it is.
 - [ ] Packing the item in the hand doesn't flash the Items button; picking up something new still does.

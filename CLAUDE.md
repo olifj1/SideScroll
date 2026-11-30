@@ -282,7 +282,13 @@ such as Default player: each on one character, movable, never removed; a charact
 with a role can't be deleted) and deleted original characters (hidden, since their
 data is shared storage). Stored in `sidescroll.characters.registry.v1`, written only
 when the author changes something. Load it on any page that lists characters.
-Character Lab edits roles and categories in its **Settings** dialog (top bar).
+Character Lab edits roles and categories in its **Settings** dialog (top bar). A library character's ••• has
+**Copy as Biped / Quadruped** (`copyLibraryCharacterAs` in walk-lab.js: `createLibraryCharacter(name, starter, prepare)`
+with the other starter; `prepare` copies its `sidescroll.animlab.atlas-docs.v1` entry — same IndexedDB image — and its
+parts assembly without `boneTarget` / `skinBinding`). **Change rig in place:** the Rig stage's Template list also offers
+the other family's templates for a library character (`rigTemplateState().otherTemplates`); choosing one asks, then
+`changeLibraryCharacterRig(id, templateId)` rebuilds the entry from `starterParts(starter)` keeping id, name, created,
+Atlas and parts (`carryPartsOnto`), saved at once.
 The **Default player** role is the character a new game starts with (any playable
 character, library ones included; the game applies it when the device has no character
 choice saved) and the one Character Lab opens on (unless sessionStorage holds the
