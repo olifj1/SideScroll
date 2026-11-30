@@ -802,9 +802,14 @@ The underlying runtime may use several primitives, but the editor does not need 
 
 A meaningful rule such as `Repair Handcart` may present a readable grouped configuration backed by reusable Event/Condition/Action records.
 
-### 14.4 No visual node editor yet
+### 14.4 List and graph, as sequences (30 Nov 2026; replaces "no visual node editor yet")
 
-Do not build a node graph until several real puzzles are faithfully represented by the reusable data/runtime. The future editor should visualise a proven logic model rather than invent the model through UI.
+Agreed with the author: puzzle logic gets a list *and* a graph from the start, like sequences (`docs/PUZZLE_LOGIC_PLAN.md`), proven on a new puzzle first and grown step by step before the old puzzles are rebuilt with it.
+- **Spots and rules** are one record in the puzzle's `logic` array (no new storage), so they follow Start State, Save, Undo and templates. They are setup, not progress: a Standalone puzzle's Save writes them into its Start State, and applying a Solved State keeps them.
+- **One data, two views.** The list (sentence cards, a page per spot / rule) and the graph (spots → rules → actions → results, laid out from the data, nothing about positions stored) edit the same record through one host; the graph's boxes offer the same edits as the pages.
+- **Flags are story flags**, so sequences and puzzles share one logic language (`Seq.normaliseCondition`). Flags a puzzle's rules set are remembered with the puzzle's progress and cleared by its Reset.
+- **Event-driven:** rules are checked when a puzzle object changes (and a slow re-check for flag conditions), never each frame; the graph's live view writes to the page only when the state changes.
+- The older coded systems (Entry / Exit, Socket Completion, Completion Reward, Cart Path) stay in the Logic tab as *Coded systems* until the rules can express them.
 
 ---
 

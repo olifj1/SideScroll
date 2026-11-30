@@ -1,5 +1,10 @@
 # SideScroll — Export and Recovery Coverage
 
+## 30 November 2026 — Puzzle spots and rules
+- No new storage key. A puzzle's spots and rules are one record (`type: 'puzzle-rules'`) in its existing `logic` array, so they travel wherever puzzle logic already does: Start States (`sidescroll.puzzle-groups.starts.v1`), templates (`sidescroll.puzzle-groups.library.v1`), the working layout (`sidescroll.puzzle-groups.state.v1` → `logicDraft`), Solved States, publishing (Puzzles area) and Project Backup. A Standalone puzzle's Save also writes the record into its Start State.
+- `sidescroll.player.puzzle-state.v1` (progress) gains `rules: {fired, flags}` per puzzle: rules that fired and the story flags they set (with the value before), cleared by the puzzle's Reset.
+- Session storage `sidescroll.puzzle.graph-view` (graph size and zoom; catalogued, scope local).
+
 ## 26 November 2026 — Hold
 - `sidescroll.asset-interactions.v1` entries gain `hold: {flag, layer}` (content, Assets area; `layer` = an action slot id, the arm pose).
 - Progress `sidescroll.player.collected.v1` / `sidescroll.collected.v1` gain `held: {asset, from}` and `dropped: [{id, asset, x, y, z, flip}]` (older saves: none). Progress is not published; Project Backup carries it as before.

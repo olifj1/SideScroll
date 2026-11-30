@@ -12,6 +12,18 @@ Last reviewed: 24 November 2026 (intro sequence is the current focus; objects, I
 Current focus: the **intro sequence** (its stages below, in order). Then the character
 work (C1c, skin workflow, C4–C6). Clean-up items are small and slot in between.
 
+### Puzzle logic editor (agreed 30 Nov — `docs/PUZZLE_LOGIC_PLAN.md`)
+Spots and rules with a list and a graph, built on a new puzzle first; the old puzzles are left alone until the system
+can rebuild them. *(Stages 1–2 built 30 Nov: spots, rules, list, graph with editing.)*
+- [ ] **Build a pattern puzzle on the phone** and collect what's missing (0dh below).
+- [ ] **More triggers and actions:** Use / Chop on an object (the axe's Hand button has nothing to hit yet), sockets,
+  zones, objects appearing (needs a *starts hidden* puzzle object), run an event; rules waiting on *any* spot / a count.
+- [ ] **Undo when broken** (a rule option): moving a block off its spot undoes what the rule did.
+- [ ] **Rebuild the old puzzles** with it: list every element of Fallen Tree, Stone Wall and Broken Bridge, add the
+  logic pieces they need, then replace the coded systems (Entry / Exit, Socket Completion, Completion Reward, Cart Path).
+  Note: the published Broken Bridge can never be solved in play — its completion is Socket Completion but its only
+  socket is deleted, so its Forest Key never appears (⚑ Progress → Complete still marks it).
+
 ### Story editor and interactions UX (27 Nov — all six stages built, awaiting the user's review)
 Plan: `docs/STORY_EDITOR_UX_PLAN.md`. Stages 1–6 are built (1–2 merged; 3–6 in one PR for a single review).
 - [ ] **Review the whole system on the iPhone** (0cl, 0cm, 0cn below) and collect the small issues in one list.
@@ -91,6 +103,22 @@ Changes checked only in desktop/headless browsers, as one walkthrough (1 Nov). T
 or delete steps once confirmed on the phone; if one fails, tell Claude the section and
 step and move it to **Now** as a bug. Before starting: close/reopen the Home Screen
 app and make a Project Backup.
+
+**0dh. Puzzle logic: spots and rules (30 Nov)** — Edit → Puzzle → New Puzzle → Edit Puzzle
+- [ ] Contents → + Add Puzzle Piece: place two or three logs (or stone pieces) and something to change (e.g. a stone
+  wall). Setup → **Set Start State**.
+- [ ] Logic → *Spots and rules* → **+ Floor spot**: it appears at the view's centre as a dashed box on the ground; **Move
+  by tap** then tap the path moves it there; nudges, Width / Depth work. **+ Stacked spot** on it: an outline above it.
+- [ ] **+ Rule**: the sentence reads *When Spot 1 and Spot 2 are filled → …* (amber until something happens is chosen).
+  Add *Think a line*, *An object disappears* (the wall), *Set a story flag*, *The puzzle is solved*; ↑ ↓ reorder, × removes;
+  Undo undoes each change. Save.
+- [ ] **⤢ Graph**: spots → rule → actions → Solved / flag as boxes; ▁ ▄ █ sizes, − + zoom; tap a box: Open, Connect to
+  (rule), + action, Remove; + on Spots / Rules adds one. The list and graph stay in step.
+- [ ] ▶ Play (graph open → it shrinks to a bar at the top): carry a log near a Snap spot and put it down → it lands
+  exactly on the spot (Loose: only counts where it lands); stack the second on it. The spots turn green, the rule fires
+  (the thought, the wall goes, Solved), the chips light up. ⚑ Progress → Reset: the wall is back, the flag cleared;
+  Complete: fires the rule without the blocks.
+- [ ] An older puzzle (Stone Wall) still works as before and its Logic tab still lists its coded system.
 
 **0dg. Less per-frame page work (30 Nov)**
 - [ ] Play through (walk, collect, hold the lantern / axe, run the events): it stays smooth, and doesn't get stuttery the further you get. If it still does, say roughly where it starts.
@@ -757,7 +785,6 @@ app and make a Project Backup.
 ## Later
 - **Custom bones (design first — see `docs/CHARACTER_SYSTEM_DESIGN.md` §6):** step 1 *extra bone chains* hung from any joint (skirt, cloak, ponytail, tail), each posed by an angle in Animate; step 2 *fully custom skeletons* (the author lays out, names and parents every bone) on a general rotate-every-bone animation model with foot/hand IK helpers, replacing the biped/quadruped special cases. Do when the fixed rigs plus free binding stop being enough.
 - **Rigid pieces as a supported drawing option (after the skinned Mesh path):** a character can be drawn as rigid cut-outs, each following one bone (how the heroes are drawn today), as well as a skinned, deforming Mesh. Today the heroes' 13 sprite-sheet squares (upper/lower leg, foot, arms, torso, dress, head), each with two pin points, are hard-coded in `biped-rig.js` (`partsForPose`, `atlasRect`), so Parts lists nothing for bipeds (`ART_LAYOUT_DESIGNER.parts` is empty). Upgrade: describe them as data like the quadruped's original parts (atlas area, bone, pins, group) so Parts lists and edits them, any rig can use rigid pieces, and they can seed a Mesh from the heroes' existing art. The game must draw the heroes identically until the author changes something. Consider clearer UI names: *Pieces (rigid)* vs *Mesh (skinned)*.
-- **Puzzle Logic foundation:** small `Event → Conditions → Actions` model; re-express Fallen Tree, Stone Wall and Broken Bridge with it; fix Broken Bridge's incorrect "Socket Completion / Forest Key" migration labels. No visual Logic editor until the model is proven.
 - **Environment Animation Path:** generalise the cart path into a reusable path that can move any object, with explicit trigger and settle state.
 - **Terrain Features (Stage 4–5):** turn puzzle `worldModifier` into reusable Terrain Features; then retire/migrate legacy Test Hill/River modes.
 - **Editor shell:** one editor context/state model; reusable drawer with route stack, fixed header/footer; scene outliner; context-sensitive inspector; asset default vs instance override.

@@ -16505,3 +16505,74 @@ body[data-game-id="game-16"] .sidescroll-quick-item:disabled{opacity:.35;}
 /* Camera Node → One shot (30 Nov), styled like the Thought node's. */
 body[data-game-id="game-16"] #sidescroll-camera-node-once{width:100%;min-height:31px;margin-top:7px;border:1px solid rgba(121,241,223,.22);border-radius:9px;background:rgba(83,146,135,.18);color:#e9fff9;font-size:10px;font-weight:850;}
 body[data-game-id="game-16"] #sidescroll-camera-node-once[aria-pressed="false"]{background:rgba(255,255,255,.05);color:#c3cfcc;}
+
+/* Puzzle editor → Logic: spots and rules (puzzle-logic-editor.js, docs/PUZZLE_LOGIC_PLAN.md). */
+.sidescroll-puzzle-rules{margin:0 0 10px;}
+.sidescroll-puzzle-rules .pzl-head{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+.sidescroll-puzzle-rules .pzl-head strong{font-size:12px;}
+.sidescroll-puzzle-rules .pzl-list{max-height:none;overflow:visible;}
+.sidescroll-puzzle-rules .pzl-row-text{display:grid;gap:2px;min-width:0;}
+.sidescroll-puzzle-rules .pzl-row-text small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.sidescroll-puzzle-rules .missing{color:#ffc46b;}
+.sidescroll-puzzle-rules .pzl-name input[type=text]{grid-column:1 / -1;min-height:34px;font-size:13px;font-weight:700;}
+.sidescroll-puzzle-rules .pzl-sentence{margin:0;padding:7px 9px;border-radius:8px;background:rgba(255,255,255,.05);line-height:1.4;}
+.sidescroll-puzzle-rules .pzl-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;}
+.sidescroll-puzzle-rules .pzl-grid input[type=number]{width:100%;}
+.sidescroll-puzzle-rules .pzl-pick{display:flex;align-items:center;gap:6px;}
+.sidescroll-puzzle-rules .pzl-pick select,.sidescroll-puzzle-rules .pzl-pick span{flex:1 1 auto;min-width:0;}
+.sidescroll-puzzle-rules .pzl-chips{display:flex;flex-wrap:wrap;gap:5px;}
+.sidescroll-puzzle-rules .pzl-actions{display:grid;gap:6px;}
+.sidescroll-puzzle-rules .pzl-action{display:grid;gap:5px;padding:7px 8px;border-radius:9px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.04);}
+.sidescroll-puzzle-rules .pzl-action.is-missing{border-color:rgba(255,196,107,.6);}
+.sidescroll-puzzle-rules .pzl-action-head{display:flex;align-items:center;justify-content:space-between;gap:6px;}
+.sidescroll-puzzle-rules .pzl-action-tools{display:flex;gap:4px;}
+.sidescroll-puzzle-rules .pzl-action-tools button{min-height:28px;min-width:30px;padding:0 6px;}
+.sidescroll-puzzle-rules .pzl-add-actions{grid-template-columns:repeat(auto-fit,minmax(118px,1fr));}
+.sidescroll-puzzle-rules input[type=text]{width:100%;box-sizing:border-box;}
+.sidescroll-puzzle-rules button.danger{border-color:rgba(255,120,120,.5);color:#ffc9c9;}
+#sidescroll-puzzle-workspace-panel-logic.pzl-page-open>:not(#sidescroll-puzzle-rules){display:none!important;}
+
+/* The graph: docked beside the editor panel, over the game. */
+.pzl-graph{position:fixed;z-index:1004;left:var(--ss-dock-right,0px);right:0;bottom:0;display:flex;flex-direction:column;
+  background:rgba(14,21,24,.95);color:#eef3f1;border-top:1px solid rgba(255,214,120,.35);font:12px/1.3 system-ui,-apple-system,sans-serif;
+  padding:0 max(8px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) 8px;box-sizing:border-box;}
+.pzl-graph[hidden]{display:none;}
+.pzl-graph.size-half{height:46vh;}
+.pzl-graph.size-full{top:calc(var(--ss-top,48px) + 6px);border-top:none;border-radius:10px 0 0 0;}
+.pzl-graph.size-bar{top:calc(var(--ss-top,48px) + 6px);bottom:auto;height:auto;border-top:none;border-bottom:1px solid rgba(255,214,120,.35);border-radius:0 0 0 10px;padding-bottom:6px;}
+.pzl-graph button{min-height:30px;padding:0 9px;border-radius:8px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.06);color:inherit;font:700 11px/1.1 system-ui,sans-serif;}
+.pzl-graph button.active{background:rgba(126,216,199,.28);border-color:rgba(126,216,199,.75);}
+.pzl-graph-bar{display:flex;align-items:center;gap:8px;min-height:40px;}
+.pzl-graph-title{display:flex;align-items:center;gap:6px;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.pzl-graph-note{font-size:10px;font-weight:800;opacity:.6;}
+.pzl-graph-tools{margin-left:auto;display:flex;gap:4px;}
+.pzl-graph-tools button{min-width:32px;padding:0 6px;}
+.pzl-graph-scroll{position:relative;flex:1 1 auto;overflow:auto;-webkit-overflow-scrolling:touch;border-radius:8px;background:rgba(0,0,0,.18);}
+.pzl-graph-canvas{position:relative;}
+.pzl-graph-edges{position:absolute;left:0;top:0;pointer-events:none;overflow:visible;}
+.pzl-edge{fill:none;stroke:rgba(220,230,226,.38);stroke-width:2;}
+.pzl-edge.kind-stack{stroke-dasharray:4 4;}
+.pzl-edge.kind-only{stroke-dasharray:5 5;stroke:rgba(110,210,200,.55);}
+.pzl-edge.kind-clears{stroke-dasharray:2 4;}
+.pzl-edge.is-on{stroke:#8ee8a0;}
+.pzl-col-head{position:absolute;top:4px;display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:calc(10px * var(--z,1));font-weight:800;letter-spacing:.06em;text-transform:uppercase;opacity:.75;}
+.pzl-graph button.pzl-col-add{min-height:22px;min-width:26px;padding:0 6px;font-size:13px;opacity:1;}
+.pzl-graph button.pzl-node{position:absolute;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:3px;
+  padding:calc(5px * var(--z,1)) calc(9px * var(--z,1));border-radius:calc(9px * var(--z,1));text-align:left;overflow:hidden;font-weight:600;}
+.pzl-node strong{font-size:calc(12px * var(--z,1));max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.pzl-node small{font-size:calc(10px * var(--z,1));opacity:.7;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.pzl-graph .pzl-node.kind-spot{background:#2b2a1c;border-color:rgba(255,209,110,.55);}
+.pzl-graph .pzl-node.kind-rule{background:#2a2140;border-color:rgba(184,160,255,.6);}
+.pzl-graph .pzl-node.kind-action{background:#1d2a2e;}
+.pzl-graph .pzl-node.kind-flag{background:#15302d;border-color:rgba(110,210,200,.55);}
+.pzl-graph .pzl-node.kind-solved{background:#2e2a14;border-color:rgba(255,226,120,.7);}
+.pzl-graph .pzl-node.is-missing,.pzl-graph .pzl-chip.is-missing{border-color:#ffc46b;border-style:dashed;}
+.pzl-graph .pzl-node.is-open{box-shadow:0 0 0 2px rgba(255,255,255,.55);}
+.pzl-graph .pzl-node.is-on,.pzl-graph .pzl-chip.is-on{background:#1f4a2a;border-color:#8ee8a0;box-shadow:0 0 10px rgba(142,232,160,.45);}
+.pzl-graph-strip{display:flex;gap:6px;overflow-x:auto;padding:0 0 4px;}
+.pzl-graph-strip .pzl-chip{flex:none;}
+.pzl-graph-empty{position:absolute;left:14px;top:40px;margin:0;opacity:.65;}
+.pzl-menu{position:absolute;z-index:2;display:grid;gap:4px;min-width:180px;max-width:240px;max-height:60%;overflow:auto;padding:6px;border-radius:10px;background:#22303a;border:1px solid rgba(255,255,255,.22);box-shadow:0 8px 24px rgba(0,0,0,.45);}
+.pzl-menu button{text-align:left;}
+.pzl-menu button.danger{border-color:rgba(255,120,120,.5);color:#ffc9c9;}
+.pzl-menu p{margin:2px 4px;font-size:11px;opacity:.8;}

@@ -52,6 +52,8 @@ const CORE_SHELL = [
   "./editor-help.js",
   "./story-flow.js",
   "./sequence-editor.js",
+  "./puzzle-logic.js",
+  "./puzzle-logic-editor.js",
   "./editor-layout.js",
   "./colour-picker.js",
   "./character-game-runtime.js",

@@ -448,7 +448,7 @@ Any new per-character storage must be added to `slicesFor()` there.
 | Page | Purpose | Main scripts |
 |---|---|---|
 | `index.html` | Splash/launcher, preloads game assets | `project-defaults-data.js`, `project-defaults.js`, `asset-paths.js`, `site-config.js`, `core.js`, `audio.js`, `home.js` |
-| `play.html` | The game + in-game scene/puzzle/sequences editor (`?mode=player` = play only) | `biped-rig.js`, `quadruped-baseline.js`, `quadruped-rig.js`, `puzzle-groups.js`, `character-game-runtime.js`, `near-rows.js`, `action-slots.js`, `sequence-data.js`, `asset-interactions.js`, `character-props.js`, `sidescroll.js`, `editor-help.js`, `story-flow.js`, `sequence-editor.js`, `editor-layout.js`, `colour-picker.js` |
+| `play.html` | The game + in-game scene/puzzle/sequences editor (`?mode=player` = play only) | `biped-rig.js`, `quadruped-baseline.js`, `quadruped-rig.js`, `puzzle-groups.js`, `character-game-runtime.js`, `near-rows.js`, `action-slots.js`, `sequence-data.js`, `puzzle-logic.js`, `asset-interactions.js`, `character-props.js`, `sidescroll.js`, `editor-help.js`, `story-flow.js`, `sequence-editor.js`, `puzzle-logic-editor.js`, `editor-layout.js`, `colour-picker.js` |
 | `walk-lab.html` | Character Lab (atlas, parts, rig, skin, props, animate, scene objects, animation manager) | `walk-lab.js`, `anim-lab-*.js`, `asset-library.js`, `character-props.js`, `rig-templates.js`, `animation-templates.js`, `action-slots.js`, `character-packages.js` (export/import, see below) |
 | `asset-lab.html` | Asset collision/states; **+ Import asset** | `asset-library.js`, `builtin-assets.js`, `asset-interactions.js`, `asset-lab.js`, `effects.js`; for the character effect preview `biped-rig.js`, `character-game-runtime.js`, `character-props.js`, `character-preview.js` |
 | `puzzle-lab.html` | Reusable puzzle groups | `puzzle-lab.js`, `puzzle-groups.js` |
@@ -633,6 +633,22 @@ A Control *take* records progress `running["sq:l"]`; `seqEndRun` / `seqStopSeque
 (`seqForgetRunning`). On the first unlocked `updateStoryTriggers`, `seqFinishInterrupted` applies the
 end state of any line still `running` (the game closed mid-event) and feeds them to the *finish* lines.
 
+**Puzzle logic: spots and rules** (30 Nov, `docs/PUZZLE_LOGIC_PLAN.md`; `puzzle-logic.js` = `window.SideScrollPuzzleLogic`, pure:
+`normalise`, `ruleSentence`, `graph`, `stackBase`; `puzzle-logic-editor.js` = the list in `#sidescroll-puzzle-rules` (Logic tab, rendered from
+`renderPuzzleLogicWorkspace`, throttled; class `pzl-page-open` on the Logic panel hides the coded systems while a spot / rule page is open) and the
+⤢ Graph layer `.pzl-graph` (sizes bar / half / full, sessionStorage `sidescroll.puzzle.graph-view`; shrinks to bar while playing; its own rAF loop
+follows `host.graphable()` and polls `host.live()`, writing classes only on change)). Data: one record `{id 'logic-puzzle-rules', type 'puzzle-rules',
+spots, rules}` in the puzzle's `logic` array (`isPuzzleLogicType` lets it through `normalisePuzzleLogic`; the coded-systems list filters it out);
+Standalone Save also writes it into the Start State (`puzzleRulesIntoStart`), `keepPuzzleRules` keeps it when a Solved State is applied. Game
+(`sidescroll.js`, after `checkPuzzleCompletion`): `puzzleSpotWorld`, `puzzleSpotFill` (floor spots: a block inside the box at the bottom of its
+stack; stacked: on the block filling `on`), Snap in `dropTargetForCarried` (`puzzleSpotSnapTarget`), `updatePuzzleRules` (each frame; only
+`puzzleRulesDirty` instances — marked by `recordPuzzleObjectState`, `completePickup`, `applyPuzzleSnapshot` — plus a 0.5 s re-check; not while
+`editLocked()` unless `puzzleTestMode`), `firePuzzleRule` (think / flag / hide / swap / give / solve; progress `rules {fired, flags}` in the
+puzzle's runtime state; `clearPuzzleRulesProgress` in `applyPuzzleSnapshot` restores flags), `completePuzzleRules` (⚑ Progress → Complete),
+`drawPuzzleSpotsGuide` (Logic tab or graph open), spot Move by tap (`puzzleSpotTap`, the tap's crossing of the path). Host
+`window.SideScrollPuzzleHost` (`current`, `save` = one editor transaction, `live`, `placeByTap`, `pick`, …; `puzzleLogicInstance()` = the open
+puzzle, also in ▶ Play, or the one under test). ⓘ ids `pzl.*`.
+
 **World Lab sequences and player start:** the SEQUENCES track (`renderSequences`,
 `renderSequenceSelection`) draws each placed sequence over its components' extent and moves its
 anchor by drag or Anchor X, saving `sidescroll.story.sequences.v1` straight away (`saveSequenceX`,
@@ -787,6 +803,7 @@ Save/Revert). World Lab's `normaliseBiomeState` must keep `nearRows`.
 - `SIDESCROLL_ENGINE_UX_BIBLE.md` — architecture and UX rules (authoritative).
 - `CHARACTER_SYSTEM_DESIGN.md` — **agreed target** for characters: templates (instance / unique copy), actions, abilities, action paths. Read before any Character Lab work.
 - `STORY_EDITOR_UX_PLAN.md` — staged plan (27 Nov) for the Story editor: 1 tidy page + ⓘ Info, 2 restructure, 3 the **sequence flow view** (design there), 4 Asset Lab interactions, 5 flags overview, 6 story map — all built.
+- `PUZZLE_LOGIC_PLAN.md` — puzzle logic (30 Nov, stages 1–2 built): spots, rules, list and graph; next triggers / actions, then rebuilding the old puzzles.
 - `ITEMS_PLAN.md` — items (28 Nov, built): bag and hand, the Items panel, Use with, Combine, Ask for an item; the cart as rules.
 - `SEQUENCE_SYSTEM_DESIGN.md` — **agreed target** (10 Nov) for story and world behaviour: sequences placed like puzzles (components + logic of *When → run event*), a game-wide events library with roles. The 8–9 Nov world characters / marks / triggers model is retired.
 - `SIDESCROLL_CHARACTER_AUTHORING.md` — Character Lab / rig / skin / animation system.
