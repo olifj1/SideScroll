@@ -4,6 +4,11 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 `docs/patch-notes/`; history before that is in `docs/archive/SIDESCROLL_TASKS.md`.
 
 ## Unreleased
+- **Items fixes.** Use… closes Items only when the use worked (a "That won't work" keeps it open); Hold / Pack no
+  longer scrolls the list back to the top (the panel is drawn once per move between bag and hand); packing what is
+  in the hand no longer flashes the Items button as a new item.
+- **Camera Node → One shot.** A Camera Node can be set to *One shot*: it moves the camera only the first time the
+  player walks through it (until the game is reloaded, like a Thought node's One shot).
 - **Items is a side panel.** Full height on the left (the walk control stays free), two columns of whole pictures
   that scroll, and a footer with the chosen item and four buttons that never move: **Look · Hold / Pack · Use… ·
   Combine…** (greyed when they don't apply). One button moves an item between hand and bag (Hold ↔ Pack). Cards

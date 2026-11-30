@@ -2421,7 +2421,9 @@
       flicker:n(v.flicker, 0, 1, 0), flickerSpeed:n(v.flickerSpeed, 0.2, 8, d.flickerSpeed) };
   }
   // Only Light nodes carry the field, so no other object's saved data changes.
-  function pointLightField(src) { const p = cleanPointLight(src?.pointLight); return p ? { pointLight:p } : {}; }
+  // Node fields carried on every save / copy / puzzle / World Group path: a Light node's light, and (30 Nov) a
+  // Camera Node's One shot (`cameraNodeOnce`: it moves the camera only on the first walk through).
+  function pointLightField(src) { const p = cleanPointLight(src?.pointLight); return { ...(p ? { pointLight:p } : {}), ...(src?.cameraNodeOnce ? { cameraNodeOnce:true } : {}) }; }
   const POINT_LIGHTS_MAX = 8, pointPosData = new Float32Array(POINT_LIGHTS_MAX * 4), pointColData = new Float32Array(POINT_LIGHTS_MAX * 4);
   let pointLightCount = 0;
   // Props drawn with an asset light (sequence objects, dropped and held props) note their light
@@ -7331,7 +7333,7 @@ document.addEventListener('keydown',event=>{
     renderInventory();
   }
 
-  function addInventoryItem(itemId, count = 1, sourceId = null) {
+  function addInventoryItem(itemId, count = 1, sourceId = null, { quiet = false } = {}) {
     if (!inventoryDef(itemId)) return false;
     inventoryState.items ||= {};
     const amount = Math.max(1, Number(count) || 1);
@@ -7345,7 +7347,7 @@ document.addEventListener('keydown',event=>{
     inventoryState.items[itemId] = current;
     saveInventory();
     renderInventory();
-    flashInventoryAdd(itemId);
+    if (!quiet) flashInventoryAdd(itemId); // packing what is in the hand isn't a new item
     return true;
   }
 
@@ -7430,7 +7432,15 @@ document.addEventListener('keydown',event=>{
     if (changed) saveInventory();
     return order.filter(have).map(id => ({ id, count: counts[id] || 0, hand: held?.asset === id }));
   }
+  // Moving an item between bag and hand takes a step or two; the panel is drawn once at the end
+  // (`inventoryBatch`), so a half-way list (the item in neither) never shortens it and loses the scroll.
+  var inventoryBatch = 0; // var: renderInventory can run during start-up, before this line
+  function inventoryStep(fn) {
+    inventoryBatch++;
+    try { return fn(); } finally { inventoryBatch--; if (!inventoryBatch) renderInventory(); }
+  }
   function renderInventory() {
+    if (inventoryBatch) return;
     const total = inventoryTotalCount();
     try { syncInventoryAvailable(); } catch (_) {} // (not yet defined during start-up)
     if (inventoryCountEl) inventoryCountEl.textContent = String(total);
@@ -7518,7 +7528,8 @@ document.addEventListener('keydown',event=>{
     const actions = document.createElement('div'); actions.className = 'sidescroll-inventory-actions';
     const look = button('Look', () => openInspect({ asset: id, fromInventory: true }), { off: !id });
     const used = { item: id, kind: inHand ? 'held' : 'bag' };
-    const useNow = target => { itemsUi.mode = 'browse'; itemsUi.target = null; useItemOn(target, inHand ? handItem() : used); renderInventory(); };
+    // Items closes after a use that worked (so the result can be seen); a refusal keeps it open.
+    const useNow = target => { itemsUi.mode = 'browse'; itemsUi.target = null; if (useItemOn(target, inHand ? handItem() : used) === true) setInventoryOpen(false); else renderInventory(); };
     if (mode === 'offer') {
       actions.append(look, button('Offer', () => offerItem(run, id), { primary: true, off: !id || !inBag }), blank(), button('Nothing', () => declineOffer(run)));
     } else if (mode === 'combine') {
@@ -8091,6 +8102,7 @@ document.addEventListener('keydown',event=>{
       obj.thoughtOnce = (state.thoughtOnce ?? prop?.thoughtOnce ?? obj.thoughtOnce) !== false;
       obj.cameraNodeRadius = Rig.clamp(Number(state.cameraNodeRadius ?? prop?.cameraNodeRadius ?? obj.cameraNodeRadius) || 4,.5,20);
       { const pl = cleanPointLight(state.pointLight ?? prop?.pointLight ?? obj.pointLight); if (pl) obj.pointLight = pl; else delete obj.pointLight; }
+      if (state.cameraNodeOnce ?? prop?.cameraNodeOnce ?? obj.cameraNodeOnce) obj.cameraNodeOnce = true; else delete obj.cameraNodeOnce;
       obj.cameraNodeOffsetX = Number(state.cameraNodeOffsetX ?? prop?.cameraNodeOffsetX ?? obj.cameraNodeOffsetX) || 0;
       obj.cameraNodeOffsetY = Number(state.cameraNodeOffsetY ?? prop?.cameraNodeOffsetY ?? obj.cameraNodeOffsetY) || 0;
       obj.cameraNodeOffsetZ = Number(state.cameraNodeOffsetZ ?? prop?.cameraNodeOffsetZ ?? obj.cameraNodeOffsetZ) || 0;
@@ -9673,6 +9685,8 @@ document.addEventListener('keydown',event=>{
     let best=null;
     for(const obj of allSceneObjects()){
       if(!obj || obj.deleted || obj.assetName!=='camera-trigger')continue;
+      // One shot: spent once the player has been through it (it stays on while she is still inside).
+      if(obj.cameraNodeOnce && spentCameraNodes.has(cameraNodeKey(obj)) && activeCameraNodeId!==obj.id)continue;
       const radius=Rig.clamp(Number(obj.cameraNodeRadius)||4,.5,20);
       const dx=objectXNear(obj,playerX)-playerX;
       const dz=(Number(obj.z)||pathZ)-playerZ;
@@ -9681,8 +9695,11 @@ document.addEventListener('keydown',event=>{
       const score=distance/Math.max(.001,radius);
       if(!best || score<best.score)best={obj,score};
     }
+    if(best?.obj?.cameraNodeOnce)spentCameraNodes.add(cameraNodeKey(best.obj));
     return best?.obj || null;
   }
+  const spentCameraNodes = new Set();
+  const cameraNodeKey = obj => `camera:${obj?.puzzleInstanceId || 'scene'}:${obj?.puzzleObjectId || obj?.id || 'node'}`;
 
   function updateCameraNodeOffset(dt) {
     const node=cameraNodeTargetForPlayer();
@@ -15055,6 +15072,8 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     if(cameraNodeZValue) cameraNodeZValue.textContent=`${oz>=0?'+':''}${oz.toFixed(1)} m`;
     if(cameraNodeCurveStartValue) cameraNodeCurveStartValue.textContent=cameraNodeCurveLabel(curveStart);
     if(cameraNodeCurveEndValue) cameraNodeCurveEndValue.textContent=cameraNodeCurveLabel(curveEnd);
+    const onceBtn=document.getElementById('sidescroll-camera-node-once');
+    if(onceBtn){ const once=!!selectedObject.cameraNodeOnce; onceBtn.setAttribute('aria-pressed',String(once)); onceBtn.textContent=once?'One shot · ON':'One shot · OFF'; }
     if(cameraNodeEditorCloseBtn){
       const back=!!(puzzleEditSession&&puzzleNodeInspectorOpen);
       cameraNodeEditorCloseBtn.textContent=back?'‹ Back':'×';
@@ -15514,7 +15533,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     removePuzzleOwnedInventoryItems(instance);
     applyPuzzleStart(instance, { persistRuntime:true });
     setInventoryOpen(false);
-    shownPuzzleThoughts.clear(); thoughtTriggerInside.clear();
+    shownPuzzleThoughts.clear(); thoughtTriggerInside.clear(); spentCameraNodes.clear();
     hintEl.classList.remove('puzzle-thought');
     hintEl.textContent = 'Puzzle reset to its saved Start State';
     hintEl.classList.remove('hidden');
@@ -15544,7 +15563,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       removePuzzleRewardFromInventory(instance, { allowLegacyFallback:false });
       setInventoryOpen(false);
       positionPlayerAtPuzzleEntry(instance);
-      shownPuzzleThoughts.clear(); thoughtTriggerInside.clear();
+      shownPuzzleThoughts.clear(); thoughtTriggerInside.clear(); spentCameraNodes.clear();
       hintEl.classList.remove('puzzle-thought');
       hintEl.textContent = 'Test reset to the setup you started this test with · reward removed';
     } else {
@@ -15557,7 +15576,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       applyPuzzleStart(instance, { persistRuntime:true });
       setInventoryOpen(false);
       positionPlayerAtPuzzleEntry(instance);
-      shownPuzzleThoughts.clear(); thoughtTriggerInside.clear();
+      shownPuzzleThoughts.clear(); thoughtTriggerInside.clear(); spentCameraNodes.clear();
       hintEl.classList.remove('puzzle-thought');
       hintEl.textContent = 'Puzzle reset to its saved start · completion reward reset too';
     }
@@ -21644,7 +21663,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   function useItemOn(target, hand) {
     if (!target || !hand?.item) return false;
     const rule = useRuleFor(target.asset, hand.item);
-    if (!rule) { showPuzzleThought(assetInteractions[target.asset]?.useNo || "That won't work.", 3600); return true; }
+    if (!rule) { showPuzzleThought(assetInteractions[target.asset]?.useNo || "That won't work.", 3600); return 'refused'; } // handled, but nothing was used
     if (rule.consume) {
       if (hand.kind === 'carried' && carriedObject) {
         carriedObject.deleted = true;
@@ -21693,7 +21712,8 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   }
   // Hold (an item that goes in the bag and can be held): out of the bag into the hand.
   const holdableItem = id => !!assetHold(id);
-  function holdFromBag(item) {
+  function holdFromBag(item) { return inventoryStep(() => holdFromBagNow(item)); }
+  function holdFromBagNow(item) {
     if (!holdableItem(item) || inventoryItemCount(item) <= 0) return false;
     if (activeCharacterRig() !== Rig) { showPuzzleThought("I can't carry that.", 3000); return false; }
     if (carriedObject || interactionState) { showPuzzleThought(handsFullText(), 3000); return false; }
@@ -21705,14 +21725,15 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     return true;
   }
   // Put away: what is in the hand back into the bag (only things that go in the bag).
-  function putAwayHeld() {
+  function putAwayHeld() { return inventoryStep(putAwayHeldNow); }
+  function putAwayHeldNow() {
     const held = collectedState.held;
     if (!held || !inventoryDef(held.asset) || !canCarry()) return false;
     const from = held.from || '';
     const src = held.bag || (from.startsWith('puzzle:') ? from.slice(7) : from.startsWith('seq:') ? from : collectedState.objects[from] ? collectSource(from) : null);
     collectedState.held = null;
     saveCollected();
-    addInventoryItem(held.asset, 1, src);
+    addInventoryItem(held.asset, 1, src, { quiet: true });
     return true;
   }
 
@@ -23590,6 +23611,11 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     if(!selectedIsThoughtTrigger())return;
     selectedObject.thoughtOnce=selectedObject.thoughtOnce===false;
     recordObjectEdit(selectedObject);syncThoughtEditor();
+  });
+  bindEditorPress(document.getElementById('sidescroll-camera-node-once'),()=>{
+    if(!selectedIsCameraTrigger())return;
+    if(selectedObject.cameraNodeOnce)delete selectedObject.cameraNodeOnce; else selectedObject.cameraNodeOnce=true;
+    recordObjectEdit(selectedObject);syncCameraNodeEditor();
   });
   bindEditorPress(cameraNodeEditorCloseBtn,()=>{
     if(puzzleEditSession&&puzzleNodeInspectorOpen){puzzleNodeInspectorOpen=false;syncCameraNodeEditor();syncFocusedObjectEditorWorkspace();renderPuzzleWorkspaceV2({force:true});return;}

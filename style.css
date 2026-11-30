@@ -16502,3 +16502,6 @@ body[data-game-id="game-16"] .sidescroll-quick-item .sidescroll-inventory-thumb{
 body[data-game-id="game-16"] .sidescroll-quick-item img{width:100%;height:100%;object-fit:contain;padding:6px;box-sizing:border-box;}
 body[data-game-id="game-16"] .sidescroll-quick-item.in-hand{border:2px solid #d6bf7e;background:rgba(214,191,126,.25);}
 body[data-game-id="game-16"] .sidescroll-quick-item:disabled{opacity:.35;}
+/* Camera Node → One shot (30 Nov), styled like the Thought node's. */
+body[data-game-id="game-16"] #sidescroll-camera-node-once{width:100%;min-height:31px;margin-top:7px;border:1px solid rgba(121,241,223,.22);border-radius:9px;background:rgba(83,146,135,.18);color:#e9fff9;font-size:10px;font-weight:850;}
+body[data-game-id="game-16"] #sidescroll-camera-node-once[aria-pressed="false"]{background:rgba(255,255,255,.05);color:#c3cfcc;}
