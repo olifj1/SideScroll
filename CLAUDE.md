@@ -769,6 +769,10 @@ Save/Revert). World Lab's `normaliseBiomeState` must keep `nearRows`.
   GameHub games (clock, sums, laser, racer…); cleanup is a planned task.
 - Script/CSS `?v=` numbers in the HTML pages are still hand-maintained and
   inconsistent (art versions are centralised in `asset-paths.js`).
+- Per-frame code (`render`, `updateActionUI`, `syncHandButton`, `syncQuickBar`…) must write to the page only when a
+  value changes (`setStatusText`, compare before setting `textContent` / `hidden` / classes): a write every frame
+  restyles the page each frame, and `editor-layout.js` watches `hidden` in the toolbar, so a same-value write there
+  re-measures the page every frame.
 - Text is UK English (colour, behaviour, centre).
 - Nothing is named after a character except display names (agreed design). The
   original characters' IDs are `char-1` (Hero 1), `char-2` (Hero 2), `char-3` (Fox);
