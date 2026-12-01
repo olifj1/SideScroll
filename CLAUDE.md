@@ -375,6 +375,12 @@ metres (collider × 2.31 × scale, as `colliderWorld()` in the game) — using t
 held item is drawn among its parts (`GameHubWalkRig.heldItemIndex`); the game and
 Character Lab both use it (Character Lab: `core.setHeldItemDrawer`, the Skin module draws
 the parts in two passes around it). `window.AnimLabQuickPlay.state()` is a read-only test hook.
+**Walk start / stop in step** (1 Dec; Quick Play toggles, `setup.walkStartInStep` / `setup.walkStopInStep`, stored only when on,
+kept by walk-lab's `defaultSetupFor` / `setScopeValue` / Save like `heldItemLayer`; two-legged only): `GameHubWalkRig.passingPhases(sample)`
+(phases where the feet are least apart along the ground), `walkStartPhase(sample, idlePose)`, `phaseToNextPassing(phases, phase)`. Game
+(`sidescroll.js`, `characterSetupValue(key)`): on the first walking frame (`bipedWasWalking`) `locomotionPhase` jumps to the start phase;
+on let-go `walkSettle {dir, speed, remaining m}` keeps moving to the next passing point (cancelled by jump, climb, push, carry actions,
+locks), one per let-go (`lastWalkMove`). Quick Play does the same with its time-based `sim.gaitPhase` (`sim.settle`).
 **Animation library (UI name for animation templates, 25 Nov):** shared animations per rig family.
 Each action menu (`anim-lab-animation-list.js`) lists the character's animations, then an optgroup
 *Library (shared)* (`core.libraryAnimations()`, ones it doesn't already follow; value `lib:<id>`) →
