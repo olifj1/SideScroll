@@ -4,6 +4,14 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 `docs/patch-notes/`; history before that is in `docs/archive/SIDESCROLL_TASKS.md`.
 
 ## Unreleased
+- **Stack height from the collision box** (Asset Lab → Collision → *Stack height*, shown for Stackable assets): the next
+  piece stacks on the top of the asset's collision shape (`stackHeightOf` in the game) instead of a fixed 0.68 m, so
+  taller pieces (1 m stone tiles) stack at their own height. Drag the box's top or set the number; *Match the picture's
+  height*. Assets whose box top is unchanged (every built-in crate and log) still stack at 0.68 m.
+- **Asset Lab: imported puzzle pieces.** The Library choice names the list it feeds (*+ Add Environment Asset* / *+ Add
+  Puzzle Piece*); a Gameplay asset left in the Environment library gets a note and **Make it a puzzle piece**.
+- **Moving a puzzle** (Puzzle Management → Marker X): nudges (−1, −0.1, +0.1, +1 m), **To view centre** and **Move by
+  tap** (tap the path), like a sequence's anchor; one Undo step each while the puzzle is being edited.
 - **Walk start / stop in step** (Character Lab → Play → Quick Play, two toggles per character, two-legged characters).
   *Start walking in step* begins the walk on the frame where the feet pass each other (the passing point nearest the
   standing pose) instead of wherever the last walk stopped; *Stop on a passing step* carries a let-go walk on to the next

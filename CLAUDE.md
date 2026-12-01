@@ -375,6 +375,10 @@ metres (collider × 2.31 × scale, as `colliderWorld()` in the game) — using t
 held item is drawn among its parts (`GameHubWalkRig.heldItemIndex`); the game and
 Character Lab both use it (Character Lab: `core.setHeldItemDrawer`, the Skin module draws
 the parts in two passes around it). `window.AnimLabQuickPlay.state()` is a read-only test hook.
+**Stack height** (1 Dec): stacking reads `stackHeightOf(obj)` (= the collision's `height` × the highest point of its shapes; a
+stackable's frame stays `STACK_ITEM_HEIGHT` 0.68 and its points may go above 1) in `crateHeight`, `restYForGameplayObject`,
+`stackColumnFor` and the counterweight check, so unchanged boxes stack at 0.68. Asset Lab → Collision → *Stack height*
+(`stackTopOf` / `setStackTop`: scales every point's height from the floor line; *Match the picture's height*).
 **Walk start / stop in step** (1 Dec; Quick Play toggles, `setup.walkStartInStep` / `setup.walkStopInStep`, stored only when on,
 kept by walk-lab's `defaultSetupFor` / `setScopeValue` / Save like `heldItemLayer`; two-legged only): `GameHubWalkRig.passingPhases(sample)`
 (phases where the feet are least apart along the ground), `walkStartPhase(sample, idlePose)`, `phaseToNextPassing(phases, phase)`. Game

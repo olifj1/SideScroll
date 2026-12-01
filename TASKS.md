@@ -104,6 +104,15 @@ or delete steps once confirmed on the phone; if one fails, tell Claude the secti
 step and move it to **Now** as a bug. Before starting: close/reopen the Home Screen
 app and make a Project Backup.
 
+**0dj. Stone tiles: puzzle pieces, stack height, moving a puzzle (1 Dec)**
+- [ ] Asset Lab → a stone tile: the note under Library says it won't be listed; **Make it a puzzle piece** (or Library →
+  Puzzle) → reopen the game: the tiles are in Edit Puzzle → Contents → + Add Puzzle Piece.
+- [ ] Asset Lab → Collision: *Stack height* shows for the (Stackable) tile; **Match the picture's height** (or drag the
+  box's top) → about 1.00 m. In the game, a tile put on another sits on its top (no sinking) and she stands on the top.
+- [ ] The Fallen Tree's logs still stack as before.
+- [ ] Puzzle Management: Marker X nudges, To view centre and Move by tap move the puzzle with everything in it; while
+  editing the puzzle each is one Undo step.
+
 **0di. Walk start / stop in step (1 Dec)** — Character Lab → Play (Quick Play)
 - [ ] The two toggles show for a two-legged character (not a four-legged one). With both off, walking starts and stops as
   before.

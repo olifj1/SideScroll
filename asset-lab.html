@@ -9,7 +9,7 @@
   <meta name="theme-color" content="#172026">
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="style.css?v=1.1.133">
+  <link rel="stylesheet" href="style.css?v=1.1.137">
   <title>Asset Lab · SideScroll</title>
 </head>
 <body class="ss-asset-lab">
@@ -56,10 +56,10 @@
           <input id="assetlab-imported-name" type="text" maxlength="80" autocomplete="off">
         </label>
         <label class="assetlab-select-row">
-          <span><strong>Library</strong><small>Which editor list it appears in</small></span>
+          <span><strong>Library</strong><small>Which editor list it appears in (not the Group heading)</small></span>
           <select id="assetlab-imported-scope">
-            <option value="environment">Environment</option>
-            <option value="puzzle">Puzzle</option>
+            <option value="environment">Environment · + Add Environment Asset</option>
+            <option value="puzzle">Puzzle · + Add Puzzle Piece</option>
           </select>
         </label>
         <label class="assetlab-select-row assetlab-text-row">
@@ -74,6 +74,7 @@
             <option value="gameplay">Gameplay · placed on the path</option>
           </select>
         </label>
+        <p class="assetlab-note assetlab-imported-warning" id="assetlab-imported-library-warning" hidden>This is a Gameplay asset in the Environment library, so the puzzle editor's <strong>+ Add Puzzle Piece</strong> won't list it. For a puzzle piece, set Library to <strong>Puzzle</strong> (the game picks it up next time it opens). <button type="button" id="assetlab-imported-make-piece" class="assetlab-inline-action">Make it a puzzle piece</button></p>
         <p class="assetlab-note" id="assetlab-imported-info"></p>
         <div class="assetlab-button-row">
           <button type="button" id="assetlab-imported-replace">Replace Art</button>
@@ -174,6 +175,11 @@
           <span><strong>Collision depth</strong><small id="assetlab-depth-value">0.80 m</small></span>
           <input id="assetlab-depth" type="range" min="0.15" max="2.50" step="0.01" value="0.8">
         </label>
+        <label class="assetlab-range-row" id="assetlab-stack-row" hidden>
+          <span><strong>Stack height</strong><small id="assetlab-stack-value">0.68 m</small></span>
+          <input id="assetlab-stack" type="range" min="0.2" max="3" step="0.01" value="0.68">
+        </label>
+        <p class="assetlab-note" id="assetlab-stack-note" hidden>Stackable: the next piece stacks on the top of this collision shape. Drag the top points, or set the height here (it moves the shape's top). <button type="button" id="assetlab-stack-fit" class="assetlab-inline-action">Match the picture's height</button></p>
         <div class="assetlab-point-editor" id="assetlab-point-editor" hidden>
           <div class="assetlab-point-head"><strong>Collision shapes</strong><small>multiple boxes / polygons</small></div>
           <div class="assetlab-shape-toolbar">
@@ -439,7 +445,7 @@
   <script src="action-slots.js?v=1.1.123"></script>
   <script src="asset-interactions.js?v=1.1.133"></script>
   <script src="editor-help.js?v=1.1.133"></script>
-  <script src="asset-lab.js?v=1.1.134"></script>
+  <script src="asset-lab.js?v=1.1.137"></script>
   <script src="colour-picker.js?v=1.1.121"></script>
   <script src="lab-data.js?v=1.1.52"></script>
 </body>
