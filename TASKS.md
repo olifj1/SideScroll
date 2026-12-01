@@ -110,6 +110,10 @@ app and make a Project Backup.
 - [ ] Asset Lab → Collision: *Stack height* shows for the (Stackable) tile; **Match the picture's height** (or drag the
   box's top) → about 1.00 m. In the game, a tile put on another sits on its top (no sinking) and she stands on the top.
 - [ ] The Fallen Tree's logs still stack as before.
+- [ ] Asset Lab → Collision on a stone tile: type *Box width* 0.9 and *Box height* 0.95 → the box changes, numbers stay;
+  the sliders do the same; drag the ⤡ corner handle → it grows/shrinks evenly from its bottom middle, and is saved after
+  reopening. **Copy collision**, then on another tile **Paste collision** → same size; **Paste to the whole group** asks,
+  then every tile in the group has it. Check a tile still stacks in the game at the new height.
 - [ ] Puzzle Management: Marker X nudges, To view centre and Move by tap move the puzzle with everything in it; while
   editing the puzzle each is one Undo step.
 

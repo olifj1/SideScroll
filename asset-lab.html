@@ -9,7 +9,7 @@
   <meta name="theme-color" content="#172026">
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="style.css?v=1.1.137">
+  <link rel="stylesheet" href="style.css?v=1.1.139">
   <title>Asset Lab · SideScroll</title>
 </head>
 <body class="ss-asset-lab">
@@ -175,8 +175,24 @@
           <span><strong>Collision depth</strong><small id="assetlab-depth-value">0.80 m</small></span>
           <input id="assetlab-depth" type="range" min="0.15" max="2.50" step="0.01" value="0.8">
         </label>
+        <div id="assetlab-box-size" hidden>
+          <label class="assetlab-range-row">
+            <span><strong>Box width</strong><span class="assetlab-num-wrap"><input class="assetlab-num" id="assetlab-box-w-num" type="number" inputmode="decimal" min="0.05" max="8" step="0.01" aria-label="Box width in metres"> m</span></span>
+            <input id="assetlab-box-w" type="range" min="0.05" max="6" step="0.01" value="1">
+          </label>
+          <label class="assetlab-range-row">
+            <span><strong>Box height</strong><span class="assetlab-num-wrap"><input class="assetlab-num" id="assetlab-box-h-num" type="number" inputmode="decimal" min="0.05" max="8" step="0.01" aria-label="Box height in metres"> m</span></span>
+            <input id="assetlab-box-h" type="range" min="0.05" max="6" step="0.01" value="1">
+          </label>
+          <p class="assetlab-note">The selected box: width from its middle, height from its bottom. In the view, drag the square ⤡ handle at its top-right corner to scale it evenly.</p>
+          <div class="assetlab-button-row">
+            <button type="button" id="assetlab-collision-copy">Copy collision</button>
+            <button type="button" id="assetlab-collision-paste" disabled>Paste collision</button>
+          </div>
+          <button type="button" id="assetlab-collision-paste-group" class="assetlab-inline-action" hidden>Paste to the whole group</button>
+        </div>
         <label class="assetlab-range-row" id="assetlab-stack-row" hidden>
-          <span><strong>Stack height</strong><small id="assetlab-stack-value">0.68 m</small></span>
+          <span><strong>Stack height</strong><span class="assetlab-num-wrap"><input class="assetlab-num" id="assetlab-stack-num" type="number" inputmode="decimal" min="0.2" max="3" step="0.01" aria-label="Stack height in metres"> m</span></span>
           <input id="assetlab-stack" type="range" min="0.2" max="3" step="0.01" value="0.68">
         </label>
         <p class="assetlab-note" id="assetlab-stack-note" hidden>Stackable: the next piece stacks on the top of this collision shape. Drag the top points, or set the height here (it moves the shape's top). <button type="button" id="assetlab-stack-fit" class="assetlab-inline-action">Match the picture's height</button></p>
@@ -445,7 +461,7 @@
   <script src="action-slots.js?v=1.1.123"></script>
   <script src="asset-interactions.js?v=1.1.133"></script>
   <script src="editor-help.js?v=1.1.133"></script>
-  <script src="asset-lab.js?v=1.1.137"></script>
+  <script src="asset-lab.js?v=1.1.139"></script>
   <script src="colour-picker.js?v=1.1.121"></script>
   <script src="lab-data.js?v=1.1.52"></script>
 </body>
