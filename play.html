@@ -10,7 +10,7 @@
   <script>{const q=new URLSearchParams(location.search);if(q.get('mode')==='player'&&q.get('from')!=='world-lab')document.documentElement.classList.add('ss-player-launch');}</script>
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="style.css?v=1.1.137">
+  <link rel="stylesheet" href="style.css?v=1.1.139">
   <title>SideScroll</title>
 </head>
 <body class="modular-game ss-standalone-game" data-game-id="game-16">
@@ -374,16 +374,18 @@
               </div>
 
               <div class="sidescroll-puzzle-marker-editor" id="sidescroll-puzzle-marker-editor" hidden>
-                <label for="sidescroll-puzzle-marker-x"><span>Marker X</span><input id="sidescroll-puzzle-marker-x" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" aria-label="Puzzle marker X position"></label>
-                <div class="sidescroll-puzzle-marker-tools" id="sidescroll-puzzle-marker-tools">
+                <span class="pzm-label">Along the journey (m)</span>
+                <div class="pzm-nudge">
                   <button type="button" data-marker-nudge="-1" aria-label="Move left 1 m">−1</button>
                   <button type="button" data-marker-nudge="-0.1" aria-label="Move left 0.1 m">−0.1</button>
+                  <input id="sidescroll-puzzle-marker-x" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" aria-label="Puzzle position along the journey (m)">
                   <button type="button" data-marker-nudge="0.1" aria-label="Move right 0.1 m">+0.1</button>
                   <button type="button" data-marker-nudge="1" aria-label="Move right 1 m">+1</button>
-                  <button type="button" id="sidescroll-puzzle-marker-view">To view centre</button>
-                  <button type="button" id="sidescroll-puzzle-marker-tap">Move by tap</button>
                 </div>
-                <small>Type a position, nudge it, tap the path where it goes, or drag the centre dot. Everything in the puzzle moves with it.</small>
+                <div class="pzm-row">
+                  <button type="button" id="sidescroll-puzzle-marker-tap">Move by tap</button>
+                  <button type="button" id="sidescroll-puzzle-marker-view">To view centre</button>
+                </div>
               </div>
 
               <div class="sidescroll-puzzle-manage" id="sidescroll-puzzle-manage" hidden>
