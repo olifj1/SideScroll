@@ -6613,7 +6613,14 @@ document.addEventListener('keydown',event=>{
     return prop?.id||null;
   }
 
+  // Spots and rules (puzzle-logic.js, docs/PUZZLE_LOGIC_PLAN.md): one record in the same
+  // logic array, so Start State, Save, Undo and templates carry it like the systems above.
+  // (Function declarations, so code that runs before this point at start-up can use them.)
+  function puzzleLogicLib(){ return window.SideScrollPuzzleLogic || null; }
+  function isPuzzleLogicType(type){ return !!PUZZLE_LOGIC_REGISTRY[type] || (type === 'puzzle-rules' && !!puzzleLogicLib()); }
+
   function cleanPuzzleLogicRecord(marker,raw,type,index=0) {
+    if(type==='puzzle-rules')return puzzleLogicLib()?puzzleLogicLib().normalise(raw):null;
     if(!PUZZLE_LOGIC_REGISTRY[type])return null;
     const id=typeof raw?.id==='string'&&raw.id.trim()?raw.id.trim():`logic-${type}`;
     if(type==='cart-path'){
@@ -6721,7 +6728,7 @@ document.addEventListener('keydown',event=>{
     const usedIds=new Set();
     source.forEach((raw,index)=>{
       const type=raw?.type;
-      if(!PUZZLE_LOGIC_REGISTRY[type]||usedTypes.has(type))return;
+      if(!isPuzzleLogicType(type)||usedTypes.has(type))return;
       const clean=cleanPuzzleLogicRecord(marker,raw,type,index);
       if(!clean)return;
       while(usedIds.has(clean.id))clean.id=`${clean.id}-${index+1}`;
@@ -8145,6 +8152,8 @@ document.addEventListener('keydown',event=>{
     runtime.solved = false;
     runtime.started = false;
     delete runtime.reward;
+    clearPuzzleRulesProgress(runtime); // flags its rules set go back as they were
+    markPuzzleRulesDirty(instance.id);
     runtime.boundsDraft = deepCopy(currentPuzzleBoundsRelative(instance.marker));
     runtime.zonesDraft = deepCopy(currentPuzzleZones(instance.marker));
     delete runtime.respawnDraft;
@@ -8214,6 +8223,7 @@ document.addEventListener('keydown',event=>{
       cameraNodeCurveStart:cameraNodeCurveSetting(obj.cameraNodeCurveStart), cameraNodeCurveEnd:cameraNodeCurveSetting(obj.cameraNodeCurveEnd)
     };
     if (typeof editMode !== 'undefined' && editMode && !puzzleTestMode) puzzleStartDirty.add(obj.puzzleInstanceId);
+    markPuzzleRulesDirty(obj.puzzleInstanceId);
     savePuzzleState();
     if(puzzleEditSession?.markerId===obj.puzzleInstanceId&&!editorTransaction)recordImplicitEditorMutation('Edit puzzle object');
     return true;
@@ -8705,6 +8715,208 @@ document.addEventListener('keydown',event=>{
         : `${instance.def.label || 'Puzzle'} complete`;
       hintEl.classList.remove('hidden');
     }
+  }
+
+  // ---- Spots and rules (puzzle-logic.js; docs/PUZZLE_LOGIC_PLAN.md) -------------------------
+  // A spot is a place in the puzzle where a block has to end up; a rule fires when its spots are
+  // all filled. Checked when something happens to a puzzle object (puzzleRulesDirty), and every
+  // half second for rules that also wait on flags — never per frame, and never writes to the page.
+  const puzzleRulesDirty = new Set();
+  let puzzleRulesCheckedAt = 0;
+  function puzzleRulesRecord(marker) {
+    if (!marker) return null;
+    return currentPuzzleLogic(marker).find(record => record?.type === 'puzzle-rules') || null;
+  }
+  function markPuzzleRulesDirty(instanceId) { if (instanceId) puzzleRulesDirty.add(instanceId); }
+  // Spots and rules are how the puzzle works, not where things were left: Save writes them into
+  // a Standalone puzzle's Start State too, so Reset never takes them away (a Template Instance's
+  // Save already updates its Template from the current setup).
+  function puzzleRulesIntoStart(marker) {
+    if (!marker || markerLinkMode(marker) !== 'copy' || !puzzleStartState?.[marker.id]) return false;
+    const start = puzzleStartState[marker.id];
+    const record = puzzleRulesRecord(marker);
+    const base = Array.isArray(start.logic) ? start.logic : deepCopy(currentPuzzleLogic(marker));
+    const logic = base.filter(r => r?.type !== 'puzzle-rules');
+    if (record) logic.push(deepCopy(record));
+    if (JSON.stringify(logic) === JSON.stringify(start.logic || null)) return false;
+    start.logic = logic; start.logicSchemaVersion = 2;
+    savePuzzleStarts(true);
+    return true;
+  }
+  // Applying another snapshot (a Solved State) keeps the puzzle's current spots and rules.
+  function keepPuzzleRules(marker, fn) {
+    const record = deepCopy(puzzleRulesRecord(marker));
+    fn();
+    const logic = currentPuzzleLogic(marker);
+    const index = logic.findIndex(r => r?.type === 'puzzle-rules');
+    if (index >= 0) logic.splice(index, 1);
+    if (record) logic.push(record);
+    const runtime = savedPuzzleFor(marker.id);
+    runtime.logicDraft = deepCopy(logic); runtime.logicSchemaVersion = 2;
+  }
+  // A floor spot's place in the world: {x, z, minX, maxX, minZ, maxZ}; a stacked spot stands
+  // over the floor spot at the bottom of its stack, `level` blocks up.
+  function puzzleSpotWorld(instance, record, spot) {
+    if (!instance || !spot) return null;
+    const PL = puzzleLogicLib();
+    const { base, level } = spot.mode === 'stack' ? (PL ? PL.stackBase(record, spot) : { base: null, level: 0 }) : { base: spot, level: 0 };
+    if (!base) return null;
+    const x = instance.marker.x + base.dx, z = pathZ + base.dz;
+    const halfW = (spot.mode === 'stack' ? spot.width : base.width) * 0.5, halfD = base.depth * 0.5;
+    return { x, z, level, base, minX: x - halfW, maxX: x + halfW, minZ: z - halfD, maxZ: z + halfD };
+  }
+  // The things that can fill a spot: the puzzle's own blocks (anything that can be carried, or
+  // stacked like a crate), not being carried.
+  function puzzleSpotBlocks(instance) {
+    return (instance?.objects || []).filter(obj => obj && !obj.deleted && !obj.carried && obj !== carriedObject
+      && (objectHasBehaviour(obj, 'carryable') || isGameplayCrate(obj)));
+  }
+  function puzzleSpotAccepts(spot, obj) {
+    const a = spot?.accepts || { kind: 'any' };
+    if (a.kind === 'asset') return !!a.asset && obj.assetName === a.asset;
+    if (a.kind === 'object') return !!a.object && obj.puzzleObjectId === a.object;
+    return true;
+  }
+  // Which block fills each spot: Map(spot id → object). Floor spots first (the most particular
+  // ones choose first), then stacked spots, lowest first. One block fills one spot.
+  function puzzleSpotFill(instance, record = puzzleRulesRecord(instance?.marker)) {
+    const fill = new Map();
+    if (!instance || !record?.spots?.length) return fill;
+    const blocks = puzzleSpotBlocks(instance), used = new Set();
+    const rank = s => (s.accepts.kind === 'object' ? 0 : s.accepts.kind === 'asset' ? 1 : 2);
+    const floor = record.spots.filter(s => s.mode !== 'stack').sort((a, b) => rank(a) - rank(b));
+    for (const spot of floor) {
+      const w = puzzleSpotWorld(instance, record, spot); if (!w) continue;
+      let best = null, bestD = Infinity;
+      for (const obj of blocks) {
+        if (used.has(obj) || !puzzleSpotAccepts(spot, obj)) continue;
+        const ox = objectXNear(obj, w.x), oz = Number(obj.z ?? pathZ);
+        if (ox < w.minX || ox > w.maxX || oz < w.minZ - 0.05 || oz > w.maxZ + 0.05) continue;
+        if (isGameplayCrate(obj) && stackBottomFor(obj, ox) !== obj) continue; // on the floor, not on a stack
+        const d = Math.abs(ox - w.x);
+        if (d < bestD) { bestD = d; best = obj; }
+      }
+      if (best) { fill.set(spot.id, best); used.add(best); }
+    }
+    const PL = puzzleLogicLib();
+    const stacked = record.spots.filter(s => s.mode === 'stack').sort((a, b) => (PL ? PL.stackBase(record, a).level - PL.stackBase(record, b).level : 0));
+    for (const spot of stacked) {
+      const under = fill.get(spot.on); if (!under) continue;
+      const ux = objectXNear(under, under.x), top = under.y + crateHeight(under);
+      const reach = Math.max(STACK_COLUMN_ALIGN_TOLERANCE, spot.width * 0.5);
+      let best = null, bestD = Infinity;
+      for (const obj of blocks) {
+        if (used.has(obj) || obj === under || !puzzleSpotAccepts(spot, obj)) continue;
+        const ox = objectXNear(obj, ux);
+        if (Math.abs(ox - ux) > reach || Math.abs(obj.y - top) > 0.2) continue;
+        const d = Math.abs(ox - ux);
+        if (d < bestD) { bestD = d; best = obj; }
+      }
+      if (best) { fill.set(spot.id, best); used.add(best); }
+    }
+    return fill;
+  }
+  // Snap: the carried block is put exactly on an empty floor spot it is put down near.
+  function puzzleSpotSnapTarget(rootX, facing) {
+    const obj = carriedObject;
+    if (!obj?.puzzleInstanceId) return null;
+    const instance = activePuzzleInstances.get(obj.puzzleInstanceId);
+    const record = puzzleRulesRecord(instance?.marker);
+    if (!record?.spots?.length) return null;
+    const fill = puzzleSpotFill(instance, record);
+    const dropX = rootX + facing * 0.92;
+    let best = null, bestD = Infinity;
+    for (const spot of record.spots) {
+      if (spot.mode === 'stack' || !spot.snap || fill.has(spot.id) || !puzzleSpotAccepts(spot, obj)) continue;
+      const w = puzzleSpotWorld(instance, record, spot); if (!w) continue;
+      const d = Math.abs(w.x - dropX);
+      if (d > spot.width * 0.5 + 0.6 || (w.x - rootX) * facing < -0.2) continue; // in front of the player, near where it would go
+      if (d < bestD) { bestD = d; best = { x: w.x, z: w.z, spot }; }
+    }
+    return best;
+  }
+  function puzzleRulesProgress(instanceId) {
+    const state = savedPuzzleFor(instanceId);
+    state.rules ||= {};
+    state.rules.fired ||= {};
+    state.rules.flags ||= {};
+    return state.rules;
+  }
+  // Undo what the rules did to story flags (the puzzle's Reset / any return to its Start State).
+  function clearPuzzleRulesProgress(runtime) {
+    const flags = runtime?.rules?.flags;
+    if (flags && typeof seqProgress !== 'undefined' && seqProgress?.flags) {
+      for (const [f, before] of Object.entries(flags)) { if (before) seqProgress.flags[f] = true; else delete seqProgress.flags[f]; }
+      saveStoryProgress();
+    }
+    if (runtime) delete runtime.rules;
+  }
+  function puzzleObjectByRef(instance, id) {
+    return (instance?.objects || []).find(obj => obj && !obj.deleted && obj.puzzleObjectId === id) || null;
+  }
+  // A rule's actions, in order. `instant` (⚑ Progress → Complete): no thoughts or reward spawn.
+  function firePuzzleRule(instance, rule, { instant = false } = {}) {
+    const progress = puzzleRulesProgress(instance.id);
+    progress.fired[rule.id] = true;
+    const state = savedPuzzleFor(instance.id);
+    for (const a of rule.do || []) {
+      if (a.type === 'think') { if (!instant && a.text) showPuzzleThought(a.text, 4200); }
+      else if (a.type === 'flag' && a.flag && typeof seqProgress !== 'undefined') {
+        if (!Object.prototype.hasOwnProperty.call(progress.flags, a.flag)) progress.flags[a.flag] = !!seqProgress.flags[a.flag];
+        if (a.value === false) delete seqProgress.flags[a.flag]; else seqProgress.flags[a.flag] = true;
+        saveStoryProgress();
+      } else if (a.type === 'hide' || a.type === 'swap') {
+        const obj = puzzleObjectByRef(instance, a.object); if (!obj) continue;
+        if (obj === carriedObject) { carriedObject = null; interactionState = null; obj.carried = false; }
+        if (a.type === 'hide') { obj.deleted = true; recordObjectEdit(obj); }
+        else if (a.asset && textures[a.asset]) swapObjectAsset(obj, a.asset, null);
+      } else if (a.type === 'give') {
+        if (a.item && inventoryDef(a.item)) addInventoryItem(a.item, 1, instance.id);
+      } else if (a.type === 'solve' && !instance.solved) {
+        instance.solved = true; instance.started = true;
+        state.solved = true; state.started = true;
+        const spawned = instant ? null : ensurePuzzleCompletionReward(instance, character.x);
+        if (!instant) {
+          hintEl.textContent = spawned ? `${instance.def.label || 'Puzzle'} complete · something appeared` : `${instance.def.label || 'Puzzle'} complete`;
+          hintEl.classList.remove('hidden');
+        }
+      }
+    }
+    if (typeof settleGameplayCrates === 'function') settleGameplayCrates();
+    savePuzzleState();
+  }
+  function checkPuzzleRules(instance) {
+    const record = puzzleRulesRecord(instance?.marker);
+    if (!record?.rules?.length) return;
+    const fired = savedPuzzleFor(instance.id).rules?.fired || {};
+    const pending = record.rules.filter(r => !fired[r.id] && r.when.spots.length && r.do.length);
+    if (!pending.length) return;
+    const fill = puzzleSpotFill(instance, record);
+    for (const rule of pending) {
+      if (!rule.when.spots.every(id => fill.has(id))) continue;
+      if (rule.condition && !(Seq?.conditionMet ? Seq.conditionMet(rule.condition, seqProgress.flags) : true)) continue;
+      firePuzzleRule(instance, rule);
+    }
+  }
+  // Each frame (cheap): only puzzles where something happened, plus a slow re-check for rules
+  // that wait on flags as well. Rules don't run while editing (only in play and ▶ Play).
+  function updatePuzzleRules(now) {
+    if ((editLocked() && !puzzleTestMode) || !puzzleLogicLib()) return;
+    const slow = now - puzzleRulesCheckedAt > 500;
+    if (!puzzleRulesDirty.size && !slow) return;
+    if (slow) puzzleRulesCheckedAt = now;
+    for (const instance of activePuzzleInstances.values()) {
+      if (!slow && !puzzleRulesDirty.has(instance.id)) continue;
+      checkPuzzleRules(instance);
+    }
+    puzzleRulesDirty.clear();
+  }
+  // ⚑ Progress → Complete: every rule that hasn't fired, now.
+  function completePuzzleRules(instance) {
+    const record = puzzleRulesRecord(instance?.marker);
+    if (!record?.rules?.length) return;
+    const fired = puzzleRulesProgress(instance.id).fired;
+    for (const rule of record.rules) if (!fired[rule.id] && rule.do.length) firePuzzleRule(instance, rule, { instant: true });
   }
 
   function targetCollectionForZ(z) {
@@ -11266,6 +11478,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       if(!savePuzzleTemplateFromCurrent({confirmImpact:true,silentHint:true,commitKind:'save'}))return false;
     }
     flushPuzzleEditPersistence();
+    puzzleRulesIntoStart(marker);
     clearPuzzleEditRecovery(puzzleEditSession.markerId);
     closePuzzleEditShell();
     puzzleEditSession=null;clearEditorHistory();
@@ -11757,7 +11970,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
 
   function selectPuzzleLogicById(id){
     const marker=selectedPuzzleMarker();if(!marker)return false;
-    const record=currentPuzzleLogic(marker).find(item=>item.id===id);if(!record)return false;
+    const record=currentPuzzleLogic(marker).find(item=>item.id===id);if(!record||!PUZZLE_LOGIC_REGISTRY[record.type])return false;
     if(record.type!=='cart-path'&&puzzleCartPathEditMode){puzzleCartPathEditMode=false;puzzleCartPathPreviewPlaying=false;puzzleCartPathHandle=null;}
     if(record.type!=='entry-exit')puzzleEntryExitMoveHandle=null;
     if(editorPalettePickerMode==='logic')setAssetPaletteOpen(false);
@@ -11816,7 +12029,9 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
 
   function renderPuzzleLogicWorkspace(instance,{force=false}={}){
     const marker=instance?.marker||null;
-    const logic=marker?currentPuzzleLogic(marker):[];
+    // Spots and rules have their own list (puzzle-logic-editor.js); this list is the older systems.
+    window.SideScrollPuzzleLogicEditor?.render({force});
+    const logic=marker?currentPuzzleLogic(marker).filter(record=>PUZZLE_LOGIC_REGISTRY[record.type]):[];
     if(selectedPuzzleLogicId&&!logic.some(record=>record.id===selectedPuzzleLogicId))selectedPuzzleLogicId=null;
     if(!selectedPuzzleLogicId&&logic.length)selectedPuzzleLogicId=logic[0].id;
     const selected=logic.find(record=>record.id===selectedPuzzleLogicId)||null;
@@ -16209,6 +16424,47 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     ctx.restore();
   }
 
+  // Spots (Logic tab): a box on the ground per floor spot, an outline above its base per
+  // stacked spot; green when filled, amber when empty; the open one drawn thicker.
+  let puzzleSpotSelectedId = null;
+  let puzzleSpotsShown = false; // the graph is open: spots stay drawn in the view (also while playing)
+  let puzzleSpotTap = null; // {id, done(point)}: the next tap in the scene places that spot
+  function drawPuzzleSpotsGuide(ctx,instance){
+    if(!instance||!((puzzleWorkspaceVisible()&&puzzleWorkspaceTab==='logic')||puzzleSpotsShown))return;
+    const record=puzzleRulesRecord(instance.marker);
+    if(!record?.spots?.length)return;
+    const fill=puzzleSpotFill(instance,record);
+    ctx.save();
+    ctx.font='800 9px -apple-system,BlinkMacSystemFont,sans-serif';
+    for(const spot of record.spots){
+      const w=puzzleSpotWorld(instance,record,spot);if(!w)continue;
+      const filled=fill.has(spot.id),selected=spot.id===puzzleSpotSelectedId||puzzleSpotTap?.id===spot.id;
+      ctx.fillStyle=filled?'rgba(120,214,140,.22)':'rgba(255,200,90,.14)';
+      ctx.strokeStyle=filled?'rgba(150,236,165,.98)':'rgba(255,209,110,.95)';
+      ctx.lineWidth=selected?3:1.6;ctx.setLineDash(filled?[]:[6,5]);
+      let corners,labelAt;
+      if(spot.mode==='stack'){
+        const under=fill.get(spot.on);
+        const y0=under?under.y+crateHeight(under):playSurfaceYAt(w.x)+w.level*STACK_ITEM_HEIGHT;
+        corners=[[w.minX,y0],[w.maxX,y0],[w.maxX,y0+STACK_ITEM_HEIGHT],[w.minX,y0+STACK_ITEM_HEIGHT]].map(([x,y])=>projectWorldPoint(x,y,w.z));
+        labelAt=projectWorldPoint(w.x,y0+STACK_ITEM_HEIGHT+.08,w.z);
+      }else{
+        const yAt=x=>playSurfaceYAt(x)+.035; // the floor blocks stand on (a house floor, a bridge…)
+        corners=[[w.minX,w.minZ],[w.maxX,w.minZ],[w.maxX,w.maxZ],[w.minX,w.maxZ]].map(([x,z])=>projectWorldPoint(x,yAt(x,z),z));
+        labelAt=projectWorldPoint(w.x,yAt(w.x)+.05,w.z);
+      }
+      if(corners.some(point=>!point))continue;
+      ctx.beginPath();ctx.moveTo(corners[0].x,corners[0].y);for(let i=1;i<corners.length;i++)ctx.lineTo(corners[i].x,corners[i].y);ctx.closePath();ctx.fill();ctx.stroke();ctx.setLineDash([]);
+      if(labelAt){
+        const label=`${spot.name}${filled?' ✓':''}${puzzleSpotTap?.id===spot.id?' · TAP TO MOVE':''}`;
+        const tw=ctx.measureText(label).width+12;
+        const lx=Math.max(5,Math.min(ctx.canvas.clientWidth-tw-5,labelAt.x-tw*.5)),ly=Math.max(48,labelAt.y-(spot.mode==='stack'?20:26));
+        ctx.fillStyle='rgba(20,31,38,.88)';ctx.fillRect(lx,ly,tw,17);ctx.fillStyle=filled?'#cff5d6':'#ffe7a6';ctx.fillText(label,lx+6,ly+12);
+      }
+    }
+    ctx.restore();
+  }
+
   function drawPuzzleEntryExitGuide(ctx,instance){
     if(!instance||!puzzleWorkspaceVisible()||puzzleWorkspaceTab!=='logic')return;
     const record=currentPuzzleLogic(instance.marker).find(item=>item.id===selectedPuzzleLogicId&&item.type==='entry-exit');
@@ -16399,6 +16655,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     const instance = selectedPuzzleInstance();
     if (!instance) return;
     drawPuzzleZonesGuide(ctx, instance);
+    drawPuzzleSpotsGuide(ctx, instance);
     drawPuzzleEntryExitGuide(ctx, instance);
     drawPuzzleCartPathGuide(ctx, instance);
     const b = puzzleBounds(instance);
@@ -20586,6 +20843,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     if (!interactionState || interactionState.type !== 'pickup') return;
     carriedObject = interactionState.object;
     carriedObject.carried = true;
+    markPuzzleRulesDirty(carriedObject.puzzleInstanceId);
     // Large repair props may begin as scenery just off the road. Once the
     // player has physically picked the wheel up, subsequent placement follows
     // the normal gameplay path so carrying/put-down remains predictable.
@@ -20891,9 +21149,12 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     // piece can move from the path into a wall/side-of-road host.
     const socket = socketTargetNear(rootX, facing);
     const counterweight = socket ? null : counterweightDropTargetNear(rootX,facing);
-    const stack = (socket || counterweight) ? null : stackTargetNear(rootX, facing);
+    // A puzzle spot set to Snap (puzzle-logic.js) puts the block exactly on it.
+    const spot = (socket || counterweight) ? null : puzzleSpotSnapTarget(rootX, facing);
+    const stack = (socket || counterweight || spot) ? null : stackTargetNear(rootX, facing);
     if (socket) { x = socket.x; z = socket.z; }
     else if (counterweight) { x = counterweight.x; z = counterweight.z; }
+    else if (spot) { x = spot.x; z = spot.z; }
     else if (stack) x = stack.x;
 
     if (counterweight) return counterweight;
@@ -22270,6 +22531,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     updatePuzzleStreaming(character.x);
     updateBiomeDatasetStreaming(character.x);
     checkPuzzleCompletion(character.x);
+    updatePuzzleRules(now);
     updatePuzzleRewards(now);
     syncCollectedObjects();
 
@@ -22988,7 +23250,8 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     const instance = progressPuzzleInstance(marker);
     if (!instance) return false;
     const solved = puzzleSolvedFor(marker);
-    if (solved) applyPuzzleSnapshot(instance, solved, { persistRuntime: true, clearDirty: true });
+    if (solved) keepPuzzleRules(marker, () => applyPuzzleSnapshot(instance, solved, { persistRuntime: true, clearDirty: true }));
+    completePuzzleRules(instance);
     instance.solved = true; instance.started = true;
     const state = savedPuzzleFor(instance.id);
     state.solved = true; state.started = true;
@@ -23040,8 +23303,94 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       for (const c of body.components) for (const f of [...Seq.conditionFlags(c.active), ...Seq.conditionFlags(c.takeWhen)]) out.add(f);
     }
     for (const entry of Object.values(assetInteractions)) for (const a of Object.values(entry).flat()) if (a?.flag) out.add(a.flag);
+    for (const marker of scenePuzzleMarkers()) for (const rule of puzzleRulesRecord(marker)?.rules || []) { // puzzle rules
+      for (const a of rule.do) if (a.type === 'flag' && a.flag) out.add(a.flag);
+      for (const f of Seq.conditionFlags(rule.condition)) out.add(f);
+    }
     return [...out].sort();
   }
+
+  // ---- Puzzle logic editor host (puzzle-logic-editor.js) --------------------------------
+  // The Logic tab's Spots and Rules list and the ⤢ Graph talk to the game through this.
+  // Edits go through the puzzle's edit session (one Undo step each) into its logic array.
+  // The puzzle the logic views show: the one open in the editor (also while ▶ Play), or the
+  // one being tested (Setup → Test, which leaves edit mode).
+  function puzzleLogicInstance() {
+    if (puzzleTestMode) return activePuzzleInstances.get(puzzleTestMarkerId) || null;
+    return editMode && editorScope === 'puzzle' ? selectedPuzzleInstance() : null;
+  }
+  window.SideScrollPuzzleHost = Object.freeze({
+    // The Logic tab of the puzzle editor is showing.
+    active: () => puzzleWorkspaceVisible() && puzzleWorkspaceTab === 'logic',
+    // The graph has a puzzle to show (editing, ▶ Play or a puzzle test).
+    graphable: () => !!puzzleLogicInstance(),
+    showSpots: on => { puzzleSpotsShown = !!on; },
+    canEdit: () => !!(puzzleEditSession && !puzzleTestMode && !editorPlayTest && puzzleWorkspaceVisible()),
+    playing: () => !!(editorPlayTest || puzzleTestMode),
+    current: () => {
+      const instance = puzzleLogicInstance();
+      if (!instance) return null;
+      const PL = puzzleLogicLib();
+      const record = puzzleRulesRecord(instance.marker);
+      const objects = instance.objects.filter(obj => obj && !obj.deleted && obj.puzzleObjectId && !isEditorNodeObject(obj)).map(obj => ({
+        id: obj.puzzleObjectId, asset: obj.assetName, label: assetDisplayName(obj.assetName),
+        block: !!(objectHasBehaviour(obj, 'carryable') || isGameplayCrate(obj)), dx: Math.round((obj.x - instance.marker.x) * 100) / 100
+      })).sort((a, b) => a.dx - b.dx);
+      // Same-asset objects get a number so each can be told apart ("Stone piece A 2").
+      const seen = new Map();
+      for (const o of objects) { const n = (seen.get(o.label) || 0) + 1; seen.set(o.label, n); o.n = n; }
+      for (const o of objects) if (seen.get(o.label) > 1) o.label = `${o.label} ${o.n}`;
+      return { markerId: instance.marker.id, label: instance.def?.label || 'Puzzle', markerX: instance.marker.x,
+        record: record ? JSON.parse(JSON.stringify(record)) : (PL ? PL.empty() : null), objects };
+    },
+    // Replace the puzzle's spots-and-rules record (null record = remove it). One Undo step.
+    save: (record, label = 'Edit puzzle logic') => {
+      const instance = selectedPuzzleInstance();
+      const PL = puzzleLogicLib();
+      if (!instance || !PL || !puzzleEditSession || puzzleTestMode || editorPlayTest) return false;
+      const clean = record ? PL.normalise(record) : null;
+      runEditorTransaction(label, () => {
+        const logic = currentPuzzleLogic(instance.marker);
+        const index = logic.findIndex(r => r?.type === 'puzzle-rules');
+        const keep = clean && (clean.spots.length || clean.rules.length);
+        if (index >= 0) { if (keep) logic[index] = clean; else logic.splice(index, 1); }
+        else if (keep) logic.push(clean);
+        savePuzzleLogicDraft(instance.marker);
+      });
+      markPuzzleRulesDirty(instance.id);
+      return true;
+    },
+    // Live state for the open puzzle: which spots are filled, which rules fired.
+    live: () => {
+      const instance = puzzleLogicInstance();
+      if (!instance) return null;
+      const fill = puzzleSpotFill(instance);
+      const spots = {}; for (const id of fill.keys()) spots[id] = true;
+      return { markerId: instance.marker.id, spots, fired: { ...(savedPuzzleFor(instance.id).rules?.fired || {}) }, solved: !!instance.solved, playing: !!(editorPlayTest || puzzleTestMode), flags: { ...(seqProgress.flags || {}) } };
+    },
+    selectSpot: id => { puzzleSpotSelectedId = id || null; },
+    // The next tap in the scene places the spot: done({dx, dz}) relative to the marker / path.
+    placeByTap: (id, done) => {
+      if (!id) { puzzleSpotTap = null; return; }
+      const instance = selectedPuzzleInstance(); if (!instance) return;
+      puzzleSpotTap = { id, done: point => done?.({ dx: Math.round((point.x - instance.marker.x) * 100) / 100, dz: Math.round((point.z - pathZ) * 100) / 100 }) };
+    },
+    placing: () => puzzleSpotTap?.id || null,
+    viewDx: () => { const instance = selectedPuzzleInstance(); return instance ? Math.round((camera.x + character.screenOffsetX - instance.marker.x) * 100) / 100 : 0; },
+    lookAt: dx => { const instance = selectedPuzzleInstance(); if (instance && Number.isFinite(dx)) { camera.x = instance.marker.x + dx - character.screenOffsetX; previousCameraX = camera.x; } },
+    flags: () => knownStoryFlags(),
+    items: () => window.SideScrollSequenceHost?.items?.() || [],
+    assets: () => window.SideScrollSequenceHost?.props?.() || [],
+    assetName: name => (name ? assetDisplayName(name) : ''),
+    pick: config => {
+      if (editorPalettePickerMode === 'puzzle-rules' && !editorPalette?.hidden) { setAssetPaletteOpen(false); return false; }
+      return openEditorChoicePicker({ ...config, mode: 'puzzle-rules' });
+    },
+    closePicker: () => { if (editorPalettePickerMode === 'puzzle-rules') setAssetPaletteOpen(false); },
+    hint: message => { if (hintEl) { hintEl.classList.remove('puzzle-thought'); hintEl.textContent = message; hintEl.classList.remove('hidden'); } },
+    tab: () => puzzleWorkspaceTab
+  });
+
   function renderProgressWindow() {
     if (editorPalettePickerMode !== 'progress' || !editorAssetsEl) return;
     const make = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
@@ -24826,6 +25175,14 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
               hintEl.classList.remove('hidden');
             }
           }
+        } else if (puzzleSpotTap && editorScope==='puzzle' && gesture.kind==='pan') {
+          // Puzzle Logic → a spot's Move by tap: where the tap crosses the path (spots sit on the
+          // path; their depth is a separate setting), else the ground under the tap.
+          const ray=cameraRayFromClient(e.clientX,e.clientY);
+          const t=Math.abs(ray.dir[2])>1e-4?(pathZ-ray.eye[2])/ray.dir[2]:-1;
+          const point=t>0?{x:ray.eye[0]+ray.dir[0]*t,z:pathZ}:groundPointFromClient(e.clientX,e.clientY);
+          const tap=puzzleSpotTap;puzzleSpotTap=null;
+          if(point)tap.done?.(point);
         } else if (editorScope==='story' && gesture.kind==='pan') {
           // Story scope: a tap places or selects a world character or mark
           // (sequence-editor.js); scenery is never selected here.

@@ -4,6 +4,14 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 `docs/patch-notes/`; history before that is in `docs/archive/SIDESCROLL_TASKS.md`.
 
 ## Unreleased
+- **Puzzle logic: spots and rules** (`docs/PUZZLE_LOGIC_PLAN.md`). Puzzle editor → Logic → *Spots and rules*: **spots**
+  (places a block has to end up: a box on the floor, or stacked on another spot like boxes; any block, one kind, or one
+  particular block; Snap or Loose) and **rules** (*when these spots are all filled · only while a flag → think, set /
+  clear a story flag, an object disappears or changes, give an item, the puzzle is solved*), each a sentence card with
+  its own page. **⤢ Graph** shows the same logic as boxes (spots → rules → actions → flags / Solved), edited from each
+  box's menu and lit up live during ▶ Play and puzzle tests (it shrinks to a bar while playing). Spots show in the view.
+  Stored inside the puzzle's existing logic (no new key); a puzzle's Reset clears the flags its rules set. The older
+  puzzles and their coded systems are unchanged.
 - **Less stutter (2).** The game rewrote the status line, the Action button and the Hand button on the page every
   frame, and the editor toolbar's fitting (`fitToolbar` in `editor-layout.js`) set its More button's `hidden` every
   time it ran — which its own watcher saw as a change, so it re-measured the page every frame, in the game too. Each

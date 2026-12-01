@@ -9,6 +9,19 @@
   'use strict';
 
   const TEXTS = {
+    // ---- Puzzle editor → Logic: spots and rules (puzzle-logic-editor.js) ----
+    'pzl.spots': { title: 'Spots', text: 'Places in this puzzle where a block has to end up. A floor spot is a box on the ground; a stacked spot sits on top of another spot, like stacked boxes (the block must rest on the block filling that spot). In the view they show green when filled. Tap one to edit it.' },
+    'pzl.rules': { title: 'Rules', text: 'Each rule reads as a sentence: when its spots are all filled (and any flag it waits for) → what happens, in order. Anything still to choose shows in amber. A rule fires once and stays done, even if a block is moved again. Tap one to edit it.' },
+    'pzl.graph': { title: 'Graph', text: 'This puzzle’s logic left to right: spots → the rules they set off → what each rule does → flags and Solved. Tap a box for its choices (open it, connect a spot to a rule, add an action, remove it). + at the top of a column adds a spot or a rule. While playing, filled spots and fired rules light up.' },
+    'pzl.where': { title: 'Where', text: 'On the floor: a box on the ground; a block anywhere inside counts. Stacked: on top of the block that fills another spot, like stacked boxes; it stands over that spot and can go several high.' },
+    'pzl.place': { title: 'Position', text: 'Metres along the path from the puzzle’s marker (the spot moves with the puzzle). Move by tap: tap the ground in the view where it goes. To view centre: where the view is centred now.' },
+    'pzl.accepts': { title: 'Accepts', text: 'Any block: anything that can be carried or stacked. One kind: only that asset (any copy of it). One particular block: only that object in this puzzle, for patterns where each block has its own place.' },
+    'pzl.snap': { title: 'Snap or loose', text: 'Snap: a block put down near an empty spot is put exactly on it. Loose: it counts wherever it lands inside the spot, so the player has to aim. Stacked spots always follow the stack.' },
+    'pzl.when': { title: 'When', text: 'The rule fires when every chosen spot is filled at the same time.' },
+    'pzl.only': { title: 'Only', text: 'A story flag the rule also waits for (set by a sequence, an interaction or another rule).' },
+    'pzl.do': { title: 'Then', text: 'What happens, in order: the player thinks a line, a story flag is set or cleared (sequences can react to it), a puzzle object disappears or changes to another asset, the player is given an item, the puzzle is solved. Flags the puzzle sets are cleared again by its Reset.' },
+    'pzl.editFirst': { title: 'Editing', text: 'Spots and rules are part of the puzzle: open it with Edit Puzzle to change them (Save keeps them, like the puzzle’s contents). While playing they can be watched but not changed.' },
+
     // ---- Story tab: lists ----
     'list.sequences': { title: 'Sequences', text: 'Sequences placed in the world, in journey order. Tap one here, or its post in the view, to open it.' },
     'list.events': { title: 'Events', text: 'Reusable chains of steps, written with placeholders (Actor, Exit…) that each sequence fills in. Any sequence can run any event.' },
