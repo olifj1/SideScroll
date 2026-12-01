@@ -4,6 +4,11 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 `docs/patch-notes/`; history before that is in `docs/archive/SIDESCROLL_TASKS.md`.
 
 ## Unreleased
+- **Walk start / stop in step** (Character Lab → Play → Quick Play, two toggles per character, two-legged characters).
+  *Start walking in step* begins the walk on the frame where the feet pass each other (the passing point nearest the
+  standing pose) instead of wherever the last walk stopped; *Stop on a passing step* carries a let-go walk on to the next
+  such frame (up to about half a stride) before fading to Idle. Both stop the feet sliding through the 0.22 s fade. Off
+  unless ticked; saved with the character's setup (Save), used by the game and Quick Play (`GameHubWalkRig.passingPhases`).
 - **Puzzle logic: spots and rules** (`docs/PUZZLE_LOGIC_PLAN.md`). Puzzle editor → Logic → *Spots and rules*: **spots**
   (places a block has to end up: a box on the floor, or stacked on another spot like boxes; any block, one kind, or one
   particular block; Snap or Loose) and **rules** (*when these spots are all filled · only while a flag → think, set /

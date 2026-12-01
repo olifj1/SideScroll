@@ -1,5 +1,8 @@
 # SideScroll — Export and Recovery Coverage
 
+## 1 December 2026 — Walk start / stop in step
+- No new storage key. Two optional booleans in a character's setup, `walkStartInStep` and `walkStopInStep` (stored only when on): original characters in `sidescroll.animlab.setup.v1`, library characters in their entry in `sidescroll.animlab.character-library.v1`. Character packages, publishing and Project Backup carry them with the setup.
+
 ## 30 November 2026 — Puzzle spots and rules
 - No new storage key. A puzzle's spots and rules are one record (`type: 'puzzle-rules'`) in its existing `logic` array, so they travel wherever puzzle logic already does: Start States (`sidescroll.puzzle-groups.starts.v1`), templates (`sidescroll.puzzle-groups.library.v1`), the working layout (`sidescroll.puzzle-groups.state.v1` → `logicDraft`), Solved States, publishing (Puzzles area) and Project Backup. A Standalone puzzle's Save also writes the record into its Start State.
 - `sidescroll.player.puzzle-state.v1` (progress) gains `rules: {fired, flags}` per puzzle: rules that fired and the story flags they set (with the value before), cleared by the puzzle's Reset.

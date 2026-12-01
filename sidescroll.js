@@ -10022,6 +10022,10 @@ document.addEventListener('keydown',event=>{
 
   let runBlend = 0;
   let locomotionPhase = 0;
+  // Walk start / stop in step (Character Lab → Quick Play toggles, two-legged characters):
+  // bipedWasWalking spots the first walking frame; walkSettle = {dir, speed, remaining m}
+  // carries a released walk on to the next passing point (GameHubWalkRig.passingPhases).
+  let bipedWasWalking = false, walkSettle = null, lastWalkMove = null;
   const QUADRUPED_GAIT_RUN_ENTER = 0.18;
   const QUADRUPED_GAIT_RUN_EXIT = 0.08;
   const QUADRUPED_GAIT_TRANSITION_SECONDS = 0.17;
@@ -18800,6 +18804,13 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   }
   // Where a character's held item is drawn (Character Lab → Quick Play → Held
   // item): setup.heldItemLayer, 'auto' when unset.
+  function characterSetupValue(key, id = currentCharacterVariant) {
+    const local = GameCharacters?.ready(id) || originalCharacterMeshes.get(id);
+    return (local?.setup || savedCharacterSetups()?.[id])?.[key];
+  }
+  // The character's walk, sampled by phase, and its standing pose (for walk start / stop).
+  function bipedWalkSample(charRig) { return phase => bipedPoseForClip('walk', phase, charRig.sampleFrames(characterFrames, phase)); }
+  function bipedIdlePose(charRig) { return bipedPoseForClip('idle', 0, charRig.sampleFrames(characterFrames, 0.02)); }
   function heldItemLayer(id = currentCharacterVariant) {
     const local = GameCharacters?.ready(id) || originalCharacterMeshes.get(id);
     return (local?.setup || savedCharacterSetups()?.[id])?.heldItemLayer || 'auto';
@@ -22321,7 +22332,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       && (usingKeys ? keyDir !== 0 : Math.abs(driveAxis) >= DRIVE_DEADZONE)) setInventoryOpen(false);
     const rawAxis = (introLocked || storyControlLocked() || handLocked() || (editLocked()&&!terrainWalkEdit) || inventoryOpen || interactionState || autoDropStep || climbState) ? 0 : (usingKeys ? keyDir * (keyRun ? 1 : WALK_POINT) : driveAxis);
     const axisMag = Math.abs(rawAxis);
-    const moveDir = axisMag > DRIVE_DEADZONE ? Math.sign(rawAxis) : 0;
+    let moveDir = axisMag > DRIVE_DEADZONE ? Math.sign(rawAxis) : 0;
 
     // Map the spring slider directly to motion: halfway from centre is a full
     // walk, the outer half progressively opens into the run.  This keeps one
@@ -22352,6 +22363,28 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       // This first prototype is push-only, not pull. Handles on both ends mean
       // the player can release, walk around, and push back the other way.
       if (moveDir && moveDir !== pushingSide) analogSpeed = 0;
+    }
+    // Stop on a passing step (the character's toggle): when the player lets go mid-stride, walk
+    // on to the next point where the feet pass each other (at most half a stride), so the fade
+    // to Idle starts with the feet together instead of sliding them in.
+    if (moveDir && analogSpeed > 0) { walkSettle = null; lastWalkMove = { dir: moveDir, speed: analogSpeed }; }
+    else {
+      const charRig = activeCharacterRig();
+      const canSettle = !moveDir && charRig !== QuadrupedRig && typeof charRig?.passingPhases === 'function'
+        && !jumping && !jumpPrep && !climbState && !pushingObject && !interactionState && !introLocked && !editLocked()
+        && !storyControlLocked() && !handLocked() && !inventoryOpen && !autoDropStep;
+      if (!canSettle) walkSettle = null;
+      else if (!walkSettle && bipedWasWalking && lastWalkMove && characterSetupValue('walkStopInStep')) {
+        const stride = Rig.lerp(Number(charRig.WALK_STRIDE_WORLD) || WALK_STRIDE, Number(charRig.RUN_STRIDE_WORLD) || RUN_STRIDE, runBlend * runBlend * (3 - 2 * runBlend));
+        const ahead = charRig.phaseToNextPassing(charRig.passingPhases(bipedWalkSample(charRig)), locomotionPhase);
+        const remaining = Math.min(ahead, 0.6) * stride;
+        if (remaining > 0.01) walkSettle = { dir: lastWalkMove.dir, speed: Math.max(lastWalkMove.speed, activeWalkSpeed * 0.5), remaining };
+        lastWalkMove = null; // one settle per let-go
+      }
+      if (walkSettle) {
+        moveDir = walkSettle.dir;
+        analogSpeed = Math.min(walkSettle.speed, walkSettle.remaining / Math.max(dt, 1 / 240));
+      }
     }
 
     // Vertical motion is integrated in world space. jumpOffset remains a derived
@@ -22510,6 +22543,10 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
         // hand-off instead of holding a permanent same-phase pose blend.
         updateQuadrupedGait(dt,analogSpeed,targetRun,true,activeWalkSpeed,activeRunSpeed);
       } else {
+        // Start in step (the character's toggle): the first walking frame starts the walk on its
+        // passing point nearest the standing pose, so the fade from Idle hardly moves the feet.
+        if (!bipedWasWalking && !jumping && typeof charRig?.walkStartPhase === 'function' && characterSetupValue('walkStartInStep'))
+          locomotionPhase = charRig.walkStartPhase(bipedWalkSample(charRig), bipedIdlePose(charRig));
         const walkStride = Number(charRig?.WALK_STRIDE_WORLD) || WALK_STRIDE;
         const runStride = Number(charRig?.RUN_STRIDE_WORLD) || RUN_STRIDE;
         const stride = Rig.lerp(walkStride, runStride, smoothRun);
@@ -22517,6 +22554,11 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       }
       character.distanceTravelled += travel;
     }
+    if (walkSettle) {
+      walkSettle.remaining -= Math.abs(cameraDelta);
+      if (walkSettle.remaining <= 0.002 || Math.abs(cameraDelta) < 0.00001) walkSettle = null;
+    }
+    bipedWasWalking = isWalking && activeCharacterRig() !== QuadrupedRig;
     if (!isWalking && activeCharacterRig() === QuadrupedRig) updateQuadrupedGait(dt,0,targetRun,false,activeWalkSpeed,activeRunSpeed);
     previousCameraX = camera.x;
 

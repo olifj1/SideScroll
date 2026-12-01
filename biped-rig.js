@@ -869,7 +869,47 @@ function atlasImageUrl(id = DEFAULT_CHARACTER_VARIANT) {
     return all>0&&arm/all>=.5;
   }
 
+  // Walk start / stop in step (Character Lab → Quick Play toggles; the game and Quick Play).
+  // A walk's "passing" points are where the feet pass each other (least apart along the
+  // ground): starting from one, or stopping on one, keeps the fade to and from Idle short,
+  // so the feet don't slide. sample(phase) → pose; phases 0…1.
+  function passingPhases(sample,n=64){
+    const gap=[];
+    for(let i=0;i<n;i++){const p=sample(i/n);gap.push(p?Math.abs((Number(p.aFootX)||0)-(Number(p.bFootX)||0)):Infinity);}
+    const finite=gap.filter(Number.isFinite);
+    if(!finite.length)return [];
+    const lo=Math.min(...finite),hi=Math.max(...finite),limit=lo+(hi-lo)*.35;
+    const out=[];
+    for(let i=0;i<n;i++){
+      const g=gap[i],prev=gap[(i-1+n)%n],next=gap[(i+1)%n];
+      if(g<=limit&&g<=prev&&g<next)out.push(i/n);
+    }
+    return out.length?out:[gap.indexOf(lo)/n];
+  }
+  // The passing point whose pose is nearest the standing pose: where a walk starts.
+  function walkStartPhase(sample,idlePose,n=64){
+    const phases=passingPhases(sample,n);
+    if(!phases.length)return 0;
+    if(!idlePose)return phases[0];
+    const keys=['aFootX','bFootX','aFootLift','bFootLift'];
+    let best=phases[0],bestD=Infinity;
+    for(const ph of phases){
+      const p=sample(ph);if(!p)continue;
+      const d=keys.reduce((sum,k)=>sum+Math.abs((Number(p[k])||0)-(Number(idlePose[k])||0)),0);
+      if(d<bestD){bestD=d;best=ph;}
+    }
+    return best;
+  }
+  // How far ahead (0…1 of a cycle) the next passing point is from phase.
+  function phaseToNextPassing(phases,phase){
+    if(!phases?.length)return 0;
+    let best=Infinity;
+    for(const p of phases){const ahead=((p-phase)%1+1)%1;if(ahead>.015&&ahead<best)best=ahead;}
+    return Number.isFinite(best)?best:0;
+  }
+
   window.GameHubWalkRig={
+    passingPhases,walkStartPhase,phaseToNextPassing,
     DEG,TAU,BODY,ATLAS,KEY_NAMES,RUN_KEY_NAMES,JUMP_KEY_NAMES,DEFAULT_FRAMES,RUN_FRAMES,JUMP_FRAMES,
     COLLIDER_STORAGE_KEY,DEFAULT_COLLIDER,normalizedCollider,loadCollider,saveCollider,
     CHARACTER_VARIANT_STORAGE_KEY,DEFAULT_CHARACTER_VARIANT,CHARACTER_VARIANTS,normaliseCharacterVariant,loadCharacterVariant,saveCharacterVariant,characterVariantInfo,atlasImageUrl,

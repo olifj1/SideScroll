@@ -54,6 +54,15 @@
     <div class="animlab-quickplay-actions">
       <button type="button" data-quickplay-reset>Reset Speeds</button>
     </div>
+    <label class="animlab-held-layer animlab-walk-step" data-walk-step-row>
+      <span>Start walking in step</span>
+      <input type="checkbox" data-walk-step="walkStartInStep">
+    </label>
+    <label class="animlab-held-layer animlab-walk-step" data-walk-step-row>
+      <span>Stop on a passing step</span>
+      <input type="checkbox" data-walk-step="walkStopInStep">
+    </label>
+    <p class="animlab-contact-note" data-walk-step-row><em>Start walking in step</em> begins the walk on the frame where the feet pass each other (the one nearest the standing pose); <em>Stop on a passing step</em> carries on to the next such frame (up to half a stride) when the stick is let go, so the fade to and from Idle doesn't slide the feet. Two-legged characters; the game uses them too (Save to keep).</p>
     <div class="animlab-section-title">Test box</div>
     <div class="animlab-quickplay-actions">
       <button type="button" data-box-add>Add box</button>
@@ -491,6 +500,12 @@
   section.querySelector('[data-box-stack]').addEventListener('click',()=>addBox(true));
   section.querySelector('[data-box-clear]').addEventListener('click',()=>{sim.boxes=[];sim.held=null;sim.action=null;sim.heldAt=null;});
   onPress(actionButton,performAction);
+  const walkStepInputs=[...section.querySelectorAll('[data-walk-step]')];
+  const walkStepRows=[...section.querySelectorAll('[data-walk-step-row]')];
+  walkStepInputs.forEach(input=>input.addEventListener('change',()=>{
+    const key=input.dataset.walkStep,on=input.checked;
+    core.edit('setup',on?(key==='walkStartInStep'?'Start walking in step':'Stop on a passing step'):(key==='walkStartInStep'?'Start walking anywhere':'Stop anywhere'),setup=>{setup[key]=on;});
+  }));
   heldLayerSelect.addEventListener('change',()=>{
     const value=heldLayerSelect.value;
     core.edit('setup','Held item drawn',setup=>{setup.heldItemLayer=value;});
@@ -530,7 +545,7 @@
       run:clamp(Math.max(Number(setup?.runSpeed)||defaults.run,(Number(setup?.walkSpeed)||defaults.walk)+.20),1,5.75)
     };
     const axisMag=Math.abs(sim.axis);
-    const moveDir=axisMag>DRIVE_DEADZONE?Math.sign(sim.axis):0;
+    let moveDir=axisMag>DRIVE_DEADZONE?Math.sign(sim.axis):0;
     let analogSpeed=0,targetRun=0,effort=0;
     if(moveDir){
       if(axisMag<=WALK_POINT){
@@ -543,6 +558,24 @@
       }
     }
     if(sim.action){analogSpeed=0;targetRun=0;}
+    // Walk start / stop in step (the toggles above; the game does the same by distance).
+    const stepRig=sim.family==='biped'&&typeof rig?.passingPhases==='function'?rig:null;
+    if(moveDir&&analogSpeed>0){
+      sim.settle=null;
+      if(stepRig&&!sim.wasMoving&&!sim.jumping&&setup?.walkStartInStep){
+        sim.gaitMode='walk';sim.gaitTransition=null;
+        sim.gaitPhase=stepRig.walkStartPhase(p=>sampleGait('walk',p),core.evaluateClip('idle',0,sim.family));
+      }
+      sim.lastMove={dir:moveDir,speed:analogSpeed,run:targetRun};
+    }else if(stepRig&&!moveDir&&!sim.jumping&&!sim.action){
+      if(!sim.settle&&sim.wasMoving&&sim.lastMove&&setup?.walkStopInStep&&!sim.gaitTransition){
+        const ahead=Math.min(.6,stepRig.phaseToNextPassing(stepRig.passingPhases(p=>sampleGait(sim.gaitMode,p)),sim.gaitPhase));
+        if(ahead>.01)sim.settle={dir:sim.lastMove.dir,speed:Math.max(sim.lastMove.speed,speeds.walk*.5),run:sim.lastMove.run,target:(sim.gaitPhase+ahead)%1,ahead};
+        sim.lastMove=null;
+      }
+      if(sim.settle){moveDir=sim.settle.dir;analogSpeed=sim.settle.speed;targetRun=sim.settle.run;}
+    }else sim.settle=null;
+    const phaseBefore=sim.gaitPhase;
     if(moveDir&&analogSpeed>0){
       sim.distance=boxStop(sim.distance,sim.distance+moveDir*analogSpeed*dt,moveDir);
       sim.facing=moveDir;
@@ -553,6 +586,12 @@
       sim.modeLabel='Idle';
       sim.idlePhase=(sim.idlePhase+dt/1.4)%1;
     }
+    if(sim.settle){
+      const moved=((sim.gaitPhase-phaseBefore)%1+1)%1;
+      sim.settle.ahead-=moved;
+      if(sim.settle.ahead<=0||moved<=0){sim.gaitPhase=sim.settle.target;sim.locomotionPhase=sim.gaitPhase;sim.settle=null;}
+    }
+    sim.wasMoving=moveDir&&analogSpeed>0;
     sim.actualSpeed=analogSpeed;
 
     if(sim.jumpPrep){
@@ -645,6 +684,9 @@
         heldLayerSelect.dataset.sig=sig;
       }
       heldLayerSelect.value=options.some(o=>o[0]===value)?value:'auto';
+      const biped=s.family==='biped'&&typeof s.rig?.passingPhases==='function';
+      for(const row of walkStepRows)if(row.hidden!==!biped)row.hidden=!biped;
+      for(const input of walkStepInputs){const on=!!s.setup?.[input.dataset.walkStep];if(input.checked!==on)input.checked=on;}
       updateActionButton();
     }
   }

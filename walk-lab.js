@@ -613,6 +613,9 @@
     const savedJump = quadrupedSetupCurrent && saved.jumpHeight != null ? Number(saved.jumpHeight) : NaN;
     setup.jumpHeight = clamp(Number.isFinite(savedJump) ? savedJump : DEFAULT_JUMP_HEIGHT, JUMP_HEIGHT_MIN, JUMP_HEIGHT_MAX);
     setup.heldItemLayer = normaliseHeldItemLayer(quadrupedSetupCurrent ? saved.heldItemLayer : null);
+    // Walk start / stop in step (Quick Play toggles; two-legged characters in the game).
+    setup.walkStartInStep = !!(quadrupedSetupCurrent && saved.walkStartInStep);
+    setup.walkStopInStep = !!(quadrupedSetupCurrent && saved.walkStopInStep);
     // How it holds props (Props stage; character-props.js).
     setup.holds = PropsLib ? PropsLib.normaliseHolds(saved.holds) : {};
     // Structural rest-rig data is character-definition data, not clip data and
@@ -1293,6 +1296,8 @@
       setupDraft.runSpeed = clamp(Math.max(Number(value.runSpeed) || defaults.run, setupDraft.walkSpeed + .20), MOVE_RUN_SPEED_MIN, MOVE_RUN_SPEED_MAX);
       setupDraft.jumpHeight = clamp(Number(value.jumpHeight) || DEFAULT_JUMP_HEIGHT, JUMP_HEIGHT_MIN, JUMP_HEIGHT_MAX);
       setupDraft.heldItemLayer = normaliseHeldItemLayer(value.heldItemLayer);
+      setupDraft.walkStartInStep = !!value.walkStartInStep;
+      setupDraft.walkStopInStep = !!value.walkStopInStep;
       setupDraft.holds = PropsLib ? PropsLib.normaliseHolds(value.holds) : {};
       if (adapter.normaliseRestRig) setupDraft.rig = adapter.normaliseRestRig(value.rig);
       if (artLayoutDescriptor(adapter)) setupDraft.artLayout = normaliseArtLayout(adapter,value.artLayout);
@@ -1547,6 +1552,8 @@
         storedSetup.jumpHeight=clamp(Number(setupDraft.jumpHeight)||DEFAULT_JUMP_HEIGHT,JUMP_HEIGHT_MIN,JUMP_HEIGHT_MAX);
         // Only stored when changed, so characters that never set it stay as published.
         if (normaliseHeldItemLayer(setupDraft.heldItemLayer) !== 'auto') storedSetup.heldItemLayer=normaliseHeldItemLayer(setupDraft.heldItemLayer);
+        if (setupDraft.walkStartInStep) storedSetup.walkStartInStep=true;
+        if (setupDraft.walkStopInStep) storedSetup.walkStopInStep=true;
         const holds = PropsLib ? PropsLib.normaliseHolds(setupDraft.holds) : {};
         if (Object.keys(holds).length) storedSetup.holds = holds;
         if (character.family === 'quadruped') storedSetup.baselineId=QuadrupedRig.AUTHORING_BASELINE_ID || null;

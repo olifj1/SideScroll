@@ -104,6 +104,15 @@ or delete steps once confirmed on the phone; if one fails, tell Claude the secti
 step and move it to **Now** as a bug. Before starting: close/reopen the Home Screen
 app and make a Project Backup.
 
+**0di. Walk start / stop in step (1 Dec)** — Character Lab → Play (Quick Play)
+- [ ] The two toggles show for a two-legged character (not a four-legged one). With both off, walking starts and stops as
+  before.
+- [ ] *Start walking in step* on: each time she sets off, the walk starts from the legs-together frame — the fade from
+  Idle no longer slides the feet apart.
+- [ ] *Stop on a passing step* on: let go mid-stride → she takes the rest of the step (a short way on) and stops with the
+  feet together; no slide. Letting go then jumping, carrying, or hitting a wall still stops at once.
+- [ ] Save, then in the game (Default player): the same at walk and run, both directions, and while carrying a box.
+
 **0dh. Puzzle logic: spots and rules (30 Nov)** — Edit → Puzzle → New Puzzle → Edit Puzzle
 - [ ] Contents → + Add Puzzle Piece: place two or three logs (or stone pieces) and something to change (e.g. a stone
   wall). Setup → **Set Start State**.
