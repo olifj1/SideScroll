@@ -16577,7 +16577,12 @@ body[data-game-id="game-16"] #sidescroll-camera-node-once[aria-pressed="false"]{
 .pzl-menu button.danger{border-color:rgba(255,120,120,.5);color:#ffc9c9;}
 .pzl-menu p{margin:2px 4px;font-size:11px;opacity:.8;}
 .assetlab-imported-warning{color:#ffd58a;}
-/* Puzzle marker: nudges and placing (same controls as a sequence's anchor). */
-.sidescroll-puzzle-marker-tools{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px;}
-.sidescroll-puzzle-marker-tools button{min-height:32px;padding:0 9px;}
-.sidescroll-puzzle-marker-tools button.active{background:rgba(126,216,199,.28);border-color:rgba(126,216,199,.75);}
+/* Puzzle position: the same row as a sequence's "Along the journey" (−1 −0.1 [x] +0.1 +1, Move by tap). */
+body[data-game-id="game-16"] .sidescroll-puzzle-marker-editor{display:grid;grid-template-columns:minmax(0,1fr);gap:7px;padding:9px 10px;}
+body[data-game-id="game-16"] .sidescroll-puzzle-marker-editor .pzm-label{color:#dfe9e7;font:700 12px/1.2 system-ui,-apple-system,sans-serif;}
+body[data-game-id="game-16"] .sidescroll-puzzle-marker-editor .pzm-nudge{display:grid;grid-template-columns:auto auto minmax(4.5em,1fr) auto auto;gap:4px;}
+body[data-game-id="game-16"] .sidescroll-puzzle-marker-editor .pzm-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px;}
+body[data-game-id="game-16"] .sidescroll-puzzle-marker-editor button{min-height:34px;min-width:0;padding:0 10px;border-radius:8px;border:1px solid rgba(255,255,255,.2);
+  background:rgba(255,255,255,.06);color:#eef3f1;font:700 12px/1.1 system-ui,-apple-system,sans-serif;box-shadow:none;}
+body[data-game-id="game-16"] .sidescroll-puzzle-marker-editor button.active{background:rgba(126,216,199,.28);border-color:rgba(126,216,199,.75);}
+body[data-game-id="game-16"] .sidescroll-puzzle-marker-editor input{text-align:center;padding:0 4px;}

@@ -4,6 +4,7 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 `docs/patch-notes/`; history before that is in `docs/archive/SIDESCROLL_TASKS.md`.
 
 ## Unreleased
+- **Puzzle position controls restyled** to match a sequence's *Along the journey* row: −1 −0.1 [x] +0.1 +1 on one line, then Move by tap and To view centre.
 - **Stack height from the collision box** (Asset Lab → Collision → *Stack height*, shown for Stackable assets): the next
   piece stacks on the top of the asset's collision shape (`stackHeightOf` in the game) instead of a fixed 0.68 m, so
   taller pieces (1 m stone tiles) stack at their own height. Drag the box's top or set the number; *Match the picture's
