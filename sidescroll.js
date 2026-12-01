@@ -4733,7 +4733,7 @@ document.addEventListener('keydown',event=>{
       if (other === obj) return false;
       const otherX = objectXNear(other,obj.x);
       if (Math.abs(otherX - obj.x) > STACK_COLUMN_ALIGN_TOLERANCE + 0.08) return false;
-      return Math.abs((other.y + STACK_ITEM_HEIGHT) - obj.y) <= 0.18;
+      return Math.abs((other.y + stackHeightOf(other)) - obj.y) <= 0.18;
     });
     if (!directlyOnPlank && !supportedByBoundLog) return false;
 
@@ -15494,8 +15494,11 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     puzzlePiecesLayerBtn?.classList.toggle('active', !puzzleEnvironmentPlacementMode);
     puzzleDressingLayerBtn?.classList.toggle('active', !!puzzleEnvironmentPlacementMode);
     if (puzzleMarkerXInput && sceneMode && selectedMarker && document.activeElement !== puzzleMarkerXInput) {
-      puzzleMarkerXInput.value = Number(selectedMarker.x).toFixed(1);
+      const shown = Number(selectedMarker.x).toFixed(2);
+      if (puzzleMarkerXInput.value !== shown) puzzleMarkerXInput.value = shown;
     }
+    const tapBtn = document.getElementById('sidescroll-puzzle-marker-tap');
+    if (tapBtn) { const on = !!puzzleMarkerTap; if (tapBtn.classList.contains('active') !== on) { tapBtn.classList.toggle('active', on); tapBtn.textContent = on ? 'Cancel' : 'Move by tap'; } }
 
     if (!testing && editorScope === 'puzzle') populatePuzzleSelector();
 
@@ -16433,6 +16436,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   let puzzleSpotSelectedId = null;
   let puzzleSpotsShown = false; // the graph is open: spots stay drawn in the view (also while playing)
   let puzzleSpotTap = null; // {id, done(point)}: the next tap in the scene places that spot
+  let puzzleMarkerTap = false; // Puzzle Management → Move by tap: the next tap moves the selected puzzle
   function drawPuzzleSpotsGuide(ctx,instance){
     if(!instance||!((puzzleWorkspaceVisible()&&puzzleWorkspaceTab==='logic')||puzzleSpotsShown))return;
     const record=puzzleRulesRecord(instance.marker);
@@ -16450,8 +16454,9 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       if(spot.mode==='stack'){
         const under=fill.get(spot.on);
         const y0=under?under.y+crateHeight(under):playSurfaceYAt(w.x)+w.level*STACK_ITEM_HEIGHT;
-        corners=[[w.minX,y0],[w.maxX,y0],[w.maxX,y0+STACK_ITEM_HEIGHT],[w.minX,y0+STACK_ITEM_HEIGHT]].map(([x,y])=>projectWorldPoint(x,y,w.z));
-        labelAt=projectWorldPoint(w.x,y0+STACK_ITEM_HEIGHT+.08,w.z);
+        const hh=under?crateHeight(under):STACK_ITEM_HEIGHT; // the next piece is about as tall as the one below
+        corners=[[w.minX,y0],[w.maxX,y0],[w.maxX,y0+hh],[w.minX,y0+hh]].map(([x,y])=>projectWorldPoint(x,y,w.z));
+        labelAt=projectWorldPoint(w.x,y0+hh+.08,w.z);
       }else{
         const yAt=x=>playSurfaceYAt(x)+.035; // the floor blocks stand on (a house floor, a bridge…)
         corners=[[w.minX,w.minZ],[w.maxX,w.minZ],[w.maxX,w.maxZ],[w.minX,w.maxZ]].map(([x,z])=>projectWorldPoint(x,yAt(x,z),z));
@@ -17801,8 +17806,20 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     return obj?.collision?.halfWidth ?? Math.max(0.18, (obj?.sx || 0.9) * CRATE_HALF_WIDTH_FACTOR);
   }
 
+  // How tall a stackable thing is when another stacks on it: the top of its collision shape
+  // (Asset Lab → Collision; a stackable's collision frame is STACK_ITEM_HEIGHT tall and its
+  // points may reach above it), so the crate-sized default stays 0.68 m and taller pieces
+  // (1 m stone tiles) stack at their own height.
+  function stackHeightOf(obj) {
+    const c = obj?.collision;
+    if (!c) return STACK_ITEM_HEIGHT;
+    let top = 0;
+    for (const shape of normalisedCollisionShapes(c)) for (const p of shape) top = Math.max(top, Number(p.y) || 0);
+    const h = (Number(c.height) || STACK_ITEM_HEIGHT) * top;
+    return h > 0.05 && h < 8 ? h : STACK_ITEM_HEIGHT;
+  }
   function crateHeight(obj) {
-    if (isGameplayCrate(obj)) return STACK_ITEM_HEIGHT;
+    if (isGameplayCrate(obj)) return stackHeightOf(obj);
     return obj?.collision?.height ?? Math.max(0.24, (obj?.sy || 0.88) * CRATE_COLLISION_HEIGHT_FACTOR);
   }
 
@@ -18096,7 +18113,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
           ? true
           : Math.abs((obj.z ?? pathZ) - other.z) <= 0.34;
         if (sameDepth && Math.abs(otherX - aroundX) <= STACK_COLUMN_ALIGN_TOLERANCE) {
-          top = other.y + STACK_ITEM_HEIGHT;
+          top = other.y + stackHeightOf(other);
         }
       } else {
         top = stackableFitsSupport(obj, other, aroundX);
@@ -20686,7 +20703,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
           if (Math.abs(otherX - candidateX) > STACK_COLUMN_ALIGN_TOLERANCE + 0.08) return false;
           if (Math.abs((other.z ?? pathZ) - (candidate.z ?? pathZ)) > Math.max(0.38, Math.min(candidateDepth, otherDepth))) return false;
           const dy = other.y - candidate.y;
-          return dy > 0.10 && dy <= STACK_ITEM_HEIGHT * 3.25;
+          return dy > 0.10 && dy <= stackHeightOf(candidate) * 3.25;
         });
         if (covered) continue;
       }
@@ -20899,7 +20916,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     const anchorX = objectXNear(anchor, aroundX);
     const members = [anchor];
     const used = new Set([anchor]);
-    let nextY = anchor.y + STACK_ITEM_HEIGHT;
+    let nextY = anchor.y + stackHeightOf(anchor);
 
     // A stack is a vertical column rooted at its bottom object. Build upward
     // one standard layer at a time, rather than asking generic support logic
@@ -20919,10 +20936,11 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       if (!next) break;
       used.add(next);
       members.push(next);
-      nextY = anchor.y + members.length * STACK_ITEM_HEIGHT;
+      nextY = next.y + stackHeightOf(next);
     }
 
-    return { anchor, x: anchorX, members, topY: anchor.y + members.length * STACK_ITEM_HEIGHT };
+    const last = members[members.length - 1];
+    return { anchor, x: anchorX, members, topY: last.y + stackHeightOf(last) };
   }
 
   function editorStackTargetFor(obj, desiredX, desiredZ = obj?.z ?? pathZ, ignoredObjects = null) {
@@ -23664,27 +23682,49 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   bindEditorPress(puzzlePlaceTemplateBtn,()=>{if(puzzleTemplatePlaceMode)puzzleTemplatePlaceMode=false;openPuzzleTemplatePlacementPicker();});
   bindEditorPress(puzzleCreateTemplateBtn,createPuzzleTemplateFromSelected);
   bindEditorPress(puzzleMakeStandaloneBtn,savePuzzleUniqueFromCurrent);
-  const commitMarkerXInput = () => {
-    if (!puzzleMarkerXInput || puzzleBrowserMode !== 'scene') return;
+  // Move the selected puzzle (marker and everything in it) to x: the Marker X field, the
+  // nudges, To view centre and Move by tap all come here (one Undo step while editing it).
+  function moveSelectedPuzzleMarker(nextX) {
+    if (puzzleBrowserMode !== 'scene') return false;
     const marker = selectedPuzzleMarker();
-    const nextX = Number(puzzleMarkerXInput.value);
-    if (!marker || !Number.isFinite(nextX)) {
-      if (marker) puzzleMarkerXInput.value = Number(marker.x).toFixed(1);
-      return;
-    }
+    if (!marker || !Number.isFinite(nextX)) return false;
+    nextX = Math.round(nextX * 100) / 100;
     const move=()=>{
       if (!movePuzzleMarkerTo(marker, nextX)) return false;
       persistPuzzleMarkerPosition(marker);
       settleGameplayCrates();
       renderScenePuzzleList({ force:true });
       updatePuzzlePanel();
-      hintEl.textContent = `Moved ${markerDefinition(marker)?.label || marker.group} marker to x ${nextX.toFixed(1)}`;
+      hintEl.textContent = `Moved ${markerDefinition(marker)?.label || marker.group} marker to x ${nextX.toFixed(2)}`;
       hintEl.classList.remove('hidden');
       return true;
     };
     if(puzzleEditSession?.markerId===marker.id)runEditorTransaction('Move puzzle marker',move);
     else move();
+    if (puzzleMarkerXInput) puzzleMarkerXInput.value = Number(marker.x).toFixed(2);
+    return true;
+  }
+  const commitMarkerXInput = () => {
+    if (!puzzleMarkerXInput || puzzleBrowserMode !== 'scene') return;
+    const marker = selectedPuzzleMarker();
+    const nextX = Number(puzzleMarkerXInput.value);
+    if (!marker || !Number.isFinite(nextX)) {
+      if (marker) puzzleMarkerXInput.value = Number(marker.x).toFixed(2);
+      return;
+    }
+    moveSelectedPuzzleMarker(nextX);
   };
+  for (const button of document.querySelectorAll('[data-marker-nudge]')) {
+    bindEditorPress(button, () => { const m = selectedPuzzleMarker(); if (m) moveSelectedPuzzleMarker(Number(m.x) + Number(button.dataset.markerNudge)); });
+  }
+  bindEditorPress(document.getElementById('sidescroll-puzzle-marker-view'), () => moveSelectedPuzzleMarker(camera.x + character.screenOffsetX));
+  bindEditorPress(document.getElementById('sidescroll-puzzle-marker-tap'), () => {
+    if (puzzleMarkerTap) { puzzleMarkerTap = false; return; }
+    if (!selectedPuzzleMarker()) return;
+    puzzleMarkerTap = true;
+    hintEl.textContent = 'Tap the path where the puzzle goes';
+    hintEl.classList.remove('hidden');
+  });
   puzzleMarkerXInput?.addEventListener('pointerdown', event => event.stopPropagation(), {passive:true});
   puzzleMarkerXInput?.addEventListener('click', event => event.stopPropagation());
   puzzleMarkerXInput?.addEventListener('change', commitMarkerXInput);
@@ -25217,6 +25257,13 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
               hintEl.classList.remove('hidden');
             }
           }
+        } else if (puzzleMarkerTap && editorScope==='puzzle' && gesture.kind==='pan') {
+          // Puzzle Management → Move by tap: where the tap crosses the path.
+          puzzleMarkerTap=false;
+          const ray=cameraRayFromClient(e.clientX,e.clientY);
+          const t=Math.abs(ray.dir[2])>1e-4?(pathZ-ray.eye[2])/ray.dir[2]:-1;
+          const point=t>0?{x:ray.eye[0]+ray.dir[0]*t}:groundPointFromClient(e.clientX,e.clientY);
+          if(point&&Number.isFinite(point.x))moveSelectedPuzzleMarker(point.x);
         } else if (puzzleSpotTap && editorScope==='puzzle' && gesture.kind==='pan') {
           // Puzzle Logic → a spot's Move by tap: where the tap crosses the path (spots sit on the
           // path; their depth is a separate setting), else the ground under the tap.
