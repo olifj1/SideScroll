@@ -16581,3 +16581,7 @@ body[data-game-id="game-16"] #sidescroll-camera-node-once[aria-pressed="false"]{
 .sidescroll-puzzle-marker-tools{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px;}
 .sidescroll-puzzle-marker-tools button{min-height:32px;padding:0 9px;}
 .sidescroll-puzzle-marker-tools button.active{background:rgba(126,216,199,.28);border-color:rgba(126,216,199,.75);}
+
+/* Asset Lab → Collision: typed sizes beside the sliders, box size / copy-paste. */
+.assetlab-num-wrap{display:inline-flex;align-items:center;gap:4px;font-size:10px;color:#b8ccc6;}
+.assetlab-range-row input.assetlab-num{width:66px;min-height:28px;padding:0 6px;border-radius:7px;border:1px solid rgba(238,243,241,.22);background:rgba(10,16,20,.9);color:#eef3f1;font:700 12px/1 system-ui,-apple-system,sans-serif;text-align:right;accent-color:auto;}

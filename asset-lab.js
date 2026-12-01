@@ -55,7 +55,14 @@
   const depthValue = document.getElementById('assetlab-depth-value');
   const stackRow = document.getElementById('assetlab-stack-row');
   const stackInput = document.getElementById('assetlab-stack');
-  const stackValue = document.getElementById('assetlab-stack-value');
+  const stackNum = document.getElementById('assetlab-stack-num');
+  const boxSize = document.getElementById('assetlab-box-size');
+  const boxW = document.getElementById('assetlab-box-w'), boxWNum = document.getElementById('assetlab-box-w-num');
+  const boxH = document.getElementById('assetlab-box-h'), boxHNum = document.getElementById('assetlab-box-h-num');
+  const collisionCopy = document.getElementById('assetlab-collision-copy');
+  const collisionPaste = document.getElementById('assetlab-collision-paste');
+  const collisionPasteGroup = document.getElementById('assetlab-collision-paste-group');
+  const COLLISION_CLIPBOARD_KEY = 'sidescroll.assetlab.collision-clipboard';
   const stackNote = document.getElementById('assetlab-stack-note');
   const stackFit = document.getElementById('assetlab-stack-fit');
   const pointEditor = document.getElementById('assetlab-point-editor');
@@ -1636,7 +1643,8 @@
     // stacks the next piece on (sidescroll.js stackHeightOf).
     const stackable=!!(collision&&effectiveBehaviour().stackable);
     stackRow.hidden=!stackable; stackNote.hidden=!stackable;
-    if(stackable){const h=stackTopOf();stackInput.value=String(clamp(h,.2,3));stackValue.textContent=`${h.toFixed(2)} m`;}
+    if(stackable){const h=stackTopOf();stackInput.value=String(clamp(h,.2,3));if(document.activeElement!==stackNum)stackNum.value=h.toFixed(2);}
+    syncBoxSize(collision);
     if(collision){
       const width=assetWorldWidth();
       const depth=Math.max(.15,(Number(collision.depthRatio)||.25)*width);
@@ -1861,6 +1869,72 @@
     else { behaviourStore[state.asset.name]=packed; writeStore(BEHAVIOUR_KEY,behaviourStore); }
     if(key==='climbable'&&enabled&&!effectiveClimbPaths().length) ensureClimbPath();
     renderClimbControls(); renderBehaviours(); buildList(); draw();
+  }
+
+  // ---- Box size, uniform scale, copy / paste (the selected shape, in metres) ----------------
+  function shapeBounds(asset=state.asset,shapeIndex=state.selectedShape){
+    const pts=collisionWorldPoints(asset,shapeIndex); if(!pts.length) return null;
+    const xs=pts.map(p=>p.x),ys=pts.map(p=>p.y);
+    const minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);
+    return {pts,minX,maxX,minY,maxY,w:maxX-minX,h:maxY-minY,cx:(minX+maxX)/2};
+  }
+  // Width from the middle, height from the bottom.
+  function setBoxSize(axis,size){
+    const b=shapeBounds(); if(!b) return;
+    const old=axis==='x'?b.w:b.h; if(old<=.0001) return;
+    const f=clamp(size,.05,8)/old;
+    const pts=b.pts.map(p=>axis==='x'?{x:b.cx+(p.x-b.cx)*f,y:p.y}:{x:p.x,y:b.minY+(p.y-b.minY)*f});
+    saveWorldPoints(state.asset,pts);
+  }
+  function syncBoxSize(collision){
+    if(!boxSize) return;
+    boxSize.hidden=!collision;
+    if(!collision) return;
+    const b=shapeBounds();
+    if(b){
+      boxW.value=String(clamp(b.w,.05,6)); boxH.value=String(clamp(b.h,.05,6));
+      if(document.activeElement!==boxWNum) boxWNum.value=b.w.toFixed(2);
+      if(document.activeElement!==boxHNum) boxHNum.value=b.h.toFixed(2);
+    }
+    collisionPaste.disabled=!readClipboard();
+    const mates=groupMates(state.asset);
+    collisionPasteGroup.hidden=!readClipboard()||!mates.length;
+    collisionPasteGroup.textContent=`Paste to the whole group (${mates.length} other${mates.length===1?'':'s'} in ${groupName(state.asset)})`;
+  }
+  // Other imported assets under the same Group heading.
+  function groupMates(asset){
+    if(!asset?.imported||!asset.group) return [];
+    return ASSETS.filter(a=>a.imported&&a.name!==asset.name&&a.group===asset.group&&a.scope===asset.scope);
+  }
+  function groupName(asset){ return (Lib?.get?.(asset.name)?.group) || asset.group || 'this group'; }
+  function readClipboard(){ try{ const v=JSON.parse(localStorage.getItem(COLLISION_CLIPBOARD_KEY)||'null'); return v&&Array.isArray(v.shapes)&&v.shapes.length?v:null; }catch(_){ return null; } }
+  // Every shape in metres around the asset's middle and floor line, plus the depth.
+  function copyCollision(){
+    const def=effectiveCollision(); if(!def) return;
+    const count=collisionShapeDefs(def).length;
+    const shapes=[]; for(let i=0;i<count;i++) shapes.push(collisionWorldPoints(state.asset,i).map(p=>({x:Math.round(p.x*10000)/10000,y:Math.round(p.y*10000)/10000})));
+    const depth=Math.max(.15,(Number(def.depthRatio)||.25)*assetWorldWidth());
+    try{ localStorage.setItem(COLLISION_CLIPBOARD_KEY,JSON.stringify({from:state.asset.label||state.asset.name,shapes,depth,support:!!def.platform})); }catch(_){}
+    saveStateEl.textContent=`Copied ${count} box${count===1?'':'es'}`;
+    syncControls();
+  }
+  // Replace an asset's (base) collision with the copied shapes, same size in metres.
+  function pasteCollisionTo(asset){
+    const clip=readClipboard(); if(!clip||!asset) return false;
+    const width=Math.max(.001,assetWorldWidth(asset));
+    const stackable=!!effectiveBehaviour(asset).stackable;
+    const blank=clip.shapes.map(()=>({points:defaultPoints()}));
+    const def={halfWidthRatio:.5,heightRatio:1,fixedHeight:stackable?STACK_ITEM_HEIGHT:null,depthRatio:clamp(Number(clip.depth)||.8,.15,2.5)/width,
+      points:defaultPoints(),shapes:blank,autoGenerated:false};
+    setCollisionOverride(asset,def);
+    clip.shapes.forEach((pts,i)=>saveWorldPoints(asset,pts,{write:false,shapeIndex:i}));
+    if(stateProfile(asset)) writeStateStore(); else writeStore(COLLISION_KEY,collisionStore);
+    return true;
+  }
+  // The ⤡ handle: the selected shape's top-right corner, a little outside it.
+  function scaleHandleScreen(r){
+    const b=shapeBounds(); const ar=r.assetRenders[state.asset.name]; if(!b||!ar) return null;
+    return {x:ar.centerX+b.maxX*r.ppm+12,y:r.groundY-b.maxY*r.ppm-12,b};
   }
 
   // The top of the collision shape in metres above the floor line (all boxes).
@@ -2203,6 +2277,12 @@
           ctx.beginPath(); ctx.roundRect(edge.x-(selected?10:8),edge.y-(selected?6:5),selected?20:16,selected?12:10,4);
           ctx.fillStyle=selected?'#ff4f95':'rgba(26,31,31,.86)'; ctx.strokeStyle='#f1b56a'; ctx.lineWidth=1.5; ctx.fill(); ctx.stroke();
         });
+        const sh=asset===state.asset?scaleHandleScreen(r):null;
+        if(sh){
+          ctx.beginPath(); ctx.roundRect(sh.x-9,sh.y-9,18,18,4);
+          ctx.fillStyle=state.draggingScale?'#ff4f95':'rgba(26,31,31,.9)'; ctx.strokeStyle='#7ed8c7'; ctx.lineWidth=2; ctx.fill(); ctx.stroke();
+          ctx.fillStyle='#7ed8c7'; ctx.font='900 12px -apple-system,BlinkMacSystemFont,sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText('⤡',sh.x,sh.y+.5);
+        }
         points.forEach(p=>{
           const selected=p.index===state.selectedPoint || p.index===state.draggingHandle;
           ctx.beginPath(); ctx.arc(p.x,p.y,selected?8:6,0,Math.PI*2); ctx.fillStyle=selected?'#ff4f95':'#f1b56a'; ctx.strokeStyle='#3a2c24'; ctx.lineWidth=1.5; ctx.fill(); ctx.stroke();
@@ -2367,6 +2447,7 @@
   function pinchDistance(a,b){return Math.max(1,Math.hypot(b.x-a.x,b.y-a.y));}
   function pinchMidpoint(a,b){return{x:(a.x+b.x)*.5,y:(a.y+b.y)*.5};}
   function clearDirectManipulation(){
+    state.draggingScale=null;
     state.draggingHandle=-1;
     state.draggingEdge=null;
     state.draggingClimbHandle=null;
@@ -2494,6 +2575,14 @@
       state.selectedPoint=-1;state.selectedEdge=-1;
       canvas.setPointerCapture(e.pointerId);renderClimbControls();draw();return;
     }
+    const sh=effectiveCollision()?scaleHandleScreen(r):null;
+    if(sh&&Math.hypot(sh.x-p.x,sh.y-p.y)<=18){
+      const ar=r.assetRenders[state.asset.name];
+      const anchor={x:ar.centerX+sh.b.cx*r.ppm,y:r.groundY-sh.b.minY*r.ppm}; // bottom middle stays put
+      state.draggingScale={startDist:Math.max(4,Math.hypot(p.x-anchor.x,p.y-anchor.y)),anchor,b:sh.b};
+      state.selectedPoint=-1;state.selectedEdge=-1;
+      canvas.setPointerCapture(e.pointerId); draw(); return;
+    }
     const handle=pickHandleAt(p,r);
     if(handle){
       if(handle.asset.name!==state.asset.name) selectAsset(handle.asset,{keepView:true});
@@ -2546,6 +2635,12 @@
       climbPathStore[state.asset.name]=paths;
       renderClimbControls();draw();return;
     }
+    if(state.draggingScale){
+      const d=state.draggingScale,b=d.b;
+      const f=clamp(Math.hypot(p.x-d.anchor.x,p.y-d.anchor.y)/d.startDist,.05,20);
+      saveWorldPoints(state.asset,b.pts.map(q=>({x:b.cx+(q.x-b.cx)*f,y:b.minY+(q.y-b.minY)*f})),{write:false});
+      syncBoxSize(effectiveCollision()); refreshPointInputs(); draw(); return;
+    }
     if(state.draggingHandle>=0){
       const ar=r.assetRenders[state.asset.name]; if(!ar)return;
       const wx=(p.x-ar.centerX)/r.ppm, wy=(r.groundY-p.y)/r.ppm;
@@ -2588,10 +2683,10 @@
         return;
       }
     }
-    const collisionChanged=state.draggingHandle>=0||!!state.draggingEdge;
+    const collisionChanged=state.draggingHandle>=0||!!state.draggingEdge||!!state.draggingScale;
     const climbChanged=!!state.draggingClimbHandle;
     clearDirectManipulation();
-    if(collisionChanged){ if(stateProfile()) writeStateStore(); else writeStore(COLLISION_KEY,collisionStore); buildList();renderPointEditor(); }
+    if(collisionChanged){ if(stateProfile()) writeStateStore(); else writeStore(COLLISION_KEY,collisionStore); buildList();syncControls(); }
     if(climbChanged){ writeStore(CLIMB_PATH_KEY,climbPathStore); buildList();renderClimbControls(); }
     draw();
   }
@@ -2659,7 +2754,23 @@
   flipBtn?.addEventListener('click',()=>{const next=!effectiveVisual().flip;saveLayout({visualFlip:next});syncControls();renderPointEditor();draw();});
   brokenOffsetXInput?.addEventListener('input',()=>{const v=clamp(Number(brokenOffsetXInput.value)||0,-1,1);brokenOffsetXValue.textContent=`${v.toFixed(2)} m`;saveLayout({visualOffsetX:v});draw();});
   brokenOffsetYInput?.addEventListener('input',()=>{const v=clamp(Number(brokenOffsetYInput.value)||0,-.75,.75);brokenOffsetYValue.textContent=`${v.toFixed(2)} m`;saveLayout({visualOffsetY:v});draw();});
-  stackInput?.addEventListener('input',()=>{const h=clamp(Number(stackInput.value)||STACK_ITEM_HEIGHT,.2,3);setStackTop(h);stackValue.textContent=`${h.toFixed(2)} m`;renderPointEditor();draw();});
+  stackInput?.addEventListener('input',()=>{const h=clamp(Number(stackInput.value)||STACK_ITEM_HEIGHT,.2,3);setStackTop(h);stackNum.value=h.toFixed(2);syncBoxSize(effectiveCollision());renderPointEditor();draw();});
+  stackNum?.addEventListener('change',()=>{const h=Number(stackNum.value);if(!Number.isFinite(h)){syncControls();return;}setStackTop(clamp(h,.2,3));syncControls();buildList();draw();});
+  // Box size of the selected shape (typed or slid), copy / paste.
+  const sizeInput=(range,num,axis)=>{
+    range?.addEventListener('input',()=>{const v=Number(range.value);setBoxSize(axis,v);num.value=v.toFixed(2);if(effectiveBehaviour().stackable&&document.activeElement!==stackNum)stackNum.value=stackTopOf().toFixed(2);refreshPointInputs();draw();});
+    range?.addEventListener('change',()=>{syncControls();buildList();});
+    num?.addEventListener('change',()=>{const v=Number(num.value);if(Number.isFinite(v)&&v>0)setBoxSize(axis,clamp(v,.05,8));syncControls();buildList();draw();});
+  };
+  sizeInput(boxW,boxWNum,'x'); sizeInput(boxH,boxHNum,'y');
+  collisionCopy?.addEventListener('click',copyCollision);
+  collisionPaste?.addEventListener('click',()=>{if(pasteCollisionTo(state.asset)){state.selectedShape=0;state.selectedPoint=-1;state.selectedEdge=-1;saveStateEl.textContent='Pasted';syncControls();buildList();draw();}});
+  collisionPasteGroup?.addEventListener('click',()=>{
+    const group=groupMates(state.asset);
+    if(!group.length||!confirm(`Paste the copied collision onto the ${group.length} other asset${group.length===1?'':'s'} in ${groupName(state.asset)}?`))return;
+    let n=0; for(const a of group) if(pasteCollisionTo(a)) n+=1;
+    saveStateEl.textContent=`Pasted to ${n}`; syncControls(); buildList(); draw();
+  });
   stackInput?.addEventListener('change',()=>{syncControls();buildList();});
   stackFit?.addEventListener('click',()=>{setStackTop(effectiveHeight()*(1-effectiveGroundLine()));syncControls();buildList();draw();});
   depthInput.addEventListener('input',()=>{const def=ensureCustomCollision();if(!def)return;const width=assetWorldWidth();const depth=clamp(Number(depthInput.value)||.8,.15,2.5);def.depthRatio=depth/Math.max(.001,width);def.autoGenerated=false;setCollisionOverride(state.asset,def);depthValue.textContent=`${depth.toFixed(2)} m`;syncControls();buildList();});

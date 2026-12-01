@@ -4,6 +4,11 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 `docs/patch-notes/`; history before that is in `docs/archive/SIDESCROLL_TASKS.md`.
 
 ## Unreleased
+- **Collision box size, scale handle, copy / paste** (Asset Lab → Collision): *Box width* / *Box height* sliders with typed
+  numbers (metres) for the selected box (width from its middle, height from its bottom); *Stack height* can be typed too; a
+  ⤡ handle at the box's top-right corner scales it evenly in the view (bottom middle stays put); **Copy collision** keeps every
+  box in metres and the depth, **Paste collision** puts it on another asset at the same size, **Paste to the whole group**
+  on every other imported asset under the same Group heading.
 - **Stack height from the collision box** (Asset Lab → Collision → *Stack height*, shown for Stackable assets): the next
   piece stacks on the top of the asset's collision shape (`stackHeightOf` in the game) instead of a fixed 0.68 m, so
   taller pieces (1 m stone tiles) stack at their own height. Drag the box's top or set the number; *Match the picture's

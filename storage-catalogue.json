@@ -124,6 +124,7 @@
     "sidescroll.editor.recent-colours":                  { "area": "Settings", "scope": "local", "lab": "Game editor", "what": "The last 8 colours picked in the in-panel colour picker (this device)" },
     "sidescroll.editor.move-pad":                        { "area": "Settings", "scope": "local", "lab": "Game editor", "what": "Move pad mode (X·Y or X·Depth) and Fine (session storage)" },
     "sidescroll.story.folded":                           { "area": "Settings", "scope": "local", "lab": "Game editor", "what": "Story tab: which sections are folded (Components, Logic) (session storage)" },
+    "sidescroll.assetlab.collision-clipboard":           { "area": "Settings", "scope": "local", "lab": "Asset Lab", "what": "Asset Lab → Collision → Copy collision: the copied shapes in metres, for Paste" },
     "sidescroll.puzzle.graph-view":                      { "area": "Settings", "scope": "local", "lab": "Game editor", "what": "Puzzle logic graph size (bar / half / full) and zoom (session storage)" },
     "sidescroll.story.timeline-view":                    { "area": "Settings", "scope": "local", "lab": "Game editor", "what": "Story timeline size (bar / half / full), collapsed or not, focus (game / timeline) and opacity (session storage)" },
     "sidescroll.puzzle-lab.ui.v1":                       { "area": "Settings", "scope": "local", "lab": "Puzzle Lab", "what": "Puzzle Lab panel state" },

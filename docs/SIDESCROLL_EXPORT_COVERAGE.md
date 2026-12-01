@@ -1,5 +1,8 @@
 # SideScroll — Export and Recovery Coverage
 
+## 1 December 2026 — Collision copy / paste
+- New local key `sidescroll.assetlab.collision-clipboard` (Asset Lab's copied collision, in metres; not content, not exported). Pasted collisions are saved in the existing `sidescroll.asset-collisions.v1`.
+
 ## 1 December 2026 — Stack height
 - No new storage key or field: a stackable asset's stack height is the top of its collision shape, already saved in `sidescroll.asset-collisions.v1` (Asset Lab).
 
