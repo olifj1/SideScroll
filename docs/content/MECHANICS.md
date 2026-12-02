@@ -54,4 +54,5 @@ Plan: [`puzzles/P05-castle-gate.md`](puzzles/P05-castle-gate.md) → *Build plan
 | **Hook / lock** — holds a mechanism where it is | Planned (stage 3) | |
 | **Lever** — on / off driver | Planned (stage 3) | |
 | **Weight on a platform** — characters and stones each weigh something; a target weight drives a mechanism | Planned (stage 3) | Brings back the retired counterweight idea in a controlled form. |
+| **Side paths** — leave the path along an authored branch into the scene (round behind something, to a set-back ladder or doorway); collision by her depth | To consider (stage 5) | Not needed for the gate if the winch tower stands on the path. |
 | **Mechanism triggers** — "let go of the winch twice" → a thought / an event | Planned (stage 4) | |

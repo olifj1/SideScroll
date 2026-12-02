@@ -98,6 +98,23 @@ Each stage is usable on its own and testable on the phone with placeholder art.
 - **Weight:** characters (a weight each, set in Character Lab) and stones (Asset Lab) standing
   in a zone on a part; the mechanism follows *weight ÷ target*.
 
+### Stage 5 (to consider) — Side paths: leaving the path
+Not needed for the gate if the winch tower stands **on** the path at the moat's edge (climbed over like the fallen
+tree: up its front, wind, back down, over the bridge). Needed if the tower is **set back** behind the path, and worth
+having generally — the village especially (alleys behind houses, doorways, a ladder at the back of a yard, sneaking
+round behind something).
+- **Authored like a climb path:** a route drawn from a junction on the main path into the scene; it rejoins the path
+  further along (going round behind something) or ends (the foot of a ladder, a doorway).
+- **Taking it:** at the junction Action offers it (*GO ROUND* or the author's label); on the branch left / right move
+  along it — still the one slider, never a second control.
+- **Collision by depth:** what blocks or supports the player is what is near *her* depth, not the main path's, so set-back
+  objects are solid only when she is back there. Climb paths work at the branch's depth (the tower's back ladder).
+- **Camera** eases in / out a little so she stays readable further back.
+- **Engine:** depth already exists for objects, ground height (`terrainDepthElevationAt`) and lighting, but much game
+  code assumes the path's depth — stacking, carrying, puzzle spots, the fox following, saving her position. First version:
+  no carrying blocks along a branch; each of those checked one by one.
+- **Order:** after stage 2 (the fox), before the village is built.
+
 ### Stage 4 — Story hooks
 - Mechanism triggers for rules and sequence lines: *opened*, *closed*, *let go N times*,
   *locked*; run an event from a puzzle rule.
