@@ -19,6 +19,9 @@ work (C1c, skin workflow, C4–C6). Clean-up items are small and slot in between
   player is, the one left behind keeps holding; saved and recovered safely.
 - [ ] **Stage 3 — Hook, lever and weight:** lock a mechanism, lever driver, weight on a platform (character and stone weights).
 - [ ] **Stage 4 — Story hooks:** mechanism triggers (opened, let go N times, locked), run an event from a rule; build P05.
+- [ ] **Stage 5 (to consider) — Side paths:** leave the path along an authored branch (round behind things, to a
+  set-back ladder or doorway), collision by the player's depth; after the fox, before the village. Not needed for the gate
+  if the winch tower stands on the path.
 - [ ] **Decide (author):** the fox's role beyond the gate — Design Lab → *Playing as the fox — taking turns* (OPEN).
 
 ### Puzzle logic editor (agreed 30 Nov — `docs/PUZZLE_LOGIC_PLAN.md`)
