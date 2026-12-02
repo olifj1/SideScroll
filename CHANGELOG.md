@@ -4,6 +4,14 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 `docs/patch-notes/`; history before that is in `docs/archive/SIDESCROLL_TASKS.md`.
 
 ## Unreleased
+- **Mechanisms and winding** (castle gate stage 1, `docs/content/puzzles/P05-castle-gate.md`): Asset Lab → **Moves** says how
+  an asset moves when driven (turns about a hinge by an angle, or slides across / up), with a faint copy and the hinge on
+  the stage and a *Try it* slider. Puzzle → Logic → **Mechanisms** (+ *Wound by a winch*): a value from closed to open, the
+  winch object, seconds to open, seconds to fall shut when let go (0 = stays), an action slot played while winding, and
+  the parts it moves (*Closed = as placed / moved*); *Try it* while editing; a box in the graph with an open bar. In the
+  game, ACTION reads **HOLD TO WIND** at the winch; holding it winds (WINDING, she can't walk), letting go lets it fall
+  back. Parts are drawn and collide where the mechanism puts them; the value is kept in the puzzle's progress and
+  Reset closes it.
 - **Game content catalogue** (`docs/content/`): a page per puzzle (P01–P05) and sequence (S01–S02) with steps,
   mechanics, pieces, save / reset and open questions; `MECHANICS.md` lists every mechanic and where it is used. The
   castle gate (P05) is written up with its build plan; Design Lab gains *P05 — The castle gate* and *Playing as the

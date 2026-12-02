@@ -109,6 +109,15 @@
   }
   const filterButtons = []; // kept for older code paths; the Show select replaced the buttons
   const counterweightSection = document.getElementById('assetlab-counterweight-section');
+  const movesSection = document.getElementById('assetlab-moves-section');
+  const movesKind = document.getElementById('assetlab-moves-kind');
+  const movesTurn = document.getElementById('assetlab-moves-turn'), movesSlide = document.getElementById('assetlab-moves-slide');
+  const hingeU = document.getElementById('assetlab-hinge-u'), hingeUValue = document.getElementById('assetlab-hinge-u-value');
+  const hingeV = document.getElementById('assetlab-hinge-v'), hingeVValue = document.getElementById('assetlab-hinge-v-value');
+  const turnInput = document.getElementById('assetlab-turn'), turnNum = document.getElementById('assetlab-turn-num');
+  const slideX = document.getElementById('assetlab-slide-x'), slideXNum = document.getElementById('assetlab-slide-x-num');
+  const slideY = document.getElementById('assetlab-slide-y'), slideYNum = document.getElementById('assetlab-slide-y-num');
+  const movesTryRow = document.getElementById('assetlab-moves-try-row'), movesTry = document.getElementById('assetlab-moves-try'), movesTryValue = document.getElementById('assetlab-moves-try-value');
   const pivotXInput = document.getElementById('assetlab-pivot-x');
   const pivotYInput = document.getElementById('assetlab-pivot-y');
   const zoneStartInput = document.getElementById('assetlab-zone-start');
@@ -195,6 +204,70 @@
     if (!isCounterweightPlank()) return;
     mechanismStore[state.asset.name] = {...effectiveMechanism(),...patch,type:'counterweightPlank',minimumOverlap:0.50};
     writeStore(MECHANISM_KEY,mechanismStore);
+  }
+
+  // ---- Moves: how this asset moves when a puzzle mechanism drives it (stored beside the
+  // counterweight in the mechanisms store as {type:'moves', kind 'turn'|'slide', hingeU, hingeV,
+  // angle (°, + anticlockwise), slideX, slideY (m)}; the game's assetMotion reads it).
+  let movesTryAmount = 1; // the faint copy: how far moved (session only)
+  function movesAvailable(asset=state.asset) {
+    return !!asset && !isCounterweightPlank(asset) && !(asset.imported && Lib?.isEffect?.(Lib.get(asset.name)));
+  }
+  function effectiveMoves(asset=state.asset) {
+    const m = mechanismStore[asset?.name];
+    if (!m || m.type !== 'moves' || (m.kind !== 'turn' && m.kind !== 'slide')) return null;
+    const n = (v, d) => (Number.isFinite(Number(v)) ? Number(v) : d);
+    return { type:'moves', kind:m.kind, hingeU:clamp(n(m.hingeU,.5),0,1), hingeV:clamp(n(m.hingeV,0),0,1), angle:clamp(n(m.angle,90),-360,360), slideX:clamp(n(m.slideX,0),-40,40), slideY:clamp(n(m.slideY,2),-40,40) };
+  }
+  function saveMoves(patch) {
+    if (!movesAvailable()) return;
+    if (patch === null) delete mechanismStore[state.asset.name];
+    else mechanismStore[state.asset.name] = { ...(effectiveMoves() || { type:'moves', kind:'turn', hingeU:.5, hingeV:0, angle:90, slideX:0, slideY:2 }), ...patch, type:'moves' };
+    writeStore(MECHANISM_KEY, mechanismStore);
+  }
+  function syncMovesControls() {
+    if (!movesSection) return;
+    const ok = movesAvailable();
+    movesSection.hidden = !ok;
+    if (!ok) return;
+    const m = effectiveMoves();
+    movesKind.value = m ? m.kind : '';
+    movesTurn.hidden = m?.kind !== 'turn'; movesSlide.hidden = m?.kind !== 'slide'; movesTryRow.hidden = !m;
+    if (!m) return;
+    hingeU.value = String(Math.round(m.hingeU*100)); hingeUValue.textContent = `${Math.round(m.hingeU*100)}%`;
+    hingeV.value = String(Math.round(m.hingeV*100)); hingeVValue.textContent = `${Math.round(m.hingeV*100)}%`;
+    turnInput.value = String(clamp(m.angle,-180,180)); if (document.activeElement !== turnNum) turnNum.value = String(Math.round(m.angle));
+    slideX.value = String(clamp(m.slideX,-10,10)); if (document.activeElement !== slideXNum) slideXNum.value = m.slideX.toFixed(2);
+    slideY.value = String(clamp(m.slideY,-10,10)); if (document.activeElement !== slideYNum) slideYNum.value = m.slideY.toFixed(2);
+    movesTry.value = String(Math.round(movesTryAmount*100)); movesTryValue.textContent = `${Math.round(movesTryAmount*100)}%`;
+  }
+  // The stage: a faint copy at Try it, and the hinge.
+  function drawMovesPreview(r, asset, image, ar) {
+    const m = effectiveMoves(asset); if (!m || !image) return;
+    const visual = effectiveVisual(asset);
+    const t = movesTryAmount;
+    const ox = ar.drawX + ar.drawW*.5 + visual.x*r.ppm, oy = ar.drawY + ar.drawH - visual.y*r.ppm; // the picture's floor-middle on screen
+    const u = visual.flip ? 1 - m.hingeU : m.hingeU, sign = visual.flip ? -1 : 1;
+    const hx = ox + (u - .5)*ar.drawW, hy = oy - m.hingeV*ar.drawH;
+    ctx.save();
+    if (t > 0.001) {
+      ctx.globalAlpha = .42;
+      if (m.kind === 'turn') { ctx.translate(hx, hy); ctx.rotate(-sign*m.angle*t*Math.PI/180); ctx.translate(-hx, -hy); }
+      else ctx.translate(sign*m.slideX*t*r.ppm, -m.slideY*t*r.ppm);
+      ctx.translate(ox, oy); ctx.rotate(-visual.deg*Math.PI/180); ctx.scale(visual.flip?-1:1,1);
+      ctx.drawImage(image, -ar.drawW*.5, -ar.drawH, ar.drawW, ar.drawH);
+    }
+    ctx.restore();
+    ctx.save();
+    if (m.kind === 'turn') {
+      ctx.fillStyle='#ffb347'; ctx.strokeStyle='#1a1f1f'; ctx.lineWidth=2;
+      ctx.beginPath(); ctx.arc(hx, hy, 7, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle='#ffd49a'; ctx.font='800 11px -apple-system,BlinkMacSystemFont,sans-serif'; ctx.fillText('HINGE', hx+10, hy-8);
+    } else {
+      ctx.strokeStyle='#ffb347'; ctx.lineWidth=2; ctx.setLineDash([6,4]);
+      ctx.beginPath(); ctx.moveTo(ox, oy - ar.drawH*.5); ctx.lineTo(ox + sign*m.slideX*r.ppm, oy - ar.drawH*.5 - m.slideY*r.ppm); ctx.stroke();
+    }
+    ctx.restore();
   }
 
   const imageCache = new Map();
@@ -1654,6 +1727,7 @@
     renderClimbControls();
     renderBehaviours();
     syncMechanismControls();
+    syncMovesControls();
     syncSocketControls();
     if (brokenCartSection) {
       const broken = canonicalStateAssetName()==='handcart' && state.assetState==='broken';
@@ -2427,6 +2501,7 @@
           }
         }
         ctx.restore();
+        if(active) drawMovesPreview(r,asset,image,ar);
       }
       if(state.pairMode){
         ctx.save(); ctx.strokeStyle=active?'rgba(126,216,199,.72)':'rgba(238,243,241,.16)'; ctx.lineWidth=active?2:1; ctx.setLineDash(active?[]:[5,5]); ctx.strokeRect(ar.drawX-5,ar.drawY-5,ar.drawW+10,ar.drawH+10); ctx.setLineDash([]);
@@ -2828,6 +2903,20 @@
   socketXInput?.addEventListener('input',()=>updateSocketNumeric('u',socketXInput.value));
   socketYInput?.addEventListener('input',()=>updateSocketNumeric('v',socketYInput.value));
 
+  // Moves controls
+  movesKind?.addEventListener('change', () => { const k = movesKind.value; saveMoves(k ? { kind:k } : null); syncMovesControls(); buildList(); draw(); });
+  const movesRange = (input, out, toPatch, fmt) => input?.addEventListener('input', () => { const p = toPatch(Number(input.value)); saveMoves(p); syncMovesControls(); draw(); });
+  movesRange(hingeU, hingeUValue, v => ({ hingeU: clamp(v/100,0,1) }));
+  movesRange(hingeV, hingeVValue, v => ({ hingeV: clamp(v/100,0,1) }));
+  movesRange(turnInput, null, v => ({ angle: clamp(v,-360,360) }));
+  movesRange(slideX, null, v => ({ slideX: clamp(v,-40,40) }));
+  movesRange(slideY, null, v => ({ slideY: clamp(v,-40,40) }));
+  const movesNumber = (input, toPatch) => input?.addEventListener('change', () => { const v = Number(input.value); if (Number.isFinite(v)) saveMoves(toPatch(v)); syncMovesControls(); draw(); });
+  movesNumber(turnNum, v => ({ angle: clamp(v,-360,360) }));
+  movesNumber(slideXNum, v => ({ slideX: clamp(v,-40,40) }));
+  movesNumber(slideYNum, v => ({ slideY: clamp(v,-40,40) }));
+  movesTry?.addEventListener('input', () => { movesTryAmount = clamp(Number(movesTry.value)/100,0,1); movesTryValue.textContent = `${Math.round(movesTryAmount*100)}%`; draw(); });
+
   const mechanismBindings = [
     [pivotXInput, value => ({pivotX:clamp(Number(value)/100,0.05,0.95)})],
     [pivotYInput, value => ({pivotY:clamp(Number(value)/100,0,1)})],
@@ -2851,6 +2940,7 @@
       if(!effectiveMechanism()) return;
       saveMechanism(toPatch(input.value));
       syncMechanismControls();
+    syncMovesControls();
       draw();
     });
   }

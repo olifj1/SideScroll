@@ -9,12 +9,17 @@
  *        as sequences), do:[action]}
  * action: {type 'think', text} | {type 'flag', flag, value} | {type 'hide', object} |
  *         {type 'swap', object, asset} | {type 'give', item} | {type 'solve'}
+ * mechanism (2 Dec, docs/content/puzzles/P05-castle-gate.md → stage 1): a value from 0 (closed) to
+ *   1 (open) that moves parts. {id mc-…, name, parts:[{object, start 'placed'|'moved'}],
+ *   driver:{kind 'wind', object (the winch), open (s to open fully), back (s to fall shut, 0 = stays),
+ *   slot (action slot played while winding, '' = none)}}. How each part moves is its asset's
+ *   Asset Lab → Moves; a part with start 'moved' is moved at 0 and as placed at 1.
  */
 (() => {
   'use strict';
   const TYPE = 'puzzle-rules';
   const RECORD_ID = 'logic-puzzle-rules';
-  const MAX = { spots: 24, rules: 24, actions: 12 };
+  const MAX = { spots: 24, rules: 24, actions: 12, mechanisms: 12, parts: 8 };
   const MODES = Object.freeze({ floor: 'On the floor', stack: 'Stacked on a spot' });
   const ACCEPTS = Object.freeze({ any: 'Any block', asset: 'One kind of block', object: 'One particular block' });
   const ACTIONS = Object.freeze({
@@ -34,7 +39,9 @@
   const text = (v, max) => (typeof v === 'string' ? v.replace(/[\u0000-\u0009\u000b-\u001f]/g, ' ').slice(0, max) : '');
   const NAME = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$/; // asset names, object ids, items
   const nameOr = v => (NAME.test(String(v || '')) ? String(v) : '');
-  const ID = { spot: /^sp-[a-z0-9]{4,12}$/, rule: /^pr-[a-z0-9]{4,12}$/ };
+  const ID = { spot: /^sp-[a-z0-9]{4,12}$/, rule: /^pr-[a-z0-9]{4,12}$/, mech: /^mc-[a-z0-9]{4,12}$/ };
+  const DRIVERS = Object.freeze({ wind: { label: 'Wound by a winch', icon: '⟳' } });
+  const SLOT = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 
   function newId(prefix, taken = new Set()) {
     for (;;) {
@@ -96,6 +103,21 @@
     if (condition) out.condition = condition;
     return out;
   }
+  function cleanMechanism(raw, index, taken) {
+    if (!raw || typeof raw !== 'object') return null;
+    const d = raw.driver && typeof raw.driver === 'object' ? raw.driver : {};
+    const seen = new Set();
+    const parts = (Array.isArray(raw.parts) ? raw.parts : []).map(p => (p && typeof p === 'object' && nameOr(p.object) && !seen.has(p.object)
+      ? (seen.add(p.object), { object: p.object, start: p.start === 'moved' ? 'moved' : 'placed' }) : null)).filter(Boolean).slice(0, MAX.parts);
+    return {
+      id: idOr(raw.id, ID.mech, 'mc', taken),
+      name: text(raw.name, 40).trim() || `Mechanism ${index + 1}`,
+      parts,
+      driver: { kind: 'wind', ...(nameOr(d.object) ? { object: d.object } : {}),
+        open: round(clamp(d.open, 0.5, 120, 6)), back: round(clamp(d.back, 0, 120, 4)),
+        slot: typeof d.slot === 'string' && SLOT.test(d.slot) ? d.slot : '' }
+    };
+  }
   // The puzzle-rules record, clean. Unknown spot references are dropped; a stacked spot whose
   // base is missing (or would loop) keeps no base, so the editor shows it as still to choose.
   function normalise(raw) {
@@ -112,7 +134,8 @@
     }
     const spotIds = new Set(spots.map(s => s.id));
     const rules = (Array.isArray(src.rules) ? src.rules : []).slice(0, MAX.rules).map((r, i) => cleanRule(r, i, taken, spotIds)).filter(Boolean);
-    return { id: RECORD_ID, type: TYPE, spots, rules };
+    const mechanisms = (Array.isArray(src.mechanisms) ? src.mechanisms : []).slice(0, MAX.mechanisms).map((m, i) => cleanMechanism(m, i, taken)).filter(Boolean);
+    return { id: RECORD_ID, type: TYPE, spots, rules, mechanisms };
   }
   const empty = () => normalise(null);
 
@@ -149,6 +172,17 @@
   }
 
   // Sentence parts for a rule: [{text, missing?}] — the editor turns them into spans.
+  function mechanismMissing(m) {
+    const out = [];
+    if (!m.driver.object) out.push('the winch');
+    if (!m.parts.length) out.push('a part it moves');
+    return out;
+  }
+  function mechanismSummary(m, names) {
+    const winch = m.driver.object ? names.object(m.driver.object) || '…' : '';
+    const back = m.driver.back > 0 ? `falls back in ${m.driver.back} s` : 'stays where it is';
+    return `${winch ? `winch: ${winch} · ` : ''}${m.parts.length} part${m.parts.length === 1 ? '' : 's'} · ${back}`;
+  }
   function conditionText(c) {
     const flags = Seq()?.conditionFlags ? Seq().conditionFlags(c) : [];
     if (!c || !flags.length) return '';
@@ -204,6 +238,8 @@
     spots.forEach((s, row) => add({ id: `s:${s.id}`, kind: 'spot', ref: s.id, col: 0, row, title: s.name,
       sub: spotSummary(record, s, names), missing: spotMissing(record, s).length > 0 }));
     for (const s of spots) if (s.mode === 'stack' && s.on) edges.push({ from: `s:${s.on}`, to: `s:${s.id}`, kind: 'stack' });
+    (record.mechanisms || []).forEach((m, i) => add({ id: `m:${m.id}`, kind: 'mech', ref: m.id, col: 0, row: spots.length + i, title: m.name,
+      sub: mechanismSummary(m, names), icon: DRIVERS.wind.icon, missing: mechanismMissing(m).length > 0 }));
     let actionRow = 0;
     const results = new Map();
     record.rules.forEach((r, row) => {
@@ -238,8 +274,8 @@
   }
 
   window.SideScrollPuzzleLogic = Object.freeze({
-    TYPE, RECORD_ID, MAX, MODES, ACCEPTS, ACTIONS,
-    normalise, empty, newId, cleanAction, stackBase, flagName,
+    TYPE, RECORD_ID, MAX, MODES, ACCEPTS, ACTIONS, DRIVERS,
+    normalise, empty, newId, cleanAction, stackBase, flagName, mechanismMissing, mechanismSummary,
     spotMissing, ruleMissing, actionMissing, ruleSentence, actionParts, spotSummary, conditionText, graph
   });
 })();

@@ -663,7 +663,18 @@ stack; stacked: on the block filling `on`), Snap in `dropTargetForCarried` (`puz
 `puzzleRulesDirty` instances — marked by `recordPuzzleObjectState`, `completePickup`, `applyPuzzleSnapshot` — plus a 0.5 s re-check; not while
 `editLocked()` unless `puzzleTestMode`), `firePuzzleRule` (think / flag / hide / swap / give / solve; progress `rules {fired, flags}` in the
 puzzle's runtime state; `clearPuzzleRulesProgress` in `applyPuzzleSnapshot` restores flags), `completePuzzleRules` (⚑ Progress → Complete),
-`drawPuzzleSpotsGuide` (Logic tab or graph open), spot Move by tap (`puzzleSpotTap`, the tap's crossing of the path). Host
+`drawPuzzleSpotsGuide` (Logic tab or graph open), spot Move by tap (`puzzleSpotTap`, the tap's crossing of the path).
+**Mechanisms** (2 Dec; `docs/content/puzzles/P05-castle-gate.md` stage 1): the record's `mechanisms: [{id mc-…, name, parts:[{object,
+start 'placed'|'moved'}], driver:{kind 'wind', object, open s, back s (0 = stays), slot}}]` (`puzzle-logic.js` `cleanMechanism`,
+`mechanismSummary`, graph kind `mech` in column 0); editor page `mechPage` (Try it → `host.previewMechanism`). How a part moves is its asset's
+**Asset Lab → Moves** (`sidescroll.asset-mechanisms.v3[name] = {type:'moves', kind 'turn'|'slide', hingeU, hingeV, angle °, slideX, slideY m}`;
+`effectiveMoves` / `drawMovesPreview` in asset-lab.js; game `assetMotion`). Game: `updatePuzzleMechanisms(dt, now)` (after `updatePuzzleRules`)
+moves each value (winding: `windState`, else falls by `back`), keeps it in the puzzle's progress `mechanisms {id: value}` (saved at most once a
+second; Reset clears it in `clearPuzzleRulesProgress`) and sets each part's transient `obj.mech` {angle, hingeU, hingeV, dx, dy} via `setPartMotion`
+— never its x / y, so nothing moved is saved; while `editLocked()` parts show as placed (or the editor's preview). `mechMovePoint` applies it in
+`drawObject` (origin + rotation) and `collisionWorldShapePoints` (so collision follows). **Winding:** `actionHeld` (Action button pointer down /
+E key down), `nearestWinch()` (puzzle winch object in reach, same height), `performAction` → `startWinding`; ACTION label HOLD TO WIND / WINDING;
+`windState` blocks walking and Jump; `applyWindPose` loops the driver's slot animation (biped). `host.live()` has `mechs` / `winding`. Host
 `window.SideScrollPuzzleHost` (`current`, `save` = one editor transaction, `live`, `placeByTap`, `pick`, …; `puzzleLogicInstance()` = the open
 puzzle, also in ▶ Play, or the one under test). ⓘ ids `pzl.*`.
 

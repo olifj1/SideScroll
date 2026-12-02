@@ -1,5 +1,12 @@
 # SideScroll — Export and Recovery Coverage
 
+## 2 December 2026 — Mechanisms
+- No new storage key. Asset Lab → Moves is saved in the existing `sidescroll.asset-mechanisms.v3` (content, Assets) as
+  `{type:'moves', kind, hingeU, hingeV, angle, slideX, slideY}` beside the counterweight plank's entry. A puzzle's mechanisms
+  are part of its existing puzzle-rules logic record (`mechanisms: [...]`, in the puzzle's Start State / Template like spots
+  and rules). How open each one is lives in the puzzle's runtime progress (`mechanisms: {id: value}`, cleared by Reset).
+  All three are already carried by Project Backup and publishing.
+
 ## 1 December 2026 — Collision copy / paste
 - New local key `sidescroll.assetlab.collision-clipboard` (Asset Lab's copied collision, in metres; not content, not exported). Pasted collisions are saved in the existing `sidescroll.asset-collisions.v1`.
 

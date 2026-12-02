@@ -16590,3 +16590,13 @@ body[data-game-id="game-16"] .sidescroll-puzzle-marker-editor input{text-align:c
 /* Asset Lab → Collision: typed sizes beside the sliders, box size / copy-paste. */
 .assetlab-num-wrap{display:inline-flex;align-items:center;gap:4px;font-size:10px;color:#b8ccc6;}
 .assetlab-range-row input.assetlab-num{width:66px;min-height:28px;padding:0 6px;border-radius:7px;border:1px solid rgba(238,243,241,.22);background:rgba(10,16,20,.9);color:#eef3f1;font:700 12px/1 system-ui,-apple-system,sans-serif;text-align:right;accent-color:auto;}
+/* Puzzle logic → Mechanisms (wound by a winch): parts list, and the graph box's open bar. */
+.sidescroll-puzzle-rules .pzl-part{display:grid;gap:5px;padding:7px 8px;border-radius:9px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.04);}
+.sidescroll-puzzle-rules .pzl-part-head{display:flex;align-items:center;gap:6px;}
+.sidescroll-puzzle-rules .pzl-part-head small{flex:1 1 auto;min-width:0;opacity:.75;}
+.sidescroll-puzzle-rules .pzl-part-head small.missing,.sidescroll-puzzle-rules small.missing{color:#ffc46b;opacity:1;}
+.sidescroll-puzzle-rules input[type=range]{width:100%;accent-color:#7ed8c7;}
+.pzl-graph .pzl-node.kind-mech{background:#1c2a3a;border-color:rgba(130,190,255,.6);}
+.pzl-graph .pzl-node.kind-mech::after{content:"";position:absolute;left:0;bottom:0;height:3px;width:calc(var(--mech,0) * 100%);background:#8ec8ff;}
+.pzl-graph .pzl-node.kind-mech.is-on{background:#1c2a3a;border-color:#8ec8ff;box-shadow:none;}
+.pzl-graph .pzl-node.kind-mech.is-winding{box-shadow:0 0 10px rgba(142,200,255,.55);}
