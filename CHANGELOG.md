@@ -4,6 +4,10 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 `docs/patch-notes/`; history before that is in `docs/archive/SIDESCROLL_TASKS.md`.
 
 ## Unreleased
+- **Game content catalogue** (`docs/content/`): a page per puzzle (P01–P05) and sequence (S01–S02) with steps,
+  mechanics, pieces, save / reset and open questions; `MECHANICS.md` lists every mechanic and where it is used. The
+  castle gate (P05) is written up with its build plan; Design Lab gains *P05 — The castle gate* and *Playing as the
+  fox — taking turns* (document 2.1).
 - **Collision box size, scale handle, copy / paste** (Asset Lab → Collision): *Box width* / *Box height* sliders with typed
   numbers (metres) for the selected box (width from its middle, height from its bottom); *Stack height* can be typed too; a
   ⤡ handle at the box's top-right corner scales it evenly in the view (bottom middle stays put); **Copy collision** keeps every

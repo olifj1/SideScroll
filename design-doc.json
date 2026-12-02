@@ -1,10 +1,10 @@
 {
   "schemaVersion": 2,
-  "documentVersion": "2.0",
+  "documentVersion": "2.1",
   "project": "SideScroll",
   "title": "SideScroll — the design",
   "baselineBuild": "1.1.27",
-  "updated": "2026-11-28",
+  "updated": "2026-12-02",
   "description": "What the game is, the story and the truth behind it, the characters, the places, how it plays and looks, how it gets made, and what is still to decide — each idea once, in plain words.",
   "sections": [
     {
@@ -447,7 +447,23 @@
           "implementation": "NOT YET",
           "tags": [],
           "body": "Teamwork with a companion who has a mind of their own:\n- Call or attract the fox when it is around.\n- Point it at a spot or ask for something in context — never a second joystick.\n- It reaches small, high, fragile or closed-off places.\n- It fetches or knocks down light things.\n- It holds a trigger or stands somewhere while Aureli does something else.\n- It can leave, refuse, react or turn up elsewhere when the story needs it.\n- Later, in human form: lifting, boosting, pulling, talking and other two-person teamwork.\n\nBuilt so other companions or characters can use it too, not hard-wired to one fox.\n",
-          "children": [],
+          "children": [
+            {
+              "id": "play-fox-taking-turns",
+              "title": "Playing as the fox — taking turns",
+              "status": "OPEN",
+              "implementation": "NOT YET",
+              "tags": [
+                "fox"
+              ],
+              "body": "Decided for the castle gate (2 Dec): the fox's part is **player-controlled** — the player swaps between Aureli and the fox, and the one left behind keeps doing what it was doing (still winding, still standing in the lift). This is taking turns with one set of controls, not a second joystick.\n\n**Open:** this changes \"point it at a spot or ask — never a second joystick\" above. Is swapping the main way to work with the fox from now on, or only for set pieces like the gate, with pointing / asking still used elsewhere? When does the swap button appear — only when a story moment brings the fox in, or whenever it is near?",
+              "children": [],
+              "related": [
+                "puzzle-p05-castle-gate",
+                "char-fox"
+              ]
+            }
+          ],
           "related": [
             "char-fox"
           ]
@@ -472,7 +488,25 @@
           "implementation": "PARTLY",
           "tags": [],
           "body": "## P01 — The fallen tree (in the game)\nTeaches carrying, placing and stacking with a believable obstacle. Notice the blocked path → a thought → collect nearby logs → stack them → climb over the tree. The problem should read clearly before the player knows the answer; stacking should be forgiving and playful without allowing silly, unreadable piles.\n\n## P02 — The stone wall (partly)\nTeaches sockets and starts a \"find the right piece\" family. A wide old carved wall seen face-on with three shaped hollows — triangle, hexagon and an upside-down U arch — and matching flat stones to find and fit. Completing it should open a way or say something about the story. **Open:** what the wall (the \"forest key\") actually leads to.\n\n## P03 — The broken bridge (partly)\nA longer chain mixing looking, the bag, combining, repair, pushing and a dramatic change to the world:\n1. Find a broken cart with a missing wheel.\n2. The loose wheel can't be used yet — it needs a pin.\n3. Find the axle pin elsewhere; it goes in the bag.\n4. Back at the wheel, Action becomes Combine: pin + wheel.\n5. Carry the wheel to the cart; Use repairs it — the cart is now fixed and pushable.\n6. Push the cart to the bridge; it rolls in and lands across the gap.\n7. Cross on the cart.\n\nStill to polish: the landed cart's collision, reliable reset and save, push and roll speeds that feel continuous.\n\n## Retired — the counterweight plank bridge\nReplaced by the cart because weight physics felt too flaky for such an important crossing. Worth keeping for a later balance or machinery puzzle: pivots, weighted zones, counting stacked things in an area, visible threshold lines, things becoming stable when a condition is met.\n\n## For every new puzzle, write down\nWhat it teaches; where it sits; the problem the player sees first; the steps from discovery to done; ideas reused and anything new; the art needed; states, triggers, failure and reset; thoughts and story; what must be saved; what the engine already has or needs; how the idea can be reused later.\n",
-          "children": [],
+          "children": [
+            {
+              "id": "puzzle-p05-castle-gate",
+              "title": "P05 — The castle gate",
+              "status": "IDEA",
+              "implementation": "NOT YET",
+              "tags": [
+                "settlement",
+                "fox"
+              ],
+              "body": "The way into the keep at the end of the village: a raised drawbridge over a moat, then a closed portcullis. Two halves, then combined.\n\n## The drawbridge — winding, and needing help\nThe bridge's winch is up in a bridge-keeper's tower on Aureli's side, so reaching it is a climb. Holding Action winds it down bit by bit; letting go lets it creak back up. After a couple of tries she thinks *\"If only I had some help…\"* — the fox turns up, looks at the hook at the bridge's edge and back at her. Aureli winds it down while the player takes over the fox, and the fox hooks the chain to a ring: the bridge stays down.\n\n## The portcullis — weight\nThe fox crosses and pulls a lever by the gate; a wooden lift lowers beside it. Aureli's weight plus stones loaded in sink the lift, and as it sinks the portcullis rises; stepping out drops it again. She can't hold it and walk through, so the fox gets in the lift — but it is lighter, so one more stone is needed — and Aureli walks through.\n\n## Parting\nThe fox jumps out, the portcullis drops between them and the fox runs off.\n\nFull page and build plan: `docs/content/puzzles/P05-castle-gate.md`.",
+              "children": [],
+              "related": [
+                "place-03-settlement",
+                "play-fox",
+                "char-fox"
+              ]
+            }
+          ],
           "related": []
         }
       ],

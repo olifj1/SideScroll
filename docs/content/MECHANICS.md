@@ -1,0 +1,57 @@
+# Mechanics
+
+Every mechanic content can use, whether it is built, and where it is used. **Built** = authored
+as data in a lab or editor; **Old** = works, but coded for one puzzle (to be rebuilt on the
+general systems); **Planned** = agreed, not built. Engine detail lives in `CLAUDE.md` and the
+plan docs named here.
+
+## Moving the player
+| Mechanic | Status | How it is authored | Used by |
+|---|---|---|---|
+| Walk, run, jump | Built | Character Lab (animations, walk start / stop in step) | everything |
+| Climb paths | Built | Asset Lab → Climb | P01, P05 (planned climb to the winch) |
+| Barrier (invisible wall while a condition holds) | Built | Sequence component | S01 |
+
+## Objects in puzzles
+| Mechanic | Status | How it is authored | Used by |
+|---|---|---|---|
+| Carry, put down, stack | Built | Asset Lab behaviour *Stackable*, collision box (stack height = its top) | P01, P04 |
+| Push | Built | Asset Lab behaviour *Pushable* | P03 (cart) |
+| Support (stand on it) | Built | Asset Lab behaviour, collision shapes | P01, P03 |
+| Sockets | Old | Asset Lab sockets on a host + Puzzle Logic *Socket Completion* | P02 |
+| Spots and rules | Built (30 Nov) | Puzzle → Logic → Spots / Rules (`docs/PUZZLE_LOGIC_PLAN.md`) | — (P05 lift, planned) |
+| Start / Solved state | Built | Puzzle → Set Start / Solved State | all puzzles |
+| Entry / Exit completion | Old | Puzzle Logic system | P01 |
+| Completion reward | Old | Puzzle Logic system | P02 |
+| Cart path (roll into the river) | Old | Puzzle Logic system | P03 |
+| River / world modifier | Old | Puzzle-owned `worldModifiers` | P03 |
+| Thought nodes | Built | Editor → World objects → Thought | P01, P03 |
+
+## Items
+| Mechanic | Status | How it is authored | Used by |
+|---|---|---|---|
+| Inspect, collect, hold, wear | Built | Asset Lab → Interactions | P03, S01 |
+| Use with, combine | Built | Asset Lab → Interactions (`docs/ITEMS_PLAN.md`) | P03 |
+| Hand button (animate / light) | Built | Asset Lab → Interactions → Hand button | S01 (axe, lantern) |
+| Ask for an item | Built | Event step *Ask* | S02 |
+| Asset lights | Built | Asset Lab → Light; Light nodes in the editor | home, lamps |
+
+## Story
+| Mechanic | Status | How it is authored | Used by |
+|---|---|---|---|
+| Sequences: components + *When → run event* | Built | Story tab (`docs/SEQUENCE_SYSTEM_DESIGN.md`) | S01, S02 |
+| Event steps: control, camera, screen, say / think, move, animate, face, prop, object, wear, item, look, effect, flag, wait for Action | Built | Event timeline | S01, S02 |
+| Flags and conditions | Built | Flag steps, interactions, rules; Story → Flags | S01, P04 |
+| Skip, recovery after closing mid-event | Built | automatic | all sequences |
+
+## Planned for the castle gate (P05)
+Plan: [`puzzles/P05-castle-gate.md`](puzzles/P05-castle-gate.md) → *Build plan*.
+| Mechanic | Status | Notes |
+|---|---|---|
+| **Mechanisms** — a placed object moves by a value 0–1: turns about a hinge or slides; its collision moves with it | Planned (stage 1) | Asset Lab says *how* an asset moves; the puzzle says *what drives it*. Reusable for doors, lifts, gates, bridges. |
+| **Wind** — hold Action at a winch: the value rises, falls back when let go | Planned (stage 1) | Character plays an action slot while winding. |
+| **Second playable character + swap** — both in the world, swap button, *Control* step, the one left behind keeps holding | Planned (stage 2) | Conflicts with the Design Lab's "never a second joystick" — see P05. |
+| **Hook / lock** — holds a mechanism where it is | Planned (stage 3) | |
+| **Lever** — on / off driver | Planned (stage 3) | |
+| **Weight on a platform** — characters and stones each weigh something; a target weight drives a mechanism | Planned (stage 3) | Brings back the retired counterweight idea in a controlled form. |
+| **Mechanism triggers** — "let go of the winch twice" → a thought / an event | Planned (stage 4) | |

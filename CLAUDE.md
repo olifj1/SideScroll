@@ -28,6 +28,9 @@ The old "flat changed-files-only patch ZIP + README per patch" workflow is
 record changes in `CHANGELOG.md` and the PR description instead.
 
 ## Tasks
+- **Content catalogue:** every puzzle and sequence has a page in `docs/content/` (what it is, steps,
+  mechanics, pieces, save / reset, open questions). Keep it current in the same change as the content or
+  the mechanic.
 - `TASKS.md` is the **only** task list. Add, reorder and remove items there in the
   same PR as the work. Finished items leave `TASKS.md` and get a line in
   `CHANGELOG.md`.
@@ -815,6 +818,7 @@ Save/Revert). World Lab's `normaliseBiomeState` must keep `nearRows`.
   (biped), `SideScrollQuadrupedBaseline`, `AnimLabQuadrupedStarter`.
 
 ## Docs index (`docs/`)
+- `content/` — **game content catalogue**: one page per puzzle (`puzzles/P…`) and sequence (`sequences/S…`), `MECHANICS.md` (every mechanic, built / old / planned, where used) and the index table in `content/README.md`. Update the page and tables whenever a puzzle or sequence is added or changed (new pages from `content/TEMPLATE.md`).
 - `SIDESCROLL_ENGINE_UX_BIBLE.md` — architecture and UX rules (authoritative).
 - `CHARACTER_SYSTEM_DESIGN.md` — **agreed target** for characters: templates (instance / unique copy), actions, abilities, action paths. Read before any Character Lab work.
 - `STORY_EDITOR_UX_PLAN.md` — staged plan (27 Nov) for the Story editor: 1 tidy page + ⓘ Info, 2 restructure, 3 the **sequence flow view** (design there), 4 Asset Lab interactions, 5 flags overview, 6 story map — all built.
