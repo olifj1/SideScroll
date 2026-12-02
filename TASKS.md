@@ -13,8 +13,8 @@ Current focus: the **intro sequence** (its stages below, in order). Then the cha
 work (C1c, skin workflow, C4–C6). Clean-up items are small and slot in between.
 
 ### Castle gate and playing as the fox (agreed 2 Dec — `docs/content/puzzles/P05-castle-gate.md`)
-- [ ] **Stage 1 — Mechanisms and winding:** Asset Lab → Moves (turn about a hinge / slide, collision follows); Puzzle →
-  Logic → Mechanisms (value 0–1, parts, Wind driver: hold Action, falls back when let go).
+- [ ] **Stage 1 follow-ups:** a player standing on a moving part isn't carried with it; Character Lab still calls a slot
+  used only for winding "not hooked up yet"; a part's editor outline / selection shows it as placed.
 - [ ] **Stage 2 — The fox as a second playable character:** companion step, swap button, Control step chooses who the
   player is, the one left behind keeps holding; saved and recovered safely.
 - [ ] **Stage 3 — Hook, lever and weight:** lock a mechanism, lever driver, weight on a platform (character and stone weights).
@@ -114,6 +114,12 @@ step and move it to **Now** as a bug. Before starting: close/reopen the Home Scr
 app and make a Project Backup.
 
 **0dj. Stone tiles: puzzle pieces, stack height, moving a puzzle (1 Dec)**
+- [ ] **Mechanisms (2 Dec).** Asset Lab → a drawbridge / gate asset → **Moves**: Turns about a hinge, drag Hinge across /
+  up and Turns by — the faint copy and the orange hinge follow; Try it moves the copy; Slides shows a dashed line. In the game
+  editor, a puzzle with the gate and a winch object: Logic → **+ Wound by a winch**, choose the winch, add the gate as a part,
+  drag **Try it** — the gate moves in the view; the graph shows a ⟳ box. ▶ Play (or play mode): at the winch ACTION reads
+  HOLD TO WIND; press and hold → WINDING, she stays put and the gate opens; let go → it falls shut over the seconds set
+  (0 = stays). Walk onto / into the moved part: its collision moved with it. ⚑ Progress → Reset closes it again.
 - [ ] Asset Lab → a stone tile: the note under Library says it won't be listed; **Make it a puzzle piece** (or Library →
   Puzzle) → reopen the game: the tiles are in Edit Puzzle → Contents → + Add Puzzle Piece.
 - [ ] Asset Lab → Collision: *Stack height* shows for the (Stackable) tile; **Match the picture's height** (or drag the

@@ -93,7 +93,25 @@
   }
   const findSpot = (record, id) => record.spots.find(s => s.id === id);
   const findRule = (record, id) => record.rules.find(r => r.id === id);
-  const takenIds = record => new Set([...record.spots.map(s => s.id), ...record.rules.map(r => r.id)]);
+  const findMech = (record, id) => (record.mechanisms || []).find(m => m.id === id);
+  const takenIds = record => new Set([...record.spots.map(s => s.id), ...record.rules.map(r => r.id), ...(record.mechanisms || []).map(m => m.id)]);
+  function addMechanism() {
+    let id = null;
+    const ok = edit('Add mechanism', record => {
+      record.mechanisms ||= [];
+      if (record.mechanisms.length >= PL.MAX.mechanisms) { host.hint('That is as many mechanisms as a puzzle can have'); return false; }
+      id = PL.newId('mc', takenIds(record));
+      record.mechanisms.push({ id, name: `Mechanism ${record.mechanisms.length + 1}`, parts: [], driver: { kind: 'wind', open: 6, back: 4, slot: '' } });
+    });
+    if (ok) open('mech', id);
+    return ok ? id : null;
+  }
+  function removeMechanism(id) {
+    const m = current && findMech(current.record, id); if (!m) return;
+    if (!confirm(`Remove ${m.name}? Its parts stay where they were placed.`)) return;
+    edit('Remove mechanism', record => { record.mechanisms = (record.mechanisms || []).filter(x => x.id !== id); });
+    if (view.id === id) open('list');
+  }
   function addSpot(mode = 'floor', on = null) {
     let id = null;
     const ok = edit(mode === 'stack' ? 'Add stacked spot' : 'Add spot', record => {
@@ -149,6 +167,7 @@
 
   // ---- Pages -----------------------------------------------------------------------------
   function open(page, id = null) {
+    if (view.page === 'mech' && (page !== 'mech' || id !== view.id)) { host.previewMechanism(null); tryValue = 0; }
     view.page = page; view.id = id;
     host.selectSpot(page === 'spot' ? id : null);
     if (page !== 'spot') host.placeByTap(null);
@@ -185,7 +204,67 @@
           el('button', { type: 'button', class: 'sidescroll-seq-line', onclick: () => open('rule', r.id) },
             el('span', { class: 'sidescroll-seq-num', text: String(i + 1) }), sentenceNode(r)),
           editing ? el('button', { type: 'button', class: 'sidescroll-seq-x', 'aria-label': `Remove ${r.name}`, onclick: () => removeRule(r.id) }, '×') : null)))
-          : help('No rules yet.'))
+          : help('No rules yet.')),
+      el('section', { class: 'sidescroll-seq-section' },
+        el('h4', { class: 'sidescroll-seq-sechead', 'data-help-anchor': '' }, el('span', { text: `Mechanisms · ${(rec.mechanisms || []).length}` }), info('pzl.mechanisms')),
+        editing ? el('div', { class: 'sidescroll-seq-addbar' }, btn('+ Wound by a winch', () => addMechanism(), 'primary')) : null,
+        (rec.mechanisms || []).length ? el('div', { class: 'sidescroll-story-list pzl-list' }, rec.mechanisms.map(m => el('div', { class: 'sidescroll-seq-item' },
+          el('button', { type: 'button', onclick: () => open('mech', m.id) },
+            el('span', { class: 'pzl-row-text' }, el('strong', { text: `⟳ ${m.name}` }),
+              el('small', { class: PL.mechanismMissing(m).length ? 'missing' : '', text: PL.mechanismSummary(m, nm) })),
+            el('span', { class: 'sidescroll-seq-go', 'aria-hidden': 'true', text: '›' })),
+          editing ? el('button', { type: 'button', class: 'sidescroll-seq-x', 'aria-label': `Remove ${m.name}`, onclick: () => removeMechanism(m.id) }, '×') : null)))
+          : help('No mechanisms yet.'))
+    ];
+  }
+
+  // A mechanism: what drives it (a winch) and the parts it moves.
+  let tryValue = 0;
+  function mechPage(rec, editing) {
+    const m = findMech(rec, view.id);
+    if (!m) { view.page = 'list'; return listPage(rec, editing); }
+    const set = (label, fn) => edit(label, r => { const x = findMech(r, m.id); if (!x) return false; return fn(x, r); });
+    const objects = current.objects || [];
+    const used = new Set(m.parts.map(p => p.object));
+    const slots = host.slots();
+    const missing = PL.mechanismMissing(m);
+    const motionText = asset => {
+      const mo = host.motion(asset);
+      if (!mo) return null;
+      return mo.kind === 'turn' ? `turns ${Math.round(mo.angle)}°` : `slides ${mo.slideX ? `${mo.slideX.toFixed(1)} m across ` : ''}${mo.slideY ? `${mo.slideY.toFixed(1)} m up` : ''}`.trim();
+    };
+    const tryIt = el('input', { type: 'range', min: 0, max: 1, step: 0.01, value: String(tryValue), 'aria-label': 'Try it' });
+    tryIt.addEventListener('input', () => { tryValue = Number(tryIt.value) || 0; host.previewMechanism(m.id, tryValue); });
+    if (editing && tryValue > 0) host.previewMechanism(m.id, tryValue);
+    return [
+      backBar('Spots and rules'),
+      el('div', { class: 'sidescroll-seq-header pzl-name' },
+        textField(m.name, v => set('Rename mechanism', x => { x.name = v.trim() || x.name; }), { placeholder: 'Mechanism name', disabled: !editing })),
+      missing.length ? el('p', { class: 'sidescroll-story-help missing', text: `Still to choose: ${missing.join(', ')}` }) : null,
+      field('Wound by', 'pzl.wind', objects.length
+        ? select_([['', 'Choose the winch…'], ...objects.map(o => [o.id, o.label])], m.driver.object, v => set('Change mechanism', x => { if (v) x.driver.object = v; else delete x.driver.object; }), !editing)
+        : help('Add the winch to this puzzle first (Contents).')),
+      el('div', { class: 'pzl-grid' },
+        field('Opens fully in (s)', null, numberField(m.driver.open, 0.5, 120, 0.5, v => set('Change mechanism', x => { x.driver.open = v; }), !editing)),
+        field('Let go: falls shut in (s)', 'pzl.windBack', numberField(m.driver.back, 0, 120, 0.5, v => set('Change mechanism', x => { x.driver.back = v; }), !editing))),
+      field('Animation while winding', 'pzl.windSlot', slots.length
+        ? select_([['', 'None (stands still)'], ...slots.map(sl => [sl.id, sl.name])], m.driver.slot, v => set('Change mechanism', x => { x.driver.slot = v || ''; }), !editing)
+        : help('Add an action slot in Character Lab → Settings, give the character an animation for it, then choose it here.')),
+      field('Parts it moves', 'pzl.mechParts',
+        m.parts.length ? el('div', { class: 'sidescroll-story-list pzl-list' }, m.parts.map((p, i) => {
+          const o = objects.find(x => x.id === p.object);
+          const how = o ? motionText(o.asset) : null;
+          return el('div', { class: 'pzl-part' },
+            el('div', { class: 'pzl-part-head' },
+              el('strong', { text: o ? o.label : 'Missing object' }),
+              el('small', { class: how ? '' : 'missing', text: how || 'doesn’t move yet: Asset Lab → Moves' }),
+              editing ? el('button', { type: 'button', class: 'sidescroll-seq-x', 'aria-label': 'Remove part', onclick: () => set('Change mechanism', x => { x.parts.splice(i, 1); }) }, '×') : null),
+            segmented([['placed', 'Closed = as placed'], ['moved', 'Closed = moved']], p.start, v => set('Change mechanism', x => { x.parts[i].start = v; }), !editing));
+        })) : help('No parts yet.'),
+        editing ? select_([['', '+ Add a part…'], ...objects.filter(o => !used.has(o.id) && o.id !== m.driver.object).map(o => [o.id, `${o.label}${host.motion(o.asset) ? '' : ' (no Moves yet)'}`])], '',
+          v => { if (v) set('Change mechanism', x => { if (x.parts.length >= PL.MAX.parts) return false; x.parts.push({ object: v, start: 'placed' }); }); }) : null),
+      editing ? field('Try it', 'pzl.tryIt', tryIt) : null,
+      editing ? row(btn('Remove mechanism', () => removeMechanism(m.id), 'danger')) : null
     ];
   }
 
@@ -366,8 +445,10 @@
     const rec = current.record;
     if (view.page === 'spot' && !findSpot(rec, view.id)) { view.page = 'list'; view.id = null; }
     if (view.page === 'rule' && !findRule(rec, view.id)) { view.page = 'list'; view.id = null; }
+    if (view.page === 'mech' && !findMech(rec, view.id)) { view.page = 'list'; view.id = null; host.previewMechanism(null); }
+    if (view.page === 'mech' && !editing) host.previewMechanism(null);
     host.selectSpot(view.page === 'spot' ? view.id : null);
-    const content = view.page === 'spot' ? spotPage(rec, editing) : view.page === 'rule' ? rulePage(rec, editing) : listPage(rec, editing);
+    const content = view.page === 'spot' ? spotPage(rec, editing) : view.page === 'rule' ? rulePage(rec, editing) : view.page === 'mech' ? mechPage(rec, editing) : listPage(rec, editing);
     root.replaceChildren(...content.filter(Boolean));
     // A spot or rule page is the panel's next page: the older systems below step out of the way.
     if (logicPanel) logicPanel.classList.toggle('pzl-page-open', view.page !== 'list');
@@ -431,9 +512,10 @@
       if (size === 'bar') {
         // A strip: every spot and rule as a chip (live), tap opens its page.
         const strip = el('div', { class: 'pzl-graph-strip' },
-          g.nodes.filter(n => n.kind === 'spot' || n.kind === 'rule' || n.kind === 'solved').map(n => el('button', {
+          g.nodes.filter(n => n.kind === 'spot' || n.kind === 'rule' || n.kind === 'mech' || n.kind === 'solved').map(n => el('button', {
             type: 'button', class: `pzl-chip kind-${n.kind}${n.missing ? ' is-missing' : ''}`, 'data-node': n.id,
-            onclick: () => { if (n.kind === 'spot') open('spot', n.ref); else if (n.kind === 'rule') open('rule', n.ref); } }, n.kind === 'spot' ? `▭ ${n.title}` : n.kind === 'rule' ? `⟶ ${n.title}` : '★ Solved')));
+            onclick: () => { if (n.kind === 'spot') open('spot', n.ref); else if (n.kind === 'rule') open('rule', n.ref); else if (n.kind === 'mech') open('mech', n.ref); } },
+          n.kind === 'spot' ? `▭ ${n.title}` : n.kind === 'rule' ? `⟶ ${n.title}` : n.kind === 'mech' ? `⟳ ${n.title}` : '★ Solved')));
         layer.replaceChildren(headBar, strip);
         applyLive(true);
         return;
@@ -473,7 +555,7 @@
       });
       for (const n of g.nodes) {
         const p = place(n);
-        const node = el('button', { type: 'button', class: `pzl-node kind-${n.kind}${n.missing ? ' is-missing' : ''}${(n.kind === 'spot' && view.page === 'spot' && view.id === n.ref) || (n.kind === 'rule' && view.page === 'rule' && view.id === n.ref) ? ' is-open' : ''}`,
+        const node = el('button', { type: 'button', class: `pzl-node kind-${n.kind}${n.missing ? ' is-missing' : ''}${(n.kind === 'spot' && view.page === 'spot' && view.id === n.ref) || (n.kind === 'rule' && view.page === 'rule' && view.id === n.ref) || (n.kind === 'mech' && view.page === 'mech' && view.id === n.ref) ? ' is-open' : ''}`,
           'data-node': n.id, style: `left:${p.x * zoom}px;top:${p.y * zoom}px;width:${NODE_W * zoom}px;height:${NODE_H * zoom}px` },
         el('strong', { text: `${n.icon ? `${n.icon} ` : n.kind === 'spot' ? '▭ ' : n.kind === 'rule' ? '⟶ ' : n.kind === 'solved' ? '★ ' : '⚑ '}${n.title}` }),
         el('small', { text: n.sub || '' }));
@@ -501,6 +583,9 @@
           items.push(['+ Stacked spot on this', () => addSpot('stack', n.ref)]);
           items.push(['Remove spot', () => removeSpot(n.ref), 'danger']);
         }
+      } else if (n.kind === 'mech') {
+        items.push(['Open', () => open('mech', n.ref)]);
+        if (editing) items.push(['Remove mechanism', () => removeMechanism(n.ref), 'danger']);
       } else if (n.kind === 'rule') {
         items.push(['Open', () => open('rule', n.ref)]);
         if (editing) {
@@ -533,6 +618,13 @@
       liveSig = sig;
       for (const node of layer.querySelectorAll('[data-node]')) {
         const id = node.dataset.node;
+        if (id.startsWith('m:')) { // a mechanism: how open it is, as a bar along the box's foot
+          const v = Number(live.mechs?.[id.slice(2)]) || 0;
+          node.style.setProperty('--mech', String(v));
+          node.classList.toggle('is-on', v > 0.02);
+          node.classList.toggle('is-winding', live.winding === id.slice(2));
+          continue;
+        }
         const on = id.startsWith('s:') ? !!live.spots[id.slice(2)]
           : id.startsWith('r:') ? !!live.fired[id.slice(2)]
           : id.startsWith('a:') ? !!live.fired[id.split(':')[1]]

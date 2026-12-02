@@ -8849,7 +8849,7 @@ document.addEventListener('keydown',event=>{
       for (const [f, before] of Object.entries(flags)) { if (before) seqProgress.flags[f] = true; else delete seqProgress.flags[f]; }
       saveStoryProgress();
     }
-    if (runtime) delete runtime.rules;
+    if (runtime) { delete runtime.rules; delete runtime.mechanisms; } // mechanisms back to closed too
   }
   function puzzleObjectByRef(instance, id) {
     return (instance?.objects || []).find(obj => obj && !obj.deleted && obj.puzzleObjectId === id) || null;
@@ -8917,6 +8917,125 @@ document.addEventListener('keydown',event=>{
     if (!record?.rules?.length) return;
     const fired = puzzleRulesProgress(instance.id).fired;
     for (const rule of record.rules) if (!fired[rule.id] && rule.do.length) firePuzzleRule(instance, rule, { instant: true });
+  }
+
+  // ---- Mechanisms (docs/content/puzzles/P05-castle-gate.md → stage 1) -----------------------
+  // A puzzle's mechanism is a value 0 (closed) … 1 (open), kept in the puzzle's progress, that
+  // moves its parts by their asset's Asset Lab → Moves (turn about a hinge, or slide). The parts
+  // keep their placed x / y: the move is applied where they are drawn and where their collision
+  // is worked out (mechanismOf → obj.mech), so nothing moved is ever saved as a new position.
+  // First driver: Wind — hold Action by the winch; let go and it falls back (or stays).
+  const WIND_REACH = 0.7;            // m beyond the winch's half width
+  let windState = null;              // {instanceId, mechId, object, slot, start}
+  let actionHeld = false;            // the Action button / E is down
+  let mechanismPreview = null;       // {instanceId, mechId, value}: the editor's Try it slider
+  let mechanismSaveAt = 0, mechanismSavePending = false;
+  function assetMotion(assetName) {
+    const m = assetMechanismDefaults?.[assetName];
+    if (!m || m.type !== 'moves' || (m.kind !== 'turn' && m.kind !== 'slide')) return null;
+    const n = (v, d) => (Number.isFinite(Number(v)) ? Number(v) : d);
+    return { kind: m.kind, hingeU: Rig.clamp(n(m.hingeU, 0.5), 0, 1), hingeV: Rig.clamp(n(m.hingeV, 0), 0, 1),
+      angle: Rig.clamp(n(m.angle, 90), -360, 360), slideX: Rig.clamp(n(m.slideX, 0), -40, 40), slideY: Rig.clamp(n(m.slideY, 2), -40, 40) };
+  }
+  function puzzleMechanismValues(instanceId) {
+    const state = savedPuzzleFor(instanceId);
+    if (!state.mechanisms || typeof state.mechanisms !== 'object') state.mechanisms = {};
+    return state.mechanisms;
+  }
+  // Where a part is drawn: {angle (rad, about the hinge), hingeU, hingeV, dx, dy} or null.
+  function setPartMotion(obj, t) {
+    const motion = assetMotion(obj.assetName);
+    if (!motion || t <= 0.0005) { if (obj.mech) obj.mech = null; return; }
+    const flip = !!objectVisualFlip(obj);
+    obj.mech = motion.kind === 'turn'
+      ? { angle: (flip ? -1 : 1) * motion.angle * Math.PI / 180 * t, hingeU: flip ? 1 - motion.hingeU : motion.hingeU, hingeV: motion.hingeV, dx: 0, dy: 0 }
+      : { angle: 0, hingeU: 0.5, hingeV: 0, dx: (flip ? -1 : 1) * motion.slideX * t, dy: motion.slideY * t };
+  }
+  // A point of a part moved by its mechanism (world metres; ox / oy = its drawn origin).
+  function mechMovePoint(obj, x, y, ox, oy) {
+    const m = obj.mech;
+    if (!m) return { x, y };
+    let px = x, py = y;
+    if (m.angle) {
+      const hx = ox + (m.hingeU - 0.5) * obj.sx, hy = oy + m.hingeV * obj.sy;
+      const c = Math.cos(m.angle), sn = Math.sin(m.angle), ddx = px - hx, ddy = py - hy;
+      px = hx + ddx * c - ddy * sn; py = hy + ddx * sn + ddy * c;
+    }
+    return { x: px + m.dx, y: py + m.dy };
+  }
+  function nearestWinch() {
+    if ((editLocked() && !puzzleTestMode) || !puzzleLogicLib() || !character) return null;
+    let best = null, bestD = Infinity;
+    for (const instance of activePuzzleInstances.values()) {
+      const record = puzzleRulesRecord(instance.marker);
+      for (const m of record?.mechanisms || []) {
+        if (m.driver?.kind !== 'wind' || !m.driver.object || !m.parts.length) continue;
+        const obj = puzzleObjectByRef(instance, m.driver.object); if (!obj) continue;
+        const ox = objectXNear(obj, character.x), d = Math.abs(ox - character.x);
+        const reach = Math.max(0.3, obj.sx * 0.5) + WIND_REACH;
+        if (d > reach || Math.abs((obj.z ?? pathZ) - (character.z ?? pathZ)) > 2.5) continue;
+        if (Math.abs((obj.y + obj.sy * 0.5) - character.y) > Math.max(1.6, obj.sy)) continue; // not from the floor below a tower
+        if (d < bestD) { bestD = d; best = { instance, mech: m, obj }; }
+      }
+    }
+    return best;
+  }
+  function startWinding(target) {
+    windState = { instanceId: target.instance.id, mechId: target.mech.id, object: target.obj, slot: target.mech.driver.slot || '', start: performance.now() / 1000 };
+    const dir = Math.sign(objectXNear(target.obj, character.x) - character.x);
+    if (dir) character.facing = dir;
+    actionUiShown = '';
+  }
+  function stopWinding() { if (!windState) return; windState = null; actionUiShown = ''; mechanismSavePending = true; mechanismSaveAt = 0; }
+  // Each frame: winding / falling back, parts placed, the value saved now and then (never per frame).
+  function updatePuzzleMechanisms(dt, now) {
+    if (!puzzleLogicLib()) return;
+    const editing = editLocked() && !puzzleTestMode;
+    if (windState && (!actionHeld || editing || storyControlLocked() || jumping || climbState || carriedObject || !activePuzzleInstances.has(windState.instanceId))) stopWinding();
+    for (const instance of activePuzzleInstances.values()) {
+      const mechs = puzzleRulesRecord(instance.marker)?.mechanisms;
+      if (!mechs?.length) continue;
+      const values = editing ? null : puzzleMechanismValues(instance.id);
+      for (const m of mechs) {
+        let v;
+        if (editing) v = mechanismPreview && mechanismPreview.instanceId === instance.id && mechanismPreview.mechId === m.id ? mechanismPreview.value : null;
+        else {
+          const before = Rig.clamp(Number(values[m.id]) || 0, 0, 1);
+          const winding = windState && windState.instanceId === instance.id && windState.mechId === m.id;
+          v = winding ? before + dt / Math.max(0.5, m.driver.open || 6)
+            : m.driver.back > 0 ? before - dt / m.driver.back : before;
+          v = Rig.clamp(v, 0, 1);
+          if (v !== before) { if (v > 0) values[m.id] = Math.round(v * 10000) / 10000; else delete values[m.id]; mechanismSavePending = true; }
+        }
+        for (const part of m.parts) {
+          const obj = puzzleObjectByRef(instance, part.object); if (!obj) continue;
+          if (v === null) { if (obj.mech) obj.mech = null; continue; }
+          setPartMotion(obj, part.start === 'moved' ? 1 - v : v);
+        }
+      }
+    }
+    if (mechanismSavePending && now - mechanismSaveAt > 1000) { mechanismSavePending = false; mechanismSaveAt = now; savePuzzleState(); }
+  }
+  // The winding pose: her animation for the driver's action slot, looping, blended in.
+  let windAmount = 0, windLast = null, windClip = null;
+  function applyWindPose(pose) {
+    const now = performance.now() / 1000;
+    const dt = windLast == null ? 0 : Math.min(0.1, Math.max(0, now - windLast)); windLast = now;
+    let target = null;
+    if (windState?.slot && GameCharacters?.clipFor) {
+      const id = currentCharacterVariant;
+      const key = GameCharacters.slotAnimation?.(id, windState.slot) || windState.slot;
+      const clip = GameCharacters.clipFor(id, key);
+      if (clip) {
+        const based = (GameCharacters.animationsFor?.(id) || []).find(a => a.key === key)?.basedOn || 'idle';
+        const cycle = (STORY_CYCLE_MS.biped[based] || 1400) / 1000;
+        target = GameCharacters.sampleBipedClip({ family: 'biped', sparseClips: { [key]: clip } }, key, (((now - windState.start) / cycle) % 1 + 1) % 1, Rig);
+      }
+    }
+    if (target) windClip = target;
+    windAmount = Rig.clamp(windAmount + (target ? dt : -dt) / 0.2, 0, 1);
+    if (!windClip || windAmount <= 0) { if (!target) windClip = null; return pose; }
+    return blendPose(pose, windClip, smooth01(windAmount));
   }
 
   function targetCollectionForZ(z) {
@@ -17466,6 +17585,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
         y: pivotY + lx * vs + ly * vc
       };
     });
+    if (obj.mech) return points.map(point => mechMovePoint(obj, point.x, point.y, pivotX, pivotY));
     const angle = counterweightAngleFor(obj);
     if (!angle) return points;
     const mech = counterweightMechanism(obj);
@@ -18407,7 +18527,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
             })())
       : 0;
     const visualRotation = (Number(visual.rotationDeg) || 0) * Math.PI / 180 + (Number(obj.runtimeRotation) || 0) + followSurfaceRotation;
-    const objectRotation = mechanismRotation || Number(obj.collectibleAngle) || visualRotation || 0;
+    let objectRotation = mechanismRotation || Number(obj.collectibleAngle) || visualRotation || 0;
     const visualFlip = (!!obj.flip) !== (!!visual.flip);
     let drawY = (extra?.y ?? objectYAtDrawX(obj, baseDrawX)) + (Number(visual.offsetY) || 0);
     let modelX = drawX;
@@ -18419,6 +18539,10 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       const origin = counterweightObjectOrigin(obj,objectRotation,drawX);
       modelX = origin.x;
       drawY = origin.y;
+    }
+    if (obj.mech && !extra?.force) { // a mechanism's part: turned about its hinge / slid (the origin moves with it)
+      const moved = mechMovePoint(obj, modelX, drawY, modelX, drawY);
+      modelX = moved.x; drawY = moved.y; objectRotation += obj.mech.angle;
     }
     gl.uniformMatrix4fv(loc.model, false, objectRotation ? mat4ModelRotated(modelX, drawY, drawZ, drawSx, drawSy, drawSz, objectRotation, visualFlip) : mat4Model(modelX, drawY, drawZ, drawSx, drawSy, drawSz, visualFlip));
     gl.uniformMatrix4fv(loc.view, false, view);
@@ -18944,7 +19068,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       pose = isQuadruped ? quadrupedPoseForClip('idle',idlePhase,quadrupedIdleFrames) : bipedPoseForClip('idle',idlePhase,charRig.sampleFrames(characterFrames, 0.02));
     }
     if (!isQuadruped && !climbState) pose = keepFeetAboveGround(crossfadeBipedPose(pose, currentJumpFrame() !== null ? 'jump' : (isWalking ? 'move' : 'idle')));
-    if (!isQuadruped) pose = applyHandAction(applyHoldLayer(pose)); // Hold → arm pose: the holding arm, over walk / run / jump / climb; then a hand-button action (Chop)
+    if (!isQuadruped) pose = applyWindPose(applyHandAction(applyHoldLayer(pose))); // Hold → arm pose: the holding arm, over walk / run / jump / climb; then a hand-button action (Chop)
 
     // Carry/push poses are biped-specific. Gameplay interaction remains
     // available to the quadruped test character, but its locomotion rig is not bent
@@ -20781,6 +20905,8 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       cls = 'ready';
       return { label, cls };
     }
+    if (windState) return { label: 'WINDING', cls: 'ready' };
+    if (!carriedObject && nearestWinch()) return { label: 'HOLD TO WIND', cls: 'ready' };
     const climbTarget = nearestActionClimbTarget();
     if (climbTarget) {
       label = climbTarget.mode === 'up' ? 'CLIMB' : 'CLIMB DOWN';
@@ -22203,6 +22329,8 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     if (seqPromptRun() && !editLocked()) { fireStoryTrigger(storyActionTrigger()); return; }
     if (introLocked || storyControlLocked() || handLocked() || editLocked() || inventoryOpen || interactionState || autoDropStep || climbState) return;
     if (pushingObject) { stopPush(); return; }
+    const winch = !carriedObject ? nearestWinch() : null;
+    if (winch) { startWinding(winch); return; }
     const climbTarget = nearestActionClimbTarget();
     if (climbTarget && startClimb(climbTarget)) return;
     const contextAction = nearestPuzzleContextAction();
@@ -22348,7 +22476,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     // Moving closes Items (30 Nov), except while an event waits for an offer.
     if (inventoryOpen && itemsUi.mode !== 'offer' && !introLocked && !storyControlLocked() && !editLocked()
       && (usingKeys ? keyDir !== 0 : Math.abs(driveAxis) >= DRIVE_DEADZONE)) setInventoryOpen(false);
-    const rawAxis = (introLocked || storyControlLocked() || handLocked() || (editLocked()&&!terrainWalkEdit) || inventoryOpen || interactionState || autoDropStep || climbState) ? 0 : (usingKeys ? keyDir * (keyRun ? 1 : WALK_POINT) : driveAxis);
+    const rawAxis = (introLocked || storyControlLocked() || handLocked() || windState || (editLocked()&&!terrainWalkEdit) || inventoryOpen || interactionState || autoDropStep || climbState) ? 0 : (usingKeys ? keyDir * (keyRun ? 1 : WALK_POINT) : driveAxis);
     const axisMag = Math.abs(rawAxis);
     let moveDir = axisMag > DRIVE_DEADZONE ? Math.sign(rawAxis) : 0;
 
@@ -22592,6 +22720,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     updateBiomeDatasetStreaming(character.x);
     checkPuzzleCompletion(character.x);
     updatePuzzleRules(now);
+    updatePuzzleMechanisms(dt, now);
     updatePuzzleRewards(now);
     syncCollectedObjects();
 
@@ -22727,7 +22856,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   }
 
   function triggerJump(){
-    if (introLocked || storyControlLocked() || handLocked() || editLocked() || inventoryOpen || jumping || jumpPrep || interactionState || pushingObject || climbState) return;
+    if (introLocked || storyControlLocked() || handLocked() || windState || editLocked() || inventoryOpen || jumping || jumpPrep || interactionState || pushingObject || climbState) return;
     // Launch for this character's Jump height (gravity unchanged).
     const v = Math.sqrt(2 * JUMP_GRAVITY * (characterMotionSettings().jump || JUMP_VELOCITY * JUMP_VELOCITY / (2 * JUMP_GRAVITY)));
     const T = 2 * v / JUMP_GRAVITY, { L, M } = currentJumpTiming();
@@ -22755,9 +22884,13 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
 
   actionBtn?.addEventListener('pointerdown', e => {
     e.preventDefault();
+    actionHeld = true;
     performAction();
     actionBtn.setPointerCapture?.(e.pointerId);
   });
+  // Held Action (winding a winch): up, cancel or losing the capture lets go.
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) actionBtn?.addEventListener(type, () => { actionHeld = false; });
+  window.addEventListener('blur', () => { actionHeld = false; });
 
   function terrainSectionLabel(index) { return `Section ${Math.trunc(index)}`; }
   function terrainSectionBoundsLabel(index) {
@@ -23401,7 +23534,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       for (const o of objects) { const n = (seen.get(o.label) || 0) + 1; seen.set(o.label, n); o.n = n; }
       for (const o of objects) if (seen.get(o.label) > 1) o.label = `${o.label} ${o.n}`;
       return { markerId: instance.marker.id, label: instance.def?.label || 'Puzzle', markerX: instance.marker.x,
-        record: record ? JSON.parse(JSON.stringify(record)) : (PL ? PL.empty() : null), objects };
+        record: record ? (PL ? PL.normalise(record) : JSON.parse(JSON.stringify(record))) : (PL ? PL.empty() : null), objects };
     },
     // Replace the puzzle's spots-and-rules record (null record = remove it). One Undo step.
     save: (record, label = 'Edit puzzle logic') => {
@@ -23412,7 +23545,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       runEditorTransaction(label, () => {
         const logic = currentPuzzleLogic(instance.marker);
         const index = logic.findIndex(r => r?.type === 'puzzle-rules');
-        const keep = clean && (clean.spots.length || clean.rules.length);
+        const keep = clean && (clean.spots.length || clean.rules.length || clean.mechanisms.length);
         if (index >= 0) { if (keep) logic[index] = clean; else logic.splice(index, 1); }
         else if (keep) logic.push(clean);
         savePuzzleLogicDraft(instance.marker);
@@ -23426,8 +23559,23 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       if (!instance) return null;
       const fill = puzzleSpotFill(instance);
       const spots = {}; for (const id of fill.keys()) spots[id] = true;
-      return { markerId: instance.marker.id, spots, fired: { ...(savedPuzzleFor(instance.id).rules?.fired || {}) }, solved: !!instance.solved, playing: !!(editorPlayTest || puzzleTestMode), flags: { ...(seqProgress.flags || {}) } };
+      const mechs = {};
+      const editing = editLocked() && !puzzleTestMode, values = editing ? {} : (savedPuzzleFor(instance.id).mechanisms || {});
+      for (const m of puzzleRulesRecord(instance.marker)?.mechanisms || []) {
+        const v = editing ? (mechanismPreview?.instanceId === instance.id && mechanismPreview.mechId === m.id ? mechanismPreview.value : 0) : (Number(values[m.id]) || 0);
+        mechs[m.id] = Math.round(v * 20) / 20; // to 5 %: the graph redraws only when this changes
+      }
+      return { markerId: instance.marker.id, spots, fired: { ...(savedPuzzleFor(instance.id).rules?.fired || {}) }, solved: !!instance.solved, playing: !!(editorPlayTest || puzzleTestMode), flags: { ...(seqProgress.flags || {}) }, mechs,
+        winding: windState?.instanceId === instance.id ? windState.mechId : null };
     },
+    // The mechanism page's Try it slider (editing only): parts shown at this value, null = as placed.
+    previewMechanism: (mechId, value) => {
+      const instance = puzzleLogicInstance();
+      mechanismPreview = instance && mechId && Number.isFinite(value) ? { instanceId: instance.id, mechId, value: Rig.clamp(value, 0, 1) } : null;
+    },
+    // How an asset moves (Asset Lab → Moves), or null.
+    motion: name => (name ? assetMotion(name) : null),
+    slots: () => (window.SideScrollActionSlots?.list?.() || []).filter(slot => !slot.builtIn).map(slot => ({ id: slot.id, name: slot.name })),
     selectSpot: id => { puzzleSpotSelectedId = id || null; },
     // The next tap in the scene places the spot: done({dx, dz}) relative to the marker / path.
     placeByTap: (id, done) => {
@@ -25349,7 +25497,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     }
     if (e.key === 'Shift') keyRun = true;
     if (e.key === ' ' || e.key === 'ArrowUp' || key === 'w') { e.preventDefault(); triggerJump(); }
-    if (key === 'e') { e.preventDefault(); performAction(); }
+    if (key === 'e') { e.preventDefault(); if (!e.repeat) { actionHeld = true; performAction(); } }
     if (e.key === '0') camera.x = 0;
   });
 
@@ -25359,6 +25507,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     if (e.key === 'ArrowLeft' || key === 'a') keyLeft = false;
     if (e.key === 'ArrowRight' || key === 'd') keyRight = false;
     if (e.key === 'Shift') keyRun = false;
+    if (key === 'e') actionHeld = false;
   });
 
   window.addEventListener('resize', resize, { passive: true });

@@ -9,7 +9,7 @@
   <meta name="theme-color" content="#172026">
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="style.css?v=1.1.139">
+  <link rel="stylesheet" href="style.css?v=1.1.140">
   <title>Asset Lab · SideScroll</title>
 </head>
 <body class="ss-asset-lab">
@@ -257,6 +257,29 @@
       </section>
 
 
+      <section class="assetlab-control-section" id="assetlab-moves-section" hidden>
+        <div class="assetlab-control-heading"><small>MECHANISM PART</small><strong>Moves</strong></div>
+        <label class="assetlab-select-row">
+          <span><strong>How it moves</strong><small>When a puzzle mechanism drives it</small></span>
+          <select id="assetlab-moves-kind">
+            <option value="">Doesn’t move</option>
+            <option value="turn">Turns about a hinge</option>
+            <option value="slide">Slides</option>
+          </select>
+        </label>
+        <div id="assetlab-moves-turn" hidden>
+          <label class="assetlab-range-row"><span><strong>Hinge across</strong><small id="assetlab-hinge-u-value">50%</small></span><input id="assetlab-hinge-u" type="range" min="0" max="100" step="1" value="50"></label>
+          <label class="assetlab-range-row"><span><strong>Hinge up</strong><small id="assetlab-hinge-v-value">0%</small></span><input id="assetlab-hinge-v" type="range" min="0" max="100" step="1" value="0"></label>
+          <label class="assetlab-range-row"><span><strong>Turns by</strong><span class="assetlab-num-wrap"><input class="assetlab-num" id="assetlab-turn-num" type="number" inputmode="decimal" min="-360" max="360" step="1" aria-label="Turns by, degrees"> °</span></span><input id="assetlab-turn" type="range" min="-180" max="180" step="1" value="90"></label>
+        </div>
+        <div id="assetlab-moves-slide" hidden>
+          <label class="assetlab-range-row"><span><strong>Across</strong><span class="assetlab-num-wrap"><input class="assetlab-num" id="assetlab-slide-x-num" type="number" inputmode="decimal" min="-40" max="40" step="0.05" aria-label="Slides across, metres"> m</span></span><input id="assetlab-slide-x" type="range" min="-10" max="10" step="0.05" value="0"></label>
+          <label class="assetlab-range-row"><span><strong>Up</strong><span class="assetlab-num-wrap"><input class="assetlab-num" id="assetlab-slide-y-num" type="number" inputmode="decimal" min="-40" max="40" step="0.05" aria-label="Slides up, metres"> m</span></span><input id="assetlab-slide-y" type="range" min="-10" max="10" step="0.05" value="2"></label>
+        </div>
+        <label class="assetlab-range-row" id="assetlab-moves-try-row" hidden><span><strong>Try it</strong><small id="assetlab-moves-try-value">100%</small></span><input id="assetlab-moves-try" type="range" min="0" max="100" step="1" value="100"></label>
+        <p class="assetlab-note" id="assetlab-moves-note">Turns: + is anticlockwise as drawn, about the orange hinge. The faint copy shows where it ends up. A puzzle’s Logic → Mechanisms says what drives it; its collision moves with it.</p>
+      </section>
+
       <section class="assetlab-control-section" id="assetlab-socket-section" hidden>
         <div class="assetlab-control-heading"><small>SOCKETS</small><strong id="assetlab-socket-heading">Asset socket link</strong></div>
 
@@ -461,7 +484,7 @@
   <script src="action-slots.js?v=1.1.123"></script>
   <script src="asset-interactions.js?v=1.1.133"></script>
   <script src="editor-help.js?v=1.1.133"></script>
-  <script src="asset-lab.js?v=1.1.139"></script>
+  <script src="asset-lab.js?v=1.1.140"></script>
   <script src="colour-picker.js?v=1.1.121"></script>
   <script src="lab-data.js?v=1.1.52"></script>
 </body>

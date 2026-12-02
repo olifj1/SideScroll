@@ -74,7 +74,7 @@ halfway must come back in a playable state (e.g. not "playing as the fox, fox go
 ## Build plan
 Each stage is usable on its own and testable on the phone with placeholder art.
 
-### Stage 1 — Mechanisms and winding
+### Stage 1 — Mechanisms and winding (built 2 Dec)
 - **Asset Lab → Moves** (per asset, like collision): *how* it moves — *Turn* about a hinge point
   (a point on the picture, angle closed → open) or *Slide* (distance across / up, metres). The
   asset's collision turns / slides with it, so a lowered drawbridge is walked on.
