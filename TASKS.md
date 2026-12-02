@@ -12,6 +12,15 @@ Last reviewed: 24 November 2026 (intro sequence is the current focus; objects, I
 Current focus: the **intro sequence** (its stages below, in order). Then the character
 work (C1c, skin workflow, C4–C6). Clean-up items are small and slot in between.
 
+### Castle gate and playing as the fox (agreed 2 Dec — `docs/content/puzzles/P05-castle-gate.md`)
+- [ ] **Stage 1 — Mechanisms and winding:** Asset Lab → Moves (turn about a hinge / slide, collision follows); Puzzle →
+  Logic → Mechanisms (value 0–1, parts, Wind driver: hold Action, falls back when let go).
+- [ ] **Stage 2 — The fox as a second playable character:** companion step, swap button, Control step chooses who the
+  player is, the one left behind keeps holding; saved and recovered safely.
+- [ ] **Stage 3 — Hook, lever and weight:** lock a mechanism, lever driver, weight on a platform (character and stone weights).
+- [ ] **Stage 4 — Story hooks:** mechanism triggers (opened, let go N times, locked), run an event from a rule; build P05.
+- [ ] **Decide (author):** the fox's role beyond the gate — Design Lab → *Playing as the fox — taking turns* (OPEN).
+
 ### Puzzle logic editor (agreed 30 Nov — `docs/PUZZLE_LOGIC_PLAN.md`)
 Spots and rules with a list and a graph, built on a new puzzle first; the old puzzles are left alone until the system
 can rebuild them. *(Stages 1–2 built 30 Nov: spots, rules, list, graph with editing.)*
