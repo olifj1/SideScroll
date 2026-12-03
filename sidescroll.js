@@ -18582,8 +18582,8 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     gl.uniform3f(loc.highlightColor, 0, 0, 0);
     gl.uniform3f(loc.fogColor, fogColor[0], fogColor[1], fogColor[2]);
     gl.uniform3f(loc.light, lightRgb[0], lightRgb[1], lightRgb[2]);
-    gl.uniform1f(loc.fogNear, fogSettings.near + freeViewFogShift());
-    gl.uniform1f(loc.fogFar, fogSettings.far + freeViewFogShift());
+    gl.uniform1f(loc.fogNear, fogNearNow());
+    gl.uniform1f(loc.fogFar, fogFarNow());
     gl.uniform1f(loc.fogAmount, fogSettings.enabled ? (debugDepth ? 0.08 : (shadow.fogAmount ?? (0.28 * fogSettings.amount))) : 0);
     gl.uniform1f(loc.fogCurve, fogSettings.curve);
     gl.uniform1f(loc.opacity, shadow.opacity ?? 0.42);
@@ -18657,8 +18657,8 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     gl.uniform3f(loc.highlightColor, 1.0, 0.18, 0.48);
     gl.uniform3f(loc.fogColor, fogColor[0], fogColor[1], fogColor[2]);
     gl.uniform3f(loc.light, lightRgb[0], lightRgb[1], lightRgb[2]);
-    gl.uniform1f(loc.fogNear, fogSettings.near + freeViewFogShift());
-    gl.uniform1f(loc.fogFar, fogSettings.far + freeViewFogShift());
+    gl.uniform1f(loc.fogNear, fogNearNow());
+    gl.uniform1f(loc.fogFar, fogFarNow());
     gl.uniform1f(loc.fogAmount, (!fogSettings.enabled || obj.noFog) ? 0 : (debugDepth ? 0.22 : fogSettings.amount));
     gl.uniform1f(loc.fogCurve, fogSettings.curve);
     // Keep the scene fully opaque in Edit mode. Transparency made overlapping
@@ -19027,8 +19027,8 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     gl.uniform3f(loc.highlightColor, 1.0, 0.18, 0.48);
     gl.uniform3f(loc.fogColor, fogColor[0], fogColor[1], fogColor[2]);
     gl.uniform3f(loc.light, lightRgb[0], lightRgb[1], lightRgb[2]);
-    gl.uniform1f(loc.fogNear, fogSettings.near + freeViewFogShift());
-    gl.uniform1f(loc.fogFar, fogSettings.far + freeViewFogShift());
+    gl.uniform1f(loc.fogNear, fogNearNow());
+    gl.uniform1f(loc.fogFar, fogFarNow());
     gl.uniform1f(loc.fogAmount, fogSettings.enabled ? (debugDepth ? 0.22 : fogSettings.amount) : 0);
     gl.uniform1f(loc.fogCurve, fogSettings.curve);
     gl.uniform1f(loc.opacity, body.opacity * (part.alpha ?? 1));
@@ -19088,8 +19088,8 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       gl.uniform3f(loc.highlightColor,1,.18,.48);
       gl.uniform3f(loc.fogColor,fogColor[0],fogColor[1],fogColor[2]);
       gl.uniform3f(loc.light,lightRgb[0],lightRgb[1],lightRgb[2]);
-      gl.uniform1f(loc.fogNear, fogSettings.near + freeViewFogShift());
-      gl.uniform1f(loc.fogFar, fogSettings.far + freeViewFogShift());
+      gl.uniform1f(loc.fogNear, fogNearNow());
+      gl.uniform1f(loc.fogFar, fogFarNow());
       gl.uniform1f(loc.fogAmount,fogSettings.enabled?(debugDepth?.22:fogSettings.amount):0);
       gl.uniform1f(loc.fogCurve,fogSettings.curve);
       gl.uniform1f(loc.opacity,body.opacity);
@@ -23451,7 +23451,14 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   const FREE_VIEW_DZ = [-10, 60];
   function freeViewActive() { return !!(freeView && freeView.on) && editMode && !editorPlayTest && !puzzleTestMode; }
   // Zoomed out in free view, fog is measured as if from the usual distance (else it all goes white).
-  function freeViewFogShift() { return freeViewActive() ? Math.max(0, freeView.dz) : 0; }
+  // Fog is measured from the eye, so when the camera moves back (a Camera Node's distance, the
+  // editor's free view) the fog moves back with it: the scene keeps the same haze instead of
+  // washing out (or clearing when it comes closer).
+  function fogDistanceShift() {
+    return (Number(cameraNodeCurrentOffset.z) || 0) + (freeViewActive() ? freeView.dz : 0);
+  }
+  function fogNearNow() { return Math.max(0, fogSettings.near + fogDistanceShift()); }
+  function fogFarNow() { return Math.max(fogNearNow() + 0.1, fogSettings.far + fogDistanceShift()); }
   function setFreeView(on, { quiet = false } = {}) {
     on = !!on && editMode && !editorPlayTest && !puzzleTestMode;
     if (on === freeView.on) { syncFreeViewButton(); return; }

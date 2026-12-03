@@ -631,7 +631,7 @@ Next: a sequence-level node graph.
 **Free view** (3 Dec, TEST bar `#sidescroll-free-view`): `freeView {on, homeX, homeFacing, dy, dz}`, `setFreeView(on)` /
 `freeViewActive()` (editing, not ▶ Play, not puzzle testing). The view's x still moves the hidden player (`freeViewMoveX`, so
 streaming, culling, wrap and Follow Player keep working); `dy` / `dz` are added to the eye / target in `render` and in
-`cameraRayFromClient` (picking matches); `drawRigCharacter` is skipped; fog near / far are shifted by `freeViewFogShift()`.
+`cameraRayFromClient` (picking matches); `drawRigCharacter` is skipped; fog near / far are shifted by `fogDistanceShift()` (`fogNearNow` / `fogFarNow`: the Camera Node's `cameraNodeCurrentOffset.z` plus the free view's `dz`, so moving the eye back moves the fog back too; sequence shots are not included).
 Gestures: a 'pan'-kind editor drag pans by `freeViewPixelsPerMetre()`; a second finger during a pan → `freePinch` (zoom by
 finger spread, pan by the midpoint; no tap or selection); wheel zooms. Off (🎥, ▶ Play, leaving the editor) → `placePlayerAt(homeX)`.
 **Editor TEST bar** (`#sidescroll-test-bar`, every scope): ▶ Play sets `editorPlayTest` — the game

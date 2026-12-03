@@ -120,6 +120,9 @@ step and move it to **Now** as a bug. Before starting: close/reopen the Home Scr
 app and make a Project Backup.
 
 **0dj. Stone tiles: puzzle pieces, stack height, moving a puzzle (1 Dec)**
+- [ ] **Fog with Camera Nodes (3 Dec).** Walk into a Camera Node that pulls the camera back (Z +): the scene keeps the same
+  haze as before instead of getting brighter; walk out and it stays even. A node that comes closer (Z −) doesn't make it
+  foggier.
 - [ ] **Free view (3 Dec).** Editor → TEST bar **🎥 Free view** (highlighted while on): she disappears; drag empty space —
   the scene follows your finger across and up / down; pinch out / in zooms in / out, and a two-finger drag pans too; a
   quick tap still selects things. Zoom well out: the scene stays clear (not white). Pan along to a puzzle or another
