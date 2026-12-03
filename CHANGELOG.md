@@ -4,6 +4,13 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 `docs/patch-notes/`; history before that is in `docs/archive/SIDESCROLL_TASKS.md`.
 
 ## Unreleased
+- **Transform: turn and size.** The editor's **Position** button is now **Transform**: its window has two new rows, **TURN**
+  (degrees, + clockwise, about the object's floor point; − / ＋ by 1° / 5° / 15° with the Step) and **SIZE** (height in metres,
+  width follows; − / ＋ by 1 % / 5 % / 10 %). The **Move pad** is now the **Transform pad** with **TURN** (drag across) and
+  **SIZE** (drag up = bigger) beside X·Y and X·Depth; its bottom button becomes *No turn* / *Asset size*. The turn is per
+  copy (`rotate`), saved with the scene, puzzles and World Groups, and the collision turns with the picture. Asset Lab's
+  Rotation still turns every copy. Also fixed: turning a Camera Node's One shot off (or its time back to 2 s) on a placed
+  copy now sticks after a reload.
 - **Camera Node transition time.** Each Camera Node has a **TIME** slider (0.2–10 s, default 2 s) under the curve
   sliders: how long the camera takes to move to the node's view. Walking out uses the same time to settle back. It can be
   tuned while previewing; nodes without a time set still take 2 s.

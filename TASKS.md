@@ -120,6 +120,11 @@ step and move it to **Now** as a bug. Before starting: close/reopen the Home Scr
 app and make a Project Backup.
 
 **0dj. Stone tiles: puzzle pieces, stack height, moving a puzzle (1 Dec)**
+- [ ] **Transform (3 Dec).** Select a crate or rock → **TRANSFORM** (was Position): TURN and SIZE rows under Z. ＋ on TURN tilts it
+  clockwise (5° at Step 0.10), typing 0 puts it straight; SIZE ＋ / − grows / shrinks it evenly. Turn on Collision: the box turns
+  with it, and she stands / bumps against the turned shape. **TRANSFORM PAD** → TURN: drag across turns it, *No turn* undoes it;
+  SIZE: drag up = bigger, *Asset size* goes back to the default. Reload: kept. Same inside a puzzle edit and a World Group edit
+  (one Undo per drag), and a Duplicate keeps the turn.
 - [ ] **Camera Node time (3 Dec).** Select a Camera Node: a **TIME** slider (2.0 s) is under END. Set it to 6 s, walk in:
   the camera drifts slowly to the new view; walk out: it settles back as slowly. Set 0.5 s: a quick move. Save, reopen:
   the time is kept (also on a copy of the node, and on one inside a puzzle).
