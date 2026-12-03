@@ -4,6 +4,11 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 `docs/patch-notes/`; history before that is in `docs/archive/SIDESCROLL_TASKS.md`.
 
 ## Unreleased
+- **Editor free view** (TEST bar → **🎥 Free view**): the editor camera comes away from the player — drag empty space to
+  pan across and up / down, pinch (or the mouse wheel / trackpad pinch) to zoom in and out; taps still select. The player
+  is hidden and waits where she was; tapping 🎥 again, ▶ Play or leaving the editor puts the view back on her. Puzzles,
+  terrain sections and Follow Player follow the view. Fog is measured as if from the usual distance, so zooming out
+  doesn't wash the scene white.
 - **Terrain detail: shared edges.** A sculpted section's two ends are now points too (yellow squares on the profile),
   shared with the neighbouring section, so two sculpted sections can meet low — a moat across a section line stays
   down instead of rising back to the section height in the middle. The curve runs smoothly from one section into the

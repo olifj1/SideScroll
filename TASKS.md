@@ -120,6 +120,11 @@ step and move it to **Now** as a bug. Before starting: close/reopen the Home Scr
 app and make a Project Backup.
 
 **0dj. Stone tiles: puzzle pieces, stack height, moving a puzzle (1 Dec)**
+- [ ] **Free view (3 Dec).** Editor → TEST bar **🎥 Free view** (highlighted while on): she disappears; drag empty space —
+  the scene follows your finger across and up / down; pinch out / in zooms in / out, and a two-finger drag pans too; a
+  quick tap still selects things. Zoom well out: the scene stays clear (not white). Pan along to a puzzle or another
+  section — puzzles appear and Terrain's Follow Player picks the section in view. Tap 🎥 again: back on her where she was.
+  Turn it on, then ▶ Play: play starts from her, not the view.
 - [ ] **Terrain detail and water (3 Dec).** Editor → Terrain, stand in a section → **Detail · Sculpt this section** → Sub-steps
   10: a profile with 9 points and a yellow square at each end (the edges shared with the neighbours) appears. Sculpt two
   neighbouring sections and drag their shared edge down too — the dip runs straight across the section line. Drag a point down — the ground in the scene dips as you drag, smoothly, and the

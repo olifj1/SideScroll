@@ -628,6 +628,12 @@ lands paused and resumes if it was playing. **Edits replay to the playhead:** `p
 `replayAtPlayhead` (paused or playing as before). `host.playEvent` = seek 0 then resume;
 `host.stopEvent` remains. **📷 Frame it** pauses and pushes the timeline aside, restoring it on Done.
 Next: a sequence-level node graph.
+**Free view** (3 Dec, TEST bar `#sidescroll-free-view`): `freeView {on, homeX, homeFacing, dy, dz}`, `setFreeView(on)` /
+`freeViewActive()` (editing, not ▶ Play, not puzzle testing). The view's x still moves the hidden player (`freeViewMoveX`, so
+streaming, culling, wrap and Follow Player keep working); `dy` / `dz` are added to the eye / target in `render` and in
+`cameraRayFromClient` (picking matches); `drawRigCharacter` is skipped; fog near / far are shifted by `freeViewFogShift()`.
+Gestures: a 'pan'-kind editor drag pans by `freeViewPixelsPerMetre()`; a second finger during a pan → `freePinch` (zoom by
+finger spread, pan by the midpoint; no tap or selection); wheel zooms. Off (🎥, ▶ Play, leaving the editor) → `placePlayerAt(homeX)`.
 **Editor TEST bar** (`#sidescroll-test-bar`, every scope): ▶ Play sets `editorPlayTest` — the game
 runs inside edit mode (`setEditorPlayTest`; body class `sidescroll-edit-playing` shows the game
 controls). Gameplay code tests `editLocked()` (= editing and not playing) where Play must work;
