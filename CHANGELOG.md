@@ -4,6 +4,9 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 `docs/patch-notes/`; history before that is in `docs/archive/SIDESCROLL_TASKS.md`.
 
 ## Unreleased
+- **Fog follows the camera's distance.** When a Camera Node moves the camera back (or closer), the fog's near and far
+  distances move by the same amount, so the scene keeps the same haze instead of getting brighter as the camera pulls
+  out. The editor's free view uses the same rule. Sequence camera shots are unchanged.
 - **Editor free view** (TEST bar → **🎥 Free view**): the editor camera comes away from the player — drag empty space to
   pan across and up / down, pinch (or the mouse wheel / trackpad pinch) to zoom in and out; taps still select. The player
   is hidden and waits where she was; tapping 🎥 again, ▶ Play or leaving the editor puts the view back on her. Puzzles,
