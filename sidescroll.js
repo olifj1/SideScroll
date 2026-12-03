@@ -519,6 +519,8 @@
   const cameraNodeCurveStartValue = document.getElementById('sidescroll-camera-node-curve-start-value');
   const cameraNodeCurveEndInput = document.getElementById('sidescroll-camera-node-curve-end');
   const cameraNodeCurveEndValue = document.getElementById('sidescroll-camera-node-curve-end-value');
+  const cameraNodeSecondsInput = document.getElementById('sidescroll-camera-node-seconds');
+  const cameraNodeSecondsValue = document.getElementById('sidescroll-camera-node-seconds-value');
   const cameraNodeEditorCloseBtn = document.getElementById('sidescroll-camera-node-close');
   const lightNodeEditorEl = document.getElementById('sidescroll-light-node-editor');
   const lightNodeCloseBtn = document.getElementById('sidescroll-light-node-close');
@@ -2428,7 +2430,14 @@
   // Only Light nodes carry the field, so no other object's saved data changes.
   // Node fields carried on every save / copy / puzzle / World Group path: a Light node's light, and (30 Nov) a
   // Camera Node's One shot (`cameraNodeOnce`: it moves the camera only on the first walk through).
-  function pointLightField(src) { const p = cleanPointLight(src?.pointLight); return { ...(p ? { pointLight:p } : {}), ...(src?.cameraNodeOnce ? { cameraNodeOnce:true } : {}) }; }
+  // It also carries a Camera Node's transition time (`cameraNodeSeconds`, stored only when not the 2 s default).
+  const CAMERA_NODE_DEFAULT_SECONDS = 2; // = CAMERA_NODE_TRANSITION_SECONDS (declared later; read here at start-up)
+  function cameraNodeSecondsOf(obj) { const v = Number(obj?.cameraNodeSeconds); return Number.isFinite(v) && v > 0 ? Math.min(10, Math.max(0.2, v)) : CAMERA_NODE_DEFAULT_SECONDS; }
+  function pointLightField(src) {
+    const p = cleanPointLight(src?.pointLight), secs = Number(src?.cameraNodeSeconds);
+    return { ...(p ? { pointLight:p } : {}), ...(src?.cameraNodeOnce ? { cameraNodeOnce:true } : {}),
+      ...(Number.isFinite(secs) && secs > 0 && Math.abs(secs - CAMERA_NODE_DEFAULT_SECONDS) > 0.001 ? { cameraNodeSeconds: Math.round(Math.min(10, Math.max(0.2, secs)) * 10) / 10 } : {}) };
+  }
   const POINT_LIGHTS_MAX = 8, pointPosData = new Float32Array(POINT_LIGHTS_MAX * 4), pointColData = new Float32Array(POINT_LIGHTS_MAX * 4);
   let pointLightCount = 0;
   // Props drawn with an asset light (sequence objects, dropped and held props) note their light
@@ -8214,6 +8223,7 @@ document.addEventListener('keydown',event=>{
       obj.cameraNodeRadius = Rig.clamp(Number(state.cameraNodeRadius ?? prop?.cameraNodeRadius ?? obj.cameraNodeRadius) || 4,.5,20);
       { const pl = cleanPointLight(state.pointLight ?? prop?.pointLight ?? obj.pointLight); if (pl) obj.pointLight = pl; else delete obj.pointLight; }
       if (state.cameraNodeOnce ?? prop?.cameraNodeOnce ?? obj.cameraNodeOnce) obj.cameraNodeOnce = true; else delete obj.cameraNodeOnce;
+      { const secs = Number(state.cameraNodeSeconds ?? prop?.cameraNodeSeconds ?? obj.cameraNodeSeconds); if (Number.isFinite(secs) && secs > 0) obj.cameraNodeSeconds = secs; else delete obj.cameraNodeSeconds; }
       obj.cameraNodeOffsetX = Number(state.cameraNodeOffsetX ?? prop?.cameraNodeOffsetX ?? obj.cameraNodeOffsetX) || 0;
       obj.cameraNodeOffsetY = Number(state.cameraNodeOffsetY ?? prop?.cameraNodeOffsetY ?? obj.cameraNodeOffsetY) || 0;
       obj.cameraNodeOffsetZ = Number(state.cameraNodeOffsetZ ?? prop?.cameraNodeOffsetZ ?? obj.cameraNodeOffsetZ) || 0;
@@ -10083,6 +10093,7 @@ document.addEventListener('keydown',event=>{
   let activeCameraNodeId = null;
   let cameraNodeLastCurveStart = 0;
   let cameraNodeLastCurveEnd = 0;
+  let cameraNodeLastSeconds = CAMERA_NODE_TRANSITION_SECONDS;
   const cameraNodeTween = {
     from:{x:0,y:0,z:0}, to:{x:0,y:0,z:0}, elapsed:CAMERA_NODE_TRANSITION_SECONDS,
     duration:CAMERA_NODE_TRANSITION_SECONDS, curveStart:0, curveEnd:0, targetKey:'normal'
@@ -10143,17 +10154,20 @@ document.addEventListener('keydown',event=>{
     const ty=node ? Rig.clamp(Number(node.cameraNodeOffsetY)||0,-5,5) : 0;
     const tz=node ? Rig.clamp(Number(node.cameraNodeOffsetZ)||0,-8,8) : 0;
 
-    let curveStart, curveEnd;
+    let curveStart, curveEnd, seconds;
     if(node){
       curveStart=cameraNodeCurveSetting(node.cameraNodeCurveStart);
       curveEnd=cameraNodeCurveSetting(node.cameraNodeCurveEnd);
+      seconds=cameraNodeSecondsOf(node);
       cameraNodeLastCurveStart=curveStart;
       cameraNodeLastCurveEnd=curveEnd;
+      cameraNodeLastSeconds=seconds;
     }else{
-      // Leaving a node uses the same two-ended curve that brought the camera in:
+      // Leaving a node uses the same two-ended curve (and time) that brought the camera in:
       // Start shapes the departure from the node; End shapes the settle to normal.
       curveStart=cameraNodeLastCurveStart;
       curveEnd=cameraNodeLastCurveEnd;
+      seconds=cameraNodeLastSeconds;
     }
 
     const targetKey=node?.id || 'normal';
@@ -10166,9 +10180,10 @@ document.addEventListener('keydown',event=>{
       cameraNodeTween.from={...cameraNodeCurrentOffset};
       cameraNodeTween.to={x:tx,y:ty,z:tz};
       cameraNodeTween.elapsed=0;
-      cameraNodeTween.duration=CAMERA_NODE_TRANSITION_SECONDS;
       cameraNodeTween.targetKey=targetKey;
     }
+    // The time can be tuned during a live preview too: the rest of the move takes the new time.
+    cameraNodeTween.duration=seconds;
     // Curve sliders can be tuned during a live preview without snapping/restarting
     // the camera. They shape the remainder of the current transition immediately.
     cameraNodeTween.curveStart=curveStart;
@@ -15518,6 +15533,9 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     if(cameraNodeZValue) cameraNodeZValue.textContent=`${oz>=0?'+':''}${oz.toFixed(1)} m`;
     if(cameraNodeCurveStartValue) cameraNodeCurveStartValue.textContent=cameraNodeCurveLabel(curveStart);
     if(cameraNodeCurveEndValue) cameraNodeCurveEndValue.textContent=cameraNodeCurveLabel(curveEnd);
+    const secs=cameraNodeSecondsOf(selectedObject);
+    if(cameraNodeSecondsInput && document.activeElement!==cameraNodeSecondsInput) cameraNodeSecondsInput.value=String(secs);
+    if(cameraNodeSecondsValue) cameraNodeSecondsValue.textContent=`${secs.toFixed(1)} s`;
     const onceBtn=document.getElementById('sidescroll-camera-node-once');
     if(onceBtn){ const once=!!selectedObject.cameraNodeOnce; onceBtn.setAttribute('aria-pressed',String(once)); onceBtn.textContent=once?'One shot · ON':'One shot · OFF'; }
     if(cameraNodeEditorCloseBtn){
@@ -24413,6 +24431,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       if(valueEl){
         if(key==='cameraNodeRadius') valueEl.textContent=`${value.toFixed(2)} m`;
         else if(key==='cameraNodeCurveStart' || key==='cameraNodeCurveEnd') valueEl.textContent=cameraNodeCurveLabel(value);
+        else if(key==='cameraNodeSeconds') valueEl.textContent=`${value.toFixed(1)} s`;
         else valueEl.textContent=`${value>=0?'+':''}${value.toFixed(decimals)} m`;
       }
     });
@@ -24424,6 +24443,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   bindCameraNodeRange(cameraNodeZInput,cameraNodeZValue,'cameraNodeOffsetZ',-8,8,1);
   bindCameraNodeRange(cameraNodeCurveStartInput,cameraNodeCurveStartValue,'cameraNodeCurveStart',-1,1,2);
   bindCameraNodeRange(cameraNodeCurveEndInput,cameraNodeCurveEndValue,'cameraNodeCurveEnd',-1,1,2);
+  bindCameraNodeRange(cameraNodeSecondsInput,cameraNodeSecondsValue,'cameraNodeSeconds',.2,10,1);
   bindEditorPress(collectibleSetupBackBtn, showAssetBrowser);
   if (collectibleNameInput) {
     const commitCollectibleName = () => {

@@ -720,7 +720,8 @@ setup; `saveLightSettings` writes the active look or the base. **Point lights:**
 `isEditorNodeObject`, hidden in play in `drawObject`). Each placed copy keeps its own
 `obj.pointLight` `{color, strength 0–3, radius 0.5–20 m, flicker 0–1, flickerSpeed}` (`cleanPointLight`;
 carried by `pointLightField(src)` on every save / copy / puzzle / World Group path beside the camera-node
-fields; it also carries a Camera Node's `cameraNodeOnce` (One shot: `spentCameraNodes` in `cameraNodeTargetForPlayer`,
+fields; it also carries a Camera Node's `cameraNodeSeconds` (transition time, 0.2–10 s, stored only when not 2 s;
+`cameraNodeSecondsOf`, the tween duration in `updateCameraNodeOffset`, leaving uses the last node's) and `cameraNodeOnce` (One shot: `spentCameraNodes` in `cameraNodeTargetForPlayer`,
 session-only like Thought nodes) — a new path that copies node fields must carry it too). Selecting one opens the Light panel
 (`#sidescroll-light-node-editor`, `syncLightNodeEditor`, called from `syncCameraNodeEditor`; inputs live,
 `change` = `recordObjectEdit`); the editor overlay draws its reach circle. Older lights made in Asset Lab

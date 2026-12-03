@@ -120,6 +120,9 @@ step and move it to **Now** as a bug. Before starting: close/reopen the Home Scr
 app and make a Project Backup.
 
 **0dj. Stone tiles: puzzle pieces, stack height, moving a puzzle (1 Dec)**
+- [ ] **Camera Node time (3 Dec).** Select a Camera Node: a **TIME** slider (2.0 s) is under END. Set it to 6 s, walk in:
+  the camera drifts slowly to the new view; walk out: it settles back as slowly. Set 0.5 s: a quick move. Save, reopen:
+  the time is kept (also on a copy of the node, and on one inside a puzzle).
 - [ ] **Fog with Camera Nodes (3 Dec).** Walk into a Camera Node that pulls the camera back (Z +): the scene keeps the same
   haze as before instead of getting brighter; walk out and it stays even. A node that comes closer (Z −) doesn't make it
   foggier.

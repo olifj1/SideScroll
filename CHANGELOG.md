@@ -4,6 +4,9 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 `docs/patch-notes/`; history before that is in `docs/archive/SIDESCROLL_TASKS.md`.
 
 ## Unreleased
+- **Camera Node transition time.** Each Camera Node has a **TIME** slider (0.2–10 s, default 2 s) under the curve
+  sliders: how long the camera takes to move to the node's view. Walking out uses the same time to settle back. It can be
+  tuned while previewing; nodes without a time set still take 2 s.
 - **Fog follows the camera's distance.** When a Camera Node moves the camera back (or closer), the fog's near and far
   distances move by the same amount, so the scene keeps the same haze instead of getting brighter as the camera pulls
   out. The editor's free view uses the same rule. Sequence camera shots are unchanged.
