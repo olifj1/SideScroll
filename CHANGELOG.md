@@ -4,6 +4,14 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 `docs/patch-notes/`; history before that is in `docs/archive/SIDESCROLL_TASKS.md`.
 
 ## Unreleased
+- **Terrain → Detail** (sculpt a section): a section can be split into 2, 4, 5 or 10 sub-steps (every 5, 2.5, 2 or 1 m);
+  each point raises or lowers the ground by a smooth amount on top of the section's height, blending to nothing at the
+  section's edges. Drag the points on the section's profile (one Undo step per drag) or type a value; choose which depth
+  bands it shapes (Near, Path, Far A, Far B); *Flatten all points*; changing the steps keeps the shape. Collision, placed
+  objects' footing and the ground drawing all follow. Saved in the terrain sections (`detail`).
+- **Water** (Asset Lab → + Add → *New water*): a water effect that lies flat in the game — width across, its height
+  as how far it reaches into the scene — with colour, deep colour, ripple size, speed, flow, shine, soft edges and foam.
+  Place it at the water level over a dip made with Terrain → Detail (a moat, a pond).
 - **Mechanisms and winding** (castle gate stage 1, `docs/content/puzzles/P05-castle-gate.md`): Asset Lab → **Moves** says how
   an asset moves when driven (turns about a hinge by an angle, or slides across / up), with a faint copy and the hinge on
   the stage and a *Try it* slider. Puzzle → Logic → **Mechanisms** (+ *Wound by a winch*): a value from closed to open, the

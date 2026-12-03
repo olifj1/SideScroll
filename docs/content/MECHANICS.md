@@ -25,6 +25,8 @@ plan docs named here.
 | Completion reward | Old | Puzzle Logic system | P02 |
 | Cart path (roll into the river) | Old | Puzzle Logic system | P03 |
 | River / world modifier | Old | Puzzle-owned `worldModifiers` | P03 |
+| Terrain detail (sculpted dips and rises) | Built (3 Dec) | Editor → Terrain → Detail | P05 (moat, planned) |
+| Water surface (flat water effect) | Built (3 Dec) | Asset Lab → + Add → New water | P05 (moat, planned) |
 | Thought nodes | Built | Editor → World objects → Thought | P01, P03 |
 
 ## Items

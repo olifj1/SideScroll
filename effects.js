@@ -71,6 +71,22 @@
     { key:'emberSize',  label:'Ember size',     min:0.002, max:0.03, step:0.001, value:0.009 },
     { key:'emberColor', label:'Ember colour',   type:'color', value:[1.0, 0.7, 0.3] }
   ];
+  // Water (3 Dec): a surface lying flat in the world (a moat, a pond, a pool in a dip). u runs
+  // across its width, v from its front edge (0) to its back edge (1).
+  const WATER_PARAMS = [
+    { key:'opacity',    label:'Opacity',        min:0,    max:1,    step:0.01,  value:0.86 },
+    { key:'color',      label:'Colour',         type:'color', value:[0.30, 0.50, 0.52] },
+    { key:'deepColor',  label:'Deep colour',    type:'color', value:[0.10, 0.22, 0.27] },
+    { key:'deep',       label:'Deeper towards the back', min:0, max:1, step:0.01, value:0.5 },
+    { key:'ripples',    label:'Ripple size',    min:0.5,  max:16,   step:0.1,   value:5 },
+    { key:'speed',      label:'Speed',          min:0,    max:3,    step:0.05,  value:0.6 },
+    { key:'flow',       label:'Flow (across)',  min:-1,   max:1,    step:0.01,  value:0 },
+    { key:'shine',      label:'Shine',          min:0,    max:1,    step:0.01,  value:0.45 },
+    { key:'shineColor', label:'Shine colour',   type:'color', value:[0.86, 0.95, 1.0] },
+    { key:'edge',       label:'Soft edges',     min:0,    max:0.4,  step:0.01,  value:0.06 },
+    { key:'foam',       label:'Foam at the edges', min:0, max:1,    step:0.01,  value:0.25 },
+    { key:'foamColor',  label:'Foam colour',    type:'color', value:[0.88, 0.93, 0.92] }
+  ];
   // Light: a point light. The game adds colour × strength to everything within the
   // radius (metres, fading to nothing at the edge), on top of the global light.
   const LIGHT_PARAMS = [
@@ -86,6 +102,8 @@
   const SHADERS = {
     darkness: { label:'Darkness whirlwind', target:'plane', params:DARKNESS_PARAMS, start:{ opacity:0 }, gone:{ opacity:0 } },
     fire:     { label:'Fire', target:'plane', params:FIRE_PARAMS, start:{ opacity:0 }, gone:{ opacity:0 } },
+    // flat: drawn lying down in the game (width × depth), not standing up.
+    water:    { label:'Water', target:'plane', flat:true, params:WATER_PARAMS, start:{ opacity:0 }, gone:{ opacity:0 } },
     light:    { label:'Light', target:'light', params:LIGHT_PARAMS, start:{ strength:0 }, gone:{ strength:0 } },
     dissolve: { label:'Dissolve (character)', target:'character', params:DISSOLVE_PARAMS, start:{ progress:0 }, gone:{ progress:1 } }
   };
@@ -289,7 +307,45 @@ void main(){
   vec3 col = mix(p_color, vec3(1.0), core * 0.8);
   gl_FragColor = vec4(col, clamp(glow + core, 0.0, 1.0));
 }`;
-  const PLANE_FRAGMENTS = { fire: FIRE_FRAGMENT, light: LIGHT_FRAGMENT };
+  const WATER_FRAGMENT = `
+precision highp float;
+varying vec2 vUv;
+uniform float uTime, uAspect;
+uniform float p_opacity, p_deep, p_ripples, p_speed, p_flow, p_shine, p_edge, p_foam;
+uniform vec3 p_color, p_deepColor, p_shineColor, p_foamColor;
+float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float noise(vec2 p){
+  vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y);
+}
+float fbm(vec2 p){
+  float v = 0.0, a = 0.5;
+  for (int i = 0; i < 4; i++) { v += a * noise(p); p = p * 2.02 + vec2(3.1, 7.7); a *= 0.5; }
+  return v;
+}
+void main(){
+  // In metres-ish units: across scaled by the plane's shape so ripples stay round.
+  vec2 q = vec2(vUv.x * max(uAspect, 0.05), vUv.y) * p_ripples;
+  float t = uTime * p_speed;
+  vec2 drift = vec2(p_flow * t * 0.6, 0.0);
+  float a = fbm(q + drift + vec2(t * 0.11, t * 0.07));
+  float b = fbm(q * 1.7 + drift * 1.3 - vec2(t * 0.09, -t * 0.13) + 5.0);
+  float ripple = a - b;
+  vec3 col = mix(p_color, p_deepColor, clamp(vUv.y * p_deep + (a - 0.5) * 0.35, 0.0, 1.0));
+  // Glints where the two ripple layers agree.
+  float glint = smoothstep(0.12, 0.32, ripple) * p_shine;
+  col = mix(col, p_shineColor, glint * 0.8);
+  // Distance to the nearest edge (across in the same units as depth).
+  float ex = min(vUv.x, 1.0 - vUv.x) * max(uAspect, 0.05), ey = min(vUv.y, 1.0 - vUv.y);
+  float e = min(ex, ey);
+  float soft = p_edge > 0.001 ? smoothstep(0.0, p_edge, e) : 1.0;
+  float foam = (1.0 - smoothstep(0.0, max(p_edge, 0.02) * 0.9 + 0.015, e)) * p_foam * smoothstep(0.35, 0.65, fbm(q * 3.0 + drift * 2.0 + t * 0.3));
+  col = mix(col, p_foamColor, foam);
+  float alpha = p_opacity * soft;
+  alpha = max(alpha, foam * soft);
+  gl_FragColor = vec4(col, clamp(alpha, 0.0, 1.0));
+}`;
+  const PLANE_FRAGMENTS = { fire: FIRE_FRAGMENT, light: LIGHT_FRAGMENT, water: WATER_FRAGMENT };
   // A renderer in an existing WebGL context. The caller binds the target framebuffer
   // and viewport; render() draws one full-target triangle and leaves blending off.
   // render(params, time, aspect, shader): shader is the art's shader (default darkness);
@@ -524,5 +580,6 @@ void main(){
 
   const isCharacterEffect = art => (SHADERS[art?.shader] || {}).target === 'character';
   const isLight = art => (SHADERS[art?.shader] || {}).target === 'light';
-  window.SideScrollEffects = { SHADERS, defaults, clean, createRenderer, createDissolveRenderer, canvasRenderer, thumbnail, isCharacterEffect, isLight };
+  const isFlat = art => !!(SHADERS[art?.shader] || {}).flat;
+  window.SideScrollEffects = { SHADERS, defaults, clean, createRenderer, createDissolveRenderer, canvasRenderer, thumbnail, isCharacterEffect, isLight, isFlat };
 })();

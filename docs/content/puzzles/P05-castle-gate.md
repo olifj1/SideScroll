@@ -37,6 +37,11 @@ It is also the first real test of **playing as the fox** (taking turns with Aure
 9. **Parting.** Aureli is through. The fox jumps out, the portcullis drops between them, and the
    fox runs off (sequence; control back to Aureli).
 
+## The moat
+Sculpted with **Terrain → Detail** (a section with sub-steps, the points lowered into a dip across the scene) and filled
+with a **water** plane (Asset Lab → New water) at the water level. Falling in uses the puzzle's existing **respawn
+trigger** zone (back to the edge); a "too steep to walk" rule can come later if needed.
+
 ## Mechanics used
 Climb paths, carry / stack (stones), Thought; and new: **mechanisms**, **wind**, **second
 playable character + swap**, **hook (lock)**, **lever**, **weight on a platform**, a story

@@ -19,6 +19,9 @@ work (C1c, skin workflow, C4–C6). Clean-up items are small and slot in between
   player is, the one left behind keeps holding; saved and recovered safely.
 - [ ] **Stage 3 — Hook, lever and weight:** lock a mechanism, lever driver, weight on a platform (character and stone weights).
 - [ ] **Stage 4 — Story hooks:** mechanism triggers (opened, let go N times, locked), run an event from a rule; build P05.
+- [ ] **Terrain detail follow-ups:** World Lab's terrain profile doesn't show a section's detail yet; tapping a flat water
+  plane in the scene uses its standing box (select it from the Environment list); later — one continuous terrain mesh with
+  sections as control points, so detail can be added in depth too (author's idea, 3 Dec).
 - [ ] **Stage 5 (to consider) — Side paths:** leave the path along an authored branch (round behind things, to a
   set-back ladder or doorway), collision by the player's depth; after the fox, before the village. Not needed for the gate
   if the winch tower stands on the path.
@@ -117,6 +120,12 @@ step and move it to **Now** as a bug. Before starting: close/reopen the Home Scr
 app and make a Project Backup.
 
 **0dj. Stone tiles: puzzle pieces, stack height, moving a puzzle (1 Dec)**
+- [ ] **Terrain detail and water (3 Dec).** Editor → Terrain, stand in a section → **Detail · Sculpt this section** → Sub-steps
+  10: a profile with 9 points appears. Drag a point down — the ground in the scene dips as you drag, smoothly, and the
+  edges of the section don't move; Undo takes the whole drag back. −0.25 / +0.25 / typing work on the chosen point. Untick
+  Far A / Far B — the dip stays only near the path. Save, close and reopen: the shape is still there; walk through it (she
+  follows the ground). Asset Lab → **+ Add → New water**: a water plane; set Shape and Height. In the editor place it over
+  the dip at the water level (move pad X·Y) — it lies flat and ripples. Check it can be selected again (Environment list).
 - [ ] **Mechanisms (2 Dec).** Asset Lab → a drawbridge / gate asset → **Moves**: Turns about a hinge, drag Hinge across /
   up and Turns by — the faint copy and the orange hinge follow; Try it moves the copy; Slides shows a dashed line. In the game
   editor, a puzzle with the gate and a winch object: Logic → **+ Wound by a winch**, choose the winch, add the gate as a part,

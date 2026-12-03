@@ -1,5 +1,11 @@
 # SideScroll — Export and Recovery Coverage
 
+## 3 December 2026 — Terrain detail and water
+- No new storage key. A section's detail is saved in the existing `sidescroll.terrain-sections.v1` (content, World) as
+  `detail: {"<section>": {steps, offsets, layers}}` (World Lab keeps fields it doesn't know). Water planes are imported
+  effect assets in `sidescroll.asset-library.v1` (`art.shader 'water'`), placed like any asset. Both are carried by
+  Project Backup and publishing as before.
+
 ## 2 December 2026 — Mechanisms
 - No new storage key. Asset Lab → Moves is saved in the existing `sidescroll.asset-mechanisms.v3` (content, Assets) as
   `{type:'moves', kind, hingeU, hingeV, angle, slideX, slideY}` beside the counterweight plank's entry. A puzzle's mechanisms

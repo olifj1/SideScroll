@@ -425,6 +425,11 @@
   const sectionBankDressBtn = document.getElementById('sidescroll-section-bank-dress');
   const sectionBankClearBtn = document.getElementById('sidescroll-section-bank-clear');
   const sectionResetBtn = document.getElementById('sidescroll-section-reset');
+  const sectionDetailSteps = document.getElementById('sidescroll-section-detail-steps');
+  const sectionDetailBody = document.getElementById('sidescroll-section-detail-body');
+  const sectionDetailCanvas = document.getElementById('sidescroll-section-detail-canvas');
+  const sectionDetailNumber = document.getElementById('sidescroll-section-detail-number');
+  const sectionDetailSummary = document.getElementById('sidescroll-section-detail-summary');
   const sectionResetProceduralBtn = document.getElementById('sidescroll-section-reset-procedural');
   const sectionResetProceduralAllBtn = document.getElementById('sidescroll-section-reset-procedural-all');
   const characterSwapBtn = document.getElementById('sidescroll-character');
@@ -2480,6 +2485,14 @@
     gl.uniform1f(loc.pointCount, pointLightCount);
   }
 
+  // A unit plane lying flat: x −0.5…0.5, z +0.5 (front, v 0) … −0.5 (back, v 1), at y 0.
+  let flatPlaneMeshCache = null;
+  function flatPlaneMesh() {
+    if (!flatPlaneMeshCache) flatPlaneMeshCache = createMesh(new Float32Array([
+      -0.5, 0, 0.5, 0, 0,   0.5, 0, 0.5, 1, 0,   -0.5, 0, -0.5, 0, 1,   0.5, 0, -0.5, 1, 1
+    ]), new Uint16Array([0, 1, 2, 2, 1, 3]));
+    return flatPlaneMeshCache;
+  }
   function renderEffectTextures(now) {
     if (!effectAssets.size || !Effects) return;
     if (!effectRenderer) {
@@ -3158,6 +3171,13 @@ document.addEventListener('keydown',event=>{
   let terrainSectionTypes = new Map();
   let terrainSectionSettings = new Map();
   let terrainSectionHeights = new Map();
+  // Section detail (3 Dec): a section split into sub-steps, each with a height offset (m) added
+  // on top of the section profile, smoothly, zero at the section's edges so it blends into its
+  // neighbours. {steps, offsets:[steps − 1 interior points], layers:{path, near, farA, farB}}.
+  let terrainSectionDetail = new Map();
+  const TERRAIN_DETAIL_STEPS = Object.freeze([2, 4, 5, 10]);
+  const TERRAIN_DETAIL_LAYERS = Object.freeze(['path', 'near', 'farA', 'farB']);
+  var terrainDetailSelected = 1, terrainDetailDrag = null, terrainDetailUiSig = ''; // the panel's state (var: read by early UI calls)
   let terrainDepthLayerSettings = {};
   // Stage 2 master control for the legacy depth-detail reduction. 1.0 exactly
   // preserves the pre-v1.0.137 Far A/Far B behaviour; 0.0 keeps linked depth
@@ -3548,8 +3568,46 @@ document.addEventListener('keydown',event=>{
       + (t3 - t2) * m2;
   }
 
+  function cleanTerrainDetail(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const steps = TERRAIN_DETAIL_STEPS.includes(Math.trunc(Number(raw.steps))) ? Math.trunc(Number(raw.steps)) : 0;
+    if (!steps) return null;
+    const src = Array.isArray(raw.offsets) ? raw.offsets : [];
+    const offsets = Array.from({ length: steps - 1 }, (_, i) => Math.round(Rig.clamp(Number(src[i]) || 0, -30, 30) * 1000) / 1000);
+    const layers = {};
+    for (const id of TERRAIN_DETAIL_LAYERS) layers[id] = raw.layers && typeof raw.layers === 'object' && id in raw.layers ? raw.layers[id] !== false : true;
+    return { steps, offsets, layers };
+  }
+  function terrainDetailPoint(detail, j) { return j <= 0 || j >= detail.steps ? 0 : (Number(detail.offsets[j - 1]) || 0); }
+  // The detail offset at x for one depth layer: a smooth curve through the sub-step points
+  // (the same monotone curve as the section profile, so it never overshoots).
+  function terrainDetailOffsetAt(x, layerId = 'path', detailOverride = null, indexOverride = null) {
+    if (!terrainSectionDetail.size && !detailOverride) return 0;
+    const index = indexOverride ?? terrainSectionIndexAt(x);
+    const detail = detailOverride || terrainSectionDetail.get(index);
+    if (!detail || !detail.layers[layerId]) return 0;
+    const b = terrainSectionBounds(index);
+    const u = Rig.clamp((Number(x) - b.minX) / TERRAIN_SECTION_LENGTH, 0, 1) * detail.steps;
+    const k = Math.min(detail.steps - 1, Math.floor(u)), t = u - k;
+    const h0 = terrainDetailPoint(detail, k - 1), h1 = terrainDetailPoint(detail, k), h2 = terrainDetailPoint(detail, k + 1), h3 = terrainDetailPoint(detail, k + 2);
+    const m1 = terrainMonotoneTangent(h1 - h0, h2 - h1), m2 = terrainMonotoneTangent(h2 - h1, h3 - h2);
+    const t2 = t * t, t3 = t2 * t;
+    return (2*t3 - 3*t2 + 1) * h1 + (t3 - 2*t2 + t) * m1 + (-2*t3 + 3*t2) * h2 + (t3 - t2) * m2;
+  }
+  function terrainDetailSnapshot() {
+    return Object.fromEntries([...terrainSectionDetail.entries()].sort((a, b) => a[0] - b[0]).map(([i, d]) => [String(i), deepCopy(d)]));
+  }
+  function loadTerrainDetail(raw) {
+    terrainSectionDetail = new Map();
+    if (!raw || typeof raw !== 'object') return;
+    for (const [key, value] of Object.entries(raw)) {
+      const i = Number(key), d = cleanTerrainDetail(value);
+      if (Number.isFinite(i) && d) terrainSectionDetail.set(Math.trunc(i), d);
+    }
+  }
+
   function terrainPathElevationAt(x) {
-    return terrainSmoothSectionProfileAt(x, terrainSectionPathHeight);
+    return terrainSmoothSectionProfileAt(x, terrainSectionPathHeight) + terrainDetailOffsetAt(x, 'path');
   }
 
   function terrainLayerSectionHeight(index, layerId = 'path') {
@@ -3562,7 +3620,7 @@ document.addEventListener('keydown',event=>{
   }
 
   function terrainLayerElevationAt(x, layerId = 'path') {
-    return terrainSmoothSectionProfileAt(x, index => terrainLayerSectionHeight(index, layerId));
+    return terrainSmoothSectionProfileAt(x, index => terrainLayerSectionHeight(index, layerId)) + terrainDetailOffsetAt(x, layerId);
   }
 
   function terrainDepthElevationAt(x, z = pathZ) {
@@ -3814,6 +3872,7 @@ document.addEventListener('keydown',event=>{
       terrainSectionTypes = new Map();
       terrainSectionSettings = new Map();
       terrainSectionHeights = new Map();
+      loadTerrainDetail(saved.detail);
       terrainDepthLayerSettings = normaliseTerrainDepthLayerSettings(saved.layers);
       terrainDepthDetailFalloff = Number.isFinite(Number(saved.depthDetailFalloff))
         ? Rig.clamp(Number(saved.depthDetailFalloff), 0, 1)
@@ -3865,7 +3924,8 @@ document.addEventListener('keydown',event=>{
         layers:normaliseTerrainDepthLayerSettings(terrainDepthLayerSettings),
         depthDetailFalloff:Number(terrainDepthDetailFalloff.toFixed(3)),
         types:Object.fromEntries([...terrainSectionTypes.entries()].sort((a,b)=>a[0]-b[0])),
-        settings:Object.fromEntries([...terrainSectionSettings.entries()].sort((a,b)=>a[0]-b[0]))
+        settings:Object.fromEntries([...terrainSectionSettings.entries()].sort((a,b)=>a[0]-b[0])),
+        ...(terrainSectionDetail.size ? { detail:terrainDetailSnapshot() } : {})
       }));
     } catch (_) {}
   }
@@ -11378,7 +11438,8 @@ document.addEventListener('keydown',event=>{
       depthDetailFalloff:Number(terrainDepthDetailFalloff.toFixed(3)),
       surfaces:deepCopy(normaliseTerrainSurfaceState(terrainSurfaceState)),
       types:Object.fromEntries([...terrainSectionTypes.entries()].sort((a,b)=>a[0]-b[0])),
-      settings:deepCopy(Object.fromEntries([...terrainSectionSettings.entries()].sort((a,b)=>a[0]-b[0])))
+      settings:deepCopy(Object.fromEntries([...terrainSectionSettings.entries()].sort((a,b)=>a[0]-b[0]))),
+      detail:terrainDetailSnapshot()
     };
   }
 
@@ -11399,6 +11460,7 @@ document.addEventListener('keydown',event=>{
       const i=Number(key),h=Number(value);
       if(Number.isFinite(i)&&Number.isFinite(h))terrainSectionHeights.set(Math.trunc(i),Rig.clamp(h,-50,80));
     }
+    loadTerrainDetail(snapshot.detail||{});
     terrainDepthLayerSettings=normaliseTerrainDepthLayerSettings(deepCopy(snapshot.layers||{}));
     terrainDepthDetailFalloff=Number.isFinite(Number(snapshot.depthDetailFalloff))
       ? Rig.clamp(Number(snapshot.depthDetailFalloff),0,1)
@@ -18500,7 +18562,9 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     const drawX = baseDrawX + (Number(visual.offsetX) || 0);
     if (!extra?.force && dressingHiddenByPuzzle(obj, drawX)) return;
     if (!extra?.force) drawObjectShadow(obj, view, drawX);
-    const drawMesh = extra?.mesh || obj.mesh;
+    // A flat effect (water) lies down: its plane spans width (sx) × depth (its height, sy) at its y.
+    const flatEffect = !extra?.mesh && effectAssets.size && Effects?.isFlat?.(effectAssets.get(obj.assetName)?.art);
+    const drawMesh = extra?.mesh || (flatEffect ? flatPlaneMesh() : obj.mesh);
     bindMesh(drawMesh);
     const primaryTexture=extra?.texture || obj.texture;
     const surfaceBlend=extra?.surfaceBlend||null;
@@ -18533,8 +18597,8 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     let modelX = drawX;
     const drawZ = extra?.z ?? obj.z;
     const drawSx = extra?.sx ?? obj.sx;
-    const drawSy = extra?.sy ?? obj.sy;
-    const drawSz = extra?.sz ?? obj.sz;
+    const drawSy = flatEffect ? 1 : (extra?.sy ?? obj.sy);
+    const drawSz = flatEffect ? obj.sy : (extra?.sz ?? obj.sz);
     if (!extra?.force && isCounterweightPlank(obj) && objectRotation) {
       const origin = counterweightObjectOrigin(obj,objectRotation,drawX);
       modelX = origin.x;
@@ -22970,6 +23034,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     const selectedSurfaceTransition=terrainSurfaceTransitionById(terrainSelectedSurfaceTransitionId);
     if(sectionSurfaceStartInput){sectionSurfaceStartInput.disabled=!selectedSurfaceTransition;if(document.activeElement!==sectionSurfaceStartInput)sectionSurfaceStartInput.value=selectedSurfaceTransition?selectedSurfaceTransition.startX.toFixed(1):'';}
     if(sectionSurfaceEndInput){sectionSurfaceEndInput.disabled=!selectedSurfaceTransition;if(document.activeElement!==sectionSurfaceEndInput)sectionSurfaceEndInput.value=selectedSurfaceTransition?selectedSurfaceTransition.endX.toFixed(1):'';}
+    syncTerrainDetailUi();
     if (sectionTypeSelect) sectionTypeSelect.value = selectedType;
     if (sectionRiverWidthRow) sectionRiverWidthRow.hidden = selectedType !== 'river';
     if (sectionRiverWidthInput) sectionRiverWidthInput.value = selectedRiver.width.toFixed(1);
@@ -24775,6 +24840,128 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       updateTerrainSectionUi(true);
     });
   });
+  // ---- Terrain → Detail: sculpt a section through its sub-steps -----------------------
+  function setTerrainSectionDetail(index, detail, { anchors = null } = {}) {
+    const i = Math.trunc(Number(index) || 0);
+    const clean = cleanTerrainDetail(detail);
+    const keep = anchors || terrainHeightBoundObjectAnchors();
+    if (clean) terrainSectionDetail.set(i, clean); else terrainSectionDetail.delete(i);
+    invalidateTerrainHeightCache();
+    invalidateTerrainElevationMeshes();
+    restoreTerrainHeightBoundObjectAnchors(keep);
+    saveTerrainSectionState();
+    terrainDetailUiSig = '';
+  }
+  // Changing the number of steps keeps the shape: the new points sample the old curve.
+  function resampleTerrainDetail(index, steps) {
+    const old = terrainSectionDetail.get(index) || null;
+    if (!steps) return null;
+    const b = terrainSectionBounds(index);
+    const offsets = [];
+    for (let j = 1; j < steps; j++) offsets.push(old ? terrainDetailOffsetAt(b.minX + TERRAIN_SECTION_LENGTH * j / steps, 'path', { ...old, layers:{ path:true } }, index) : 0);
+    return { steps, offsets, layers: old ? { ...old.layers } : undefined };
+  }
+  function drawTerrainDetailCanvas() {
+    const c = sectionDetailCanvas; if (!c || c.closest('[hidden]')) return;
+    const i = terrainSelectedSectionIndex, d = terrainSectionDetail.get(i);
+    const rect = c.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
+    const W = Math.max(120, Math.round(rect.width || 300)), H = Math.max(80, Math.round(rect.height || 130));
+    if (c.width !== Math.round(W * dpr) || c.height !== Math.round(H * dpr)) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); }
+    const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+    const b = terrainSectionBounds(i), N = 60;
+    const base = x => terrainSmoothSectionProfileAt(x, terrainSectionPathHeight);
+    const shaped = x => base(x) + (d ? terrainDetailOffsetAt(x, 'path', { ...d, layers:{ path:true } }, i) : 0);
+    let lo = Infinity, hi = -Infinity;
+    for (let k = 0; k <= N; k++) { const x = b.minX + TERRAIN_SECTION_LENGTH * k / N; for (const y of [base(x), shaped(x)]) { lo = Math.min(lo, y); hi = Math.max(hi, y); } }
+    let scale = terrainDetailDrag?.scale;
+    if (!scale) { const span = Math.max(3, hi - lo + 1.5); scale = { mid: (hi + lo) / 2, ppm: (H - 24) / span }; }
+    const px = x => 10 + (x - b.minX) / TERRAIN_SECTION_LENGTH * (W - 20), py = y => H / 2 - (y - scale.mid) * scale.ppm;
+    g.strokeStyle = 'rgba(255,255,255,.07)'; g.lineWidth = 1;
+    for (let m = Math.ceil(scale.mid - H / 2 / scale.ppm); m <= scale.mid + H / 2 / scale.ppm; m++) { g.beginPath(); g.moveTo(0, py(m)); g.lineTo(W, py(m)); g.stroke(); }
+    const line = (fn, style, dash) => { g.beginPath(); for (let k = 0; k <= N; k++) { const x = b.minX + TERRAIN_SECTION_LENGTH * k / N; k ? g.lineTo(px(x), py(fn(x))) : g.moveTo(px(x), py(fn(x))); } g.setLineDash(dash || []); g.strokeStyle = style; g.lineWidth = 2; g.stroke(); g.setLineDash([]); };
+    line(base, 'rgba(200,215,210,.35)', [4, 4]);
+    line(shaped, '#9fd9b8');
+    if (d) for (let j = 1; j < d.steps; j++) {
+      const x = b.minX + TERRAIN_SECTION_LENGTH * j / d.steps;
+      g.beginPath(); g.arc(px(x), py(shaped(x)), j === terrainDetailSelected ? 7 : 5, 0, Math.PI * 2);
+      g.fillStyle = j === terrainDetailSelected ? '#ff7fb2' : '#eef8f6'; g.fill();
+      g.strokeStyle = '#13201d'; g.lineWidth = 2; g.stroke();
+    }
+    g.fillStyle = 'rgba(220,232,228,.7)'; g.font = '700 9px -apple-system,BlinkMacSystemFont,sans-serif';
+    g.fillText(`${b.minX.toFixed(0)} m`, 4, H - 4); g.textAlign = 'right'; g.fillText(`${b.maxX.toFixed(0)} m`, W - 4, H - 4); g.textAlign = 'left';
+  }
+  function syncTerrainDetailUi() {
+    if (!sectionDetailSteps) return;
+    const i = terrainSelectedSectionIndex, d = terrainSectionDetail.get(i);
+    if (d) terrainDetailSelected = Rig.clamp(Math.trunc(terrainDetailSelected) || 1, 1, d.steps - 1);
+    const sig = `${i}|${JSON.stringify(d || null)}|${terrainDetailSelected}|${terrainSectionPathHeight(i - 1)}|${terrainSectionPathHeight(i)}|${terrainSectionPathHeight(i + 1)}`;
+    if (sig === terrainDetailUiSig) return;
+    terrainDetailUiSig = sig;
+    if (document.activeElement !== sectionDetailSteps) sectionDetailSteps.value = String(d ? d.steps : 0);
+    if (sectionDetailBody) sectionDetailBody.hidden = !d;
+    if (d) {
+      const v = d.offsets[terrainDetailSelected - 1] || 0;
+      if (sectionDetailNumber && document.activeElement !== sectionDetailNumber) sectionDetailNumber.value = v.toFixed(2);
+      const at = terrainSectionBounds(i).minX + TERRAIN_SECTION_LENGTH * terrainDetailSelected / d.steps;
+      if (sectionDetailSummary) sectionDetailSummary.textContent = `Point ${terrainDetailSelected} of ${d.steps - 1} · at ${at.toFixed(1)} m · ${v >= 0 ? '+' : ''}${v.toFixed(2)} m`;
+      for (const box of document.querySelectorAll('[data-detail-layer]')) box.checked = !!d.layers[box.dataset.detailLayer];
+    }
+    drawTerrainDetailCanvas();
+  }
+  function editTerrainDetail(label, change) {
+    const i = terrainSelectedSectionIndex, d = terrainSectionDetail.get(i);
+    if (!d) return;
+    runEditorTransaction(label, () => { const next = deepCopy(d); change(next); setTerrainSectionDetail(i, next); });
+    updateTerrainSectionUi(true);
+  }
+  function setSelectedDetailPoint(value) {
+    editTerrainDetail('Sculpt terrain', next => { next.offsets[terrainDetailSelected - 1] = Rig.clamp(Number(value) || 0, -30, 30); });
+  }
+  sectionDetailSteps?.addEventListener('change', () => {
+    const i = terrainSelectedSectionIndex, steps = Math.trunc(Number(sectionDetailSteps.value) || 0);
+    if (!steps && terrainSectionDetail.get(i)?.offsets.some(v => Math.abs(v) > 0.001) && !confirm('Turn detail off? This section’s sculpted shape is removed (Undo brings it back).')) { terrainDetailUiSig = ''; syncTerrainDetailUi(); return; }
+    runEditorTransaction(steps ? 'Terrain detail steps' : 'Turn terrain detail off', () => setTerrainSectionDetail(i, resampleTerrainDetail(i, steps)));
+    terrainDetailSelected = Math.max(1, Math.floor(steps / 2));
+    updateTerrainSectionUi(true);
+  });
+  sectionDetailNumber?.addEventListener('change', () => setSelectedDetailPoint(sectionDetailNumber.value));
+  bindEditorPress(document.getElementById('sidescroll-section-detail-down'), () => setSelectedDetailPoint((terrainSectionDetail.get(terrainSelectedSectionIndex)?.offsets[terrainDetailSelected - 1] || 0) - 0.25));
+  bindEditorPress(document.getElementById('sidescroll-section-detail-up'), () => setSelectedDetailPoint((terrainSectionDetail.get(terrainSelectedSectionIndex)?.offsets[terrainDetailSelected - 1] || 0) + 0.25));
+  bindEditorPress(document.getElementById('sidescroll-section-detail-flatten'), () => editTerrainDetail('Flatten terrain detail', next => { next.offsets = next.offsets.map(() => 0); }));
+  for (const box of document.querySelectorAll('[data-detail-layer]')) box.addEventListener('change', () => editTerrainDetail('Terrain detail bands', next => { next.layers[box.dataset.detailLayer] = box.checked; }));
+  // The profile: tap a point to choose it, drag it up or down (one Undo step per drag).
+  sectionDetailCanvas?.addEventListener('pointerdown', e => {
+    const i = terrainSelectedSectionIndex, d = terrainSectionDetail.get(i); if (!d) return;
+    e.preventDefault();
+    const rect = sectionDetailCanvas.getBoundingClientRect();
+    const t = Rig.clamp((e.clientX - rect.left - 10) / Math.max(1, rect.width - 20), 0, 1);
+    terrainDetailSelected = Rig.clamp(Math.round(t * d.steps), 1, d.steps - 1);
+    terrainDetailUiSig = ''; syncTerrainDetailUi();
+    const H = rect.height, b = terrainSectionBounds(i);
+    let lo = Infinity, hi = -Infinity;
+    for (let k = 0; k <= 60; k++) { const x = b.minX + TERRAIN_SECTION_LENGTH * k / 60; const y = terrainSmoothSectionProfileAt(x, terrainSectionPathHeight); lo = Math.min(lo, y + Math.min(0, terrainDetailOffsetAt(x, 'path', { ...d, layers:{ path:true } }, i))); hi = Math.max(hi, y + Math.max(0, terrainDetailOffsetAt(x, 'path', { ...d, layers:{ path:true } }, i))); }
+    const span = Math.max(3, hi - lo + 1.5);
+    terrainDetailDrag = { pointer: e.pointerId, y: e.clientY, start: d.offsets[terrainDetailSelected - 1] || 0, scale: { mid: (hi + lo) / 2, ppm: (H - 24) / span },
+      anchors: terrainHeightBoundObjectAnchors(), began: beginEditorTransaction('Sculpt terrain') };
+    try { sectionDetailCanvas.setPointerCapture?.(e.pointerId); } catch (_) {}
+  });
+  sectionDetailCanvas?.addEventListener('pointermove', e => {
+    const drag = terrainDetailDrag; if (!drag || drag.pointer !== e.pointerId) return;
+    const i = terrainSelectedSectionIndex, d = terrainSectionDetail.get(i); if (!d) return;
+    const next = deepCopy(d);
+    next.offsets[terrainDetailSelected - 1] = Math.round(Rig.clamp(drag.start - (e.clientY - drag.y) / drag.scale.ppm, -30, 30) * 100) / 100;
+    setTerrainSectionDetail(i, next, { anchors: drag.anchors });
+    syncTerrainDetailUi();
+  });
+  const endDetailDrag = e => {
+    const drag = terrainDetailDrag; if (!drag || drag.pointer !== e.pointerId) return;
+    terrainDetailDrag = null;
+    if (drag.began) commitEditorTransaction();
+    terrainDetailUiSig = ''; updateTerrainSectionUi(true);
+  };
+  sectionDetailCanvas?.addEventListener('pointerup', endDetailDrag);
+  sectionDetailCanvas?.addEventListener('pointercancel', endDetailDrag);
+
   bindEditorPress(sectionResetBtn, () => {
     runEditorTransaction('Show all terrain sections', () => {
       terrainHiddenSections.clear();

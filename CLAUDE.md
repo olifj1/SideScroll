@@ -678,6 +678,15 @@ E key down), `nearestWinch()` (puzzle winch object in reach, same height), `perf
 `window.SideScrollPuzzleHost` (`current`, `save` = one editor transaction, `live`, `placeByTap`, `pick`, …; `puzzleLogicInstance()` = the open
 puzzle, also in ▶ Play, or the one under test). ⓘ ids `pzl.*`.
 
+**Terrain detail** (3 Dec): `terrainSectionDetail` (Map section → `{steps 2|4|5|10, offsets[steps−1] m, layers {path, near,
+farA, farB}}`, `cleanTerrainDetail`), saved as `detail` in `sidescroll.terrain-sections.v1` and in the terrain editor snapshot.
+`terrainDetailOffsetAt(x, layer)` (monotone cubic through the sub-step points, 0 at the section edges) is added in
+`terrainLayerElevationAt` / `terrainPathElevationAt`, so meshes, collision and footing follow. Panel *Detail · Sculpt this
+section* (`syncTerrainDetailUi` from `updateTerrainSectionUi`, profile canvas `drawTerrainDetailCanvas`, drag = one
+`beginEditorTransaction` / `commitEditorTransaction`; `setTerrainSectionDetail` keeps terrain-bound objects' footing;
+`resampleTerrainDetail` when the steps change). **Flat effects:** `SHADERS[s].flat` (`water`, `Effects.isFlat`) — `drawObject`
+draws such a copy with `flatPlaneMesh()` (width sx × depth sy, at its y), not standing up.
+
 **World Lab sequences and player start:** the SEQUENCES track (`renderSequences`,
 `renderSequenceSelection`) draws each placed sequence over its components' extent and moves its
 anchor by drag or Anchor X, saving `sidescroll.story.sequences.v1` straight away (`saveSequenceX`,
