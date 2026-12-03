@@ -1563,8 +1563,9 @@
     // Shape: the plane's width ÷ height (placed copies keep their height, take the new width).
     const shape = document.createElement('label'); shape.className = 'assetlab-range-row';
     const shapeVal = document.createElement('small'); shapeVal.textContent = (entry.art.width / entry.art.height).toFixed(2);
-    const shapeIn = Object.assign(document.createElement('input'), { type:'range', min:'0.2', max:'2', step:'0.01', value:String(entry.art.width / entry.art.height) });
-    shape.append(Object.assign(document.createElement('span'), { innerHTML:'<strong>Shape</strong>' }), shapeIn);
+    const flat = !!Effects.isFlat?.(entry.art);
+    const shapeIn = Object.assign(document.createElement('input'), { type:'range', min:flat ? '0.1' : '0.2', max:flat ? '8' : '2', step:'0.01', value:String(entry.art.width / entry.art.height) });
+    shape.append(Object.assign(document.createElement('span'), { innerHTML:flat ? '<strong>Shape</strong> (width ÷ depth)' : '<strong>Shape</strong>' }), shapeIn);
     shape.querySelector('span').append(shapeVal);
     let shapeStart = null;
     shapeIn.addEventListener('pointerdown', () => { shapeStart = Lib.get(entry.name).art.width / Lib.get(entry.name).art.height; });
@@ -1581,6 +1582,7 @@
     });
     // A character effect takes the character's shape: no Shape control.
     if (def.target !== 'character') rows.push(shape);
+    if (flat) rows.push(Object.assign(document.createElement('p'), { className:'assetlab-note', textContent:'Lies flat in the game, seen from above: its height (Imported asset → Height) is how far it reaches into the scene, its width across. Place it at the water level over a dip you sculpted (Terrain → Detail).' }));
     else rows.push(Object.assign(document.createElement('p'), { className:'assetlab-note', textContent:'Previewed on a sample character. In the game it draws on whichever character an Effect step puts it on; Dissolve 0 = whole, 1 = gone.' }));
     for (const p of def.params) {
       const row = document.createElement('label'); row.className = 'assetlab-range-row';
@@ -1658,12 +1660,13 @@
   });
   function newEffect(shader) {
     if (!Lib || !Effects) return;
-    const character = Effects.SHADERS[shader]?.target === 'character', fire = shader === 'fire', light = shader === 'light';
+    const character = Effects.SHADERS[shader]?.target === 'character', fire = shader === 'fire', light = shader === 'light', water = shader === 'water';
     const entry = Lib.add({
-      label:character ? 'Dissolve' : fire ? 'Fire' : light ? 'Light' : 'Darkness whirlwind', group:character ? 'CHARACTER EFFECTS' : light ? 'LIGHTS' : 'EFFECTS',
+      label:character ? 'Dissolve' : fire ? 'Fire' : light ? 'Light' : water ? 'Water' : 'Darkness whirlwind', group:character ? 'CHARACTER EFFECTS' : light ? 'LIGHTS' : water ? 'WATER' : 'EFFECTS',
       scope:state.filter === 'puzzle' ? 'puzzle' : 'environment', category:'dressing',
-      height:fire ? 1.2 : light ? 0.5 : 3, groundLine:0,
-      art:{ kind:'effect', shader, width:character || light ? 1000 : fire ? 800 : 600, height:1000, params:Effects.defaults(shader) }
+      // Water: its height is the plane's depth into the scene (it lies flat), its Shape width ÷ depth.
+      height:fire ? 1.2 : light ? 0.5 : water ? 6 : 3, groundLine:0,
+      art:{ kind:'effect', shader, width:character || light ? 1000 : fire ? 800 : water ? 1000 : 600, height:1000, params:Effects.defaults(shader) }
     });
     showImported(entry.name);
     saveStateEl.textContent = 'Effect created';
@@ -1673,6 +1676,7 @@
   newEffectBtn?.addEventListener('click', () => newEffect('darkness'));
   document.getElementById('assetlab-new-dissolve')?.addEventListener('click', () => newEffect('dissolve'));
   document.getElementById('assetlab-new-fire')?.addEventListener('click', () => newEffect('fire'));
+  document.getElementById('assetlab-new-water')?.addEventListener('click', () => newEffect('water'));
   document.getElementById('assetlab-new-light')?.addEventListener('click', () => newEffect('light'));
   if (!Effects && newEffectBtn) newEffectBtn.hidden = true;
   effectPreviewSample = previewSample;
