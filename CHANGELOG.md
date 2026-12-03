@@ -4,6 +4,11 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 `docs/patch-notes/`; history before that is in `docs/archive/SIDESCROLL_TASKS.md`.
 
 ## Unreleased
+- **Terrain detail: shared edges.** A sculpted section's two ends are now points too (yellow squares on the profile),
+  shared with the neighbouring section, so two sculpted sections can meet low — a moat across a section line stays
+  down instead of rising back to the section height in the middle. The curve runs smoothly from one section into the
+  next. *Flatten* clears the section's own points and leaves the shared edges; turning detail off clears an edge no
+  sculpted neighbour still uses. Saved as `detailEdges` in the terrain sections.
 - **Terrain → Detail** (sculpt a section): a section can be split into 2, 4, 5 or 10 sub-steps (every 5, 2.5, 2 or 1 m);
   each point raises or lowers the ground by a smooth amount on top of the section's height, blending to nothing at the
   section's edges. Drag the points on the section's profile (one Undo step per drag) or type a value; choose which depth

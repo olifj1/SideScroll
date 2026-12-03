@@ -680,7 +680,11 @@ puzzle, also in ▶ Play, or the one under test). ⓘ ids `pzl.*`.
 
 **Terrain detail** (3 Dec): `terrainSectionDetail` (Map section → `{steps 2|4|5|10, offsets[steps−1] m, layers {path, near,
 farA, farB}}`, `cleanTerrainDetail`), saved as `detail` in `sidescroll.terrain-sections.v1` and in the terrain editor snapshot.
-`terrainDetailOffsetAt(x, layer)` (monotone cubic through the sub-step points, 0 at the section edges) is added in
+Section **edges** are shared points: `terrainDetailEdges` (boundary i = between sections i and i + 1 → offset m), saved as
+`detailEdges`; an edge counts for a layer when either neighbouring sculpted section shapes that layer (or neither is sculpted).
+`terrainDetailOffsetAt(x, layer)` (monotone cubic through each section's knots — left edge, sub-steps, right edge —
+`terrainDetailKnots` (cached in `terrainDetailKnotCache`, cleared on every change), slopes from the neighbouring section's
+knots at the ends, so it is smooth across section lines) is added in
 `terrainLayerElevationAt` / `terrainPathElevationAt`, so meshes, collision and footing follow. Panel *Detail · Sculpt this
 section* (`syncTerrainDetailUi` from `updateTerrainSectionUi`, profile canvas `drawTerrainDetailCanvas`, drag = one
 `beginEditorTransaction` / `commitEditorTransaction`; `setTerrainSectionDetail` keeps terrain-bound objects' footing;

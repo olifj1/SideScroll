@@ -2,7 +2,8 @@
 
 ## 3 December 2026 — Terrain detail and water
 - No new storage key. A section's detail is saved in the existing `sidescroll.terrain-sections.v1` (content, World) as
-  `detail: {"<section>": {steps, offsets, layers}}` (World Lab keeps fields it doesn't know). Water planes are imported
+  `detail: {"<section>": {steps, offsets, layers}}` and the shared section edges as `detailEdges: {"<boundary>": m}`
+  (World Lab keeps fields it doesn't know). Water planes are imported
   effect assets in `sidescroll.asset-library.v1` (`art.shader 'water'`), placed like any asset. Both are carried by
   Project Backup and publishing as before.
 
