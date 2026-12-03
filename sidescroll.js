@@ -11081,8 +11081,9 @@ document.addEventListener('keydown',event=>{
     const rect = canvas.getBoundingClientRect();
     const nx = ((clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1;
     const ny = 1 - ((clientY - rect.top) / Math.max(1, rect.height)) * 2;
-    const eye = [camera.x, camera.y, camera.z];
-    const forward = vec3Normalize([camera.x - eye[0], camera.targetY - eye[1], camera.targetZ - eye[2]]);
+    const free = freeViewActive() ? freeView : { dy: 0, dz: 0 };
+    const eye = [camera.x, camera.y + free.dy, camera.z + free.dz];
+    const forward = vec3Normalize([camera.x - eye[0], camera.targetY + free.dy - eye[1], camera.targetZ - eye[2]]);
     const right = vec3Normalize(vec3Cross(forward, [0, 1, 0]));
     const up = vec3Normalize(vec3Cross(right, forward));
     const tan = Math.tan((31 * Math.PI / 180) * 0.5);
@@ -16079,6 +16080,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
 
   function setEditMode(on) {
     if (PLAYER_MODE && on) return;
+    if (!on && freeView && freeView.on) setFreeView(false, { quiet: true });
     if(!on&&worldGroupEditSession){
       if(worldGroupEditSession.dirty){
         hintEl.textContent='World Group has unsaved changes · use Save or Discard before leaving edit mode';
@@ -18580,8 +18582,8 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     gl.uniform3f(loc.highlightColor, 0, 0, 0);
     gl.uniform3f(loc.fogColor, fogColor[0], fogColor[1], fogColor[2]);
     gl.uniform3f(loc.light, lightRgb[0], lightRgb[1], lightRgb[2]);
-    gl.uniform1f(loc.fogNear, fogSettings.near);
-    gl.uniform1f(loc.fogFar, fogSettings.far);
+    gl.uniform1f(loc.fogNear, fogSettings.near + freeViewFogShift());
+    gl.uniform1f(loc.fogFar, fogSettings.far + freeViewFogShift());
     gl.uniform1f(loc.fogAmount, fogSettings.enabled ? (debugDepth ? 0.08 : (shadow.fogAmount ?? (0.28 * fogSettings.amount))) : 0);
     gl.uniform1f(loc.fogCurve, fogSettings.curve);
     gl.uniform1f(loc.opacity, shadow.opacity ?? 0.42);
@@ -18655,8 +18657,8 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     gl.uniform3f(loc.highlightColor, 1.0, 0.18, 0.48);
     gl.uniform3f(loc.fogColor, fogColor[0], fogColor[1], fogColor[2]);
     gl.uniform3f(loc.light, lightRgb[0], lightRgb[1], lightRgb[2]);
-    gl.uniform1f(loc.fogNear, fogSettings.near);
-    gl.uniform1f(loc.fogFar, fogSettings.far);
+    gl.uniform1f(loc.fogNear, fogSettings.near + freeViewFogShift());
+    gl.uniform1f(loc.fogFar, fogSettings.far + freeViewFogShift());
     gl.uniform1f(loc.fogAmount, (!fogSettings.enabled || obj.noFog) ? 0 : (debugDepth ? 0.22 : fogSettings.amount));
     gl.uniform1f(loc.fogCurve, fogSettings.curve);
     // Keep the scene fully opaque in Edit mode. Transparency made overlapping
@@ -19025,8 +19027,8 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     gl.uniform3f(loc.highlightColor, 1.0, 0.18, 0.48);
     gl.uniform3f(loc.fogColor, fogColor[0], fogColor[1], fogColor[2]);
     gl.uniform3f(loc.light, lightRgb[0], lightRgb[1], lightRgb[2]);
-    gl.uniform1f(loc.fogNear, fogSettings.near);
-    gl.uniform1f(loc.fogFar, fogSettings.far);
+    gl.uniform1f(loc.fogNear, fogSettings.near + freeViewFogShift());
+    gl.uniform1f(loc.fogFar, fogSettings.far + freeViewFogShift());
     gl.uniform1f(loc.fogAmount, fogSettings.enabled ? (debugDepth ? 0.22 : fogSettings.amount) : 0);
     gl.uniform1f(loc.fogCurve, fogSettings.curve);
     gl.uniform1f(loc.opacity, body.opacity * (part.alpha ?? 1));
@@ -19086,8 +19088,8 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       gl.uniform3f(loc.highlightColor,1,.18,.48);
       gl.uniform3f(loc.fogColor,fogColor[0],fogColor[1],fogColor[2]);
       gl.uniform3f(loc.light,lightRgb[0],lightRgb[1],lightRgb[2]);
-      gl.uniform1f(loc.fogNear,fogSettings.near);
-      gl.uniform1f(loc.fogFar,fogSettings.far);
+      gl.uniform1f(loc.fogNear, fogSettings.near + freeViewFogShift());
+      gl.uniform1f(loc.fogFar, fogSettings.far + freeViewFogShift());
       gl.uniform1f(loc.fogAmount,fogSettings.enabled?(debugDepth?.22:fogSettings.amount):0);
       gl.uniform1f(loc.fogCurve,fogSettings.curve);
       gl.uniform1f(loc.opacity,body.opacity);
@@ -22842,12 +22844,13 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
 
     // A sequence Camera step (updateSequenceCamera) adds its own move on top.
     const shot = updateSequenceCamera(storyNow());
+    const free = freeViewActive() ? freeView : null; // the editor's free view: height and distance on top
     const viewCameraX = camera.x + cameraNodeCurrentOffset.x + shot.dx;
-    const viewCameraY = camera.y + cameraNodeCurrentOffset.y + shot.dy;
-    const eye = [viewCameraX, viewCameraY, camera.z + cameraNodeCurrentOffset.z + shot.dz];
+    const viewCameraY = camera.y + cameraNodeCurrentOffset.y + shot.dy + (free ? free.dy : 0);
+    const eye = [viewCameraX, viewCameraY, camera.z + cameraNodeCurrentOffset.z + shot.dz + (free ? free.dz : 0)];
     // X/Y offsets pan the framing while preserving the normal camera tilt. Z
     // moves only the eye, acting as a local distance/zoom adjustment.
-    const target = [viewCameraX, camera.targetY + cameraNodeCurrentOffset.y + shot.dy + shot.dt, camera.targetZ];
+    const target = [viewCameraX, camera.targetY + cameraNodeCurrentOffset.y + shot.dy + shot.dt + (free ? free.dy : 0), camera.targetZ];
     const view = mat4LookAt(eye, target, [0, 1, 0]);
     currentViewMatrix = view;
 
@@ -22860,7 +22863,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     for (const obj of backdrop) drawObject(obj, view);
     for (const obj of midfill) drawObject(obj, view);
 
-    drawRigCharacter(view, isWalking);
+    if (!free) drawRigCharacter(view, isWalking); // free view: she waits where she was, unseen
     drawWorldCharacters(view);
     drawSeqEffects(view);
 
@@ -23439,7 +23442,54 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     jumpOffset = support.offset; standingOnObject = support.obj || null;
     character.y = playSurfaceYAt(x) + jumpOffset;
   }
+  // ---- Free view (3 Dec): an editor camera not tied to the player ------------------------
+  // The view's x still moves the (hidden) player, so streaming, culling and Follow Player keep
+  // working; height and distance are offsets on top of the usual camera. Off = back to where she
+  // was. Drag empty space to pan (x and height), pinch or wheel to zoom.
+  var freeView = { on: false, homeX: 0, homeFacing: 1, dy: 0, dz: 0 };
+  var freeViewBtn = document.getElementById('sidescroll-free-view');
+  const FREE_VIEW_DZ = [-10, 60];
+  function freeViewActive() { return !!(freeView && freeView.on) && editMode && !editorPlayTest && !puzzleTestMode; }
+  // Zoomed out in free view, fog is measured as if from the usual distance (else it all goes white).
+  function freeViewFogShift() { return freeViewActive() ? Math.max(0, freeView.dz) : 0; }
+  function setFreeView(on, { quiet = false } = {}) {
+    on = !!on && editMode && !editorPlayTest && !puzzleTestMode;
+    if (on === freeView.on) { syncFreeViewButton(); return; }
+    if (on) {
+      freeView.homeX = character.x; freeView.homeFacing = character.lastFacing || 1;
+      freeView.dy = 0; freeView.dz = 0; freeView.on = true;
+      if (!quiet) { hintEl.textContent = 'FREE VIEW · drag empty space to pan · pinch (or mouse wheel) to zoom · 🎥 again goes back to the player'; hintEl.classList.remove('hidden'); }
+    } else {
+      freeView.on = false; freeView.dy = 0; freeView.dz = 0;
+      placePlayerAt(freeView.homeX); character.lastFacing = freeView.homeFacing;
+      updatePuzzleStreaming(character.x);
+    }
+    syncFreeViewButton();
+  }
+  function syncFreeViewButton() {
+    if (!freeViewBtn) return;
+    freeViewBtn.hidden = !!editorPlayTest;
+    freeViewBtn.classList.toggle('active', freeView.on);
+    freeViewBtn.setAttribute('aria-pressed', String(freeView.on));
+  }
+  // Pixels per metre at the path, from the current view (so panning follows the finger).
+  function freeViewPixelsPerMetre() {
+    const x = character.x, y = playSurfaceYAt(x) + 0.6;
+    const a = projectWorldPoint(x, y, pathZ), b = projectWorldPoint(x + 1, y, pathZ);
+    return Math.max(4, Math.abs((b?.x ?? 0) - (a?.x ?? 0)) || 40);
+  }
+  function freeViewMoveX(x) {
+    camera.x = x - character.screenOffsetX; previousCameraX = camera.x;
+    character.x = x; character.y = playSurfaceYAt(x) + jumpOffset;
+  }
+  function freeViewZoom(factor) {
+    const base = Math.max(2, camera.z - pathZ);
+    const dist = Rig.clamp((base + freeView.dz) / Math.max(0.2, factor), base + FREE_VIEW_DZ[0], base + FREE_VIEW_DZ[1]);
+    freeView.dz = Math.max(2 - base, dist - base);
+  }
+  bindEditorPress(freeViewBtn, () => setFreeView(!freeView.on));
   function updateTestBar() {
+    syncFreeViewButton();
     if (!testBar) return;
     testBar.hidden = !editMode || puzzleTestMode || PLAYER_MODE;
     if (testPlayBtn) {
@@ -23462,6 +23512,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
         hintEl.textContent = 'Save or Discard the current edit before playing'; hintEl.classList.remove('hidden');
         return;
       }
+      if (freeView.on) setFreeView(false, { quiet: true }); // Play starts from where she was
       selectObject(null); addAssetType = null; updatePlacementModeUi(); setAssetPaletteOpen(false);
       editorPlayStartX = character.x;
       editorPlayDrawerWasCollapsed = editorDrawerCollapsed;
@@ -25107,9 +25158,20 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   const puzzleObjectsSummary = puzzleObjectsEl?.querySelector('summary');
   bindEditorPress(puzzleObjectsSummary, () => { if (puzzleObjectsEl) puzzleObjectsEl.open = !puzzleObjectsEl.open; });
 
+  // Free view's pinch: a second finger while the first is panning (or just down) zooms.
+  let freePinch = null;
   canvas.addEventListener('pointerdown', e => {
     if (editMode && pointInsideEditorUi(e.clientX, e.clientY)) return;
     if (editorPlayTest) return; // playing in the editor: the view follows the player
+    if (editMode && freeViewActive() && editorGesture && editorPointer !== e.pointerId && /pan$/.test(editorGesture.kind || '')) {
+      try { canvas.setPointerCapture?.(e.pointerId); } catch (_) {}
+      const first = editorGesture.lastClient || { x: editorGesture.startClientX, y: editorGesture.startClientY };
+      freePinch = { a: editorPointer, b: e.pointerId, pa: { ...first }, pb: { x: e.clientX, y: e.clientY },
+        dist: Math.max(10, Math.hypot(e.clientX - first.x, e.clientY - first.y)), dz: freeView.dz, mid: { x: (e.clientX + first.x) / 2, y: (e.clientY + first.y) / 2 },
+        x: character.x, dy: freeView.dy, ppm: freeViewPixelsPerMetre() };
+      editorGesture.kind = 'free-pinch'; editorGesture.moved = true;
+      return;
+    }
     canvas.setPointerCapture?.(e.pointerId);
     hideHint();
     if (editMode) {
@@ -25123,6 +25185,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
         startLocalX:e.clientX-localRect.left, startLocalY:e.clientY-localRect.top,
         startCameraX:camera.x, startGround,
         moved:false, kind:'pan', object:null,
+        ...(freeViewActive() ? { freeX: character.x, freeDy: freeView.dy, freePpm: freeViewPixelsPerMetre() } : {}),
         objectStartX:selectedObject?.x ?? 0, objectStartZ:selectedObject?.z ?? 0,
         objectStartFloorOffset:selectedObject ? objectFloorOffsetFromEditorGround(selectedObject) : 0,
         objectStartFloorWorldY:selectedObject ? objectFloorWorldY(selectedObject) : 0,
@@ -25374,8 +25437,18 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   });
 
   canvas.addEventListener('pointermove', e => {
+    if (editMode && freePinch && (e.pointerId === freePinch.a || e.pointerId === freePinch.b)) {
+      if (e.pointerId === freePinch.a) freePinch.pa = { x: e.clientX, y: e.clientY }; else freePinch.pb = { x: e.clientX, y: e.clientY };
+      const d = Math.max(10, Math.hypot(freePinch.pa.x - freePinch.pb.x, freePinch.pa.y - freePinch.pb.y));
+      const mid = { x: (freePinch.pa.x + freePinch.pb.x) / 2, y: (freePinch.pa.y + freePinch.pb.y) / 2 };
+      freeView.dz = freePinch.dz; freeViewZoom(d / freePinch.dist);
+      freeViewMoveX(freePinch.x - (mid.x - freePinch.mid.x) / freePinch.ppm);
+      freeView.dy = freePinch.dy + (mid.y - freePinch.mid.y) / freePinch.ppm;
+      return;
+    }
     if (editMode) {
       if (e.pointerId !== editorPointer || !editorGesture) return;
+      editorGesture.lastClient = { x: e.clientX, y: e.clientY };
       const dx = e.clientX - editorGesture.startClientX;
       const dy = e.clientY - editorGesture.startClientY;
       const travel = Math.hypot(dx,dy);
@@ -25543,6 +25616,10 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
           else rel.maxX=Math.max(local,rel.minX+1.0);
           puzzleStartDirty.add(instance.id);updatePuzzlePanel();
         }
+      } else if (editorGesture.freePpm && freeViewActive()) {
+        // Free view: the scene follows the finger, across and up / down.
+        freeViewMoveX(editorGesture.freeX - dx / editorGesture.freePpm);
+        freeView.dy = editorGesture.freeDy + dy / editorGesture.freePpm;
       } else {
         camera.x = editorGesture.startCameraX - dx*0.0065;
       }
@@ -25555,6 +25632,14 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   });
 
   const endDrag = e => {
+    if (freePinch && (e.pointerId === freePinch.a || e.pointerId === freePinch.b)) {
+      // Lifting either finger ends the pinch; the gesture is done (no tap, no selection).
+      const other = e.pointerId === freePinch.a ? freePinch.b : freePinch.a;
+      freePinch = null;
+      try { canvas.releasePointerCapture?.(other); } catch (_) {}
+      editorGesture = null; editorPointer = null; editorDragKind = null; editorTapState = null;
+      return;
+    }
     if (editMode) {
       if (e.pointerId !== editorPointer) return;
       const gesture=editorGesture;
@@ -25718,6 +25803,12 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   };
   canvas.addEventListener('pointerup', endDrag);
   canvas.addEventListener('pointercancel', endDrag);
+  // Free view: the mouse wheel (or a trackpad pinch, which arrives as ctrl + wheel) zooms.
+  canvas.addEventListener('wheel', e => {
+    if (!editMode || !freeViewActive()) return;
+    e.preventDefault();
+    freeViewZoom(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)));
+  }, { passive: false });
 
   window.addEventListener('keydown', e => {
     // Editor shortcuts must never fire while the user is typing. On iOS the
