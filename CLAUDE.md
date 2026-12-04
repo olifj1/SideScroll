@@ -634,6 +634,11 @@ streaming, culling, wrap and Follow Player keep working); `dy` / `dz` are added 
 `cameraRayFromClient` (picking matches); `drawRigCharacter` is skipped; fog near / far are shifted by `fogDistanceShift()` (`fogNearNow` / `fogFarNow`: the Camera Node's `cameraNodeCurrentOffset.z` plus the free view's `dz`, so moving the eye back moves the fog back too; sequence shots are not included).
 Gestures: a 'pan'-kind editor drag pans by `freeViewPixelsPerMetre()`; a second finger during a pan → `freePinch` (zoom by
 finger spread, pan by the midpoint; no tap or selection); wheel zooms. Off (🎥, ▶ Play, leaving the editor) → `placePlayerAt(homeX)`.
+**Scene undo** (4 Dec): outside an edit session (`activeEditorSession()` null, not puzzle testing) `recordObjectEdit` (the
+saving part is now `recordSceneObjectEdit`) feeds `sceneUndoRecord`: per object `SCENE_UNDO_FIELDS` before (noted by `selectObject` →
+`sceneUndoNote`, and after each record) / after, edits within 350 ms merged into one step; `undoSceneEdit` / `redoSceneEdit` write the
+fields back and save through `recordObjectEdit`; the drawer's Undo / Redo use it when no session is open. Session only. A new object
+field that an edit can change belongs in `SCENE_UNDO_FIELDS`. `deleteSelected` ignores a tap within `DELETE_AFTER_SELECT_MS` of a new selection.
 **Editor TEST bar** (`#sidescroll-test-bar`, every scope): ▶ Play sets `editorPlayTest` — the game
 runs inside edit mode (`setEditorPlayTest`; body class `sidescroll-edit-playing` shows the game
 controls). Gameplay code tests `editLocked()` (= editing and not playing) where Play must work;

@@ -4,6 +4,10 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 `docs/patch-notes/`; history before that is in `docs/archive/SIDESCROLL_TASKS.md`.
 
 ## Unreleased
+- **Undo for scene edits.** Outside a puzzle / World Group / terrain edit, the drawer's **Undo / Redo** now work for scene
+  assets too: delete, move, turn, size, flip, collision, node settings, placing a new asset (undo removes it). Up to 60 steps
+  this visit (not kept after a reload). A Delete tapped within 0.6 s of selecting (the same finger landing on the toolbar
+  that just appeared) is ignored with *Just selected · tap Delete again*.
 - **Transform: turn and size.** The editor's **Position** button is now **Transform**: its window has two new rows, **TURN**
   (degrees, + clockwise, about the object's floor point; − / ＋ by 1° / 5° / 15° with the Step) and **SIZE** (height in metres,
   width follows; − / ＋ by 1 % / 5 % / 10 %). The **Move pad** is now the **Transform pad** with **TURN** (drag across) and

@@ -9210,9 +9210,83 @@ document.addEventListener('keydown',event=>{
     moveObjectToCorrectCollection(obj);
   }
 
+  // ---- Scene undo (4 Dec) ------------------------------------------------------------------------------------
+  // Edits to scene objects outside a puzzle / World Group / terrain edit session (those have their own history)
+  // are recorded here per object: the live fields before (taken when the object is selected, and after each
+  // record) and after. Edits within SCENE_UNDO_MERGE_MS of each other (one drag, a delete that settles crates) are
+  // one step. Undo writes the old fields back and saves them through recordObjectEdit, so nothing else is stored.
+  const SCENE_UNDO_FIELDS = ['assetName','assetState','x','y','z','sx','sy','baseSx','baseSy','flip','rotate','deleted','collision',
+    'collisionOverride','category','gameplayType','gameplayLayerLocked','freePlacement','groundLine','worldFloorY','worldGroupId',
+    'thoughtText','thoughtRadius','thoughtOnce','pointLight','cameraNodeRadius','cameraNodeOffsetX','cameraNodeOffsetY',
+    'cameraNodeOffsetZ','cameraNodeCurveStart','cameraNodeCurveEnd','cameraNodeSeconds','cameraNodeOnce'];
+  const SCENE_UNDO_LIMIT = 60, SCENE_UNDO_MERGE_MS = 350;
+  const sceneUndoStack = [], sceneRedoStack = [];
+  const sceneUndoKnown = new Map(); // object id → fields as last seen
+  let sceneUndoApplying = false;
+  function sceneUndoFields(obj) {
+    const out = {};
+    for (const k of SCENE_UNDO_FIELDS) if (obj[k] !== undefined) out[k] = (obj[k] && typeof obj[k] === 'object') ? deepCopy(obj[k]) : obj[k];
+    return out;
+  }
+  function sceneUndoActive() { return !activeEditorSession() && !puzzleTestMarkerId; }
+  function sceneUndoNote(obj) { if (obj?.id && !obj.puzzleInstanceId && sceneUndoActive()) sceneUndoKnown.set(obj.id, sceneUndoFields(obj)); }
+  function sceneUndoRecord(obj, existedBefore) {
+    if (sceneUndoApplying || !obj?.id || !sceneUndoActive()) return;
+    const after = sceneUndoFields(obj);
+    let before = sceneUndoKnown.get(obj.id);
+    if (!before && obj.userAdded && !existedBefore) before = { ...after, deleted:true }; // just placed: undo removes it
+    sceneUndoKnown.set(obj.id, after);
+    if (!before || JSON.stringify(before) === JSON.stringify(after)) return;
+    const now = performance.now(), last = sceneUndoStack[sceneUndoStack.length - 1];
+    const label = after.deleted && !before.deleted ? 'Delete' : (!after.deleted && before.deleted ? 'Restore' : 'Edit');
+    if (last && now - last.t < SCENE_UNDO_MERGE_MS) {
+      last.t = now;
+      const item = last.items.get(obj.id);
+      if (item) item.after = after; else last.items.set(obj.id, { obj, before, after });
+      if (label === 'Delete') last.label = 'Delete';
+    } else {
+      sceneUndoStack.push({ t:now, label, items:new Map([[obj.id, { obj, before, after }]]) });
+      while (sceneUndoStack.length > SCENE_UNDO_LIMIT) sceneUndoStack.shift();
+    }
+    sceneRedoStack.length = 0;
+    updateEditorDrawerUi();
+  }
+  function sceneUndoApplyFields(obj, fields) {
+    for (const k of SCENE_UNDO_FIELDS) {
+      if (fields[k] === undefined) delete obj[k];
+      else obj[k] = (fields[k] && typeof fields[k] === 'object') ? deepCopy(fields[k]) : fields[k];
+    }
+    if (obj.category === 'gameplay' || backdrop.includes(obj) || midfill.includes(obj) || frontOccluders.includes(obj)) moveObjectToCorrectCollection(obj);
+  }
+  function sceneUndoStep(fromStack, toStack, key, word) {
+    const entry = fromStack.pop(); if (!entry) return false;
+    toStack.push(entry);
+    sceneUndoApplying = true;
+    try {
+      let gameplay = false;
+      for (const item of entry.items.values()) {
+        sceneUndoApplyFields(item.obj, item[key]);
+        recordObjectEdit(item.obj);
+        sceneUndoKnown.set(item.obj.id, sceneUndoFields(item.obj));
+        if (item.obj.category === 'gameplay') gameplay = true;
+      }
+      if (gameplay) settleGameplayCrates();
+    } finally { sceneUndoApplying = false; }
+    if (selectedObject?.deleted) selectedObject = null;
+    updateEditorButtons(); updateEditorDrawerUi(); updatePuzzleObjectList(); syncTransformEditor();
+    hintEl.textContent = `${word} · ${entry.label}${entry.items.size > 1 ? ` (${entry.items.size} assets)` : ''}`; hintEl.classList.remove('hidden');
+    return true;
+  }
+  function undoSceneEdit() { return sceneUndoStep(sceneUndoStack, sceneRedoStack, 'before', 'Undo'); }
+  function redoSceneEdit() { return sceneUndoStep(sceneRedoStack, sceneUndoStack, 'after', 'Redo'); }
+
   function recordObjectEdit(obj) {
     if (!obj) return;
     if (recordPuzzleObjectState(obj)) return;
+    const sceneUndoExisted = !obj.userAdded || sceneData.added.some(item => item.id === obj.id);
+    try { recordSceneObjectEdit(obj); } finally { sceneUndoRecord(obj, sceneUndoExisted); }
+  }
+  function recordSceneObjectEdit(obj) {
     if (obj.userAdded) {
       const saved = sceneData.added.find(item => item.id === obj.id);
       const payload = {
@@ -11949,8 +12023,9 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     if(editorDrawerDirtyEl)editorDrawerDirtyEl.hidden=!dirty;
     if(editorDrawerRailDirtyEl)editorDrawerRailDirtyEl.hidden=!dirty;
     if(editorDrawerBackBtn)editorDrawerBackBtn.hidden=!(groupSession||puzzleWorkspaceShown);
-    if(editorUndoBtn){editorUndoBtn.disabled=!session||!editorUndoStack.length;editorUndoBtn.textContent=editorUndoStack.length?`Undo ${editorUndoStack.length}`:'Undo';}
-    if(editorRedoBtn){editorRedoBtn.disabled=!session||!editorRedoStack.length;editorRedoBtn.textContent=editorRedoStack.length?`Redo ${editorRedoStack.length}`:'Redo';}
+    const undoN=session?editorUndoStack.length:(sceneUndoActive()?sceneUndoStack.length:0), redoN=session?editorRedoStack.length:(sceneUndoActive()?sceneRedoStack.length:0);
+    if(editorUndoBtn){const t=undoN?`Undo ${undoN}`:'Undo';editorUndoBtn.disabled=!undoN;if(editorUndoBtn.textContent!==t)editorUndoBtn.textContent=t;}
+    if(editorRedoBtn){const t=redoN?`Redo ${redoN}`:'Redo';editorRedoBtn.disabled=!redoN;if(editorRedoBtn.textContent!==t)editorRedoBtn.textContent=t;}
     if(editorDiscardBtn)editorDiscardBtn.hidden=!session;
     if(editorSaveBtn){editorSaveBtn.hidden=!session;editorSaveBtn.disabled=!dirty;}
     if(editorDoneBtn)editorDoneBtn.hidden=!!session&&!terrainSession;
@@ -15712,6 +15787,8 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     if (socketPlacementPiece && obj !== socketPlacementPiece) socketPlacementPiece = null;
     const previousSelectedObject=selectedObject;
     selectedObject = obj && !obj.deleted ? obj : null;
+    if(selectedObject)sceneUndoNote(selectedObject);
+    if(selectedObject&&selectedObject!==previousSelectedObject)selectedAt=performance.now();
     if(worldGroupEditSession&&selectedObject!==previousSelectedObject){
       worldGroupNodeInspectorOpen=false;
       worldGroupMemberMoveMode=false;
@@ -16532,7 +16609,11 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     hintEl.classList.remove('hidden');
   }
 
+  // A tap that lands on Delete just as the toolbar appears (the same finger that selected) is ignored.
+  var selectedAt = -Infinity; // var: selectObject (earlier in the file) sets it
+  const DELETE_AFTER_SELECT_MS = 600;
   function deleteSelected() {
+    if (performance.now() - selectedAt < DELETE_AFTER_SELECT_MS) { hintEl.textContent = 'Just selected · tap Delete again to delete'; hintEl.classList.remove('hidden'); return; }
     const group=selectedLockedWorldGroupForEditor();
     if(group && (!selectedObject || selectedObject.deleted)){
       deleteSelectedWorldGroup();
@@ -24402,8 +24483,8 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   bindEditorPress(editorDrawerRailBtn,()=>setEditorDrawerCollapsed(false));
   bindEditorDrawerSwipeSurface(editorDrawerHeader);
   bindEditorDrawerSwipeSurface(editorDrawerRailBtn,{collapsedSurface:true});
-  bindEditorPress(editorUndoBtn,undoEditorTransaction);
-  bindEditorPress(editorRedoBtn,redoEditorTransaction);
+  bindEditorPress(editorUndoBtn,()=>activeEditorSession()?undoEditorTransaction():undoSceneEdit());
+  bindEditorPress(editorRedoBtn,()=>activeEditorSession()?redoEditorTransaction():redoSceneEdit());
   bindEditorPress(editorDiscardBtn,()=>worldGroupEditSession?discardWorldGroupEditSession():(puzzleEditSession?discardPuzzleEditSession():(terrainEditSession?discardTerrainEditSession():false)));
   bindEditorPress(editorSaveBtn,()=>worldGroupEditSession?saveWorldGroupEditSession():(puzzleEditSession?savePuzzleEditSession():(terrainEditSession?saveTerrainEditSession():false)));
   window.addEventListener('pagehide',()=>{if(puzzleEditSession)writePuzzleEditRecovery();},{capture:false});
