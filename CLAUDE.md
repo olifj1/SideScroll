@@ -483,7 +483,7 @@ the others stay open but hidden (`ss-dock-under`), the editor drawer is always t
 (the top panel's right edge) places the object toolbar and status line; `clearLeft()` keeps canvas labels
 off the dock. New panels go in `DOCK_IDS`, never on the right. The object toolbar never scrolls:
 `fitToolbar()` (same file) moves tools that don't fit behind a **More** button (`OVERFLOW_FIRST`, then from
-the end, Delete last; `ss-overflowed`, a second row above when open). **Move pad** (`#sidescroll-move-pad`,
+the end, Delete last; `ss-overflowed`, a second row above when open). **Transform pad** (`#sidescroll-move-pad`, modes X·Y / X·Depth / Turn / Size (`turnSelectedTo` / `sizeSelectedTo`, live),
 sidescroll.js `setMovePadOpen` / `syncMovePad` from `updateEditorButtons`): relative drags of the selected
 object or locked World Group, X·Y / X·Depth, Fine (sessionStorage `sidescroll.editor.move-pad`), through
 `moveSelectedTransformAxis(axis, value, {live:true})` per frame and one `recordObjectEdit` when the drag
@@ -720,7 +720,9 @@ setup; `saveLightSettings` writes the active look or the base. **Point lights:**
 `isEditorNodeObject`, hidden in play in `drawObject`). Each placed copy keeps its own
 `obj.pointLight` `{color, strength 0–3, radius 0.5–20 m, flicker 0–1, flickerSpeed}` (`cleanPointLight`;
 carried by `pointLightField(src)` on every save / copy / puzzle / World Group path beside the camera-node
-fields; it also carries a Camera Node's `cameraNodeSeconds` (transition time, 0.2–10 s, stored only when not 2 s;
+fields; it also carries every copy's own turn `rotate` (degrees, + clockwise, about the floor point, only when not 0;
+`objectTurnDeg` / `objectTurnRad`, added to the visual angle in `drawObject`, collision and climb paths; scene overrides store it
+too; Transform's TURN row and the transform pad), a Camera Node's `cameraNodeSeconds` (transition time, 0.2–10 s, stored only when not 2 s;
 `cameraNodeSecondsOf`, the tween duration in `updateCameraNodeOffset`, leaving uses the last node's) and `cameraNodeOnce` (One shot: `spentCameraNodes` in `cameraNodeTargetForPlayer`,
 session-only like Thought nodes) — a new path that copies node fields must carry it too). Selecting one opens the Light panel
 (`#sidescroll-light-node-editor`, `syncLightNodeEditor`, called from `syncCameraNodeEditor`; inputs live,

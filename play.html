@@ -10,7 +10,7 @@
   <script>{const q=new URLSearchParams(location.search);if(q.get('mode')==='player'&&q.get('from')!=='world-lab')document.documentElement.classList.add('ss-player-launch');}</script>
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="style.css?v=1.1.143">
+  <link rel="stylesheet" href="style.css?v=1.1.146">
   <title>SideScroll</title>
 </head>
 <body class="modular-game ss-standalone-game" data-game-id="game-16">
@@ -829,8 +829,8 @@
           <button class="sidescroll-editor-tool" id="sidescroll-editor-scale-down" type="button"><span>−</span><small>SCALE</small></button>
           <button class="sidescroll-editor-tool" id="sidescroll-editor-scale-up" type="button"><span>＋</span><small>SCALE</small></button>
           <button class="sidescroll-editor-tool" id="sidescroll-editor-ground-line" type="button"><span>⌁</span><small>FLOOR LINE</small></button>
-          <button class="sidescroll-editor-tool" id="sidescroll-editor-pad" type="button"><span>✛</span><small>MOVE PAD</small></button>
-          <button class="sidescroll-editor-tool" id="sidescroll-editor-transform" type="button"><span>↕</span><small>POSITION</small></button>
+          <button class="sidescroll-editor-tool" id="sidescroll-editor-pad" type="button"><span>✛</span><small>TRANSFORM PAD</small></button>
+          <button class="sidescroll-editor-tool" id="sidescroll-editor-transform" type="button"><span>↕</span><small>TRANSFORM</small></button>
           <button class="sidescroll-editor-tool" id="sidescroll-editor-move" type="button" hidden><span>✥</span><small>MOVE</small></button>
           <button class="sidescroll-editor-tool" id="sidescroll-editor-game-layer" type="button"><span>↔</span><small>GAME LAYER</small></button>
           <button class="sidescroll-editor-tool" id="sidescroll-editor-collision" type="button"><span>▣</span><small>COLLISION</small></button>
@@ -845,15 +845,17 @@
           <button class="sidescroll-editor-tool danger" id="sidescroll-editor-delete" type="button"><span>×</span><small>DELETE</small></button>
         </div>
 
-        <div class="sidescroll-move-pad" id="sidescroll-move-pad" hidden aria-label="Move pad">
+        <div class="sidescroll-move-pad" id="sidescroll-move-pad" hidden aria-label="Transform pad">
           <div class="sidescroll-move-pad-head">
             <div class="sidescroll-move-pad-modes" role="group" aria-label="What the pad moves">
               <button type="button" data-pad-mode="xy" aria-pressed="true">X·Y</button>
               <button type="button" data-pad-mode="xz" aria-pressed="false">X·DEPTH</button>
+              <button type="button" data-pad-mode="turn" aria-pressed="false">TURN</button>
+              <button type="button" data-pad-mode="size" aria-pressed="false">SIZE</button>
             </div>
-            <button type="button" id="sidescroll-move-pad-close" aria-label="Close move pad">×</button>
+            <button type="button" id="sidescroll-move-pad-close" aria-label="Close transform pad">×</button>
           </div>
-          <div class="sidescroll-move-pad-surface" id="sidescroll-move-pad-surface" aria-label="Drag to move the selected object">
+          <div class="sidescroll-move-pad-surface" id="sidescroll-move-pad-surface" aria-label="Drag to move, turn or size the selected object">
             <span class="sidescroll-move-pad-axis h" id="sidescroll-move-pad-h">X</span>
             <span class="sidescroll-move-pad-axis v" id="sidescroll-move-pad-v">Y</span>
             <span class="sidescroll-move-pad-readout" id="sidescroll-move-pad-readout"></span>
@@ -906,16 +908,18 @@
           <p>X pans along the journey · Y frames higher/lower · positive Z moves the camera farther back. Start controls how the move leaves its current framing; End controls how it arrives. Centre is linear, down is slower/softer, up is faster. The same curve is used entering and leaving the node. Normal camera follow continues underneath.</p>
         </div>
 
-        <div class="sidescroll-transform-editor" id="sidescroll-transform-editor" hidden aria-label="Asset positioning editor">
+        <div class="sidescroll-transform-editor" id="sidescroll-transform-editor" hidden aria-label="Asset transform editor">
           <div class="sidescroll-transform-head">
-            <span><small>POSITION</small><strong id="sidescroll-transform-mode-label">GROUND</strong></span>
+            <span><small>TRANSFORM</small><strong id="sidescroll-transform-mode-label">GROUND</strong></span>
             <button id="sidescroll-transform-mode" type="button">Free</button>
-            <button id="sidescroll-transform-close" type="button" aria-label="Close positioning editor">×</button>
+            <button id="sidescroll-transform-close" type="button" aria-label="Close transform editor">×</button>
           </div>
           <div class="sidescroll-transform-axis-list">
             <div class="sidescroll-transform-axis"><label for="sidescroll-transform-x">X</label><button id="sidescroll-transform-x-minus" type="button">−</button><input id="sidescroll-transform-x" type="number" step="0.01"><button id="sidescroll-transform-x-plus" type="button">＋</button></div>
             <div class="sidescroll-transform-axis"><label for="sidescroll-transform-y">Y</label><button id="sidescroll-transform-y-minus" type="button">−</button><input id="sidescroll-transform-y" type="number" step="0.01"><button id="sidescroll-transform-y-plus" type="button">＋</button></div>
             <div class="sidescroll-transform-axis"><label for="sidescroll-transform-z">Z</label><button id="sidescroll-transform-z-minus" type="button">−</button><input id="sidescroll-transform-z" type="number" step="0.01"><button id="sidescroll-transform-z-plus" type="button">＋</button></div>
+            <div class="sidescroll-transform-axis" id="sidescroll-transform-turn-row"><label for="sidescroll-transform-turn">TURN</label><button id="sidescroll-transform-turn-minus" type="button" aria-label="Turn anticlockwise">−</button><input id="sidescroll-transform-turn" type="number" step="1" aria-label="Turn in degrees, + clockwise"><button id="sidescroll-transform-turn-plus" type="button" aria-label="Turn clockwise">＋</button></div>
+            <div class="sidescroll-transform-axis" id="sidescroll-transform-size-row"><label for="sidescroll-transform-size">SIZE</label><button id="sidescroll-transform-size-minus" type="button" aria-label="Smaller">−</button><input id="sidescroll-transform-size" type="number" step="0.01" aria-label="Height in metres"><button id="sidescroll-transform-size-plus" type="button" aria-label="Bigger">＋</button></div>
           </div>
           <div class="sidescroll-transform-actions">
             <label>STEP <select id="sidescroll-transform-step"><option value="0.02">0.02 m</option><option value="0.1" selected>0.10 m</option><option value="0.5">0.50 m</option></select></label>
@@ -961,7 +965,7 @@
   <script src="looks.js?v=1.1.113"></script>
   <script src="effects.js?v=1.1.141"></script>
   <script src="asset-library.js?v=1.1.76"></script>
-  <script src="sidescroll.js?v=1.1.145"></script>
+  <script src="sidescroll.js?v=1.1.146"></script>
   <script src="editor-help.js?v=1.1.140"></script>
   <script src="story-flow.js?v=1.1.133"></script>
   <script src="sequence-editor.js?v=1.1.133"></script>

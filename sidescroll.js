@@ -803,6 +803,10 @@
   const transformYPlusBtn = document.getElementById('sidescroll-transform-y-plus');
   const transformZMinusBtn = document.getElementById('sidescroll-transform-z-minus');
   const transformZPlusBtn = document.getElementById('sidescroll-transform-z-plus');
+  const transformTurnInput = document.getElementById('sidescroll-transform-turn');
+  const transformSizeInput = document.getElementById('sidescroll-transform-size');
+  const transformTurnRow = document.getElementById('sidescroll-transform-turn-row');
+  const transformSizeRow = document.getElementById('sidescroll-transform-size-row');
   const transformFloorWalkBtn = document.getElementById('sidescroll-transform-floor-walk');
   const transformSupportWalkBtn = document.getElementById('sidescroll-transform-support-walk');
   const transformAlignSupportsBtn = document.getElementById('sidescroll-transform-align-supports');
@@ -2433,9 +2437,14 @@
   // It also carries a Camera Node's transition time (`cameraNodeSeconds`, stored only when not the 2 s default).
   const CAMERA_NODE_DEFAULT_SECONDS = 2; // = CAMERA_NODE_TRANSITION_SECONDS (declared later; read here at start-up)
   function cameraNodeSecondsOf(obj) { const v = Number(obj?.cameraNodeSeconds); return Number.isFinite(v) && v > 0 ? Math.min(10, Math.max(0.2, v)) : CAMERA_NODE_DEFAULT_SECONDS; }
+  // (3 Dec) It also carries every placed copy's own turn (`rotate`, degrees, + clockwise, about its floor point;
+  // stored only when not 0), set by Transform's TURN row and the transform pad's TURN mode.
+  function objectTurnDeg(obj) { const v = Number(obj?.rotate); return Number.isFinite(v) ? Math.max(-180, Math.min(180, v)) : 0; }
+  function objectTurnRad(obj) { return -objectTurnDeg(obj) * Math.PI / 180; }
   function pointLightField(src) {
-    const p = cleanPointLight(src?.pointLight), secs = Number(src?.cameraNodeSeconds);
+    const p = cleanPointLight(src?.pointLight), secs = Number(src?.cameraNodeSeconds), turn = objectTurnDeg(src);
     return { ...(p ? { pointLight:p } : {}), ...(src?.cameraNodeOnce ? { cameraNodeOnce:true } : {}),
+      ...(Math.abs(turn) > 0.0001 ? { rotate: Math.round(turn * 10) / 10 } : {}),
       ...(Number.isFinite(secs) && secs > 0 && Math.abs(secs - CAMERA_NODE_DEFAULT_SECONDS) > 0.001 ? { cameraNodeSeconds: Math.round(Math.min(10, Math.max(0.2, secs)) * 10) / 10 } : {}) };
   }
   const POINT_LIGHTS_MAX = 8, pointPosData = new Float32Array(POINT_LIGHTS_MAX * 4), pointColData = new Float32Array(POINT_LIGHTS_MAX * 4);
@@ -8162,7 +8171,7 @@ document.addEventListener('keydown',event=>{
           thoughtText:state.thoughtText ?? prop?.thoughtText ?? '',
           thoughtRadius:state.thoughtRadius ?? prop?.thoughtRadius ?? 1.4,
           thoughtOnce:state.thoughtOnce ?? prop?.thoughtOnce ?? true,
-          ...pointLightField({pointLight: state.pointLight ?? prop?.pointLight}), cameraNodeRadius:state.cameraNodeRadius ?? prop?.cameraNodeRadius ?? 4.0,
+          ...pointLightField({ ...(prop || {}), ...state }), cameraNodeRadius:state.cameraNodeRadius ?? prop?.cameraNodeRadius ?? 4.0,
           cameraNodeOffsetX:state.cameraNodeOffsetX ?? prop?.cameraNodeOffsetX ?? 0,
           cameraNodeOffsetY:state.cameraNodeOffsetY ?? prop?.cameraNodeOffsetY ?? 0,
           cameraNodeOffsetZ:state.cameraNodeOffsetZ ?? prop?.cameraNodeOffsetZ ?? 0,
@@ -8224,6 +8233,7 @@ document.addEventListener('keydown',event=>{
       { const pl = cleanPointLight(state.pointLight ?? prop?.pointLight ?? obj.pointLight); if (pl) obj.pointLight = pl; else delete obj.pointLight; }
       if (state.cameraNodeOnce ?? prop?.cameraNodeOnce ?? obj.cameraNodeOnce) obj.cameraNodeOnce = true; else delete obj.cameraNodeOnce;
       { const secs = Number(state.cameraNodeSeconds ?? prop?.cameraNodeSeconds ?? obj.cameraNodeSeconds); if (Number.isFinite(secs) && secs > 0) obj.cameraNodeSeconds = secs; else delete obj.cameraNodeSeconds; }
+      { const turn = Number(state.rotate ?? prop?.rotate ?? obj.rotate); if (Number.isFinite(turn) && Math.abs(turn) > 0.0001) obj.rotate = turn; else delete obj.rotate; }
       obj.cameraNodeOffsetX = Number(state.cameraNodeOffsetX ?? prop?.cameraNodeOffsetX ?? obj.cameraNodeOffsetX) || 0;
       obj.cameraNodeOffsetY = Number(state.cameraNodeOffsetY ?? prop?.cameraNodeOffsetY ?? obj.cameraNodeOffsetY) || 0;
       obj.cameraNodeOffsetZ = Number(state.cameraNodeOffsetZ ?? prop?.cameraNodeOffsetZ ?? obj.cameraNodeOffsetZ) || 0;
@@ -8469,7 +8479,7 @@ document.addEventListener('keydown',event=>{
         thoughtText:prior?.thoughtText ?? startState?.thoughtText ?? prop?.thoughtText ?? '',
         thoughtRadius:prior?.thoughtRadius ?? startState?.thoughtRadius ?? prop?.thoughtRadius ?? 1.4,
         thoughtOnce:prior?.thoughtOnce ?? startState?.thoughtOnce ?? prop?.thoughtOnce ?? true,
-        ...pointLightField({pointLight: prior?.pointLight ?? startState?.pointLight ?? prop?.pointLight}), cameraNodeRadius:prior?.cameraNodeRadius ?? startState?.cameraNodeRadius ?? prop?.cameraNodeRadius ?? 4.0,
+        ...pointLightField({ ...(prop || {}), ...(startState || {}), ...(prior || {}) }), cameraNodeRadius:prior?.cameraNodeRadius ?? startState?.cameraNodeRadius ?? prop?.cameraNodeRadius ?? 4.0,
         cameraNodeOffsetX:prior?.cameraNodeOffsetX ?? startState?.cameraNodeOffsetX ?? prop?.cameraNodeOffsetX ?? 0,
         cameraNodeOffsetY:prior?.cameraNodeOffsetY ?? startState?.cameraNodeOffsetY ?? prop?.cameraNodeOffsetY ?? 0,
         cameraNodeOffsetZ:prior?.cameraNodeOffsetZ ?? startState?.cameraNodeOffsetZ ?? prop?.cameraNodeOffsetZ ?? 0,
@@ -9168,6 +9178,7 @@ document.addEventListener('keydown',event=>{
     if (Number.isFinite(override.sx)) obj.sx = override.sx;
     if (Number.isFinite(override.sy)) obj.sy = override.sy;
     if (typeof override.flip === 'boolean') obj.flip = override.flip;
+    if (Number.isFinite(Number(override.rotate)) && override.rotate) obj.rotate = Number(override.rotate); else delete obj.rotate;
     if (typeof override.deleted === 'boolean') obj.deleted = override.deleted;
     if (override.category) obj.category = override.category;
     if ('gameplayType' in override) obj.gameplayType = override.gameplayType;
@@ -9219,14 +9230,16 @@ document.addEventListener('keydown',event=>{
         cameraNodeOffsetY:Number(obj.cameraNodeOffsetY)||0, cameraNodeOffsetZ:Number(obj.cameraNodeOffsetZ)||0,
         cameraNodeCurveStart:cameraNodeCurveSetting(obj.cameraNodeCurveStart), cameraNodeCurveEnd:cameraNodeCurveSetting(obj.cameraNodeCurveEnd)
       };
-      if (saved) Object.assign(saved, payload);
+      // Fields stored only when set must be cleared when they are unset again.
+      if (saved) { for (const k of ['rotate', 'cameraNodeSeconds', 'cameraNodeOnce', 'pointLight']) delete saved[k]; Object.assign(saved, payload); }
       else sceneData.added.push(payload);
     } else {
       sceneData.overrides[obj.id] = {
         assetState:obj.assetState || inferredAssetState(obj.assetName), x: obj.x, y: obj.y, terrainOffset: obj.y - terrainAnchorBaseY(obj.x, obj.z, obj.category, obj.gameplayLayerLocked, obj.assetName), floorOffset:objectFloorOffsetFromTerrain(obj), groundLine:objectGroundLine(obj), z: obj.z, sx: obj.sx, sy: obj.sy, flip: obj.flip,
         collision: obj.collision ? cloneCollision(obj.collision) : null, collisionOverride:!!obj.collisionOverride, category: obj.category || 'dressing',
         gameplayType: obj.gameplayType || null, gameplayLayerLocked: !!obj.gameplayLayerLocked, freePlacement:objectUsesFreePlacement(obj), worldFloorY:objectFloorWorldY(obj),
-        worldGroupId:obj.worldGroupId || null, deleted: !!obj.deleted
+        worldGroupId:obj.worldGroupId || null, deleted: !!obj.deleted,
+        ...(objectTurnDeg(obj) ? { rotate: Math.round(objectTurnDeg(obj) * 10) / 10 } : {})
       };
     }
     saveSceneData();
@@ -10373,7 +10386,7 @@ document.addEventListener('keydown',event=>{
   function climbPathPointWorld(obj, point, aroundX = obj.x) {
     if (!obj || !point) return null;
     const visual = assetVisualTransform(obj.assetName,obj.assetState);
-    const visualAngle = (Number(visual.rotationDeg) || 0) * Math.PI / 180 + (Number(obj.runtimeRotation) || 0);
+    const visualAngle = (Number(visual.rotationDeg) || 0) * Math.PI / 180 + (Number(obj.runtimeRotation) || 0) + objectTurnRad(obj);
     const visualFlip = objectVisualFlip(obj);
     let lx = (Number(point.x) || 0) * (Number(obj.sx) || 1);
     const ly = (Number(point.y) || 0) * (Number(obj.sy) || 1);
@@ -15056,6 +15069,8 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
         transformZInput.disabled=false;
       }
       if(yRow)yRow.hidden=true;
+      if(transformTurnRow)transformTurnRow.hidden=true;
+      if(transformSizeRow)transformSizeRow.hidden=true;
       if(transformXMinusBtn)transformXMinusBtn.disabled=false;
       if(transformXPlusBtn)transformXPlusBtn.disabled=false;
       if(transformZMinusBtn)transformZMinusBtn.disabled=false;
@@ -15074,6 +15089,10 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     }
 
     if(yRow)yRow.hidden=false;
+    if(transformTurnRow)transformTurnRow.hidden=false;
+    if(transformSizeRow)transformSizeRow.hidden=false;
+    if(transformTurnInput && document.activeElement!==transformTurnInput)transformTurnInput.value=String(Math.round(objectTurnDeg(selectedObject)*10)/10);
+    if(transformSizeInput && document.activeElement!==transformSizeInput)transformSizeInput.value=(Number(selectedObject.sy)||0).toFixed(2);
     if(transformModeBtn)transformModeBtn.hidden=false;
     const free = objectUsesFreePlacement(selectedObject);
     if (transformModeLabel) transformModeLabel.textContent = free ? 'FREE' : 'GROUND';
@@ -15093,7 +15112,22 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     }
     if (transformSupportWalkBtn) transformSupportWalkBtn.hidden = !isSupportSurfaceObject(selectedObject);
     if (transformAlignSupportsBtn) transformAlignSupportsBtn.hidden = fixedSupportObjectsForSelectedPuzzle().length < 2 || !isSupportSurfaceObject(selectedObject);
-    if(transformHelpEl)transformHelpEl.textContent='Free mode holds Y while X/Z move. Y is the asset floor/deck height, not the image pivot.';
+    if(transformHelpEl)transformHelpEl.textContent='Free mode holds Y while X/Z move. Y is the asset floor/deck height, not the image pivot. TURN is degrees (+ clockwise) about the floor point; SIZE is the height in metres (width follows).';
+  }
+
+  // Turn / size of the selected copy (3 Dec). opts.live (the transform pad, while dragging): change without
+  // saving; the pad saves once when the finger lifts (movePadCommit).
+  function turnSelectedTo(deg, opts = {}) {
+    if (!selectedObject || selectedObject.deleted || !Number.isFinite(Number(deg))) return;
+    let v = Number(deg); v = ((v + 180) % 360 + 360) % 360 - 180; // wrap into −180…180
+    if (Math.abs(v) < 0.05) delete selectedObject.rotate; else selectedObject.rotate = Math.round(v * 10) / 10;
+    if (!opts.live) { recordObjectEdit(selectedObject); updatePuzzleObjectList(); }
+    syncTransformEditor();
+  }
+  function sizeSelectedTo(height, opts = {}) {
+    if (!selectedObject || selectedObject.deleted || !(Number(height) > 0)) return;
+    scaleSelected(Number(height) / Math.max(0.001, Number(selectedObject.sy) || 1), opts);
+    syncTransformEditor();
   }
 
   function setTransformEditorOpen(open) {
@@ -15109,7 +15143,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       updatePlacementModeUi();
       hintEl.textContent = group && !hasObject
         ? 'Group Position · X moves along the journey · Z moves scene depth · Depth = Path recovers an off-screen group'
-        : 'Position · use one axis at a time. Free mode keeps height independent from the terrain.';
+        : 'Transform · use one row at a time. Free mode keeps height independent from the terrain. TURN turns about the floor point; SIZE is the height.';
       hintEl.classList.remove('hidden');
     }
     syncGroundLineEditor();
@@ -15215,7 +15249,10 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   const movePadHLabel = document.getElementById('sidescroll-move-pad-h');
   const movePadVLabel = document.getElementById('sidescroll-move-pad-v');
   let movePadOpen = false;
-  let movePadPrefs = (() => { try { const v = JSON.parse(sessionStorage.getItem(MOVE_PAD_KEY) || '{}'); return { mode: v.mode === 'xz' ? 'xz' : 'xy', fine: !!v.fine }; } catch (_) { return { mode:'xy', fine:false }; } })();
+  // Transform pad (3 Dec): also TURN (drag across: degrees, + clockwise) and SIZE (drag up: bigger, evenly).
+  const MOVE_PAD_MODES = ['xy', 'xz', 'turn', 'size'];
+  const MOVE_PAD_DEG_PER_PX = 0.5, MOVE_PAD_FINE_DEG_PER_PX = 0.1, MOVE_PAD_SIZE_PER_PX = 0.005, MOVE_PAD_FINE_SIZE_PER_PX = 0.001;
+  let movePadPrefs = (() => { try { const v = JSON.parse(sessionStorage.getItem(MOVE_PAD_KEY) || '{}'); return { mode: MOVE_PAD_MODES.includes(v.mode) ? v.mode : 'xy', fine: !!v.fine }; } catch (_) { return { mode:'xy', fine:false }; } })();
   let movePadDrag = null;
   const saveMovePadPrefs = () => { try { sessionStorage.setItem(MOVE_PAD_KEY, JSON.stringify(movePadPrefs)); } catch (_) {} };
   function movePadTarget() {
@@ -15231,6 +15268,8 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     const t = movePadTarget(); if (!t) return '';
     const f = v => (Number(v) || 0).toFixed(2);
     if (t.group) return `x ${f(t.group.x)}  z ${f(t.group.z ?? pathZ)}`;
+    if (movePadPrefs.mode === 'turn') return `turn ${objectTurnDeg(t.object).toFixed(1)}°`;
+    if (movePadPrefs.mode === 'size') return `height ${f(t.object.sy)} m`;
     return `x ${f(t.object.x)}  y ${f(objectFloorWorldY(t.object))}  z ${f(t.object.z)}`;
   }
   function syncMovePad() {
@@ -15250,13 +15289,18 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       b.classList.toggle('active', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
     }
     if (movePadFineBtn) { movePadFineBtn.classList.toggle('active', movePadPrefs.fine); movePadFineBtn.setAttribute('aria-pressed', movePadPrefs.fine ? 'true' : 'false'); }
-    if (movePadHLabel) movePadHLabel.textContent = '← X →';
-    if (movePadVLabel) movePadVLabel.textContent = movePadPrefs.mode === 'xz'
-      ? (depthLocked ? 'DEPTH LOCKED · TURN OFF GAME LAYER' : '↑ FURTHER · NEARER ↓')
+    const mode = movePadPrefs.mode;
+    const hText = mode === 'turn' ? (t.group ? '' : '↺ TURN ↻') : (mode === 'size' ? '' : '← X →');
+    const vText = mode === 'turn' ? (t.group ? 'GROUPS DON’T TURN' : '')
+      : mode === 'size' ? (t.group ? 'GROUPS DON’T SIZE' : '↑ BIGGER · SMALLER ↓')
+      : mode === 'xz' ? (depthLocked ? 'DEPTH LOCKED · TURN OFF GAME LAYER' : '↑ FURTHER · NEARER ↓')
       : (t.group ? 'GROUPS MOVE IN X·DEPTH' : '↑ UP · DOWN ↓');
+    if (movePadHLabel && movePadHLabel.textContent !== hText) movePadHLabel.textContent = hText;
+    if (movePadVLabel && movePadVLabel.textContent !== vText) movePadVLabel.textContent = vText;
     if (movePadGroundBtn) {
-      movePadGroundBtn.textContent = t.group ? 'TO PATH' : 'TO GROUND';
-      movePadGroundBtn.disabled = !!(t.object && !objectUsesFreePlacement(t.object));
+      const reset = (mode === 'turn' || mode === 'size') && !t.group;
+      movePadGroundBtn.textContent = reset ? (mode === 'turn' ? 'NO TURN' : 'ASSET SIZE') : (t.group ? 'TO PATH' : 'TO GROUND');
+      movePadGroundBtn.disabled = reset ? false : !!(t.object && !objectUsesFreePlacement(t.object));
     }
     if (movePadReadout) movePadReadout.textContent = movePadReadoutText();
   }
@@ -15264,7 +15308,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     movePadOpen = !!open;
     if (!movePadOpen) movePadDrag = null;
     syncMovePad();
-    if (movePadOpen) { hintEl.textContent = 'Move pad · drag on the pad to move the selection; X·Y or X·Depth; Fine for small steps'; hintEl.classList.remove('hidden'); }
+    if (movePadOpen) { hintEl.textContent = 'Transform pad · drag on the pad: X·Y or X·Depth moves, Turn turns (drag across), Size sizes (drag up / down); Fine for small steps'; hintEl.classList.remove('hidden'); }
     window.SideScrollEditorLayout?.refresh?.();
   }
   function movePadApply() {
@@ -15273,6 +15317,19 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     const t = movePadTarget(); if (!t) { d.dx = d.dy = 0; return; }
     const k = movePadPrefs.fine ? MOVE_PAD_FINE_M_PER_PX : MOVE_PAD_M_PER_PX;
     const dx = d.dx, dy = d.dy; d.dx = d.dy = 0;
+    if (movePadPrefs.mode === 'turn' || movePadPrefs.mode === 'size') {
+      if (!t.object) return;
+      if (movePadPrefs.mode === 'turn' && dx) {
+        turnSelectedTo(objectTurnDeg(t.object) + dx * (movePadPrefs.fine ? MOVE_PAD_FINE_DEG_PER_PX : MOVE_PAD_DEG_PER_PX), { live:true });
+        d.moved = true;
+      }
+      if (movePadPrefs.mode === 'size' && dy) {
+        sizeSelectedTo((Number(t.object.sy) || 1) * Math.exp(-dy * (movePadPrefs.fine ? MOVE_PAD_FINE_SIZE_PER_PX : MOVE_PAD_SIZE_PER_PX)), { live:true });
+        d.moved = true;
+      }
+      if (movePadReadout) movePadReadout.textContent = movePadReadoutText();
+      return;
+    }
     // A small vertical wobble at the start of a sideways drag must not lift the object.
     if (!d.vertical) { d.vy += dy; if (Math.abs(d.vy) >= MOVE_PAD_DEAD_PX) d.vertical = true; }
     const vMove = d.vertical ? -dy * k : 0; // up on the pad = positive
@@ -15299,7 +15356,10 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     if (d.frame) { cancelAnimationFrame(d.frame); movePadDrag = d; movePadApply(); movePadDrag = null; }
     if (!d.moved) { if (d.tx && editorTransaction) { editorTransaction = null; } return; }
     const t = movePadTarget();
-    if (t?.object) { recordObjectEdit(t.object); updatePuzzleObjectList(); }
+    if (t?.object) {
+      if (movePadPrefs.mode === 'size' && t.object.category === 'gameplay') settleGameplayCrates();
+      recordObjectEdit(t.object); updatePuzzleObjectList(); updateEditorButtons();
+    }
     else if (t?.group) { renderWorldGroupTools({force:true}); renderEnvironmentSelectionTools({force:true}); }
     if (d.tx && editorTransaction) commitEditorTransaction();
     syncTransformEditor();
@@ -15311,7 +15371,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       e.preventDefault(); e.stopPropagation();
       try { movePadSurface.setPointerCapture(e.pointerId); } catch (_) {}
       // In a puzzle / World Group edit, the whole drag is one Undo step.
-      const tx = beginEditorTransaction('Move pad');
+      const tx = beginEditorTransaction('Transform pad');
       movePadDrag = { id:e.pointerId, x:e.clientX, y:e.clientY, dx:0, dy:0, vy:0, vertical:false, moved:false, frame:0, tx };
       movePadSurface.classList.add('dragging');
     });
@@ -15328,11 +15388,13 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   }
   movePadEl?.addEventListener('pointerdown', e => e.stopPropagation());
   for (const b of movePadEl?.querySelectorAll('[data-pad-mode]') || []) {
-    bindEditorPress(b, () => { movePadPrefs.mode = b.dataset.padMode === 'xz' ? 'xz' : 'xy'; saveMovePadPrefs(); syncMovePad(); });
+    bindEditorPress(b, () => { movePadPrefs.mode = MOVE_PAD_MODES.includes(b.dataset.padMode) ? b.dataset.padMode : 'xy'; saveMovePadPrefs(); syncMovePad(); });
   }
   bindEditorPress(movePadFineBtn, () => { movePadPrefs.fine = !movePadPrefs.fine; saveMovePadPrefs(); syncMovePad(); });
   bindEditorPress(movePadGroundBtn, () => {
     const t = movePadTarget(); if (!t) return;
+    if (t.object && movePadPrefs.mode === 'turn') { inGroupTx('Turn', () => turnSelectedTo(0)); syncMovePad(); return; }
+    if (t.object && movePadPrefs.mode === 'size') { inGroupTx('Size', () => sizeSelectedTo(defaultAssetHeight(t.object.assetName, t.object.assetState))); syncMovePad(); return; }
     if (t.group) snapSelectedFloorToWalk(); else setSelectedFreePlacement(false);
     syncMovePad();
   });
@@ -16309,7 +16371,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     hintEl.classList.remove('hidden');
   }
 
-  function scaleSelected(multiplier) {
+  function scaleSelected(multiplier, opts = {}) {
     if (!selectedObject || selectedObject.deleted) return;
     const preservedFloorOffset = objectFloorOffsetFromEditorGround(selectedObject);
     const preservedFloorWorldY = objectFloorWorldY(selectedObject);
@@ -16338,6 +16400,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     } else {
       setObjectFloorOffsetFromEditorGround(selectedObject, preservedFloorOffset);
     }
+    if (opts.live) return;
     if (selectedObject.category === 'gameplay') settleGameplayCrates();
     recordObjectEdit(selectedObject);
     updateEditorButtons();
@@ -17690,7 +17753,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     const halfWidth = Math.max(0.001, c.halfWidth ?? Math.max(0.18, obj.sx * 0.34));
     const height = Math.max(0.001, c.height ?? Math.max(0.24, obj.sy * 0.66));
     const visual = assetVisualTransform(obj.assetName,obj.assetState);
-    const visualAngle = (Number(visual.rotationDeg) || 0) * Math.PI / 180 + (Number(obj.runtimeRotation) || 0);
+    const visualAngle = (Number(visual.rotationDeg) || 0) * Math.PI / 180 + (Number(obj.runtimeRotation) || 0) + objectTurnRad(obj);
     const visualFlip = objectVisualFlip(obj);
     const vc = Math.cos(visualAngle), vs = Math.sin(visualAngle);
     const pivotX = aroundX + (Number(visual.offsetX) || 0);
@@ -18647,7 +18710,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
               return cache?remember(cache.angles,baseDrawX,angle):angle();
             })())
       : 0;
-    const visualRotation = (Number(visual.rotationDeg) || 0) * Math.PI / 180 + (Number(obj.runtimeRotation) || 0) + followSurfaceRotation;
+    const visualRotation = (Number(visual.rotationDeg) || 0) * Math.PI / 180 + (Number(obj.runtimeRotation) || 0) + followSurfaceRotation + objectTurnRad(obj);
     let objectRotation = mechanismRotation || Number(obj.collectibleAngle) || visualRotation || 0;
     const visualFlip = (!!obj.flip) !== (!!visual.flip);
     let drawY = (extra?.y ?? objectYAtDrawX(obj, baseDrawX)) + (Number(visual.offsetY) || 0);
@@ -24707,6 +24770,18 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   bindTransformNumberInput(transformXInput, 'x');
   bindTransformNumberInput(transformYInput, 'y');
   bindTransformNumberInput(transformZInput, 'z');
+  const transformTurnStep = () => { const m = Number(transformStepInput?.value) || 0.1; return m <= 0.02 ? 1 : (m >= 0.5 ? 15 : 5); };
+  const transformSizeStep = () => { const m = Number(transformStepInput?.value) || 0.1; return m <= 0.02 ? 1.01 : (m >= 0.5 ? 1.1 : 1.05); };
+  const inGroupTx = (label, fn) => worldGroupEditSession ? runEditorTransaction(label, fn) : fn();
+  bindEditorPress(document.getElementById('sidescroll-transform-turn-minus'), () => inGroupTx('Turn', () => turnSelectedTo(objectTurnDeg(selectedObject) - transformTurnStep())));
+  bindEditorPress(document.getElementById('sidescroll-transform-turn-plus'), () => inGroupTx('Turn', () => turnSelectedTo(objectTurnDeg(selectedObject) + transformTurnStep())));
+  bindEditorPress(document.getElementById('sidescroll-transform-size-minus'), () => inGroupTx('Size', () => sizeSelectedTo((Number(selectedObject?.sy) || 1) / transformSizeStep())));
+  bindEditorPress(document.getElementById('sidescroll-transform-size-plus'), () => inGroupTx('Size', () => sizeSelectedTo((Number(selectedObject?.sy) || 1) * transformSizeStep())));
+  for (const [input, fn] of [[transformTurnInput, v => turnSelectedTo(v)], [transformSizeInput, v => sizeSelectedTo(v)]]) {
+    if (!input) continue;
+    input.addEventListener('change', () => inGroupTx('Transform', () => fn(Number(input.value))));
+    input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); input.blur(); } });
+  }
   bindEditorPress(editorGameLayerBtn, toggleSelectedGameplayLayer);
   bindEditorPress(editorCollisionBtn,()=>{
     worldGroupMemberMoveMode=false;

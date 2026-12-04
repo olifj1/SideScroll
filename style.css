@@ -13090,7 +13090,7 @@ body[data-game-id="game-16"] .sidescroll-transform-axis button{
 body[data-game-id="game-16"] #sidescroll-transform-close{width:30px;min-width:30px;padding:0;font-size:18px;}
 body[data-game-id="game-16"] #sidescroll-transform-mode{min-width:58px;padding:0 10px;}
 body[data-game-id="game-16"] .sidescroll-transform-axis-list{display:grid;gap:6px;}
-body[data-game-id="game-16"] .sidescroll-transform-axis{display:grid;grid-template-columns:28px 36px minmax(88px,1fr) 36px;align-items:center;gap:6px;}
+body[data-game-id="game-16"] .sidescroll-transform-axis{display:grid;grid-template-columns:34px 36px minmax(88px,1fr) 36px;align-items:center;gap:6px;}
 body[data-game-id="game-16"] .sidescroll-transform-axis label{font-size:10px;font-weight:900;letter-spacing:.08em;color:#bdd0cc;text-align:center;}
 body[data-game-id="game-16"] .sidescroll-transform-axis input{
   width:100%;min-width:0;height:31px;border-radius:9px;border:1px solid rgba(236,243,241,.16);background:rgba(7,13,16,.55);color:#f3f7f6;padding:0 9px;font-size:11px;font-weight:800;font-variant-numeric:tabular-nums;
@@ -13117,7 +13117,7 @@ body[data-game-id="game-16"] .sidescroll-transform-editor{
 body[data-game-id="game-16"] .sidescroll-transform-head{gap:6px;margin-bottom:6px;}
 body[data-game-id="game-16"] .sidescroll-transform-axis-list{gap:4px;}
 body[data-game-id="game-16"] .sidescroll-transform-axis{
-  grid-template-columns:20px 31px minmax(78px,1fr) 31px;
+  grid-template-columns:34px 31px minmax(78px,1fr) 31px;
   gap:4px;
 }
 body[data-game-id="game-16"] .sidescroll-transform-axis input{height:29px;padding:0 7px;}
@@ -16170,7 +16170,7 @@ body[data-game-id="game-16"] #sidescroll-move-pad button{
 body[data-game-id="game-16"] #sidescroll-move-pad button.active{background:rgba(70,160,146,.34);border-color:#8ddfd2;color:#bff6ec;}
 body[data-game-id="game-16"] #sidescroll-move-pad button:disabled{opacity:.38;}
 body[data-game-id="game-16"] .sidescroll-move-pad-head{display:flex;gap:6px;align-items:center;}
-body[data-game-id="game-16"] .sidescroll-move-pad-modes{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:4px;}
+body[data-game-id="game-16"] .sidescroll-move-pad-modes{flex:1;display:grid;grid-template-columns:repeat(4,1fr);gap:4px;}
 body[data-game-id="game-16"] #sidescroll-move-pad-close{flex:0 0 30px;padding:0!important;font-size:15px!important;}
 body[data-game-id="game-16"] .sidescroll-move-pad-surface{
   position:relative;height:112px;border-radius:11px;border:1px dashed rgba(141,223,210,.45);touch-action:none;
@@ -16614,3 +16614,7 @@ body[data-game-id="game-16"] #sidescroll-section-detail-flatten{height:28px;bord
 
 /* Editor free view (3 Dec): the TEST bar's 🎥 toggle. */
 .sidescroll-test-bar #sidescroll-free-view.active{background:rgba(126,216,199,.22);border-color:#7ed8c7;color:#eafffa;}
+
+/* Transform pad (3 Dec): TURN / SIZE modes; the transform window's TURN / SIZE rows. */
+body[data-game-id="game-16"] .sidescroll-move-pad-modes button{padding-left:2px;padding-right:2px;font-size:10px;}
+body[data-game-id="game-16"] .sidescroll-transform-axis[hidden]{display:none;}

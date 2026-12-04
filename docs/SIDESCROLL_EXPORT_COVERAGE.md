@@ -40,6 +40,7 @@
 
 ## 25 November 2026 — Point lights
 - A light is the built-in `light-node` placed in the game editor; each placed copy saves `pointLight: {color, strength, radius, flicker, flickerSpeed}` in its scene / puzzle / World Group object record (only Light nodes carry the field). No new key or migration; published, exported and backed up with the scene, puzzles and groups.
+- (3 Dec) Any placed copy may save `rotate` (degrees, + clockwise, about its floor point; only when not 0) in the same records (scene `added` and `overrides`, puzzle and World Group objects); Camera Nodes may save `cameraNodeSeconds`. Older data has none = 0° / 2 s; no migration.
 - Lights made earlier in Asset Lab (imported-asset entries with `art: {kind:'effect', shader:'light', params}`) keep working.
 
 ## 25 November 2026 — Global light
