@@ -120,6 +120,10 @@ step and move it to **Now** as a bug. Before starting: close/reopen the Home Scr
 app and make a Project Backup.
 
 **0dj. Stone tiles: puzzle pieces, stack height, moving a puzzle (1 Dec)**
+- [ ] **Scene undo (4 Dec).** Editor, Environment: select an asset, wait a moment, Delete → the drawer's **Undo 1** brings it
+  back (saved: still there after a reload). Move it with the Transform pad, turn it, Delete again: Undo steps back one change at a
+  time, Redo forward. Place a new asset → Undo removes it. Tap an asset and Delete straight away: *Just selected · tap Delete
+  again*, nothing deleted.
 - [ ] **Transform (3 Dec).** Select a crate or rock → **TRANSFORM** (was Position): TURN and SIZE rows under Z. ＋ on TURN tilts it
   clockwise (5° at Step 0.10), typing 0 puts it straight; SIZE ＋ / − grows / shrinks it evenly. Turn on Collision: the box turns
   with it, and she stands / bumps against the turned shape. **TRANSFORM PAD** → TURN: drag across turns it, *No turn* undoes it;
