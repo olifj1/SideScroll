@@ -14,6 +14,9 @@
  *   driver:{kind 'wind', object (the winch), open (s to open fully), back (s to fall shut, 0 = stays),
  *   slot (action slot played while winding, '' = none)}}. How each part moves is its asset's
  *   Asset Lab → Moves; a part with start 'moved' is moved at 0 and as placed at 1.
+ *   (5 Dec) A part may carry its own move, set up in the scene from the mechanism page, which wins over
+ *   Asset Lab's: move {kind 'turn', px, py (pivot, m from the part's base centre as placed), from, to
+ *   (degrees, + clockwise, at closed / open)} or {kind 'slide', fromX, fromY, toX, toY (m, at closed / open)}.
  */
 (() => {
   'use strict';
@@ -103,12 +106,19 @@
     if (condition) out.condition = condition;
     return out;
   }
+  function cleanPartMove(raw) {
+    if (!raw || typeof raw !== 'object') return {};
+    const m = v => round(clamp(v, -40, 40, 0)), a = (v, d) => round(clamp(v, -360, 360, d));
+    if (raw.kind === 'turn') return { move: { kind: 'turn', px: m(raw.px), py: m(raw.py), from: a(raw.from, 0), to: a(raw.to, 90) } };
+    if (raw.kind === 'slide') return { move: { kind: 'slide', fromX: m(raw.fromX), fromY: m(raw.fromY), toX: m(raw.toX), toY: round(clamp(raw.toY, -40, 40, 2)) } };
+    return {};
+  }
   function cleanMechanism(raw, index, taken) {
     if (!raw || typeof raw !== 'object') return null;
     const d = raw.driver && typeof raw.driver === 'object' ? raw.driver : {};
     const seen = new Set();
     const parts = (Array.isArray(raw.parts) ? raw.parts : []).map(p => (p && typeof p === 'object' && nameOr(p.object) && !seen.has(p.object)
-      ? (seen.add(p.object), { object: p.object, start: p.start === 'moved' ? 'moved' : 'placed' }) : null)).filter(Boolean).slice(0, MAX.parts);
+      ? (seen.add(p.object), { object: p.object, start: p.start === 'moved' ? 'moved' : 'placed', ...cleanPartMove(p.move) }) : null)).filter(Boolean).slice(0, MAX.parts);
     return {
       id: idOr(raw.id, ID.mech, 'mc', taken),
       name: text(raw.name, 40).trim() || `Mechanism ${index + 1}`,

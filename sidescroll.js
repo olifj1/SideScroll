@@ -9059,7 +9059,21 @@ document.addEventListener('keydown',event=>{
     return state.mechanisms;
   }
   // Where a part is drawn: {angle (rad, about the hinge), hingeU, hingeV, dx, dy} or null.
-  function setPartMotion(obj, t) {
+  // A part's own move (set up in the scene, 5 Dec) wins over Asset Lab's: t 0 = closed (from), 1 = open (to).
+  function setPartMotion(obj, t, part) {
+    const own = part?.move;
+    if (own) {
+      const k = Rig.clamp(t, 0, 1);
+      if (own.kind === 'turn') {
+        const deg = (Number(own.from) || 0) + ((Number(own.to) || 0) - (Number(own.from) || 0)) * k;
+        obj.mech = Math.abs(deg) < 0.01 ? null : { angle: -deg * Math.PI / 180, px: Number(own.px) || 0, py: Number(own.py) || 0, dx: 0, dy: 0 };
+      } else {
+        const dx = (Number(own.fromX) || 0) + ((Number(own.toX) || 0) - (Number(own.fromX) || 0)) * k;
+        const dy = (Number(own.fromY) || 0) + ((Number(own.toY) || 0) - (Number(own.fromY) || 0)) * k;
+        obj.mech = Math.abs(dx) + Math.abs(dy) < 0.0005 ? null : { angle: 0, hingeU: 0.5, hingeV: 0, dx, dy };
+      }
+      return;
+    }
     const motion = assetMotion(obj.assetName);
     if (!motion || t <= 0.0005) { if (obj.mech) obj.mech = null; return; }
     const flip = !!objectVisualFlip(obj);
@@ -9073,7 +9087,7 @@ document.addEventListener('keydown',event=>{
     if (!m) return { x, y };
     let px = x, py = y;
     if (m.angle) {
-      const hx = ox + (m.hingeU - 0.5) * obj.sx, hy = oy + m.hingeV * obj.sy;
+      const hx = ox + (m.px !== undefined ? m.px : (m.hingeU - 0.5) * obj.sx), hy = oy + (m.py !== undefined ? m.py : m.hingeV * obj.sy);
       const c = Math.cos(m.angle), sn = Math.sin(m.angle), ddx = px - hx, ddy = py - hy;
       px = hx + ddx * c - ddy * sn; py = hy + ddx * sn + ddy * c;
     }
@@ -9126,7 +9140,7 @@ document.addEventListener('keydown',event=>{
         for (const part of m.parts) {
           const obj = puzzleObjectByRef(instance, part.object); if (!obj) continue;
           if (v === null) { if (obj.mech) obj.mech = null; continue; }
-          setPartMotion(obj, part.start === 'moved' ? 1 - v : v);
+          setPartMotion(obj, part.move ? v : (part.start === 'moved' ? 1 - v : v), part);
         }
       }
     }
@@ -16818,6 +16832,68 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   let puzzleSpotSelectedId = null;
   let puzzleSpotsShown = false; // the graph is open: spots stay drawn in the view (also while playing)
   let puzzleSpotTap = null; // {id, done(point)}: the next tap in the scene places that spot
+  // Mechanism page (5 Dec): its parts' own moves drawn in the scene; the next tap can set a pivot.
+  let mechGuideId = null;     // the open mechanism page's id
+  let mechPivotTap = null;    // {object (puzzle object ref), done(point)}
+  // A part's base centre as drawn when placed (what a part's pivot / slide is measured from).
+  function mechPartOrigin(obj, nearX = camera.x + character.screenOffsetX) {
+    const x = objectXNear(obj, nearX);
+    const visual = assetVisualTransform(obj.assetName, obj.assetState);
+    return { x, y: objectYAtDrawX(obj, x) + (Number(visual.offsetY) || 0), z: obj.z ?? pathZ };
+  }
+  // Each part with its own move: a dashed outline where it is closed (amber) and open (green), the
+  // path between, and the pivot (a ring) for a turn.
+  function drawMechanismGuide(ctx, instance) {
+    if (!instance || !mechGuideId || !puzzleWorkspaceVisible() || puzzleWorkspaceTab !== 'logic') return;
+    const m = (puzzleRulesRecord(instance.marker)?.mechanisms || []).find(x => x.id === mechGuideId);
+    if (!m) return;
+    ctx.save();
+    ctx.font = '800 9px -apple-system,BlinkMacSystemFont,sans-serif';
+    const label = (p, text, colour) => {
+      const tw = ctx.measureText(text).width + 10;
+      ctx.fillStyle = 'rgba(20,31,38,.88)'; ctx.fillRect(p.x - tw / 2, p.y - 20, tw, 15);
+      ctx.fillStyle = colour; ctx.fillText(text, p.x - tw / 2 + 5, p.y - 9);
+    };
+    for (const part of m.parts) {
+      const mv = part.move; if (!mv) continue;
+      const obj = puzzleObjectByRef(instance, part.object); if (!obj) continue;
+      const o = mechPartOrigin(obj), z = o.z, hw = obj.sx / 2, h = obj.sy;
+      const box = [[-hw, 0], [hw, 0], [hw, h], [-hw, h]];
+      const placeAt = k => {
+        if (mv.kind === 'turn') {
+          const deg = mv.from + (mv.to - mv.from) * k, r = -deg * Math.PI / 180, c = Math.cos(r), sn = Math.sin(r);
+          const pxw = o.x + mv.px, pyw = o.y + mv.py;
+          return ([x, y]) => { const dx = o.x + x - pxw, dy = o.y + y - pyw; return [pxw + dx * c - dy * sn, pyw + dx * sn + dy * c]; };
+        }
+        const dx = mv.fromX + (mv.toX - mv.fromX) * k, dy = mv.fromY + (mv.toY - mv.fromY) * k;
+        return ([x, y]) => [o.x + x + dx, o.y + y + dy];
+      };
+      const outline = (k, colour, text) => {
+        const pts = box.map(placeAt(k)).map(([x, y]) => projectWorldPoint(x, y, z));
+        if (pts.some(p => !p)) return;
+        ctx.strokeStyle = colour; ctx.lineWidth = 2; ctx.setLineDash([6, 5]);
+        ctx.beginPath(); pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); ctx.closePath(); ctx.stroke(); ctx.setLineDash([]);
+        const top = projectWorldPoint(...placeAt(k)([0, h]), z); if (top) label(top, text, colour);
+      };
+      outline(0, 'rgba(255,209,110,.95)', 'CLOSED');
+      outline(1, 'rgba(150,236,165,.98)', 'OPEN');
+      // The path the part's top centre takes.
+      ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = 1.5; ctx.beginPath();
+      for (let i = 0; i <= 24; i++) { const p = projectWorldPoint(...placeAt(i / 24)([0, h]), z); if (!p) continue; i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); }
+      ctx.stroke();
+      if (mv.kind === 'turn') {
+        const p = projectWorldPoint(o.x + mv.px, o.y + mv.py, z);
+        if (p) {
+          const tapping = mechPivotTap?.object === part.object;
+          ctx.beginPath(); ctx.arc(p.x, p.y, tapping ? 11 : 8, 0, Math.PI * 2); ctx.fillStyle = 'rgba(20,31,38,.75)'; ctx.fill();
+          ctx.strokeStyle = tapping ? '#ffe08a' : '#ffffff'; ctx.lineWidth = 2.5; ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(p.x - 4, p.y); ctx.lineTo(p.x + 4, p.y); ctx.moveTo(p.x, p.y - 4); ctx.lineTo(p.x, p.y + 4); ctx.stroke();
+          label({ x: p.x, y: p.y - 8 }, tapping ? 'PIVOT · TAP TO SET' : 'PIVOT', tapping ? '#ffe08a' : '#ffffff');
+        }
+      }
+    }
+    ctx.restore();
+  }
   let puzzleMarkerTap = false; // Puzzle Management → Move by tap: the next tap moves the selected puzzle
   function drawPuzzleSpotsGuide(ctx,instance){
     if(!instance||!((puzzleWorkspaceVisible()&&puzzleWorkspaceTab==='logic')||puzzleSpotsShown))return;
@@ -17047,6 +17123,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     if (!instance) return;
     drawPuzzleZonesGuide(ctx, instance);
     drawPuzzleSpotsGuide(ctx, instance);
+    drawMechanismGuide(ctx, instance);
     drawPuzzleEntryExitGuide(ctx, instance);
     drawPuzzleCartPathGuide(ctx, instance);
     const b = puzzleBounds(instance);
@@ -23897,6 +23974,19 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     },
     // How an asset moves (Asset Lab → Moves), or null.
     motion: name => (name ? assetMotion(name) : null),
+    // The mechanism page that is open (its parts' pivots / paths are drawn in the scene), or null.
+    selectMech: id => { mechGuideId = id || null; if (!id) mechPivotTap = null; },
+    // The next tap in the scene sets a part's pivot: done({px, py}) in m from its base centre (as placed).
+    pivotByTap: (objectRef, done) => {
+      if (!objectRef) { mechPivotTap = null; return; }
+      const instance = puzzleLogicInstance(); if (!instance) return;
+      mechPivotTap = { object: objectRef, done: point => {
+        const obj = puzzleObjectByRef(instance, objectRef); if (!obj) return;
+        const o = mechPartOrigin(obj, point.x);
+        done?.({ px: Math.round((point.x - o.x) * 100) / 100, py: Math.round((point.y - o.y) * 100) / 100 });
+      } };
+    },
+    pivotTapping: () => mechPivotTap?.object || null,
     slots: () => (window.SideScrollActionSlots?.list?.() || []).filter(slot => !slot.builtIn).map(slot => ({ id: slot.id, name: slot.name })),
     selectSpot: id => { puzzleSpotSelectedId = id || null; },
     // The next tap in the scene places the spot: done({dx, dz}) relative to the marker / path.
@@ -25935,6 +26025,15 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
           const t=Math.abs(ray.dir[2])>1e-4?(pathZ-ray.eye[2])/ray.dir[2]:-1;
           const point=t>0?{x:ray.eye[0]+ray.dir[0]*t}:groundPointFromClient(e.clientX,e.clientY);
           if(point&&Number.isFinite(point.x))moveSelectedPuzzleMarker(point.x);
+        } else if (mechPivotTap && editorScope==='puzzle' && (gesture.kind==='pan'||gesture.kind==='selected-object') && !gesture.explicitMove) {
+          // Puzzle Logic → a mechanism part's Set pivot by tap: where the tap meets the part's own depth.
+          const tap=mechPivotTap;mechPivotTap=null;
+          const instance=puzzleLogicInstance(),obj=instance&&puzzleObjectByRef(instance,tap.object);
+          if(obj){
+            const ray=cameraRayFromClient(e.clientX,e.clientY),z=obj.z??pathZ;
+            const t=Math.abs(ray.dir[2])>1e-4?(z-ray.eye[2])/ray.dir[2]:-1;
+            if(t>0)tap.done?.({x:ray.eye[0]+ray.dir[0]*t,y:ray.eye[1]+ray.dir[1]*t,z});
+          }
         } else if (puzzleSpotTap && editorScope==='puzzle' && gesture.kind==='pan') {
           // Puzzle Logic → a spot's Move by tap: where the tap crosses the path (spots sit on the
           // path; their depth is a separate setting), else the ground under the tap.

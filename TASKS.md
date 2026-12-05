@@ -120,6 +120,10 @@ step and move it to **Now** as a bug. Before starting: close/reopen the Home Scr
 app and make a Project Backup.
 
 **0dj. Stone tiles: puzzle pieces, stack height, moving a puzzle (1 Dec)**
+- [ ] **Mechanism moves in the scene (5 Dec).** Puzzle → Edit → Logic → a mechanism → add the bridge as a part → **Turn**:
+  the scene shows a PIVOT ring and dashed CLOSED / OPEN outlines. *Set pivot by tap*, tap the bridge's hinge: the ring moves
+  there. Set Closed 0, Open 90 (or −90): the OPEN outline swings to match; Show open / Show closed / Try it move the bridge.
+  Save, ▶ Play, wind: it turns about that pivot and you can walk on it lowered. Try **Slide** on a portcullis (Open up 2.5).
 - [ ] **Scene undo (4 Dec).** Editor, Environment: select an asset, wait a moment, Delete → the drawer's **Undo 1** brings it
   back (saved: still there after a reload). Move it with the Transform pad, turn it, Delete again: Undo steps back one change at a
   time, Redo forward. Place a new asset → Undo removes it. Tap an asset and Delete straight away: *Just selected · tap Delete

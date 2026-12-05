@@ -679,7 +679,10 @@ puzzle's runtime state; `clearPuzzleRulesProgress` in `applyPuzzleSnapshot` rest
 start 'placed'|'moved'}], driver:{kind 'wind', object, open s, back s (0 = stays), slot}}]` (`puzzle-logic.js` `cleanMechanism`,
 `mechanismSummary`, graph kind `mech` in column 0); editor page `mechPage` (Try it → `host.previewMechanism`). How a part moves is its asset's
 **Asset Lab → Moves** (`sidescroll.asset-mechanisms.v3[name] = {type:'moves', kind 'turn'|'slide', hingeU, hingeV, angle °, slideX, slideY m}`;
-`effectiveMoves` / `drawMovesPreview` in asset-lab.js; game `assetMotion`). Game: `updatePuzzleMechanisms(dt, now)` (after `updatePuzzleRules`)
+`effectiveMoves` / `drawMovesPreview` in asset-lab.js; game `assetMotion`) — the fallback since 5 Dec: a part's own `move` ({kind 'turn', px, py
+(pivot, m from its base centre as placed, `mechPartOrigin`), from, to (°, + clockwise)} | {kind 'slide', fromX, fromY, toX, toY}) wins
+(`setPartMotion(obj, t, part)`, `obj.mech.px/py`). Set up on the mechanism page (`moveEditor`; host `selectMech`, `pivotByTap` → `mechPivotTap`,
+handled in the canvas tap before spots), drawn by `drawMechanismGuide` (pivot, CLOSED / OPEN outlines); the page previews at the Try it value. Game: `updatePuzzleMechanisms(dt, now)` (after `updatePuzzleRules`)
 moves each value (winding: `windState`, else falls by `back`), keeps it in the puzzle's progress `mechanisms {id: value}` (saved at most once a
 second; Reset clears it in `clearPuzzleRulesProgress`) and sets each part's transient `obj.mech` {angle, hingeU, hingeV, dx, dy} via `setPartMotion`
 — never its x / y, so nothing moved is saved; while `editLocked()` parts show as placed (or the editor's preview). `mechMovePoint` applies it in
