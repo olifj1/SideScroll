@@ -1,4 +1,4 @@
-# One logic system for puzzles and sequences: plan (6 Dec 2026, for review)
+# One logic system for puzzles and sequences: plan (agreed 6 Dec 2026)
 
 **Goal:** one general way of saying *what happens when*, shared by puzzles and sequences, that
 grows a piece at a time (a new trigger, action, value or component) until a whole game's worth of
@@ -179,10 +179,18 @@ A new mechanic should only ever be one of:
   a test in `tools/test_logic.js`, a row in `docs/content/MECHANICS.md`, an ⓘ text.
 If it can't be expressed as one of those, the model is missing a word — discuss before coding it in.
 
-## 7. Questions for you
-1. **Puzzles and sequences:** keep them as two kinds of piece sharing one core (this plan), or aim
-   to merge them into one placed thing later?
-2. **Counters:** local to a piece only at first, or also game-wide numbers (*coins found*) now?
-3. **Who is playing:** should conditions and triggers be able to say *only the fox* / *only Aureli*
-   now (needed for the gate's swap), or wait for stage 7?
-4. **Timers:** game time (pauses with the story clock) or real time?
+## 7. Decisions (6 Dec)
+1. **Puzzles and sequences** — aim for **one placed piece** that can hold story parts, puzzle parts
+   or both (mixing story and puzzles), with Story and Puzzle views in the editor. Stages 1–4 make
+   them identical underneath; the final merge is decided after stage 4.
+2. **Counters** — both scopes, chosen when a counter is made: *this piece* or *whole game*.
+3. **Who is playing** — a condition (*only while the fox / Aureli is played*) and a trigger filter,
+   added with the values in stage 3, ready for the swap.
+4. **Timers** — game time: they stop whenever the game is paused (the editor's pause today, a pause
+   menu or an open Inspect view later), like the story clock.
+
+## 8. Progress
+- **Stage 1 — done (6 Dec):** `logic-core.js` (`window.SideScrollLogic`: flags and conditions,
+  TRIGGERS, ACTIONS, `actionParts`, `conditionText`); `sequence-data.js`, `puzzle-logic.js` and the
+  story editor take them from there; `tools/test_logic.js` (also run by the publish Action). Checked
+  that built-in and sample records clean up exactly as before.

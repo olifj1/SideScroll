@@ -66,6 +66,8 @@ jobs:
           python3 tools/bake_project.py "$RUNNER_TEMP"/packages/*.json 2>&1 | tee "$RUNNER_TEMP/bake.txt"
           # The saved-data migration mirrors must still agree.
           node tools/test_migrations.js 2>&1 | tail -3 | tee -a "$RUNNER_TEMP/bake.txt"
+          # The baked puzzles and sequences must still clean up the same (docs/LOGIC_SYSTEM_PLAN.md).
+          node tools/test_logic.js 2>&1 | tail -5 | tee -a "$RUNNER_TEMP/bake.txt"
           # Packages uploaded straight to main are removed in the same pull request.
           git rm -q --ignore-unmatch publish/*.json || true
 

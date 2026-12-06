@@ -466,11 +466,11 @@ Any new per-character storage must be added to `slicesFor()` there.
 | Page | Purpose | Main scripts |
 |---|---|---|
 | `index.html` | Splash/launcher, preloads game assets | `project-defaults-data.js`, `project-defaults.js`, `asset-paths.js`, `site-config.js`, `core.js`, `audio.js`, `home.js` |
-| `play.html` | The game + in-game scene/puzzle/sequences editor (`?mode=player` = play only) | `biped-rig.js`, `quadruped-baseline.js`, `quadruped-rig.js`, `puzzle-groups.js`, `character-game-runtime.js`, `near-rows.js`, `action-slots.js`, `sequence-data.js`, `puzzle-logic.js`, `asset-interactions.js`, `character-props.js`, `sidescroll.js`, `editor-help.js`, `story-flow.js`, `sequence-editor.js`, `puzzle-logic-editor.js`, `editor-layout.js`, `colour-picker.js` |
+| `play.html` | The game + in-game scene/puzzle/sequences editor (`?mode=player` = play only) | `biped-rig.js`, `quadruped-baseline.js`, `quadruped-rig.js`, `puzzle-groups.js`, `character-game-runtime.js`, `near-rows.js`, `action-slots.js`, `logic-core.js`, `sequence-data.js`, `puzzle-logic.js`, `asset-interactions.js`, `character-props.js`, `sidescroll.js`, `editor-help.js`, `story-flow.js`, `sequence-editor.js`, `puzzle-logic-editor.js`, `editor-layout.js`, `colour-picker.js` |
 | `walk-lab.html` | Character Lab (atlas, parts, rig, skin, props, animate, scene objects, animation manager) | `walk-lab.js`, `anim-lab-*.js`, `asset-library.js`, `character-props.js`, `rig-templates.js`, `animation-templates.js`, `action-slots.js`, `character-packages.js` (export/import, see below) |
 | `asset-lab.html` | Asset collision/states; **+ Import asset** | `asset-library.js`, `builtin-assets.js`, `asset-interactions.js`, `asset-lab.js`, `effects.js`; for the character effect preview `biped-rig.js`, `character-game-runtime.js`, `character-props.js`, `character-preview.js` |
 | `puzzle-lab.html` | Reusable puzzle groups | `puzzle-lab.js`, `puzzle-groups.js` |
-| `world-lab.html` | Journey layout / placement; Sequences track; player start | `world-lab.js`, `sequence-data.js`, `asset-library.js` |
+| `world-lab.html` | Journey layout / placement; Sequences track; player start | `world-lab.js`, `logic-core.js`, `sequence-data.js`, `asset-library.js` |
 | `design-lab.html` | Living game design doc | `design-lab.js`, `design-doc.json` |
 | `concept-lab.html` | Concept art boards | inline + `concept-lab-data.json` |
 | `publish-lab.html` | Status of each area/character vs published; publish package; Use published; My settings | `publish-lab.js`, `character-packages.js` (+ registry/templates/slots) |
@@ -662,6 +662,12 @@ A Control *take* records progress `running["sq:l"]`; `seqEndRun` / `seqStopSeque
 (`seqForgetRunning`). On the first unlocked `updateStoryTriggers`, `seqFinishInterrupted` applies the
 end state of any line still `running` (the game closed mid-event) and feeds them to the *finish* lines.
 
+**Logic core** (6 Dec, `docs/LOGIC_SYSTEM_PLAN.md` stage 1): `logic-core.js` (`window.SideScrollLogic`, pure, loaded before
+`sequence-data.js` on play and world-lab) is the shared vocabulary of puzzles and sequences — `flagName`, `normaliseCondition` /
+`conditionFlags` / `conditionMet` / `conditionText`, `TRIGGERS` (`triggersFor(piece)`; `Seq.WHEN` = `triggersFor('sequence')`), `ACTIONS`
+(= `PuzzleLogic.ACTIONS`; `step` = the matching event step), `MECH_TO`, `actionParts`. Seq / PuzzleLogic re-export them under their old
+names. New triggers, conditions and actions are defined there first, with a case in `tools/test_logic.js` (run it after any change to
+logic-core / sequence-data / puzzle-logic; the publish Action runs it too).
 **Puzzle logic: spots and rules** (30 Nov, `docs/PUZZLE_LOGIC_PLAN.md`; `puzzle-logic.js` = `window.SideScrollPuzzleLogic`, pure:
 `normalise`, `ruleSentence`, `graph`, `stackBase`; `puzzle-logic-editor.js` = the list in `#sidescroll-puzzle-rules` (Logic tab, rendered from
 `renderPuzzleLogicWorkspace`, throttled; class `pzl-page-open` on the Logic panel hides the coded systems while a spot / rule page is open) and the
@@ -867,7 +873,7 @@ Save/Revert). World Lab's `normaliseBiomeState` must keep `nearRows`.
 - `SIDESCROLL_ENGINE_UX_BIBLE.md` — architecture and UX rules (authoritative).
 - `CHARACTER_SYSTEM_DESIGN.md` — **agreed target** for characters: templates (instance / unique copy), actions, abilities, action paths. Read before any Character Lab work.
 - `STORY_EDITOR_UX_PLAN.md` — staged plan (27 Nov) for the Story editor: 1 tidy page + ⓘ Info, 2 restructure, 3 the **sequence flow view** (design there), 4 Asset Lab interactions, 5 flags overview, 6 story map — all built.
-- `LOGIC_SYSTEM_PLAN.md` — **plan for review (6 Dec)**: one logic system for puzzles and sequences (pieces, components, values, *When → only if → do* lines, one action catalogue, `logic-core.js` / `logic-runtime.js`, stages 1–7). Read before adding any trigger, action or puzzle mechanic.
+- `LOGIC_SYSTEM_PLAN.md` — **agreed (6 Dec), stage 1 built**: one logic system for puzzles and sequences (pieces, components, values, *When → only if → do* lines, one action catalogue, `logic-core.js` / `logic-runtime.js`, stages 1–7). Read before adding any trigger, action or puzzle mechanic.
 - `PUZZLE_LOGIC_PLAN.md` — puzzle logic (30 Nov, stages 1–2 built): spots, rules, list and graph; next triggers / actions, then rebuilding the old puzzles.
 - `ITEMS_PLAN.md` — items (28 Nov, built): bag and hand, the Items panel, Use with, Combine, Ask for an item; the cart as rules.
 - `SEQUENCE_SYSTEM_DESIGN.md` — **agreed target** (10 Nov) for story and world behaviour: sequences placed like puzzles (components + logic of *When → run event*), a game-wide events library with roles. The 8–9 Nov world characters / marks / triggers model is retired.

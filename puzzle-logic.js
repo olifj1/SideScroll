@@ -34,18 +34,9 @@
   const MAX = { spots: 24, rules: 24, actions: 12, mechanisms: 12, parts: 8, controls: 6 };
   const MODES = Object.freeze({ floor: 'On the floor', stack: 'Stacked on a spot' });
   const ACCEPTS = Object.freeze({ any: 'Any block', asset: 'One kind of block', object: 'One particular block' });
-  const ACTIONS = Object.freeze({
-    think: { label: 'Think a line', icon: '💭' },
-    flag: { label: 'Set a story flag', icon: '⚑' },
-    hide: { label: 'An object disappears', icon: '✕' },
-    swap: { label: 'An object changes to…', icon: '⇄' },
-    give: { label: 'Give an item', icon: '✦' },
-    mech: { label: 'Move a mechanism', icon: '⟳' },
-    solve: { label: 'The puzzle is solved', icon: '★' }
-  });
-  const Seq = () => window.SideScrollSequences || null;
-  const flagName = v => (Seq()?.flagName ? Seq().flagName(v)
-    : String(v || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40));
+  const Logic = window.SideScrollLogic; // the shared vocabulary (logic-core.js)
+  const ACTIONS = Logic.ACTIONS;
+  const flagName = Logic.flagName;
   const finite = (v, fallback) => { const n = Number(v); return Number.isFinite(n) ? n : fallback; };
   const clamp = (v, lo, hi, fallback) => Math.min(hi, Math.max(lo, finite(v, fallback)));
   const round = v => Math.round(v * 1000) / 1000;
@@ -59,7 +50,7 @@
     flag: { label: 'A story flag', icon: '⚑', word: '' },
     rules: { label: 'Rules', icon: '⚙', word: '' }
   });
-  const MECH_TO = Object.freeze({ open: 'opens', close: 'closes', toggle: 'opens or closes' });
+  const MECH_TO = Logic.MECH_TO;
   const SLOT = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 
   function newId(prefix, taken = new Set()) {
@@ -92,11 +83,7 @@
       snap: raw.snap !== false
     };
   }
-  function cleanCondition(raw) {
-    const s = Seq();
-    if (s?.normaliseCondition) return s.normaliseCondition(raw);
-    return null;
-  }
+  const cleanCondition = raw => Logic.normaliseCondition(raw);
   function cleanAction(raw) {
     if (!raw || typeof raw !== 'object' || !ACTIONS[raw.type]) return null;
     switch (raw.type) {
@@ -255,26 +242,9 @@
     const how = m.controls.length ? m.controls.map(c => controlSummary(c, names)).join(' + ') : 'doesn’t move yet';
     return `${how} · ${m.parts.length} object${m.parts.length === 1 ? '' : 's'}`;
   }
-  function conditionText(c) {
-    const flags = Seq()?.conditionFlags ? Seq().conditionFlags(c) : [];
-    if (!c || !flags.length) return '';
-    const list = flags.join(', ');
-    if (flags.length === 1) return `only while ${list} is ${c.when === 'unset' ? 'not set' : 'set'}`;
-    if (c.when === 'unset') return c.match === 'all' ? `only until any of ${list} is set` : `only until ${list} are all set`;
-    return c.match === 'any' ? `only while any of ${list} is set` : `only while ${list} are all set`;
-  }
-  function actionParts(a, names) {
-    const n = (v, fallback) => (v ? { text: v } : { text: fallback, missing: true });
-    switch (a.type) {
-      case 'think': return [{ text: 'think ' }, a.text.trim() ? { text: `“${a.text.trim()}”` } : { text: '…', missing: true }];
-      case 'flag': return [{ text: a.value === false ? 'clear ' : 'set ' }, n(a.flag, 'a flag')];
-      case 'hide': return [n(names.object(a.object), 'an object'), { text: ' disappears' }];
-      case 'swap': return [n(names.object(a.object), 'an object'), { text: ' changes to ' }, n(names.asset(a.asset), '…')];
-      case 'give': return [{ text: 'give ' }, n(names.item(a.item), 'an item')];
-      case 'mech': return [n(names.mech?.(a.mech), 'a mechanism'), { text: ` ${MECH_TO[a.to] || 'opens'}` }];
-      default: return [{ text: 'the puzzle is solved' }];
-    }
-  }
+  const conditionText = Logic.conditionText;
+  const actionParts = Logic.actionParts;
+
   // names: {spot(id), object(id), asset(name), item(id)} → display names ('' when unknown).
   function ruleSentence(record, r, names) {
     const spots = r.when.spots.map(id => record.spots.find(s => s.id === id)?.name).filter(Boolean);
@@ -338,7 +308,7 @@
     });
     // Flags read by a rule's Only if (dashed into the rule).
     record.rules.forEach(r => {
-      for (const f of Seq()?.conditionFlags ? Seq().conditionFlags(r.condition) : []) {
+      for (const f of Logic.conditionFlags(r.condition)) {
         const key = `f:${f}`;
         if (!results.has(key)) results.set(key, add({ id: key, kind: 'flag', col: 3, row: results.size, title: f, sub: 'story flag' }));
         edges.push({ from: key, to: `r:${r.id}`, kind: 'only' });

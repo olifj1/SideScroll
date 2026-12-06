@@ -54,10 +54,9 @@
   const propName = v => (typeof v === 'string' && PROP_NAME.test(v) ? v : '');
   const MAX_HELD = 4, MAX_DROPPED = 20;
   const SCREEN_ACTIONS = Object.freeze({ 'fade-out': 'Fade to black', 'fade-in': 'Fade in from black', 'bars-in': 'Letterbox bars in', 'bars-out': 'Letterbox bars out' });
-  const WHEN = Object.freeze({
-    load: 'The sequence starts', enter: 'The player walks into a zone', leave: 'The player leaves a zone', action: 'The player presses Action in a zone',
-    finish: 'Another line’s event finishes', flag: 'A story flag is set'
-  });
+  // Logic vocabulary shared with puzzles (logic-core.js, docs/LOGIC_SYSTEM_PLAN.md).
+  const Logic = window.SideScrollLogic;
+  const WHEN = Object.freeze(Logic.triggersFor('sequence'));
   const DEPTH = [-40, 10];
   const MAX = { events: 200, roles: 12, steps: 60, templates: 120, placed: 200, components: 40, lines: 40 };
 
@@ -71,7 +70,7 @@
   const animationKey = (v, fallback) => (typeof v === 'string' && ANIMATION_KEY.test(v) ? v : fallback);
   const facing = v => (Number(v) < 0 ? -1 : 1);
   const read = key => { try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch (_) { return null; } };
-  const flagName = v => String(v || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+  const flagName = Logic.flagName;
   function newId(prefix, taken = new Set()) {
     for (;;) {
       const id = `${prefix}-${Math.random().toString(36).slice(2, 10).padEnd(6, '0')}`;
@@ -83,24 +82,8 @@
     taken.add(id);
     return id;
   };
-  // A condition on story flags: {flag, when} (one flag, the original form) or, for several,
-  // {flags:[…], match 'all'|'any', when}; when 'set' | 'unset'.
-  function normaliseCondition(raw) {
-    if (!raw || typeof raw !== 'object') return null;
-    const when = raw.when === 'unset' ? 'unset' : 'set';
-    const list = [...new Set((Array.isArray(raw.flags) ? raw.flags : [raw.flag]).map(flagName).filter(Boolean))].slice(0, 12);
-    if (!list.length) return null;
-    if (list.length === 1) return { flag: list[0], when };
-    return { flags: list, match: raw.match === 'any' ? 'any' : 'all', when };
-  }
-  const conditionFlags = condition => Array.isArray(condition?.flags) ? condition.flags : (condition?.flag ? [condition.flag] : []);
-  // Against a player's flags; no condition is always met.
-  function conditionMet(condition, flags) {
-    const list = conditionFlags(condition);
-    if (!list.length) return true;
-    const want = condition.when !== 'unset', ok = f => !!flags?.[f] === want;
-    return condition.match === 'any' ? list.some(ok) : list.every(ok);
-  }
+  // Conditions on story flags: logic-core.js (same functions, same names here).
+  const { normaliseCondition, conditionFlags, conditionMet } = Logic;
 
   // ---- Events ----------------------------------------------------------------
   // timed: the event's steps start at their own times (`at`, seconds from the
