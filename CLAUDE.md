@@ -675,8 +675,12 @@ stack; stacked: on the block filling `on`), Snap in `dropTargetForCarried` (`puz
 `editLocked()` unless `puzzleTestMode`), `firePuzzleRule` (think / flag / hide / swap / give / solve; progress `rules {fired, flags}` in the
 puzzle's runtime state; `clearPuzzleRulesProgress` in `applyPuzzleSnapshot` restores flags), `completePuzzleRules` (⚑ Progress → Complete),
 `drawPuzzleSpotsGuide` (Logic tab or graph open), spot Move by tap (`puzzleSpotTap`, the tap's crossing of the path).
-**Mechanisms** (2 Dec; `docs/content/puzzles/P05-castle-gate.md` stage 1): the record's `mechanisms: [{id mc-…, name, parts:[{object,
-start 'placed'|'moved'}], driver:{kind 'wind', object, open s, back s (0 = stays), slot}}]` (`puzzle-logic.js` `cleanMechanism`,
+**Mechanisms** (2 Dec; general since 6 Dec): the record's `mechanisms: [{id mc-…, name, parts:[{object, start 'placed'|'moved', move?,
+parent? (rides on another part: `mechLinkParents` → `obj.mech.chain`, `mechStepsOf`, `mechTotalAngle`)}], controls:[{id ct-…, kind
+'hold'|'tap'|'flag'|'rules', at 'object'|'puzzle', object?, open, back, close, slot, label, condition?}]}]` (an older `driver` = controls[0]:
+`mechControls`); rule action `{type 'mech', mech, to}` → `setMechanismTarget` (progress `mechTargets`, speeds from `mechTargetBy`); flag
+behaviours act on change (`mechFlagWas`); a Hold's let-go is the last Hold used (`mechLastHold`); `nearestWinch` returns {instance, mech,
+control, obj}. Pad modes PIVOT / CLOSED / OPEN (`mechPadPart`, `movePadMode`, live in the record, one Undo per drag; host `selectPart`). (`puzzle-logic.js` `cleanMechanism` / `cleanControl`,
 `mechanismSummary`, graph kind `mech` in column 0); editor page `mechPage` (Try it → `host.previewMechanism`). How a part moves is its asset's
 **Asset Lab → Moves** (`sidescroll.asset-mechanisms.v3[name] = {type:'moves', kind 'turn'|'slide', hingeU, hingeV, angle °, slideX, slideY m}`;
 `effectiveMoves` / `drawMovesPreview` in asset-lab.js; game `assetMotion`) — the fallback since 5 Dec: a part's own `move` ({kind 'turn', px, py

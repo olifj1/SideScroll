@@ -78,7 +78,8 @@
     spot: id => current?.record.spots.find(s => s.id === id)?.name || '',
     object: id => current?.objects.find(o => o.id === id)?.label || '',
     asset: name => host.assetName(name),
-    item: id => host.items().find(i => i.id === id)?.label || id || ''
+    item: id => host.items().find(i => i.id === id)?.label || id || '',
+    mech: id => (current?.record.mechanisms || []).find(m => m.id === id)?.name || ''
   });
   const sentenceNode = (rule, cls = 'sidescroll-seq-sentence') => el('span', { class: cls },
     PL.ruleSentence(current.record, rule, names()).map(p => p.missing ? el('b', { class: 'missing', text: p.text }) : p.strong ? el('b', { text: p.text }) : p.text));
@@ -106,7 +107,8 @@
       record.mechanisms ||= [];
       if (record.mechanisms.length >= PL.MAX.mechanisms) { host.hint('That is as many mechanisms as a puzzle can have'); return false; }
       id = PL.newId('mc', takenIds(record));
-      record.mechanisms.push({ id, name: `Mechanism ${record.mechanisms.length + 1}`, parts: [], driver: { kind: 'wind', open: 6, back: 4, slot: '' } });
+      record.mechanisms.push({ id, name: `Mechanism ${record.mechanisms.length + 1}`, parts: [],
+        controls: [{ id: PL.newId('ct', takenIds(record)), kind: 'hold', at: 'object', open: 6, back: 4, close: 6, slot: '', label: '' }] });
     });
     if (ok) open('mech', id);
     return ok ? id : null;
@@ -212,10 +214,10 @@
           : help('No rules yet.')),
       el('section', { class: 'sidescroll-seq-section' },
         el('h4', { class: 'sidescroll-seq-sechead', 'data-help-anchor': '' }, el('span', { text: `Mechanisms · ${(rec.mechanisms || []).length}` }), info('pzl.mechanisms')),
-        editing ? el('div', { class: 'sidescroll-seq-addbar' }, btn('+ Wound by a winch', () => addMechanism(), 'primary')) : null,
+        editing ? el('div', { class: 'sidescroll-seq-addbar' }, btn('+ Mechanism', () => addMechanism(), 'primary')) : null,
         (rec.mechanisms || []).length ? el('div', { class: 'sidescroll-story-list pzl-list' }, rec.mechanisms.map(m => el('div', { class: 'sidescroll-seq-item' },
           el('button', { type: 'button', onclick: () => open('mech', m.id) },
-            el('span', { class: 'pzl-row-text' }, el('strong', { text: `⟳ ${m.name}` }),
+            el('span', { class: 'pzl-row-text' }, el('strong', { text: `${(PL.DRIVERS[m.controls[0]?.kind] || PL.DRIVERS.hold).icon} ${m.name}` }),
               el('small', { class: PL.mechanismMissing(m).length ? 'missing' : '', text: PL.mechanismSummary(m, nm) })),
             el('span', { class: 'sidescroll-seq-go', 'aria-hidden': 'true', text: '›' })),
           editing ? el('button', { type: 'button', class: 'sidescroll-seq-x', 'aria-label': `Remove ${m.name}`, onclick: () => removeMechanism(m.id) }, '×') : null)))
@@ -245,6 +247,48 @@
     host.selectMech?.(m.id);
     const showAt = v => { tryValue = v; tryIt.value = String(v); host.previewMechanism(m.id, v); };
     const tapping = host.pivotTapping?.();
+    // One behaviour: how the player (or a flag, or a rule) moves the value from closed (0) to open (1).
+    const controlEditor = (c, i) => {
+      const setC = (label, fn) => set(label, x => { const cc = x.controls[i]; if (!cc) return false; return fn(cc, x); });
+      const def = PL.DRIVERS[c.kind] || PL.DRIVERS.hold;
+      const usable = c.kind === 'hold' || c.kind === 'tap';
+      const num = (v, lo, hi, step, apply) => numberField(v, lo, hi, step, apply, !editing);
+      const body = [];
+      if (usable) {
+        body.push(field('Where Action works', 'pzl.controlWhere',
+          select_([['puzzle', 'Anywhere in the puzzle'], ...objects.map(o => [o.id, `At ${o.label}`])], c.at === 'puzzle' ? 'puzzle' : (c.object || ''),
+            v => setC('Change behaviour', cc => { if (v === 'puzzle') { cc.at = 'puzzle'; delete cc.object; } else { cc.at = 'object'; if (v) cc.object = v; else delete cc.object; } }), !editing),
+          !c.object && c.at !== 'puzzle' ? help('Choose where (any object, moving or not).') : null));
+      }
+      if (c.kind === 'hold') body.push(el('div', { class: 'pzl-grid' },
+        field('Opens fully in (s)', null, num(c.open, 0.2, 120, 0.5, v => setC('Change behaviour', cc => { cc.open = v; }))),
+        field('Let go: shuts in (s)', 'pzl.windBack', num(c.back, 0, 120, 0.5, v => setC('Change behaviour', cc => { cc.back = v; })))));
+      else body.push(el('div', { class: 'pzl-grid' },
+        field('Opens in (s)', null, num(c.open, 0.2, 120, 0.5, v => setC('Change behaviour', cc => { cc.open = v; }))),
+        field('Shuts in (s)', null, num(c.close, 0.2, 120, 0.5, v => setC('Change behaviour', cc => { cc.close = v; })))));
+      if (c.kind === 'flag') {
+        const input = el('input', { type: 'text', value: c.condition?.flag || '', list: flagList(), maxlength: 40, placeholder: 'flag name', disabled: !editing });
+        input.addEventListener('change', () => setC('Change behaviour', cc => { const f = PL.flagName(input.value); if (f) cc.condition = { flag: f, when: cc.condition?.when === 'unset' ? 'unset' : 'set' }; else delete cc.condition; }));
+        body.push(field('Opens while', 'pzl.controlFlag', input,
+          segmented([['set', 'it is set'], ['unset', 'it isn’t set']], c.condition?.when === 'unset' ? 'unset' : 'set', v => setC('Change behaviour', cc => { if (!cc.condition) return false; cc.condition.when = v; }), !editing)));
+      }
+      if (c.kind === 'rules') body.push(help('A rule’s “Move a mechanism” action opens or shuts it at these speeds.'));
+      if (usable) {
+        const lab = el('input', { type: 'text', value: c.label || '', maxlength: 24, placeholder: PL.DRIVERS[c.kind].word, disabled: !editing });
+        lab.addEventListener('change', () => setC('Change behaviour', cc => { cc.label = lab.value.trim().toUpperCase(); }));
+        body.push(el('div', { class: 'pzl-grid' }, field('Action button says', null, lab),
+          field(c.kind === 'hold' ? 'Animation while holding' : 'Animation', 'pzl.windSlot', slots.length
+            ? select_([['', 'None'], ...slots.map(sl => [sl.id, sl.name])], c.slot, v => setC('Change behaviour', cc => { cc.slot = v || ''; }), !editing)
+            : help('No action slots yet.'))));
+      }
+      const miss = PL.controlMissing(c);
+      return el('div', { class: `pzl-action${miss ? ' is-missing' : ''}` },
+        el('div', { class: 'pzl-action-head' },
+          el('strong', { text: `${def.icon} ${def.label}` }),
+          editing ? el('span', { class: 'pzl-action-tools' },
+            el('button', { type: 'button', class: 'sidescroll-seq-x', 'aria-label': 'Remove', onclick: () => set('Remove behaviour', x => { x.controls.splice(i, 1); }) }, '×')) : null),
+        ...body);
+    };
     // A part's own move, set up here in the scene (wins over Asset Lab's Moves for this part).
     const moveEditor = (p, i) => {
       const mv = p.move;
@@ -284,16 +328,14 @@
       el('div', { class: 'sidescroll-seq-header pzl-name' },
         textField(m.name, v => set('Rename mechanism', x => { x.name = v.trim() || x.name; }), { placeholder: 'Mechanism name', disabled: !editing })),
       missing.length ? el('p', { class: 'sidescroll-story-help missing', text: `Still to choose: ${missing.join(', ')}` }) : null,
-      field('Wound by', 'pzl.wind', objects.length
-        ? select_([['', 'Choose the winch…'], ...objects.map(o => [o.id, o.label])], m.driver.object, v => set('Change mechanism', x => { if (v) x.driver.object = v; else delete x.driver.object; }), !editing)
-        : help('Add the winch to this puzzle first (Contents).')),
-      el('div', { class: 'pzl-grid' },
-        field('Opens fully in (s)', null, numberField(m.driver.open, 0.5, 120, 0.5, v => set('Change mechanism', x => { x.driver.open = v; }), !editing)),
-        field('Let go: falls shut in (s)', 'pzl.windBack', numberField(m.driver.back, 0, 120, 0.5, v => set('Change mechanism', x => { x.driver.back = v; }), !editing))),
-      field('Animation while winding', 'pzl.windSlot', slots.length
-        ? select_([['', 'None (stands still)'], ...slots.map(sl => [sl.id, sl.name])], m.driver.slot, v => set('Change mechanism', x => { x.driver.slot = v || ''; }), !editing)
-        : help('Add an action slot in Character Lab → Settings, give the character an animation for it, then choose it here.')),
-      field('Parts it moves', 'pzl.mechParts',
+      field('How it moves', 'pzl.controls',
+        m.controls.length ? el('div', { class: 'pzl-actions' }, m.controls.map((c, i) => controlEditor(c, i))) : help('Nothing moves it yet: add how it moves.'),
+        editing ? el('div', { class: 'sidescroll-seq-addbar pzl-add-actions' },
+          Object.entries(PL.DRIVERS).map(([kind, def]) => btn(`+ ${def.label}`, () => set('Add behaviour', x => {
+            if (x.controls.length >= PL.MAX.controls) return false;
+            x.controls.push({ id: PL.newId('ct', new Set(x.controls.map(cc => cc.id))), kind, at: 'object', open: 6, back: kind === 'hold' ? 4 : 0, close: 6, slot: '', label: '' });
+          })))) : null),
+      field('Objects it moves', 'pzl.mechParts',
         m.parts.length ? el('div', { class: 'sidescroll-story-list pzl-list' }, m.parts.map((p, i) => {
           const o = objects.find(x => x.id === p.object);
           const how = p.move ? (p.move.kind === 'turn' ? `turns ${Math.round(p.move.from)}° → ${Math.round(p.move.to)}°` : 'slides')
@@ -302,10 +344,14 @@
             el('div', { class: 'pzl-part-head' },
               el('strong', { text: o ? o.label : 'Missing object' }),
               el('small', { class: how ? '' : 'missing', text: how || 'doesn’t move yet: choose Turn or Slide' }),
-              editing ? el('button', { type: 'button', class: 'sidescroll-seq-x', 'aria-label': 'Remove part', onclick: () => set('Change mechanism', x => { x.parts.splice(i, 1); }) }, '×') : null),
-            ...moveEditor(p, i));
+              editing ? btn('Select', () => host.selectPart?.(p.object), '', 'Select it in the scene (the transform pad then has PIVOT / CLOSED / OPEN)') : null,
+              editing ? el('button', { type: 'button', class: 'sidescroll-seq-x', 'aria-label': 'Remove part', onclick: () => set('Change mechanism', x => {
+                const gone = x.parts[i]?.object; x.parts.splice(i, 1); for (const q of x.parts) if (q.parent === gone) delete q.parent; }) }, '×') : null),
+            ...moveEditor(p, i),
+            m.parts.length > 1 ? field('Rides on', 'pzl.partParent', select_([['', 'Nothing (moves on its own)'], ...m.parts.filter(q => q.object !== p.object).map(q => [q.object, objects.find(o => o.id === q.object)?.label || q.object])],
+              p.parent || '', v => set('Change mechanism', x => { const part = x.parts[i]; if (!part) return false; if (v) part.parent = v; else delete part.parent; }), !editing)) : null);
         })) : help('No parts yet.'),
-        editing ? select_([['', '+ Add a part…'], ...objects.filter(o => !used.has(o.id) && o.id !== m.driver.object).map(o => [o.id, `${o.label}`])], '',
+        editing ? select_([['', '+ Add a part…'], ...objects.filter(o => !used.has(o.id)).map(o => [o.id, `${o.label}`])], '',
           v => { if (v) set('Change mechanism', x => { if (x.parts.length >= PL.MAX.parts) return false;
             const asset = objects.find(o => o.id === v)?.asset;
             x.parts.push(host.motion(asset) ? { object: v, start: 'placed' } : { object: v, start: 'placed', move: { kind: 'turn', px: 0, py: 0, from: 0, to: 90 } }); }); }) : null),
@@ -428,6 +474,12 @@
     if (a.type === 'swap') body.push(objectSelect(), el('div', { class: 'pzl-pick' },
       el('span', { class: a.asset ? '' : 'missing', text: a.asset ? `→ ${host.assetName(a.asset)}` : '→ choose what it changes to' }),
       editing ? btn('Choose…', () => chooseAsset('Changes to which asset?', name => set('Change action', act => { act.asset = name; }))) : null));
+    if (a.type === 'mech') {
+      const mechs = current.record.mechanisms || [];
+      body.push(mechs.length ? select_([['', 'Choose a mechanism…'], ...mechs.map(m => [m.id, m.name])], a.mech, v => set('Change action', act => { if (v) act.mech = v; else delete act.mech; }), !editing)
+        : help('No mechanisms yet (Mechanisms below the rules).'),
+        segmented([['open', 'Open'], ['close', 'Close'], ['toggle', 'Open ⇄ close']], a.to || 'open', v => set('Change action', act => { act.to = v; }), !editing));
+    }
     if (a.type === 'give') {
       const items = host.items();
       body.push(items.length ? select_([['', 'Choose an item…'], ...items.map(i => [i.id, i.label])], a.item, v => set('Change action', act => { act.item = v || undefined; if (!v) delete act.item; }), !editing)
@@ -718,5 +770,5 @@
     return { toggle, refresh, isOpen: () => isOpen, close };
   })();
 
-  window.SideScrollPuzzleLogicEditor = Object.freeze({ render, open, openGraph: () => { if (!graph.isOpen()) graph.toggle(); }, closeGraph: () => graph.close() });
+  window.SideScrollPuzzleLogicEditor = Object.freeze({ render, open, setTry: v => { tryValue = Math.min(1, Math.max(0, Number(v) || 0)); }, openGraph: () => { if (!graph.isOpen()) graph.toggle(); }, closeGraph: () => graph.close() });
 })();

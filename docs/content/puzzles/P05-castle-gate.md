@@ -93,6 +93,9 @@ Each stage is usable on its own and testable on the phone with placeholder art.
   open). The scene shows the pivot and dashed CLOSED / OPEN outlines; Show closed / Show open / Try it
   preview it. This per-part move wins over Asset Lab → Moves, which stays as the fallback for an asset
   that moves the same way everywhere.
+- **(6 Dec) General:** a mechanism has any number of behaviours (Hold / Tap Action at any object or anywhere
+  in the puzzle, a story flag, rules) — the cog can be both the control and a moving object — and objects can
+  ride on each other (the chain on the bridge). Pivot / closed / open are set with the transform pad.
 - Saved in the puzzle's progress, reset by Reset, shown live in the graph.
 
 ### Stage 2 — The fox as a second playable character
