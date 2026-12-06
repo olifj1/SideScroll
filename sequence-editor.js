@@ -590,14 +590,8 @@
 
   // ---- A logic line as a sentence ----------------------------------------------------
   // "When the player enters Cabin door · only while bag-fixed is set → Father leaves (Father, Door)"
-  function conditionText(c) {
-    const flags = Seq.conditionFlags(c).filter(Boolean);
-    if (!c || !flags.length) return '';
-    const list = flags.join(', ');
-    if (flags.length === 1) return `only while ${list} is ${c.when === 'unset' ? 'not set' : 'set'}`;
-    if (c.when === 'unset') return c.match === 'all' ? `only until any of ${list} is set` : `only until ${list} are all set`;
-    return c.match === 'any' ? `only while any of ${list} is set` : `only while ${list} are all set`;
-  }
+  const conditionText = c => window.SideScrollLogic.conditionText(c);
+
   function whenText(body, l) {
     const w = l.when || { type: 'load' };
     const comp = id => body.components.find(c => c.id === id)?.name;

@@ -12,9 +12,15 @@ Last reviewed: 24 November 2026 (intro sequence is the current focus; objects, I
 Current focus: the **intro sequence** (its stages below, in order). Then the character
 work (C1c, skin workflow, C4–C6). Clean-up items are small and slot in between.
 
-### One logic system for puzzles and sequences (plan 6 Dec — `docs/LOGIC_SYSTEM_PLAN.md`, awaiting review)
-- [ ] Answer the plan's four questions, then stage 1 (shared vocabulary `logic-core.js` + `tools/test_logic.js`, no behaviour change)
-  and stage 2 (one line format for puzzles and sequences) before more castle-gate stages.
+### One logic system for puzzles and sequences (agreed 6 Dec — `docs/LOGIC_SYSTEM_PLAN.md`)
+- [x] Stage 1: shared vocabulary `logic-core.js` + `tools/test_logic.js` (6 Dec).
+- [ ] Stage 2: one line format — puzzle rules become lines; every piece gets every trigger and action; shared line editor;
+  mechanism Tap / Flag behaviours become lines.
+- [ ] Stage 3: values — counters (piece / whole game), *value reaches* triggers, compare conditions, *who is being played*,
+  mechanism / area readings, timers on game time.
+- [ ] Stage 4: areas (zone + spot) and every component kind in both pieces; then decide the full merge into one piece.
+- [ ] Stage 5: `logic-runtime.js` out of `sidescroll.js`; carried on moving parts; mechanism locks.
+- [ ] Stage 6: rebuild the old puzzles as content, delete the coded systems.
 
 ### Castle gate and playing as the fox (agreed 2 Dec — `docs/content/puzzles/P05-castle-gate.md`)
 - [ ] **Stage 1 follow-ups:** a player standing on a moving part isn't carried with it; Character Lab still calls a slot
@@ -118,6 +124,8 @@ mesh parts and skin are the character's own; abilities come from a shared list.
 ---
 
 ## Needs iPhone testing
+- [ ] **Logic core (6 Dec, no visible change).** Story tab: sequences, line sentences and *only while* flags read as before; a
+  sequence still plays. Puzzle → Logic: rules and mechanisms read and work as before.
 Changes checked only in desktop/headless browsers, as one walkthrough (1 Nov). Tick
 or delete steps once confirmed on the phone; if one fails, tell Claude the section and
 step and move it to **Now** as a bug. Before starting: close/reopen the Home Screen

@@ -41,6 +41,7 @@ const CORE_SHELL = [
   "./quadruped-rig.js",
   "./sidescroll.js",
   "./near-rows.js",
+  "./logic-core.js",
   "./sequence-data.js",
   "./character-props.js",
   "./looks.js",

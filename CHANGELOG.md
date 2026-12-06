@@ -4,6 +4,10 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 `docs/patch-notes/`; history before that is in `docs/archive/SIDESCROLL_TASKS.md`.
 
 ## Unreleased
+- **One logic system, stage 1** (`docs/LOGIC_SYSTEM_PLAN.md`, agreed with the four decisions recorded there). New
+  `logic-core.js`: the shared vocabulary of puzzles and sequences (flags and conditions, triggers, actions and their sentences),
+  now used by sequences, puzzle logic and the story editor instead of their own copies. New `tools/test_logic.js` (55 checks,
+  also run by the publish Action). Nothing changes in the game or editors.
 - **Mechanisms are general now.** A mechanism is a value from closed to open, a list of behaviours that move it and the
   objects bound to it — no winch, no fixed names.
   - **How it moves** (as many as you like): **Hold Action** (opens while held; let go shuts it over a time, 0 = stays),
