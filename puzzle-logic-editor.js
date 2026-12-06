@@ -167,7 +167,7 @@
 
   // ---- Pages -----------------------------------------------------------------------------
   function open(page, id = null) {
-    if (view.page === 'mech' && (page !== 'mech' || id !== view.id)) { host.previewMechanism(null); tryValue = 0; }
+    if (view.page === 'mech' && (page !== 'mech' || id !== view.id)) { host.previewMechanism(null); host.selectMech?.(null); host.pivotByTap?.(null); tryValue = 0; }
     view.page = page; view.id = id;
     host.selectSpot(page === 'spot' ? id : null);
     if (page !== 'spot') host.placeByTap(null);
@@ -235,7 +235,45 @@
     };
     const tryIt = el('input', { type: 'range', min: 0, max: 1, step: 0.01, value: String(tryValue), 'aria-label': 'Try it' });
     tryIt.addEventListener('input', () => { tryValue = Number(tryIt.value) || 0; host.previewMechanism(m.id, tryValue); });
-    if (editing && tryValue > 0) host.previewMechanism(m.id, tryValue);
+    // While the page is open the parts show at the Try it value (closed at 0), so the start is visible.
+    if (editing) host.previewMechanism(m.id, tryValue);
+    host.selectMech?.(m.id);
+    const showAt = v => { tryValue = v; tryIt.value = String(v); host.previewMechanism(m.id, v); };
+    const tapping = host.pivotTapping?.();
+    // A part's own move, set up here in the scene (wins over Asset Lab's Moves for this part).
+    const moveEditor = (p, i) => {
+      const mv = p.move;
+      const setMove = (label, fn) => set(label, x => { const part = x.parts[i]; if (!part?.move) return false; return fn(part.move); });
+      const num = (v, lo, hi, step, apply) => numberField(v, lo, hi, step, apply, !editing);
+      const how = segmented([['turn', 'Turn'], ['slide', 'Slide'], ['asset', 'Asset Lab']], mv ? mv.kind : 'asset', v => set('Change part move', x => {
+        const part = x.parts[i]; if (!part) return false;
+        if (v === 'asset') { if (!part.move) return false; delete part.move; return; }
+        if (part.move?.kind === v) return false;
+        part.move = v === 'turn' ? { kind: 'turn', px: 0, py: 0, from: 0, to: 90 } : { kind: 'slide', fromX: 0, fromY: 0, toX: 0, toY: 2 };
+        if (tryValue < 0.5) showAt(1); // show the open end straight away
+      }), !editing);
+      if (!mv) return [how, segmented([['placed', 'Closed = as placed'], ['moved', 'Closed = moved']], p.start, v => set('Change mechanism', x => { x.parts[i].start = v; }), !editing)];
+      if (mv.kind === 'turn') return [how,
+        el('div', { class: 'pzl-grid' },
+          field('Pivot across (m)', null, num(mv.px, -40, 40, 0.05, v => setMove('Move pivot', o => { o.px = v; }))),
+          field('Pivot up (m)', null, num(mv.py, -40, 40, 0.05, v => setMove('Move pivot', o => { o.py = v; })))),
+        editing ? row(btn(tapping === p.object ? 'Cancel' : 'Set pivot by tap', () => {
+          if (tapping === p.object) { host.pivotByTap(null); render({ force: true }); return; }
+          host.pivotByTap(p.object, pt => { setMove('Move pivot', o => { o.px = pt.px; o.py = pt.py; }); host.hint('Pivot set'); });
+          host.hint('Tap where it turns about (e.g. the hinge at the bottom of the bridge)');
+          render({ force: true });
+        }, tapping === p.object ? 'active' : '')) : null,
+        el('div', { class: 'pzl-grid' },
+          field('Closed (°)', 'pzl.turnAngles', num(mv.from, -360, 360, 5, v => setMove('Change turn', o => { o.from = v; }))),
+          field('Open (°)', null, num(mv.to, -360, 360, 5, v => setMove('Change turn', o => { o.to = v; }))))];
+      return [how,
+        el('div', { class: 'pzl-grid' },
+          field('Closed across (m)', 'pzl.slideOffsets', num(mv.fromX, -40, 40, 0.1, v => setMove('Change slide', o => { o.fromX = v; }))),
+          field('Closed up (m)', null, num(mv.fromY, -40, 40, 0.1, v => setMove('Change slide', o => { o.fromY = v; })))),
+        el('div', { class: 'pzl-grid' },
+          field('Open across (m)', null, num(mv.toX, -40, 40, 0.1, v => setMove('Change slide', o => { o.toX = v; }))),
+          field('Open up (m)', null, num(mv.toY, -40, 40, 0.1, v => setMove('Change slide', o => { o.toY = v; }))))];
+    };
     return [
       backBar('Spots and rules'),
       el('div', { class: 'sidescroll-seq-header pzl-name' },
@@ -253,17 +291,20 @@
       field('Parts it moves', 'pzl.mechParts',
         m.parts.length ? el('div', { class: 'sidescroll-story-list pzl-list' }, m.parts.map((p, i) => {
           const o = objects.find(x => x.id === p.object);
-          const how = o ? motionText(o.asset) : null;
+          const how = p.move ? (p.move.kind === 'turn' ? `turns ${Math.round(p.move.from)}° → ${Math.round(p.move.to)}°` : 'slides')
+            : (o ? motionText(o.asset) : null);
           return el('div', { class: 'pzl-part' },
             el('div', { class: 'pzl-part-head' },
               el('strong', { text: o ? o.label : 'Missing object' }),
-              el('small', { class: how ? '' : 'missing', text: how || 'doesn’t move yet: Asset Lab → Moves' }),
+              el('small', { class: how ? '' : 'missing', text: how || 'doesn’t move yet: choose Turn or Slide' }),
               editing ? el('button', { type: 'button', class: 'sidescroll-seq-x', 'aria-label': 'Remove part', onclick: () => set('Change mechanism', x => { x.parts.splice(i, 1); }) }, '×') : null),
-            segmented([['placed', 'Closed = as placed'], ['moved', 'Closed = moved']], p.start, v => set('Change mechanism', x => { x.parts[i].start = v; }), !editing));
+            ...moveEditor(p, i));
         })) : help('No parts yet.'),
-        editing ? select_([['', '+ Add a part…'], ...objects.filter(o => !used.has(o.id) && o.id !== m.driver.object).map(o => [o.id, `${o.label}${host.motion(o.asset) ? '' : ' (no Moves yet)'}`])], '',
-          v => { if (v) set('Change mechanism', x => { if (x.parts.length >= PL.MAX.parts) return false; x.parts.push({ object: v, start: 'placed' }); }); }) : null),
-      editing ? field('Try it', 'pzl.tryIt', tryIt) : null,
+        editing ? select_([['', '+ Add a part…'], ...objects.filter(o => !used.has(o.id) && o.id !== m.driver.object).map(o => [o.id, `${o.label}`])], '',
+          v => { if (v) set('Change mechanism', x => { if (x.parts.length >= PL.MAX.parts) return false;
+            const asset = objects.find(o => o.id === v)?.asset;
+            x.parts.push(host.motion(asset) ? { object: v, start: 'placed' } : { object: v, start: 'placed', move: { kind: 'turn', px: 0, py: 0, from: 0, to: 90 } }); }); }) : null),
+      editing ? field('Try it', 'pzl.tryIt', tryIt, row(btn('Show closed', () => showAt(0)), btn('Show open', () => showAt(1)))) : null,
       editing ? row(btn('Remove mechanism', () => removeMechanism(m.id), 'danger')) : null
     ];
   }
@@ -439,7 +480,7 @@
     current = host.current();
     if (!current?.record) { root.replaceChildren(); signature = ''; return; }
     const editing = canEdit();
-    const sig = JSON.stringify([current.markerId, current.record, current.objects, view, editing, host.placing(), host.playing(), graph.isOpen()]);
+    const sig = JSON.stringify([current.markerId, current.record, current.objects, view, editing, host.placing(), host.pivotTapping?.(), host.playing(), graph.isOpen()]);
     if (!force && sig === signature) return;
     signature = sig;
     const rec = current.record;
@@ -447,6 +488,7 @@
     if (view.page === 'rule' && !findRule(rec, view.id)) { view.page = 'list'; view.id = null; }
     if (view.page === 'mech' && !findMech(rec, view.id)) { view.page = 'list'; view.id = null; host.previewMechanism(null); }
     if (view.page === 'mech' && !editing) host.previewMechanism(null);
+    if (view.page !== 'mech') host.selectMech?.(null);
     host.selectSpot(view.page === 'spot' ? view.id : null);
     const content = view.page === 'spot' ? spotPage(rec, editing) : view.page === 'rule' ? rulePage(rec, editing) : view.page === 'mech' ? mechPage(rec, editing) : listPage(rec, editing);
     root.replaceChildren(...content.filter(Boolean));

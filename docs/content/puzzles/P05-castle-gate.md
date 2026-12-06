@@ -88,6 +88,11 @@ Each stage is usable on its own and testable on the phone with placeholder art.
   can raise a portcullis) and a **driver**. First driver: **Wind** — a winch object; holding
   Action near it raises the value at a set speed, letting go lets it fall back at another
   (0 = stays where it is). The character plays an action slot while winding.
+- **(5 Dec) Moves set up in the scene:** on the mechanism page each part chooses **Turn** (pivot set by
+  tapping the hinge in the scene, angle when closed and when open) or **Slide** (offset when closed and
+  open). The scene shows the pivot and dashed CLOSED / OPEN outlines; Show closed / Show open / Try it
+  preview it. This per-part move wins over Asset Lab → Moves, which stays as the fallback for an asset
+  that moves the same way everywhere.
 - Saved in the puzzle's progress, reset by Reset, shown live in the graph.
 
 ### Stage 2 — The fox as a second playable character

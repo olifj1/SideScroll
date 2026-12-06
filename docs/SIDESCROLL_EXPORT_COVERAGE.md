@@ -12,6 +12,8 @@
   `{type:'moves', kind, hingeU, hingeV, angle, slideX, slideY}` beside the counterweight plank's entry. A puzzle's mechanisms
   are part of its existing puzzle-rules logic record (`mechanisms: [...]`, in the puzzle's Start State / Template like spots
   and rules). How open each one is lives in the puzzle's runtime progress (`mechanisms: {id: value}`, cleared by Reset).
+- (5 Dec) A mechanism part may carry its own `move` ({kind 'turn', px, py, from, to} | {kind 'slide', fromX, fromY, toX, toY}) in the same
+  record; no new key, older parts have none and keep using Asset Lab → Moves.
   All three are already carried by Project Backup and publishing.
 
 ## 1 December 2026 — Collision copy / paste

@@ -50,7 +50,7 @@ plan docs named here.
 Plan: [`puzzles/P05-castle-gate.md`](puzzles/P05-castle-gate.md) → *Build plan*.
 | Mechanic | Status | Notes |
 |---|---|---|
-| **Mechanisms** — a placed object moves by a value 0–1: turns about a hinge or slides; its collision moves with it | **Built (2 Dec)** | Asset Lab → Moves says *how* an asset moves; Puzzle → Logic → Mechanisms says *what drives it* and which parts. Reusable for doors, lifts, gates, bridges. |
+| **Mechanisms** — a placed object moves by a value 0–1: turns about a hinge or slides; its collision moves with it | **Built (2 Dec)** | Puzzle → Logic → Mechanisms says *what drives it*, which parts, and (5 Dec) how each part turns / slides, set up in the scene; Asset Lab → Moves is the per-asset fallback. Reusable for doors, lifts, gates, bridges. |
 | **Wind** — hold Action at a winch: the value rises, falls back when let go | **Built (2 Dec)** | ACTION reads HOLD TO WIND; an action slot loops while winding. |
 | **Second playable character + swap** — both in the world, swap button, *Control* step, the one left behind keeps holding | Planned (stage 2) | Conflicts with the Design Lab's "never a second joystick" — see P05. |
 | **Hook / lock** — holds a mechanism where it is | Planned (stage 3) | |
