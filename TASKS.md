@@ -120,6 +120,11 @@ step and move it to **Now** as a bug. Before starting: close/reopen the Home Scr
 app and make a Project Backup.
 
 **0dj. Stone tiles: puzzle pieces, stack height, moving a puzzle (1 Dec)**
+- [ ] **General mechanisms (6 Dec).** Puzzle → Edit → Logic → + Mechanism. *How it moves*: a Hold Action behaviour, Where =
+  the cog. *Objects it moves*: add the bridge and the cog itself. Bridge → **Select**: the transform pad shows PIVOT / CLOSED /
+  OPEN — drag PIVOT onto the hinge, OPEN until the dashed outline lies flat. Cog: Turn, Open 720. Add a chain riding on the
+  bridge. ▶ Play: hold Action by the cog — the cog spins, the bridge lowers, the chain swings with it; let go, it rises. Then
+  try a Tap Action behaviour (word PULL, anywhere in the puzzle), a flag behaviour, and a rule with *Move a mechanism*.
 - [ ] **Mechanism moves in the scene (5 Dec).** Puzzle → Edit → Logic → a mechanism → add the bridge as a part → **Turn**:
   the scene shows a PIVOT ring and dashed CLOSED / OPEN outlines. *Set pivot by tap*, tap the bridge's hinge: the ring moves
   there. Set Closed 0, Open 90 (or −90): the OPEN outline swings to match; Show open / Show closed / Try it move the bridge.
