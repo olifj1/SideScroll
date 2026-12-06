@@ -4,6 +4,9 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 `docs/patch-notes/`; history before that is in `docs/archive/SIDESCROLL_TASKS.md`.
 
 ## Unreleased
+- **Mechanism fixes.** Number boxes that can go negative (pivot, angles, slide offsets) have a **±** button, as iPhone's
+  number pad has no minus key. A part removed from a mechanism (or a removed mechanism) goes straight back to where it was
+  placed instead of staying turned.
 - **Mechanism moves set up in the scene.** On a mechanism page each part now has **Turn / Slide / Asset Lab**. Turn: a pivot
   (*Set pivot by tap* — tap the hinge in the scene — or numbers) and the angle when **Closed** and **Open** (+ clockwise);
   Slide: the offset when closed and open. While the page is open the scene shows the pivot and dashed **CLOSED** / **OPEN**

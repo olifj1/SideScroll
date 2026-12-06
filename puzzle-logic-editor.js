@@ -59,7 +59,12 @@
   function numberField(value, min, max, step, onSave, disabled) {
     const input = el('input', { type: 'number', min, max, step, value: Number(value).toFixed(2), inputmode: 'decimal', disabled });
     input.addEventListener('change', () => { const n = Number(input.value); if (Number.isFinite(n)) onSave(Math.min(max, Math.max(min, n))); });
-    return input;
+    if (min >= 0 || disabled) return input;
+    // iPhone's number pad has no minus key: a ± button flips the sign.
+    const flip = el('button', { type: 'button', class: 'pzl-sign', 'aria-label': 'Make negative / positive', onclick: () => {
+      const n = -(Number(input.value) || 0); input.value = n.toFixed(2); onSave(Math.min(max, Math.max(min, n)));
+    } }, '±');
+    return el('span', { class: 'pzl-number' }, input, flip);
   }
   const flagList = () => {
     let list = document.getElementById('pzl-flag-list');
