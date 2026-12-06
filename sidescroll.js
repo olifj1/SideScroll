@@ -9118,9 +9118,11 @@ document.addEventListener('keydown',event=>{
   }
   function stopWinding() { if (!windState) return; windState = null; actionUiShown = ''; mechanismSavePending = true; mechanismSaveAt = 0; }
   // Each frame: winding / falling back, parts placed, the value saved now and then (never per frame).
+  let mechMovedObjects = new Set();
   function updatePuzzleMechanisms(dt, now) {
     if (!puzzleLogicLib()) return;
     const editing = editLocked() && !puzzleTestMode;
+    const moved = new Set();
     if (windState && (!actionHeld || editing || storyControlLocked() || jumping || climbState || carriedObject || !activePuzzleInstances.has(windState.instanceId))) stopWinding();
     for (const instance of activePuzzleInstances.values()) {
       const mechs = puzzleRulesRecord(instance.marker)?.mechanisms;
@@ -9141,9 +9143,13 @@ document.addEventListener('keydown',event=>{
           const obj = puzzleObjectByRef(instance, part.object); if (!obj) continue;
           if (v === null) { if (obj.mech) obj.mech = null; continue; }
           setPartMotion(obj, part.move ? v : (part.start === 'moved' ? 1 - v : v), part);
+          moved.add(obj);
         }
       }
     }
+    // An object taken out of a mechanism (or a mechanism removed) goes straight back to where it was placed.
+    for (const obj of mechMovedObjects) if (!moved.has(obj) && obj.mech) obj.mech = null;
+    mechMovedObjects = moved;
     if (mechanismSavePending && now - mechanismSaveAt > 1000) { mechanismSavePending = false; mechanismSaveAt = now; savePuzzleState(); }
   }
   // The winding pose: her animation for the driver's action slot, looping, blended in.
