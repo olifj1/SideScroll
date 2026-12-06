@@ -12,6 +12,10 @@ Last reviewed: 24 November 2026 (intro sequence is the current focus; objects, I
 Current focus: the **intro sequence** (its stages below, in order). Then the character
 work (C1c, skin workflow, C4–C6). Clean-up items are small and slot in between.
 
+### One logic system for puzzles and sequences (plan 6 Dec — `docs/LOGIC_SYSTEM_PLAN.md`, awaiting review)
+- [ ] Answer the plan's four questions, then stage 1 (shared vocabulary `logic-core.js` + `tools/test_logic.js`, no behaviour change)
+  and stage 2 (one line format for puzzles and sequences) before more castle-gate stages.
+
 ### Castle gate and playing as the fox (agreed 2 Dec — `docs/content/puzzles/P05-castle-gate.md`)
 - [ ] **Stage 1 follow-ups:** a player standing on a moving part isn't carried with it; Character Lab still calls a slot
   used only for winding "not hooked up yet"; a part's editor outline / selection shows it as placed.
