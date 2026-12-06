@@ -10,7 +10,7 @@
   <script>{const q=new URLSearchParams(location.search);if(q.get('mode')==='player'&&q.get('from')!=='world-lab')document.documentElement.classList.add('ss-player-launch');}</script>
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="style.css?v=1.1.146">
+  <link rel="stylesheet" href="style.css?v=1.1.150">
   <title>SideScroll</title>
 </head>
 <body class="modular-game ss-standalone-game" data-game-id="game-16">
@@ -852,6 +852,9 @@
               <button type="button" data-pad-mode="xz" aria-pressed="false">X·DEPTH</button>
               <button type="button" data-pad-mode="turn" aria-pressed="false">TURN</button>
               <button type="button" data-pad-mode="size" aria-pressed="false">SIZE</button>
+              <button type="button" data-pad-mode="pivot" data-pad-mech aria-pressed="false" hidden>PIVOT</button>
+              <button type="button" data-pad-mode="closed" data-pad-mech aria-pressed="false" hidden>CLOSED</button>
+              <button type="button" data-pad-mode="open" data-pad-mech aria-pressed="false" hidden>OPEN</button>
             </div>
             <button type="button" id="sidescroll-move-pad-close" aria-label="Close transform pad">×</button>
           </div>
@@ -959,17 +962,17 @@
   <script src="near-rows.js?v=1.1.46"></script>
   <script src="action-slots.js?v=1.1.123"></script>
   <script src="sequence-data.js?v=1.1.133"></script>
-  <script src="puzzle-logic.js?v=1.1.148"></script>
+  <script src="puzzle-logic.js?v=1.1.150"></script>
   <script src="asset-interactions.js?v=1.1.133"></script>
   <script src="character-props.js?v=1.1.134"></script>
   <script src="looks.js?v=1.1.113"></script>
   <script src="effects.js?v=1.1.141"></script>
   <script src="asset-library.js?v=1.1.76"></script>
-  <script src="sidescroll.js?v=1.1.148"></script>
-  <script src="editor-help.js?v=1.1.148"></script>
+  <script src="sidescroll.js?v=1.1.150"></script>
+  <script src="editor-help.js?v=1.1.150"></script>
   <script src="story-flow.js?v=1.1.133"></script>
   <script src="sequence-editor.js?v=1.1.133"></script>
-  <script src="puzzle-logic-editor.js?v=1.1.148"></script>
+  <script src="puzzle-logic-editor.js?v=1.1.150"></script>
   <script src="editor-layout.js?v=1.1.124"></script>
   <script src="colour-picker.js?v=1.1.119"></script>
 </body>

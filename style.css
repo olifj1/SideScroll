@@ -16170,7 +16170,7 @@ body[data-game-id="game-16"] #sidescroll-move-pad button{
 body[data-game-id="game-16"] #sidescroll-move-pad button.active{background:rgba(70,160,146,.34);border-color:#8ddfd2;color:#bff6ec;}
 body[data-game-id="game-16"] #sidescroll-move-pad button:disabled{opacity:.38;}
 body[data-game-id="game-16"] .sidescroll-move-pad-head{display:flex;gap:6px;align-items:center;}
-body[data-game-id="game-16"] .sidescroll-move-pad-modes{flex:1;display:grid;grid-template-columns:repeat(4,1fr);gap:4px;}
+body[data-game-id="game-16"] .sidescroll-move-pad-modes{flex:1;min-width:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;}
 body[data-game-id="game-16"] #sidescroll-move-pad-close{flex:0 0 30px;padding:0!important;font-size:15px!important;}
 body[data-game-id="game-16"] .sidescroll-move-pad-surface{
   position:relative;height:112px;border-radius:11px;border:1px dashed rgba(141,223,210,.45);touch-action:none;
@@ -16618,3 +16618,10 @@ body[data-game-id="game-16"] #sidescroll-section-detail-flatten{height:28px;bord
 /* Transform pad (3 Dec): TURN / SIZE modes; the transform window's TURN / SIZE rows. */
 body[data-game-id="game-16"] .sidescroll-move-pad-modes button{padding-left:2px;padding-right:2px;font-size:10px;}
 body[data-game-id="game-16"] .sidescroll-transform-axis[hidden]{display:none;}
+
+/* ± beside a number that may be negative (iPhone's number pad has no minus). */
+body[data-game-id="game-16"] .pzl-number{display:flex;gap:4px;align-items:stretch;min-width:0;}
+body[data-game-id="game-16"] .pzl-number input{flex:1;min-width:0;}
+body[data-game-id="game-16"] .pzl-sign{flex:0 0 34px;border-radius:10px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.08);color:#eef6f0;font:800 15px/1 -apple-system,BlinkMacSystemFont,sans-serif;}
+body[data-game-id="game-16"] .sidescroll-move-pad-modes button[hidden]{display:none;}
+body[data-game-id="game-16"] .sidescroll-move-pad-modes button{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}

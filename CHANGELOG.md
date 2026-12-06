@@ -4,6 +4,19 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 `docs/patch-notes/`; history before that is in `docs/archive/SIDESCROLL_TASKS.md`.
 
 ## Unreleased
+- **Mechanisms are general now.** A mechanism is a value from closed to open, a list of behaviours that move it and the
+  objects bound to it — no winch, no fixed names.
+  - **How it moves** (as many as you like): **Hold Action** (opens while held; let go shuts it over a time, 0 = stays),
+    **Tap Action** (one tap opens it all the way, the next shuts it), **A story flag** (opens when set, shuts when cleared),
+    **Rules** (a rule's new **Move a mechanism** action opens / shuts / toggles it). Hold and Tap work next to any object
+    (moving or not, a moving part too) or anywhere in the puzzle, with their own Action word and animation.
+  - **Objects it moves:** any object; each turns or slides between Closed and Open, and can **ride on** another (a chain
+    hooked to a bridge swings with it). **Select** puts it in the scene with the transform pad's new **PIVOT / CLOSED /
+    OPEN** modes (drag to set them; *Base centre* / *As placed* reset).
+  - Existing mechanisms keep working: the old winch becomes a Hold Action behaviour.
+- **Mechanism fixes.** Number boxes that can go negative (pivot, angles, slide offsets) have a **±** button, as iPhone's
+  number pad has no minus key. A part removed from a mechanism (or a removed mechanism) goes straight back to where it was
+  placed instead of staying turned.
 - **Mechanism moves set up in the scene.** On a mechanism page each part now has **Turn / Slide / Asset Lab**. Turn: a pivot
   (*Set pivot by tap* — tap the hinge in the scene — or numbers) and the angle when **Closed** and **Open** (+ clockwise);
   Slide: the offset when closed and open. While the page is open the scene shows the pivot and dashed **CLOSED** / **OPEN**

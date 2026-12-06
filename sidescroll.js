@@ -8965,7 +8965,8 @@ document.addEventListener('keydown',event=>{
       for (const [f, before] of Object.entries(flags)) { if (before) seqProgress.flags[f] = true; else delete seqProgress.flags[f]; }
       saveStoryProgress();
     }
-    if (runtime) { delete runtime.rules; delete runtime.mechanisms; } // mechanisms back to closed too
+    if (runtime) { delete runtime.rules; delete runtime.mechanisms; delete runtime.mechTargets; } // mechanisms back to closed too
+    if (typeof mechFlagWas !== 'undefined') mechFlagWas.clear();
   }
   function puzzleObjectByRef(instance, id) {
     return (instance?.objects || []).find(obj => obj && !obj.deleted && obj.puzzleObjectId === id) || null;
@@ -8988,6 +8989,8 @@ document.addEventListener('keydown',event=>{
         else if (a.asset && textures[a.asset]) swapObjectAsset(obj, a.asset, null);
       } else if (a.type === 'give') {
         if (a.item && inventoryDef(a.item)) addInventoryItem(a.item, 1, instance.id);
+      } else if (a.type === 'mech' && a.mech) {
+        setMechanismTarget(instance, a.mech, a.to);
       } else if (a.type === 'solve' && !instance.solved) {
         instance.solved = true; instance.started = true;
         state.solved = true; state.started = true;
@@ -9058,6 +9061,51 @@ document.addEventListener('keydown',event=>{
     if (!state.mechanisms || typeof state.mechanisms !== 'object') state.mechanisms = {};
     return state.mechanisms;
   }
+  // Where a mechanism is heading (6 Dec): progress `mechTargets {id: 0 | 1}`, set by a tap control or a rule;
+  // none = a Hold control's own behaviour (falls back / stays).
+  function puzzleMechanismTargets(instanceId) {
+    const state = savedPuzzleFor(instanceId);
+    if (!state.mechTargets || typeof state.mechTargets !== 'object') state.mechTargets = {};
+    return state.mechTargets;
+  }
+  // A mechanism's behaviours (any number): saved `controls`, or an older single `driver`.
+  const mechControlCache = new WeakMap();
+  function mechControls(m) {
+    if (!m) return [];
+    if (Array.isArray(m.controls)) return m.controls;
+    let list = mechControlCache.get(m);
+    if (!list) {
+      const d = m.driver;
+      list = d && typeof d === 'object' ? [{ ...d, id: `ct-${String(m.id || '').slice(3)}`, kind: d.kind === 'wind' || !d.kind ? 'hold' : d.kind, at: 'object' }] : [];
+      mechControlCache.set(m, list);
+    }
+    return list;
+  }
+  const MECH_WORDS = { hold: 'HOLD TO WIND', tap: 'USE' };
+  // Speeds a target is reached at: the control that set it (a rule: the Rules control, else the first).
+  const mechTargetBy = new Map(); // `${instance}:${mech}` → control
+  function setMechanismTarget(instance, mechId, to, control = null) {
+    const m = (puzzleRulesRecord(instance.marker)?.mechanisms || []).find(x => x.id === mechId); if (!m) return;
+    const targets = puzzleMechanismTargets(instance.id), values = puzzleMechanismValues(instance.id);
+    const now = Object.prototype.hasOwnProperty.call(targets, mechId) ? targets[mechId] : ((Number(values[mechId]) || 0) >= 0.5 ? 1 : 0);
+    targets[mechId] = to === 'close' ? 0 : to === 'toggle' ? 1 - now : 1;
+    const list = mechControls(m);
+    mechTargetBy.set(`${instance.id}:${mechId}`, control || list.find(c => c.kind === 'rules') || list[0] || null);
+    mechanismSavePending = true; mechanismSaveAt = 0;
+  }
+  const mechFlagWas = new Map(); // `${instance}:${control}` → last condition (flags open / close on change)
+  // The steps that move a part, in order, each relative to its own drawn origin: its own move, then its
+  // parent's (and the parent's parent's …), so a part can ride on another.
+  function mechOwnStep(obj) {
+    const m = obj.mech; if (!m) return null;
+    const hx = m.px !== undefined ? m.px : ((m.hingeU ?? 0.5) - 0.5) * obj.sx, hy = m.py !== undefined ? m.py : (m.hingeV || 0) * obj.sy;
+    return { angle: m.angle || 0, hx, hy, dx: m.dx || 0, dy: m.dy || 0 };
+  }
+  function mechStepsOf(obj) {
+    const own = mechOwnStep(obj);
+    return [...(own ? [own] : []), ...(obj.mech?.chain || [])];
+  }
+  function mechTotalAngle(m) { return (m?.angle || 0) + (m?.chain || []).reduce((a, c) => a + c.angle, 0); }
   // Where a part is drawn: {angle (rad, about the hinge), hingeU, hingeV, dx, dy} or null.
   // A part's own move (set up in the scene, 5 Dec) wins over Asset Lab's: t 0 = closed (from), 1 = open (to).
   function setPartMotion(obj, t, part) {
@@ -9086,12 +9134,15 @@ document.addEventListener('keydown',event=>{
     const m = obj.mech;
     if (!m) return { x, y };
     let px = x, py = y;
-    if (m.angle) {
-      const hx = ox + (m.px !== undefined ? m.px : (m.hingeU - 0.5) * obj.sx), hy = oy + (m.py !== undefined ? m.py : m.hingeV * obj.sy);
-      const c = Math.cos(m.angle), sn = Math.sin(m.angle), ddx = px - hx, ddy = py - hy;
-      px = hx + ddx * c - ddy * sn; py = hy + ddx * sn + ddy * c;
+    for (const st of mechStepsOf(obj)) {
+      if (st.angle) {
+        const hx = ox + st.hx, hy = oy + st.hy;
+        const c = Math.cos(st.angle), sn = Math.sin(st.angle), ddx = px - hx, ddy = py - hy;
+        px = hx + ddx * c - ddy * sn; py = hy + ddx * sn + ddy * c;
+      }
+      px += st.dx; py += st.dy;
     }
-    return { x: px + m.dx, y: py + m.dy };
+    return { x: px, y: py };
   }
   function nearestWinch() {
     if ((editLocked() && !puzzleTestMode) || !puzzleLogicLib() || !character) return null;
@@ -9099,41 +9150,92 @@ document.addEventListener('keydown',event=>{
     for (const instance of activePuzzleInstances.values()) {
       const record = puzzleRulesRecord(instance.marker);
       for (const m of record?.mechanisms || []) {
-        if (m.driver?.kind !== 'wind' || !m.driver.object || !m.parts.length) continue;
-        const obj = puzzleObjectByRef(instance, m.driver.object); if (!obj) continue;
-        const ox = objectXNear(obj, character.x), d = Math.abs(ox - character.x);
-        const reach = Math.max(0.3, obj.sx * 0.5) + WIND_REACH;
-        if (d > reach || Math.abs((obj.z ?? pathZ) - (character.z ?? pathZ)) > 2.5) continue;
-        if (Math.abs((obj.y + obj.sy * 0.5) - character.y) > Math.max(1.6, obj.sy)) continue; // not from the floor below a tower
-        if (d < bestD) { bestD = d; best = { instance, mech: m, obj }; }
+        if (!m.parts?.length) continue;
+        for (const c of mechControls(m)) {
+          if (c.kind !== 'hold' && c.kind !== 'tap') continue;
+          if (c.at === 'puzzle') { // anywhere in the puzzle's area (objects near Action win)
+            const b = puzzleBounds(instance);
+            if (character.x < b.minX || character.x > b.maxX) continue;
+            const d = 50 + Math.abs(character.x - (b.minX + b.maxX) / 2);
+            if (d < bestD) { bestD = d; best = { instance, mech: m, control: c, obj: null }; }
+            continue;
+          }
+          const obj = c.object ? puzzleObjectByRef(instance, c.object) : null; if (!obj) continue;
+          const ox = objectXNear(obj, character.x), d = Math.abs(ox - character.x);
+          const reach = Math.max(0.3, obj.sx * 0.5) + WIND_REACH;
+          if (d > reach || Math.abs((obj.z ?? pathZ) - (character.z ?? pathZ)) > 2.5) continue;
+          if (Math.abs((obj.y + obj.sy * 0.5) - character.y) > Math.max(1.6, obj.sy)) continue; // not from the floor below a tower
+          if (d < bestD) { bestD = d; best = { instance, mech: m, control: c, obj }; }
+        }
       }
     }
     return best;
   }
   function startWinding(target) {
-    windState = { instanceId: target.instance.id, mechId: target.mech.id, object: target.obj, slot: target.mech.driver.slot || '', start: performance.now() / 1000 };
-    const dir = Math.sign(objectXNear(target.obj, character.x) - character.x);
+    windState = { instanceId: target.instance.id, mechId: target.mech.id, control: target.control, object: target.obj, slot: target.control.slot || '', label: target.control.label || '', start: performance.now() / 1000 };
+    mechLastHold.set(`${target.instance.id}:${target.mech.id}`, target.control);
+    const targets = puzzleMechanismTargets(target.instance.id); if (Object.prototype.hasOwnProperty.call(targets, target.mech.id)) delete targets[target.mech.id];
+    const dir = target.obj ? Math.sign(objectXNear(target.obj, character.x) - character.x) : 0;
     if (dir) character.facing = dir;
     actionUiShown = '';
   }
   function stopWinding() { if (!windState) return; windState = null; actionUiShown = ''; mechanismSavePending = true; mechanismSaveAt = 0; }
   // Each frame: winding / falling back, parts placed, the value saved now and then (never per frame).
+  let mechMovedObjects = new Set();
+  const mechLastHold = new Map(); // `${instance}:${mech}` → the Hold behaviour last used (its let-go wins)
+  function mechLinkParents(instance, m) {
+    const byObject = new Map(m.parts.map(p => [p.object, p]));
+    const done = new Set();
+    const link = (part, depth = 0) => {
+      if (done.has(part.object) || depth > 8) return;
+      done.add(part.object);
+      const obj = puzzleObjectByRef(instance, part.object); if (!obj) return;
+      const parentPart = part.parent ? byObject.get(part.parent) : null;
+      const parent = parentPart ? puzzleObjectByRef(instance, parentPart.object) : null;
+      if (obj.mech) delete obj.mech.chain;
+      if (!parent) return;
+      link(parentPart, depth + 1);
+      const steps = mechStepsOf(parent); if (!steps.length) return;
+      const po = mechPartOrigin(parent, parent.x), co = mechPartOrigin(obj, parent.x);
+      const ox = po.x - co.x, oy = po.y - co.y;
+      obj.mech ||= { angle: 0, px: 0, py: 0, dx: 0, dy: 0 };
+      obj.mech.chain = steps.map(st => ({ ...st, hx: st.hx + ox, hy: st.hy + oy }));
+    };
+    for (const p of m.parts) link(p);
+  }
   function updatePuzzleMechanisms(dt, now) {
     if (!puzzleLogicLib()) return;
     const editing = editLocked() && !puzzleTestMode;
+    const moved = new Set();
     if (windState && (!actionHeld || editing || storyControlLocked() || jumping || climbState || carriedObject || !activePuzzleInstances.has(windState.instanceId))) stopWinding();
     for (const instance of activePuzzleInstances.values()) {
       const mechs = puzzleRulesRecord(instance.marker)?.mechanisms;
       if (!mechs?.length) continue;
       const values = editing ? null : puzzleMechanismValues(instance.id);
+      const targets = editing ? null : puzzleMechanismTargets(instance.id);
       for (const m of mechs) {
         let v;
         if (editing) v = mechanismPreview && mechanismPreview.instanceId === instance.id && mechanismPreview.mechId === m.id ? mechanismPreview.value : null;
         else {
+          const controls = mechControls(m), key = `${instance.id}:${m.id}`;
+          // Flag behaviours open the mechanism when their flags become true and close it when they stop.
+          for (const c of controls) {
+            if (c.kind !== 'flag' || !c.condition) continue;
+            const met = !!(Seq?.conditionMet && Seq.conditionMet(c.condition, seqProgress.flags));
+            const fk = `${instance.id}:${c.id}`, was = mechFlagWas.get(fk);
+            mechFlagWas.set(fk, met);
+            if (was === undefined ? (met !== ((Number(values[m.id]) || 0) >= 0.5)) : was !== met) setMechanismTarget(instance, m.id, met ? 'open' : 'close', c);
+          }
           const before = Rig.clamp(Number(values[m.id]) || 0, 0, 1);
-          const winding = windState && windState.instanceId === instance.id && windState.mechId === m.id;
-          v = winding ? before + dt / Math.max(0.5, m.driver.open || 6)
-            : m.driver.back > 0 ? before - dt / m.driver.back : before;
+          const winding = windState && windState.instanceId === instance.id && windState.mechId === m.id ? windState.control : null;
+          const target = Object.prototype.hasOwnProperty.call(targets, m.id) ? targets[m.id] : null;
+          const by = target !== null ? (mechTargetBy.get(key) || controls.find(c => c.kind === 'tap' || c.kind === 'rules') || controls[0]) : null;
+          const lastHold = mechLastHold.get(key) || controls.find(c => c.kind === 'hold');
+          const secs = (c, k, d) => Math.max(0.2, Number(c?.[k]) || d);
+          if (winding) v = before + dt / secs(winding, 'open', 6);
+          else if (target !== null) v = target > before ? Math.min(target, before + dt / secs(by, 'open', 6)) : Math.max(target, before - dt / secs(by, 'close', secs(by, 'open', 6)));
+          else if (lastHold && Number(lastHold.back) > 0) v = before - dt / Number(lastHold.back);
+          else v = before;
           v = Rig.clamp(v, 0, 1);
           if (v !== before) { if (v > 0) values[m.id] = Math.round(v * 10000) / 10000; else delete values[m.id]; mechanismSavePending = true; }
         }
@@ -9141,9 +9243,15 @@ document.addEventListener('keydown',event=>{
           const obj = puzzleObjectByRef(instance, part.object); if (!obj) continue;
           if (v === null) { if (obj.mech) obj.mech = null; continue; }
           setPartMotion(obj, part.move ? v : (part.start === 'moved' ? 1 - v : v), part);
+          moved.add(obj);
         }
+        // Riding parts: each takes its parent's steps (parents first; a parent's own chain included).
+        if (v !== null) mechLinkParents(instance, m);
       }
     }
+    // An object taken out of a mechanism (or a mechanism removed) goes straight back to where it was placed.
+    for (const obj of mechMovedObjects) if (!moved.has(obj) && obj.mech) obj.mech = null;
+    mechMovedObjects = moved;
     if (mechanismSavePending && now - mechanismSaveAt > 1000) { mechanismSavePending = false; mechanismSaveAt = now; savePuzzleState(); }
   }
   // The winding pose: her animation for the driver's action slot, looping, blended in.
@@ -15339,7 +15447,21 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   const movePadVLabel = document.getElementById('sidescroll-move-pad-v');
   let movePadOpen = false;
   // Transform pad (3 Dec): also TURN (drag across: degrees, + clockwise) and SIZE (drag up: bigger, evenly).
-  const MOVE_PAD_MODES = ['xy', 'xz', 'turn', 'size'];
+  const MOVE_PAD_MODES = ['xy', 'xz', 'turn', 'size', 'pivot', 'closed', 'open'];
+  const MOVE_PAD_MECH_MODES = ['pivot', 'closed', 'open'];
+  // (6 Dec) While a mechanism page is open and the selected object is one of its parts, the pad also
+  // sets that part's PIVOT, CLOSED and OPEN (live in the puzzle's record; one Undo per drag).
+  function mechPadPart() {
+    if (!mechGuideId || !selectedObject || !puzzleEditSession || puzzleTestMode || editorPlayTest) return null;
+    const instance = puzzleLogicInstance(); if (!instance) return null;
+    const m = (puzzleRulesRecord(instance.marker)?.mechanisms || []).find(x => x.id === mechGuideId); if (!m) return null;
+    const part = m.parts.find(p => puzzleObjectByRef(instance, p.object) === selectedObject);
+    return part ? { instance, m, part } : null;
+  }
+  function movePadMode() {
+    const mode = movePadPrefs.mode;
+    return MOVE_PAD_MECH_MODES.includes(mode) && !mechPadPart() ? 'xy' : mode;
+  }
   const MOVE_PAD_DEG_PER_PX = 0.5, MOVE_PAD_FINE_DEG_PER_PX = 0.1, MOVE_PAD_SIZE_PER_PX = 0.005, MOVE_PAD_FINE_SIZE_PER_PX = 0.001;
   let movePadPrefs = (() => { try { const v = JSON.parse(sessionStorage.getItem(MOVE_PAD_KEY) || '{}'); return { mode: MOVE_PAD_MODES.includes(v.mode) ? v.mode : 'xy', fine: !!v.fine }; } catch (_) { return { mode:'xy', fine:false }; } })();
   let movePadDrag = null;
@@ -15357,6 +15479,14 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     const t = movePadTarget(); if (!t) return '';
     const f = v => (Number(v) || 0).toFixed(2);
     if (t.group) return `x ${f(t.group.x)}  z ${f(t.group.z ?? pathZ)}`;
+    const mode = movePadMode();
+    if (MOVE_PAD_MECH_MODES.includes(mode)) {
+      const mv = mechPadPart()?.part.move;
+      if (!mv) return 'drag to give it a turn';
+      if (mode === 'pivot') return mv.kind === 'turn' ? `pivot ${f(mv.px)}, ${f(mv.py)} m` : 'slides have no pivot';
+      if (mv.kind === 'turn') return `${mode} ${(Number(mode === 'closed' ? mv.from : mv.to) || 0).toFixed(1)}°`;
+      return `${mode} ${f(mode === 'closed' ? mv.fromX : mv.toX)}, ${f(mode === 'closed' ? mv.fromY : mv.toY)} m`;
+    }
     if (movePadPrefs.mode === 'turn') return `turn ${objectTurnDeg(t.object).toFixed(1)}°`;
     if (movePadPrefs.mode === 'size') return `height ${f(t.object.sy)} m`;
     return `x ${f(t.object.x)}  y ${f(objectFloorWorldY(t.object))}  z ${f(t.object.z)}`;
@@ -15373,14 +15503,19 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     if (!show) return;
     const t = movePadTarget();
     const depthLocked = !!(t.object && t.object.category === 'gameplay' && t.object.gameplayLayerLocked);
+    const mechPart = mechPadPart();
     for (const b of movePadEl.querySelectorAll('[data-pad-mode]')) {
-      const on = b.dataset.padMode === movePadPrefs.mode;
-      b.classList.toggle('active', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      const on = b.dataset.padMode === movePadMode();
+      if (b.classList.contains('active') !== on) { b.classList.toggle('active', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+      if (b.hasAttribute('data-pad-mech') && b.hidden !== !mechPart) b.hidden = !mechPart;
     }
     if (movePadFineBtn) { movePadFineBtn.classList.toggle('active', movePadPrefs.fine); movePadFineBtn.setAttribute('aria-pressed', movePadPrefs.fine ? 'true' : 'false'); }
-    const mode = movePadPrefs.mode;
-    const hText = mode === 'turn' ? (t.group ? '' : '↺ TURN ↻') : (mode === 'size' ? '' : '← X →');
-    const vText = mode === 'turn' ? (t.group ? 'GROUPS DON’T TURN' : '')
+    const mode = movePadMode();
+    const mechMv = MOVE_PAD_MECH_MODES.includes(mode) ? (mechPart?.part.move || { kind:'turn' }) : null;
+    const hText = mechMv ? (mode === 'pivot' ? (mechMv.kind === 'turn' ? '← PIVOT →' : '') : (mechMv.kind === 'turn' ? '↺ TURN ↻' : '← ACROSS →'))
+      : mode === 'turn' ? (t.group ? '' : '↺ TURN ↻') : (mode === 'size' ? '' : '← X →');
+    const vText = mechMv ? (mode === 'pivot' ? (mechMv.kind === 'turn' ? '↑ PIVOT ↓' : 'SLIDES HAVE NO PIVOT') : (mechMv.kind === 'turn' ? `${mode.toUpperCase()} ANGLE` : '↑ UP · DOWN ↓'))
+      : mode === 'turn' ? (t.group ? 'GROUPS DON’T TURN' : '')
       : mode === 'size' ? (t.group ? 'GROUPS DON’T SIZE' : '↑ BIGGER · SMALLER ↓')
       : mode === 'xz' ? (depthLocked ? 'DEPTH LOCKED · TURN OFF GAME LAYER' : '↑ FURTHER · NEARER ↓')
       : (t.group ? 'GROUPS MOVE IN X·DEPTH' : '↑ UP · DOWN ↓');
@@ -15388,8 +15523,9 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     if (movePadVLabel && movePadVLabel.textContent !== vText) movePadVLabel.textContent = vText;
     if (movePadGroundBtn) {
       const reset = (mode === 'turn' || mode === 'size') && !t.group;
-      movePadGroundBtn.textContent = reset ? (mode === 'turn' ? 'NO TURN' : 'ASSET SIZE') : (t.group ? 'TO PATH' : 'TO GROUND');
-      movePadGroundBtn.disabled = reset ? false : !!(t.object && !objectUsesFreePlacement(t.object));
+      const text = mechMv ? (mode === 'pivot' ? 'BASE CENTRE' : 'AS PLACED') : reset ? (mode === 'turn' ? 'NO TURN' : 'ASSET SIZE') : (t.group ? 'TO PATH' : 'TO GROUND');
+      if (movePadGroundBtn.textContent !== text) movePadGroundBtn.textContent = text;
+      movePadGroundBtn.disabled = mechMv || reset ? false : !!(t.object && !objectUsesFreePlacement(t.object));
     }
     if (movePadReadout) movePadReadout.textContent = movePadReadoutText();
   }
@@ -15406,6 +15542,27 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     const t = movePadTarget(); if (!t) { d.dx = d.dy = 0; return; }
     const k = movePadPrefs.fine ? MOVE_PAD_FINE_M_PER_PX : MOVE_PAD_M_PER_PX;
     const dx = d.dx, dy = d.dy; d.dx = d.dy = 0;
+    const padMode = movePadMode();
+    if (MOVE_PAD_MECH_MODES.includes(padMode)) {
+      const mp = mechPadPart(); if (!mp || (!dx && !dy)) return;
+      if (!mp.part.move) mp.part.move = { kind:'turn', px:0, py:0, from:0, to:90 };
+      const mv = mp.part.move, r2 = v => Math.round(v * 100) / 100, cl = v => Rig.clamp(v, -40, 40);
+      const deg = movePadPrefs.fine ? MOVE_PAD_FINE_DEG_PER_PX : MOVE_PAD_DEG_PER_PX;
+      if (padMode === 'pivot') {
+        if (mv.kind !== 'turn') return;
+        mv.px = r2(cl((Number(mv.px) || 0) + dx * k)); mv.py = r2(cl((Number(mv.py) || 0) - dy * k));
+      } else if (mv.kind === 'turn') {
+        const key = padMode === 'closed' ? 'from' : 'to';
+        mv[key] = Math.round(Rig.clamp((Number(mv[key]) || 0) + dx * deg, -360, 360) * 10) / 10;
+      } else {
+        const X = padMode === 'closed' ? 'fromX' : 'toX', Y = padMode === 'closed' ? 'fromY' : 'toY';
+        mv[X] = r2(cl((Number(mv[X]) || 0) + dx * k)); mv[Y] = r2(cl((Number(mv[Y]) || 0) - dy * k));
+      }
+      if (padMode !== 'pivot') mechanismPreview = { instanceId: mp.instance.id, mechId: mp.m.id, value: padMode === 'closed' ? 0 : 1 };
+      d.mech = mp; d.moved = true;
+      if (movePadReadout) movePadReadout.textContent = movePadReadoutText();
+      return;
+    }
     if (movePadPrefs.mode === 'turn' || movePadPrefs.mode === 'size') {
       if (!t.object) return;
       if (movePadPrefs.mode === 'turn' && dx) {
@@ -15444,6 +15601,15 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     if (!d) return;
     if (d.frame) { cancelAnimationFrame(d.frame); movePadDrag = d; movePadApply(); movePadDrag = null; }
     if (!d.moved) { if (d.tx && editorTransaction) { editorTransaction = null; } return; }
+    if (d.mech) {
+      savePuzzleLogicDraft(d.mech.instance.marker); markPuzzleRulesDirty(d.mech.instance.id);
+      if (d.tx && editorTransaction) commitEditorTransaction();
+      const mode = movePadMode();
+      if (mode !== 'pivot') window.SideScrollPuzzleLogicEditor?.setTry?.(mode === 'closed' ? 0 : 1);
+      window.SideScrollPuzzleLogicEditor?.render?.({ force:true });
+      syncMovePad();
+      return;
+    }
     const t = movePadTarget();
     if (t?.object) {
       if (movePadPrefs.mode === 'size' && t.object.category === 'gameplay') settleGameplayCrates();
@@ -15482,6 +15648,21 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   bindEditorPress(movePadFineBtn, () => { movePadPrefs.fine = !movePadPrefs.fine; saveMovePadPrefs(); syncMovePad(); });
   bindEditorPress(movePadGroundBtn, () => {
     const t = movePadTarget(); if (!t) return;
+    const padMode = movePadMode();
+    if (MOVE_PAD_MECH_MODES.includes(padMode)) {
+      const mp = mechPadPart(); if (!mp) return;
+      runEditorTransaction('Mechanism move', () => {
+        if (!mp.part.move) mp.part.move = { kind:'turn', px:0, py:0, from:0, to:90 };
+        const mv = mp.part.move;
+        if (padMode === 'pivot') { mv.px = 0; mv.py = 0; }
+        else if (mv.kind === 'turn') mv[padMode === 'closed' ? 'from' : 'to'] = 0;
+        else if (padMode === 'closed') { mv.fromX = 0; mv.fromY = 0; } else { mv.toX = 0; mv.toY = 0; }
+        savePuzzleLogicDraft(mp.instance.marker);
+      });
+      markPuzzleRulesDirty(mp.instance.id);
+      window.SideScrollPuzzleLogicEditor?.render?.({ force:true });
+      syncMovePad(); return;
+    }
     if (t.object && movePadPrefs.mode === 'turn') { inGroupTx('Turn', () => turnSelectedTo(0)); syncMovePad(); return; }
     if (t.object && movePadPrefs.mode === 'size') { inGroupTx('Size', () => sizeSelectedTo(defaultAssetHeight(t.object.assetName, t.object.assetState))); syncMovePad(); return; }
     if (t.group) snapSelectedFloorToWalk(); else setSelectedFreePlacement(false);
@@ -18884,7 +19065,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     }
     if (obj.mech && !extra?.force) { // a mechanism's part: turned about its hinge / slid (the origin moves with it)
       const moved = mechMovePoint(obj, modelX, drawY, modelX, drawY);
-      modelX = moved.x; drawY = moved.y; objectRotation += obj.mech.angle;
+      modelX = moved.x; drawY = moved.y; objectRotation += mechTotalAngle(obj.mech);
     }
     gl.uniformMatrix4fv(loc.model, false, objectRotation ? mat4ModelRotated(modelX, drawY, drawZ, drawSx, drawSy, drawSz, objectRotation, visualFlip) : mat4Model(modelX, drawY, drawZ, drawSx, drawSy, drawSz, visualFlip));
     gl.uniformMatrix4fv(loc.view, false, view);
@@ -21247,8 +21428,9 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       cls = 'ready';
       return { label, cls };
     }
-    if (windState) return { label: 'WINDING', cls: 'ready' };
-    if (!carriedObject && nearestWinch()) return { label: 'HOLD TO WIND', cls: 'ready' };
+    if (windState) return { label: windState.label ? `${windState.label}…` : 'WINDING', cls: 'ready' };
+    { const w = !carriedObject ? nearestWinch() : null;
+      if (w) return { label: w.control.label || MECH_WORDS[w.control.kind] || 'USE', cls: 'ready' }; }
     const climbTarget = nearestActionClimbTarget();
     if (climbTarget) {
       label = climbTarget.mode === 'up' ? 'CLIMB' : 'CLIMB DOWN';
@@ -22672,7 +22854,13 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     if (introLocked || storyControlLocked() || handLocked() || editLocked() || inventoryOpen || interactionState || autoDropStep || climbState) return;
     if (pushingObject) { stopPush(); return; }
     const winch = !carriedObject ? nearestWinch() : null;
-    if (winch) { startWinding(winch); return; }
+    if (winch) {
+      if (winch.control.kind === 'tap') {
+        setMechanismTarget(winch.instance, winch.mech.id, 'toggle', winch.control);
+        const dir = winch.obj ? Math.sign(objectXNear(winch.obj, character.x) - character.x) : 0; if (dir) character.facing = dir;
+      } else startWinding(winch);
+      return;
+    }
     const climbTarget = nearestActionClimbTarget();
     if (climbTarget && startClimb(climbTarget)) return;
     const contextAction = nearestPuzzleContextAction();
@@ -23987,6 +24175,16 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       } };
     },
     pivotTapping: () => mechPivotTap?.object || null,
+    // Select a mechanism's object in the scene (keeps the mechanism page open; the pad gets PIVOT / CLOSED / OPEN).
+    selectPart: ref => {
+      const instance = puzzleLogicInstance(), obj = instance && puzzleObjectByRef(instance, ref);
+      if (!obj) return false;
+      selectObject(obj);
+      if (!movePadOpen) setMovePadOpen(true);
+      if (!MOVE_PAD_MECH_MODES.includes(movePadPrefs.mode)) { movePadPrefs.mode = 'pivot'; saveMovePadPrefs(); }
+      syncMovePad();
+      return true;
+    },
     slots: () => (window.SideScrollActionSlots?.list?.() || []).filter(slot => !slot.builtIn).map(slot => ({ id: slot.id, name: slot.name })),
     selectSpot: id => { puzzleSpotSelectedId = id || null; },
     // The next tap in the scene places the spot: done({dx, dz}) relative to the marker / path.

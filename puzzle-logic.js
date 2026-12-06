@@ -17,12 +17,21 @@
  *   (5 Dec) A part may carry its own move, set up in the scene from the mechanism page, which wins over
  *   Asset Lab's: move {kind 'turn', px, py (pivot, m from the part's base centre as placed), from, to
  *   (degrees, + clockwise, at closed / open)} or {kind 'slide', fromX, fromY, toX, toY (m, at closed / open)}.
+ *   (6 Dec, moving parts) The mechanism is the value; how it moves is its list of behaviours,
+ *   `controls: [{id ct-…, kind, at, object?, open, back, close, slot, label, condition?}]` (any number):
+ *   kind 'hold' (hold Action: opens over `open` s; let go: back to closed over `back` s, 0 = stays) |
+ *   'tap' (tap Action: all the way open over `open` s / back shut over `close` s) | 'flag' (opens when
+ *   `condition` becomes true, closes when it stops) | 'rules' (the speeds a rule's action
+ *   {type 'mech', mech, to 'open'|'close'|'toggle'} moves it at). Where Action works (hold / tap):
+ *   at 'object' (near `object`, any object, moving or not) or 'puzzle' (anywhere in the puzzle area).
+ *   `label` is the Action button's word ('' = default). Parts are bound objects; a part may ride on another
+ *   part (`parent`: its own move happens on top of the parent's). An older `driver` becomes controls[0].
  */
 (() => {
   'use strict';
   const TYPE = 'puzzle-rules';
   const RECORD_ID = 'logic-puzzle-rules';
-  const MAX = { spots: 24, rules: 24, actions: 12, mechanisms: 12, parts: 8 };
+  const MAX = { spots: 24, rules: 24, actions: 12, mechanisms: 12, parts: 8, controls: 6 };
   const MODES = Object.freeze({ floor: 'On the floor', stack: 'Stacked on a spot' });
   const ACCEPTS = Object.freeze({ any: 'Any block', asset: 'One kind of block', object: 'One particular block' });
   const ACTIONS = Object.freeze({
@@ -31,6 +40,7 @@
     hide: { label: 'An object disappears', icon: '✕' },
     swap: { label: 'An object changes to…', icon: '⇄' },
     give: { label: 'Give an item', icon: '✦' },
+    mech: { label: 'Move a mechanism', icon: '⟳' },
     solve: { label: 'The puzzle is solved', icon: '★' }
   });
   const Seq = () => window.SideScrollSequences || null;
@@ -42,8 +52,14 @@
   const text = (v, max) => (typeof v === 'string' ? v.replace(/[\u0000-\u0009\u000b-\u001f]/g, ' ').slice(0, max) : '');
   const NAME = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$/; // asset names, object ids, items
   const nameOr = v => (NAME.test(String(v || '')) ? String(v) : '');
-  const ID = { spot: /^sp-[a-z0-9]{4,12}$/, rule: /^pr-[a-z0-9]{4,12}$/, mech: /^mc-[a-z0-9]{4,12}$/ };
-  const DRIVERS = Object.freeze({ wind: { label: 'Wound by a winch', icon: '⟳' } });
+  const ID = { spot: /^sp-[a-z0-9]{4,12}$/, rule: /^pr-[a-z0-9]{4,12}$/, mech: /^mc-[a-z0-9]{4,12}$/, control: /^ct-[a-z0-9]{4,12}$/ };
+  const DRIVERS = Object.freeze({
+    hold: { label: 'Hold Action', icon: '⟳', word: 'HOLD TO WIND' },
+    tap: { label: 'Tap Action', icon: '⇅', word: 'USE' },
+    flag: { label: 'A story flag', icon: '⚑', word: '' },
+    rules: { label: 'Rules', icon: '⚙', word: '' }
+  });
+  const MECH_TO = Object.freeze({ open: 'opens', close: 'closes', toggle: 'opens or closes' });
   const SLOT = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 
   function newId(prefix, taken = new Set()) {
@@ -89,6 +105,7 @@
       case 'hide': return { type: 'hide', ...(nameOr(raw.object) ? { object: raw.object } : {}) };
       case 'swap': return { type: 'swap', ...(nameOr(raw.object) ? { object: raw.object } : {}), ...(nameOr(raw.asset) ? { asset: raw.asset } : {}) };
       case 'give': return { type: 'give', ...(nameOr(raw.item) ? { item: raw.item } : {}) };
+      case 'mech': return { type: 'mech', ...(typeof raw.mech === 'string' && ID.mech.test(raw.mech) ? { mech: raw.mech } : {}), to: MECH_TO[raw.to] ? raw.to : 'open' };
       default: return { type: 'solve' };
     }
   }
@@ -118,14 +135,46 @@
     const d = raw.driver && typeof raw.driver === 'object' ? raw.driver : {};
     const seen = new Set();
     const parts = (Array.isArray(raw.parts) ? raw.parts : []).map(p => (p && typeof p === 'object' && nameOr(p.object) && !seen.has(p.object)
-      ? (seen.add(p.object), { object: p.object, start: p.start === 'moved' ? 'moved' : 'placed', ...cleanPartMove(p.move) }) : null)).filter(Boolean).slice(0, MAX.parts);
+      ? (seen.add(p.object), { object: p.object, start: p.start === 'moved' ? 'moved' : 'placed', ...cleanPartMove(p.move),
+        ...(nameOr(p.parent) && p.parent !== p.object ? { parent: p.parent } : {}) }) : null)).filter(Boolean).slice(0, MAX.parts);
+    // A parent must be another part here, and parents may not loop.
+    const byObject = new Map(parts.map(p => [p.object, p]));
+    for (const p of parts) {
+      if (!p.parent) continue;
+      if (!byObject.has(p.parent)) { delete p.parent; continue; }
+      const chain = new Set([p.object]);
+      for (let q = byObject.get(p.parent); q; q = q.parent ? byObject.get(q.parent) : null) {
+        if (chain.has(q.object)) { delete p.parent; break; }
+        chain.add(q.object);
+      }
+    }
+    // An older single `driver` becomes the first control (its id from the mechanism's, so it stays the same).
+    const legacyId = typeof raw.id === 'string' && ID.mech.test(raw.id) ? `ct-${raw.id.slice(3)}` : undefined;
+    const rawControls = Array.isArray(raw.controls) ? raw.controls : (raw.driver && typeof raw.driver === 'object' ? [{ ...d, id: legacyId }] : []);
+    const ctlTaken = new Set();
+    const controls = rawControls.slice(0, MAX.controls).map(c => cleanControl(c, ctlTaken)).filter(Boolean);
     return {
       id: idOr(raw.id, ID.mech, 'mc', taken),
       name: text(raw.name, 40).trim() || `Mechanism ${index + 1}`,
       parts,
-      driver: { kind: 'wind', ...(nameOr(d.object) ? { object: d.object } : {}),
-        open: round(clamp(d.open, 0.5, 120, 6)), back: round(clamp(d.back, 0, 120, 4)),
-        slot: typeof d.slot === 'string' && SLOT.test(d.slot) ? d.slot : '' }
+      controls
+    };
+  }
+  function cleanControl(c, taken) {
+    if (!c || typeof c !== 'object') return null;
+    const kind = c.kind === 'wind' || c.kind === 'none' ? (c.kind === 'wind' ? 'hold' : 'rules') : (DRIVERS[c.kind] ? c.kind : 'hold');
+    const condition = kind === 'flag' ? cleanCondition(c.condition) : null;
+    const usable = kind === 'hold' || kind === 'tap';
+    const at = usable ? (c.at === 'puzzle' ? 'puzzle' : 'object') : '';
+    return {
+      id: idOr(c.id, ID.control, 'ct', taken), kind,
+      ...(usable ? { at } : {}),
+      ...(at === 'object' && nameOr(c.object) ? { object: c.object } : {}),
+      open: round(clamp(c.open, 0.2, 120, 6)), back: round(clamp(c.back, 0, 120, kind === 'hold' ? 4 : 0)),
+      close: round(clamp(c.close, 0.2, 120, finite(c.open, 6))),
+      slot: usable && typeof c.slot === 'string' && SLOT.test(c.slot) ? c.slot : '',
+      label: usable ? text(c.label, 24).trim().toUpperCase() : '',
+      ...(condition ? { condition } : {})
     };
   }
   // The puzzle-rules record, clean. Unknown spot references are dropped; a stacked spot whose
@@ -171,6 +220,7 @@
     if ((a.type === 'hide' || a.type === 'swap') && !a.object) return 'the object';
     if (a.type === 'swap' && !a.asset) return 'what it changes to';
     if (a.type === 'give' && !a.item) return 'the item';
+    if (a.type === 'mech' && !a.mech) return 'the mechanism';
     return '';
   }
   function ruleMissing(r) {
@@ -182,16 +232,28 @@
   }
 
   // Sentence parts for a rule: [{text, missing?}] — the editor turns them into spans.
+  function controlMissing(c) {
+    if ((c.kind === 'hold' || c.kind === 'tap') && c.at === 'object' && !c.object) return 'where Action works';
+    if (c.kind === 'flag' && !c.condition) return 'the flag';
+    return '';
+  }
   function mechanismMissing(m) {
     const out = [];
-    if (!m.driver.object) out.push('the winch');
-    if (!m.parts.length) out.push('a part it moves');
+    if (!m.controls.length) out.push('how it moves');
+    for (const c of m.controls) { const x = controlMissing(c); if (x) out.push(x); }
+    if (!m.parts.length) out.push('an object it moves');
     return out;
   }
+  function controlSummary(c, names) {
+    const where = c.at === 'puzzle' ? 'in the puzzle' : (c.object ? `at ${names.object(c.object) || '…'}` : 'at …');
+    if (c.kind === 'hold') return `hold ${where} · ${c.back > 0 ? `falls back in ${c.back} s` : 'stays'}`;
+    if (c.kind === 'tap') return `tap ${where}`;
+    if (c.kind === 'flag') return (conditionText(c.condition) || 'when a flag…').replace(/^only while/, 'while');
+    return 'from rules';
+  }
   function mechanismSummary(m, names) {
-    const winch = m.driver.object ? names.object(m.driver.object) || '…' : '';
-    const back = m.driver.back > 0 ? `falls back in ${m.driver.back} s` : 'stays where it is';
-    return `${winch ? `winch: ${winch} · ` : ''}${m.parts.length} part${m.parts.length === 1 ? '' : 's'} · ${back}`;
+    const how = m.controls.length ? m.controls.map(c => controlSummary(c, names)).join(' + ') : 'doesn’t move yet';
+    return `${how} · ${m.parts.length} object${m.parts.length === 1 ? '' : 's'}`;
   }
   function conditionText(c) {
     const flags = Seq()?.conditionFlags ? Seq().conditionFlags(c) : [];
@@ -209,6 +271,7 @@
       case 'hide': return [n(names.object(a.object), 'an object'), { text: ' disappears' }];
       case 'swap': return [n(names.object(a.object), 'an object'), { text: ' changes to ' }, n(names.asset(a.asset), '…')];
       case 'give': return [{ text: 'give ' }, n(names.item(a.item), 'an item')];
+      case 'mech': return [n(names.mech?.(a.mech), 'a mechanism'), { text: ` ${MECH_TO[a.to] || 'opens'}` }];
       default: return [{ text: 'the puzzle is solved' }];
     }
   }
@@ -249,7 +312,7 @@
       sub: spotSummary(record, s, names), missing: spotMissing(record, s).length > 0 }));
     for (const s of spots) if (s.mode === 'stack' && s.on) edges.push({ from: `s:${s.on}`, to: `s:${s.id}`, kind: 'stack' });
     (record.mechanisms || []).forEach((m, i) => add({ id: `m:${m.id}`, kind: 'mech', ref: m.id, col: 0, row: spots.length + i, title: m.name,
-      sub: mechanismSummary(m, names), icon: DRIVERS.wind.icon, missing: mechanismMissing(m).length > 0 }));
+      sub: mechanismSummary(m, names), icon: (DRIVERS[m.controls[0]?.kind] || DRIVERS.hold).icon, missing: mechanismMissing(m).length > 0 }));
     let actionRow = 0;
     const results = new Map();
     record.rules.forEach((r, row) => {
@@ -263,6 +326,7 @@
         add({ id, kind: 'action', ref: r.id, index: i, col: 2, row: actionRow++, title: ACTIONS[a.type].label,
           sub: actionParts(a, names).map(p => p.text).join(''), icon: ACTIONS[a.type].icon, missing: !!actionMissing(a) });
         edges.push({ from: ruleNode.id, to: id, kind: 'do' });
+        if (a.type === 'mech' && a.mech && (record.mechanisms || []).some(m => m.id === a.mech)) edges.push({ from: id, to: `m:${a.mech}`, kind: 'sets' });
         const key = a.type === 'flag' && a.flag ? `f:${a.flag}` : a.type === 'solve' ? 'solved' : '';
         if (key) {
           if (!results.has(key)) results.set(key, add({ id: key, kind: a.type === 'solve' ? 'solved' : 'flag', col: 3, row: results.size,
@@ -284,8 +348,8 @@
   }
 
   window.SideScrollPuzzleLogic = Object.freeze({
-    TYPE, RECORD_ID, MAX, MODES, ACCEPTS, ACTIONS, DRIVERS,
-    normalise, empty, newId, cleanAction, stackBase, flagName, mechanismMissing, mechanismSummary,
+    TYPE, RECORD_ID, MAX, MODES, ACCEPTS, ACTIONS, DRIVERS, MECH_TO,
+    normalise, empty, newId, cleanAction, cleanControl, stackBase, flagName, mechanismMissing, mechanismSummary, controlMissing, controlSummary,
     spotMissing, ruleMissing, actionMissing, ruleSentence, actionParts, spotSummary, conditionText, graph
   });
 })();
