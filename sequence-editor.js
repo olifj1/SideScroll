@@ -331,6 +331,9 @@
       const sets = v.sets.map(s => {
         if (s.type === 'interaction') return el('div', { class: 'sidescroll-flag-row' }, el('span', { text: `▢ ${assetLabel(s.asset)} · ${ACTION[s.action] || s.action}` }),
           el('small', { text: 'Asset Lab → Interactions' }));
+        if (s.type === 'line') { const { p, i } = lineOf(s.placed, s.line);
+          return el('div', { class: 'sidescroll-flag-row' }, linkBtn(`▣ ${p?.name || '…'} · line ${i + 1} · ${s.value ? 'sets' : 'clears'}`, () => open('line', s.line, { placed: s.placed })),
+            el('small', { text: 'the line’s own actions' })); }
         const e = eventById(s.event);
         return el('div', { class: 'sidescroll-flag-row' },
           linkBtn(`✦ ${e?.name || '…'} · ${s.value ? 'sets' : 'clears'}`, () => { open('event', s.event); openTimeline(e?.steps[s.step] || null); }),
@@ -601,8 +604,8 @@
       case 'enter': return ['When the player enters ', name(zone)];
       case 'leave': return ['When the player leaves ', name(zone)];
       case 'action': return [`When the player presses ${w.label || 'Action'} in `, name(zone)];
-      case 'finish': { const other = body.logic.find(x => x.id === w.line); return ['When ', name(other ? `line ${body.logic.indexOf(other) + 1}` : ''), ' finishes']; }
-      case 'flag': return ['When ', name(w.flag), ' is set'];
+      case 'finish': { const other = body.logic.find(x => x.id === w.line); return ['After ', name(other ? `line ${body.logic.indexOf(other) + 1}` : ''), ' has finished']; }
+      case 'flag': return ['When ', name(w.flag), w.value === false ? ' is cleared' : ' is set'];
       default: return ['When the sequence starts'];
     }
   }
@@ -612,10 +615,50 @@
       const c = body.components.find(x => x.id === l.roles?.[r.id]);
       return c ? el('span', { text: c.name }) : el('span', { class: 'missing', text: `? ${r.name}` });
     });
+    const actions = (l.do || []).map(a => doParts(body, a));
     return [...whenText(body, l), cond ? ` · ${cond}` : '', ' → ',
-      e ? el('b', { text: e.name }) : el('b', { class: 'missing', text: 'choose an event' }),
+      actions.flatMap((x, i) => (i ? [', ', ...x] : x)), actions.length && e ? ', then ' : '',
+      e ? el('b', { text: e.name }) : actions.length ? '' : el('b', { class: 'missing', text: 'choose an event or an action' }),
       roles.length ? [' (', roles.flatMap((x, i) => (i ? [', ', x] : [x])), ')'] : '',
       l.once === false ? ' · every time' : ''].flat(3);
+  }
+  // A line's own action as sentence parts (logic-core actionParts, with this sequence's names).
+  function doParts(body, a) {
+    const L = window.SideScrollLogic;
+    const items = host.items?.() || [];
+    return L.actionParts(a, { object: id => body.components.find(c => c.id === id)?.name || '', asset: n => propLabel(n) || n,
+      item: id => items.find(i => i.id === id)?.label || id }).map(pt => el(pt.missing ? 'b' : 'span', { class: pt.missing ? 'missing' : '', text: pt.text }));
+  }
+  // "Also do": instant actions on the line itself (logic-core ACTIONS for sequences), run at its start.
+  function lineActionsEditor(body, l) {
+    const L = window.SideScrollLogic, kinds = L.actionsFor('sequence');
+    const objects = body.components.filter(c => c.kind === 'object');
+    const items = host.items?.() || [];
+    const rows = (l.do || []).map((a, i) => {
+      const fields = [];
+      if (a.type === 'think') fields.push(textInput(a, 'text', 200, null, 'What the player thinks'));
+      else if (a.type === 'flag') fields.push(flagInput(a.flag, v => { a.flag = v; change(); }),
+        segmented([['set', 'Set it'], ['clear', 'Clear it']], a.value === false ? 'clear' : 'set', v => { a.value = v === 'set'; change(); }));
+      else if (a.type === 'show' || a.type === 'hide' || a.type === 'swap') {
+        fields.push(objects.length ? select_([['', 'Choose an object…'], ...objects.map(c => [c.id, `${KIND_ICON.object} ${c.name}`])], a.object, v => { a.object = v || undefined; change(); })
+          : help('Add an object to this sequence first (Components).'));
+        if (a.type === 'swap') fields.push(el('div', { class: 'sidescroll-seq-item' }, el('div', { class: 'sidescroll-seq-current', text: a.asset ? `▢ ${propLabel(a.asset)}` : 'None chosen' }),
+          btn(a.asset ? 'Change…' : 'Choose…', () => chooseAsset(`line-do-${i}`, 'Change to which asset?', name => { a.asset = name; change(); }))));
+      } else if (a.type === 'give') {
+        a.item ||= items[0]?.id;
+        fields.push(items.length ? select_(items.map(it => [it.id, it.label]), a.item, v => { a.item = v; change(); }) : help('No items yet.'));
+      }
+      return el('div', { class: `sidescroll-seq-do${L.actionMissing(a) ? ' is-missing' : ''}` },
+        el('div', { class: 'sidescroll-seq-do-head' }, el('strong', { text: `${kinds[a.type]?.icon || ''} ${kinds[a.type]?.label || a.type}` }),
+          el('button', { type: 'button', class: 'sidescroll-seq-x', 'aria-label': 'Remove', onclick: () => { l.do.splice(i, 1); if (!l.do.length) delete l.do; change(); } }, '×')),
+        ...fields);
+    });
+    const add = select_([['', '+ Add an action…'], ...Object.entries(kinds).map(([k, d]) => [k, `${d.icon} ${d.label}`])], '', v => {
+      if (!v) return;
+      (l.do ||= []).push(v === 'flag' ? { type: 'flag', value: true } : v === 'think' ? { type: 'think', text: '' } : { type: v });
+      change();
+    });
+    return el('div', { class: 'sidescroll-seq-stack' }, ...rows, (l.do || []).length < 12 ? add : null);
   }
 
   // ---- Line page ---------------------------------------------------------------------
@@ -631,7 +674,8 @@
     } else if (when.type === 'finish') {
       whenRows.push(select_([['', 'Choose a line…'], ...body.logic.filter(x => x !== l).map(x => [x.id, lineName(body, x)])], when.line, v => { when.line = v || undefined; change(); }));
     } else if (when.type === 'flag') {
-      whenRows.push(flagInput(when.flag, v => { when.flag = v; change(); }));
+      whenRows.push(flagInput(when.flag, v => { when.flag = v; change(); }),
+        segmented([['set', 'is set'], ['cleared', 'is cleared']], when.value === false ? 'cleared' : 'set', v => { if (v === 'cleared') when.value = false; else delete when.value; change(); }));
     }
     const roleRows = (event?.roles || []).map(r => {
       const fits = body.components.filter(c => c.kind === r.kind);
@@ -645,9 +689,10 @@
     const move = d => { const list = body.logic, to = index + d; if (to < 0 || to >= list.length) return; list.splice(to, 0, list.splice(index, 1)[0]); change(); };
     return el('div', { class: 'sidescroll-story-editor' },
       el('p', { class: 'sidescroll-seq-sentence' }, ...lineSentence(body, l)),
-      row(btn('Test now', () => { preview(); host.fireLine(p.id, l.id) ? host.hint('Running the event (once-only lines still fire in play)') : host.hint('Choose an event first'); }),
+      row(btn('Test now', () => { preview(); host.fireLine(p.id, l.id) ? host.hint('Running the line (once-only lines still fire in play)') : host.hint('Choose an event or an action first'); }),
         btn('↑ Earlier', () => move(-1), index === 0 ? 'hidden' : ''), btn('↓ Later', () => move(1), index === body.logic.length - 1 ? 'hidden' : '')),
       field('When', el('div', { class: 'sidescroll-seq-stack' }, ...whenRows)),
+      el('div', { class: 'sidescroll-story-field' }, el('span', { class: 'sidescroll-seq-label', 'data-help-anchor': '' }, 'Do straight away', info('seq.lineDo')), lineActionsEditor(body, l)),
       field('Run event', el('div', { class: 'sidescroll-seq-stack' },
         select_([['', 'Choose an event…'], ...draft.events.map(e => [e.id, `✦ ${e.name}`]), ['__new', '+ New event…']], l.event, v => {
           if (v !== '__new') {

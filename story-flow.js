@@ -40,8 +40,8 @@
     body.logic.forEach((l, i) => {
       const e = events.get(l.event) || null;
       const roles = (e?.roles || []).map(r => ({ name: r.name, kind: r.kind, filled: !!comp(l.roles?.[r.id]), as: comp(l.roles?.[r.id])?.name || '' }));
-      add(`l:${l.id}`, { kind: 'event', line: l.id, index: i, event: e?.id || null, name: e?.name || '', every: l.once === false,
-        missing: !e || roles.some(r => !r.filled) || ((l.when?.type === 'enter' || l.when?.type === 'leave' || l.when?.type === 'action') && !comp(l.when.zone)),
+      add(`l:${l.id}`, { kind: 'event', line: l.id, index: i, event: e?.id || null, name: e?.name || (l.do?.length ? 'Line actions' : ''), every: l.once === false,
+        missing: (!e && !l.do?.length) || roles.some(r => !r.filled) || ((l.when?.type === 'enter' || l.when?.type === 'leave' || l.when?.type === 'action') && !comp(l.when.zone)),
         roles });
     });
     body.logic.forEach(l => {
@@ -53,6 +53,7 @@
       for (const f of condFlags(l.condition)) edge(flagNode(f).id, me, 'only', { unset: l.condition?.when === 'unset' });
       const e = events.get(l.event);
       for (const s of e?.steps || []) if ((s.type === 'flag' || s.type === 'ask') && s.flag) edge(me, flagNode(s.flag).id, s.type === 'ask' || s.value ? 'sets' : 'clears');
+      for (const a of l.do || []) if (a.type === 'flag' && a.flag) edge(me, flagNode(a.flag).id, a.value !== false ? 'sets' : 'clears');
     });
     // The player's own actions on this sequence's objects (Asset Lab → Interactions) can set flags.
     for (const c of body.components) {
@@ -196,6 +197,8 @@
     for (const p of story.placed || []) {
       const b = bodyOf(p); if (!b) continue;
       for (const l of b.logic) {
+        // A line's own actions (logic stage 2) can set flags too.
+        for (const a of l.do || []) if (a.type === 'flag' && a.flag) get(a.flag).sets.push({ type: 'line', placed: p.id, line: l.id, value: a.value !== false, runIn: [{ placed: p.id, line: l.id }] });
         if (l.when?.type === 'flag' && l.when.flag) get(l.when.flag).reads.push({ type: 'when', placed: p.id, line: l.id });
         for (const f of condFlags(l.condition)) get(f).reads.push({ type: 'only', placed: p.id, line: l.id, unset: l.condition?.when === 'unset' });
       }

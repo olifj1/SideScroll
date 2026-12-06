@@ -16625,3 +16625,8 @@ body[data-game-id="game-16"] .pzl-number input{flex:1;min-width:0;}
 body[data-game-id="game-16"] .pzl-sign{flex:0 0 34px;border-radius:10px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.08);color:#eef6f0;font:800 15px/1 -apple-system,BlinkMacSystemFont,sans-serif;}
 body[data-game-id="game-16"] .sidescroll-move-pad-modes button[hidden]{display:none;}
 body[data-game-id="game-16"] .sidescroll-move-pad-modes button{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+
+/* Logic stage 2: a sequence line's own actions ("Do straight away"). */
+body[data-game-id="game-16"] .sidescroll-seq-do{border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:8px;display:grid;gap:6px;background:rgba(255,255,255,.04);}
+body[data-game-id="game-16"] .sidescroll-seq-do.is-missing{border-color:rgba(255,196,92,.55);}
+body[data-game-id="game-16"] .sidescroll-seq-do-head{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:12px;}

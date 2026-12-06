@@ -331,7 +331,7 @@
       field('How it moves', 'pzl.controls',
         m.controls.length ? el('div', { class: 'pzl-actions' }, m.controls.map((c, i) => controlEditor(c, i))) : help('Nothing moves it yet: add how it moves.'),
         editing ? el('div', { class: 'sidescroll-seq-addbar pzl-add-actions' },
-          Object.entries(PL.DRIVERS).map(([kind, def]) => btn(`+ ${def.label}`, () => set('Add behaviour', x => {
+          Object.entries(PL.DRIVERS).filter(([kind]) => kind === 'hold' || kind === 'rules').map(([kind, def]) => btn(`+ ${def.label}`, () => set('Add behaviour', x => {
             if (x.controls.length >= PL.MAX.controls) return false;
             x.controls.push({ id: PL.newId('ct', new Set(x.controls.map(cc => cc.id))), kind, at: 'object', open: 6, back: kind === 'hold' ? 4 : 0, close: 6, slot: '', label: '' });
           })))) : null),
@@ -506,19 +506,63 @@
       el('div', { class: 'sidescroll-seq-header pzl-name' },
         textField(r.name, v => set('Rename rule', x => { x.name = v.trim() || x.name; }), { placeholder: 'Rule name', disabled: !editing })),
       el('p', { class: 'sidescroll-seq-sentence pzl-sentence' }, sentenceNode(r, '')),
-      field('When these spots are all filled', 'pzl.when', rec.spots.length
-        ? el('div', { class: 'pzl-chips' }, rec.spots.map(s => {
-          const on = r.when.spots.includes(s.id);
-          return el('button', { type: 'button', class: on ? 'active' : '', 'aria-pressed': String(on), disabled: !editing, onclick: () => toggleRuleSpot(r.id, s.id) }, `${on ? '✓ ' : ''}${s.name}`);
-        }))
-        : el('div', {}, help('No spots yet.'), editing ? btn('+ Floor spot', () => addSpot('floor')) : null)),
+      field('When', 'pzl.when', ...whenEditor(rec, r, editing, set)),
       conditionEditor(r, editing),
       field('Then', 'pzl.do',
         r.do.length ? el('div', { class: 'pzl-actions' }, r.do.map((a, i) => actionEditor(r, a, i, editing))) : help('Nothing happens yet: add what happens below.'),
         editing ? el('div', { class: 'sidescroll-seq-addbar pzl-add-actions' },
-          Object.entries(PL.ACTIONS).map(([type, def]) => btn(`+ ${def.label}`, () => addAction(r.id, type), '', ''))) : null),
+          Object.entries(window.SideScrollLogic.actionsFor('puzzle')).map(([type, def]) => btn(`+ ${def.label}`, () => addAction(r.id, type), '', ''))) : null),
+      field('Runs', null, segmented([['once', 'Once per player'], ['every', 'Every time']], r.once === false ? 'every' : 'once',
+        v => set('Change rule', x => { if (v === 'every') x.once = false; else delete x.once; }), !editing)),
       editing ? row(btn('Remove rule', () => removeRule(r.id), 'danger')) : null
     ];
+  }
+  // A rule's When (logic-core triggers for puzzles; spots are the areas).
+  function whenEditor(rec, r, editing, set) {
+    const L = window.SideScrollLogic, w = r.when, out = [];
+    const offered = L.triggersFor('puzzle');
+    out.push(select_(Object.entries(offered), w.type, v => set('Change rule', x => {
+      if (x.when.type === v) return false;
+      x.when = { type: v, spots: x.when.spots || [] };
+      if (v === 'action' || v === 'use') x.when.label = 'Use';
+    }), !editing));
+    const spotSelect = () => (rec.spots.length
+      ? select_([['', 'Choose a spot…'], ...rec.spots.map(sp => [sp.id, sp.name])], w.spot || '', v => set('Change rule', x => { if (v) x.when.spot = v; else delete x.when.spot; }), !editing)
+      : el('div', {}, help('No spots yet: a spot is also an area the player can walk into.'), editing ? btn('+ Floor spot', () => addSpot('floor')) : null));
+    const labelInput = () => {
+      const input = el('input', { type: 'text', value: w.label || 'Use', maxlength: 14, disabled: !editing, 'aria-label': 'Action button reads' });
+      input.addEventListener('change', () => set('Change rule', x => { x.when.label = input.value.trim() || 'Use'; }));
+      return el('label', { class: 'pzl-inline' }, el('span', { text: 'Action button reads' }), input);
+    };
+    switch (w.type) {
+      case 'spots':
+        out.push(rec.spots.length
+          ? el('div', { class: 'pzl-chips' }, rec.spots.map(sp => {
+            const on = w.spots.includes(sp.id);
+            return el('button', { type: 'button', class: on ? 'active' : '', 'aria-pressed': String(on), disabled: !editing, onclick: () => toggleRuleSpot(r.id, sp.id) }, `${on ? '✓ ' : ''}${sp.name}`);
+          }))
+          : el('div', {}, help('No spots yet.'), editing ? btn('+ Floor spot', () => addSpot('floor')) : null));
+        break;
+      case 'enter': case 'leave': out.push(spotSelect()); break;
+      case 'action': out.push(spotSelect(), labelInput()); break;
+      case 'use':
+        out.push(select_([['', 'Anywhere in the puzzle'], ...current.objects.map(o => [o.id, `At ${o.label}`])], w.object || '',
+          v => set('Change rule', x => { if (v) x.when.object = v; else delete x.when.object; }), !editing), labelInput());
+        break;
+      case 'finish':
+        out.push(select_([['', 'Choose a rule…'], ...rec.rules.filter(x => x.id !== r.id).map(x => [x.id, x.name])], w.line || '',
+          v => set('Change rule', x => { if (v) x.when.line = v; else delete x.when.line; }), !editing));
+        break;
+      case 'flag': {
+        const input = el('input', { type: 'text', value: w.flag || '', list: flagList(), maxlength: 40, placeholder: 'flag name', disabled: !editing });
+        input.addEventListener('change', () => set('Change rule', x => { const f = PL.flagName(input.value); if (f) x.when.flag = f; else delete x.when.flag; }));
+        out.push(input, segmented([['set', 'is set'], ['cleared', 'is cleared']], w.value === false ? 'cleared' : 'set',
+          v => set('Change rule', x => { if (v === 'cleared') x.when.value = false; else delete x.when.value; }), !editing));
+        break;
+      }
+      default: break;
+    }
+    return out;
   }
 
   // ---- Render (only when something changed) ------------------------------------------------

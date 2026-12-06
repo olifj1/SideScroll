@@ -4,6 +4,13 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 `docs/patch-notes/`; history before that is in `docs/archive/SIDESCROLL_TASKS.md`.
 
 ## Unreleased
+- **One logic system, stage 2a: one line format.** Puzzle rules can now start from anything a sequence line can — the
+  puzzle starting, walking into / out of a spot, pressing Action in a spot, at an object or anywhere in the puzzle, another
+  rule having run, a story flag being set **or cleared** — as well as spots being filled, and can run **once or every time**.
+  Sequence lines gain **Do straight away**: think, set / clear a flag, make an object appear / disappear / change, give an
+  item, with or without an event (Reset, Skip and Complete undo / finish them like event steps). Sequence flag triggers can
+  wait for a flag being **cleared**. A mechanism's **Tap** and **Flag** behaviours are now ordinary rules (converted
+  automatically, same speeds); **Hold** stays a behaviour. 81 logic tests.
 - **One logic system, stage 1** (`docs/LOGIC_SYSTEM_PLAN.md`, agreed with the four decisions recorded there). New
   `logic-core.js`: the shared vocabulary of puzzles and sequences (flags and conditions, triggers, actions and their sentences),
   now used by sequences, puzzle logic and the story editor instead of their own copies. New `tools/test_logic.js` (55 checks,

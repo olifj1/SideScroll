@@ -28,16 +28,29 @@ const text = parts => parts.map(p => p.text).join('');
 // ---- The shared vocabulary is the one both sides use ------------------------------------------
 check('sequence WHEN list', Seq.WHEN, {
   load: 'The sequence starts', enter: 'The player walks into a zone', leave: 'The player leaves a zone',
-  action: 'The player presses Action in a zone', finish: 'Another line’s event finishes', flag: 'A story flag is set' });
+  action: 'The player presses Action in a zone', finish: 'Another line has finished', flag: 'A story flag is set or cleared' });
+check('puzzle triggers', Object.keys(L.triggersFor('puzzle')), ['load', 'enter', 'leave', 'action', 'use', 'spots', 'finish', 'flag']);
 ok('puzzle ACTIONS are the core ACTIONS', PL.ACTIONS === L.ACTIONS);
 ok('sequence conditions are the core ones', Seq.normaliseCondition === L.normaliseCondition && Seq.conditionMet === L.conditionMet);
 ok('puzzle conditionText is the core one', PL.conditionText === L.conditionText);
-for (const [id, t] of Object.entries(L.TRIGGERS)) ok(`trigger ${id} has a label and pieces`, t.label && t.pieces.length);
+for (const [id, t] of Object.entries(L.TRIGGERS)) ok(`trigger ${id} has labels`, Object.keys(t.labels).length);
 for (const [id, a] of Object.entries(L.ACTIONS)) {
   ok(`action ${id} has a label and icon`, a.label && a.icon);
   if (a.step) ok(`action ${id}'s event step exists`, Seq.STEPS[a.step]);
-  ok(`action ${id} cleans up`, PL.cleanAction({ type: id })?.type === id);
+  for (const piece of a.pieces) ok(`action ${id} cleans up for ${piece}`, L.cleanAction({ type: id }, piece)?.type === id);
 }
+check('mech is puzzle-only', L.cleanAction({ type: 'mech' }, 'sequence'), null);
+
+// ---- Whens ----------------------------------------------------------------------------------------
+check('when: unknown type → default', L.cleanWhen({ type: 'nope' }, 'puzzle', {}), { type: 'spots', spots: [], match: 'all' });
+check('when: enter a spot', L.cleanWhen({ type: 'enter', spot: 'sp-aaaa' }, 'puzzle', { areas: new Set(['sp-aaaa']) }), { type: 'enter', spot: 'sp-aaaa' });
+check('when: zone not in this sequence dropped', L.cleanWhen({ type: 'action', zone: 'c-zz', label: ' Open ' }, 'sequence', { areas: new Set() }), { type: 'action', label: 'Open' });
+check('when: flag cleared', L.cleanWhen({ type: 'flag', flag: 'Gate Up', value: false }, 'sequence'), { type: 'flag', flag: 'gate-up', value: false });
+check('when: use anywhere', L.cleanWhen({ type: 'use' }, 'puzzle'), { type: 'use', label: 'Use' });
+check('when sentence', text(L.whenParts({ type: 'flag', flag: 'x', value: false }, 'puzzle')), 'When x is cleared');
+check('when missing', L.whenMissing({ type: 'enter' }, 'puzzle'), 'the spot');
+check('action step: swap', L.actionStep({ type: 'swap', object: 'c-a1', asset: 'log' }), { type: 'object', actor: 'do:c-a1', action: 'swap', asset: 'log' });
+check('action step: give', L.actionStep({ type: 'give', item: 'key' }), { type: 'item', item: 'key', give: true, count: 1 });
 
 // ---- Flags and conditions ----------------------------------------------------------------------
 check('flagName', L.flagName('  Gate  Open!! '), 'gate-open');
@@ -75,8 +88,25 @@ check('rule actions (unknown dropped)', rec.rules[0].do, [{ type: 'mech', mech: 
 check('old driver → one Hold control, same id every time', rec.mechanisms[0].controls,
   [{ id: 'ct-abcd12', kind: 'hold', at: 'object', object: 'w', open: 3, back: 0, close: 3, slot: '', label: '' }]);
 check('parent loop broken, unknown parent dropped', rec.mechanisms[0].parts.map(p => p.parent || ''), ['', 'a', '']);
-check('none → rules, tap anywhere', rec.mechanisms[1].controls.map(c => [c.kind, c.at || '', c.label]), [['rules', '', ''], ['tap', 'puzzle', 'PULL']]);
+check('none → rules; a tap anywhere becomes a rule', [rec.mechanisms[1].controls.map(c => c.kind), rec.rules.slice(1).map(r => [r.when.type, r.when.object || '', r.when.label])],
+  [['rules'], [['use', '', 'PULL']]]);
 check('clean-up is stable', PL.normalise(rec), rec);
+
+// Stage 2: a mechanism's Tap / Flag behaviours become rules (same ids each time), its speeds a Rules behaviour.
+const mig = PL.normalise({ mechanisms: [{ id: 'mc-gate01', name: 'Gate', parts: [{ object: 'a' }], controls: [
+  { id: 'ct-tap001', kind: 'tap', at: 'object', object: 'lever', label: 'pull', open: 2, close: 3 },
+  { id: 'ct-flg001', kind: 'flag', condition: { flag: 'Bell' } }, { id: 'ct-hld001', kind: 'hold', at: 'puzzle' }] }] });
+check('tap/flag → rules', mig.rules.map(r => [r.id, r.when.type, r.when.value === false ? 'cleared' : '', r.do[0].to, r.once]),
+  [['pr-tap001t', 'use', '', 'toggle', false], ['pr-flg001o', 'flag', '', 'open', false], ['pr-flg001c', 'flag', 'cleared', 'close', false]]);
+check('behaviours left: hold + rules speeds', mig.mechanisms[0].controls.map(c => [c.kind, c.open, c.close]), [['hold', 6, 6], ['rules', 2, 3]]);
+check('migration is stable', PL.normalise(mig), mig);
+check('rule sentence', text(PL.ruleSentence(mig, mig.rules[0], { object: id => id, mech: () => 'Gate' })), 'When the player presses PULL at lever (every time) → Gate opens or closes');
+
+// Stage 2: sequence lines can do things themselves (with or without an event).
+const body = Seq.normaliseBody({ components: [{ id: 'c-obj1', kind: 'object', name: 'Note', asset: 'note' }, { id: 'c-zone1', kind: 'zone', name: 'Door', dx: 0, width: 2 }],
+  logic: [{ id: 'l-aaaa', when: { type: 'enter', zone: 'c-zone1' }, event: null, do: [{ type: 'hide', object: 'c-obj1' }, { type: 'flag', flag: 'Note Gone' }, { type: 'mech' }, { type: 'hide', object: 'c-zone1' }] }] });
+check('line actions cleaned (mech / non-object dropped)', body.logic[0].do, [{ type: 'hide', object: 'c-obj1' }, { type: 'flag', flag: 'note-gone', value: true }]);
+check('line body stable', Seq.normaliseBody(JSON.parse(JSON.stringify(body))), body);
 
 // ---- Built-in content cleans up the same twice over ---------------------------------------------------
 require(path.join(root, 'project-defaults-data.js'));
