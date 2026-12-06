@@ -1,0 +1,188 @@
+# One logic system for puzzles and sequences: plan (6 Dec 2026, for review)
+
+**Goal:** one general way of saying *what happens when*, shared by puzzles and sequences, that
+grows a piece at a time (a new trigger, action, value or component) until a whole game's worth of
+puzzles and story can be built **without hard-coded behaviour**. Puzzles and sequences become two
+uses of the same system, not two systems.
+
+This plan replaces nothing yet. It builds on `SEQUENCE_SYSTEM_DESIGN.md` (sequences, events, roles,
+flags), `PUZZLE_LOGIC_PLAN.md` (spots, rules) and the mechanisms of 2–6 Dec, and says how they join.
+
+---
+
+## 1. Where things stand (honest evaluation)
+
+### What we have
+| Area | Pieces | Where |
+|---|---|---|
+| **Sequences** | Placed with an anchor; components *character, mark, zone, object, barrier*; logic lines **When → (only if) → run event**; WHEN = loads, enter / leave zone, Action in zone, another line finishes, flag set | `sequence-data.js`, `sequence-editor.js`, runtime in `sidescroll.js` |
+| **Events** | Reusable timed steps with roles: move, animate, face, say, think, wait, flag, show, control, camera, screen, prompt, item, effect, prop, look, object, wear, ask | same |
+| **Puzzles** | Placed with a marker; objects with Start / Solved state; **spots** + **rules** (*spots filled → only if flags → do* think / flag / hide / swap / give / mech / solve); **mechanisms** (value 0–1, behaviours hold / tap / flag / rules, bound objects that turn / slide / ride on each other) | `puzzle-logic.js`, `puzzle-logic-editor.js`, runtime in `sidescroll.js` |
+| **Old coded puzzle systems** | Cart Path, Socket Completion, Completion Reward, Entry / Exit; counterweight; river modifier | hard-coded in `sidescroll.js` |
+| **Items** | Inspect / collect / hold / wear, use-with, combine, ask; their flags | `asset-interactions.js` + runtime |
+| **World nodes** | Thought nodes, Camera nodes, Light nodes (each with its own reach radius) | editor nodes in `sidescroll.js` |
+| **Shared state** | Story flags (yes / no, game-wide); puzzle progress; story progress | localStorage progress keys |
+
+### What is good and should be kept
+- **Everything is data**, cleaned by small pure modules that both the editor and the game use;
+  Save / Undo / Reset / Complete / publishing all already work on it.
+- **Sequences have the right shape**: a placed thing with components and *When → run* lines, and
+  a reusable library (events with roles). That is the shape the whole system should have.
+- **Events + roles** are a strong reusable unit: one *Greet and leave* used anywhere.
+- **Flags** already connect everything (steps, rules, items, barriers, conditions).
+- **Mechanisms** are a good primitive: a value and things bound to it.
+- `seqApplyStepInstant` is already the *one place* a step's lasting result is defined (used by
+  Skip, Complete and recovery) — the pattern every action should follow.
+
+### What is wrong for the long term
+1. **Two logic languages.** Sequence lines (*When → run event*) and puzzle rules (*spots filled →
+   do actions*) are separate: different triggers, different actions, different editors, different
+   graphs (`story-flow.js` vs the puzzle graph). A puzzle can't use *walk into a zone*; a sequence
+   can't use *spot filled*.
+2. **Duplicated ideas.**
+   - *Areas*: sequence **zones**, puzzle **spots**, and the radius of thought / camera nodes are all
+     "a region that notices something", built three times.
+   - *Actions*: think, flag, object hide / swap, give item exist both as event steps and as rule
+     actions, implemented twice.
+   - *Ways to move a mechanism*: its Tap and Flag behaviours are really *When … → open / close*
+     lines living in the wrong place.
+3. **Narrow triggers.** Puzzle rules fire only on *spots filled*. Missing everywhere: *value
+   reaches …*, *item used on*, *inspected / picked up*, *puzzle solved*, *timer*, *mechanism
+   opened / closed*, *character arrives at a mark*.
+4. **Only yes / no state.** No numbers: no counters (*wound it twice*), no weights (*enough stones
+   in the lift*), no comparisons.
+5. **Scope walls.** Puzzle logic only sees its own objects; a sequence only its own components. A
+   mechanism can't move scenery; a sequence can't open a puzzle's gate except through a flag.
+6. **Hard-coded leftovers.** The old puzzle systems still sit in `sidescroll.js` (~26,000 lines),
+   as does all the new runtime. There are no automated tests of any logic.
+
+**Verdict:** the pieces are right and most of the data can stay, but adding more components on
+top of two languages would multiply the problems. Join them first (stages 1–3 below), then grow.
+
+---
+
+## 2. The model
+
+Five words, used the same way in puzzles and sequences.
+
+### 2.1 Pieces (the placed containers)
+A **piece** is anything placed along the journey with its own components, logic and progress:
+today's **sequences** and **puzzles**. They keep their own editors and names, but share one core:
+- anchor / marker, components placed relative to it, **logic lines**, progress, Reset / Complete,
+  unique or template.
+- What stays different: puzzles have **objects with Start / Solved states** and *solved*; sequences
+  have **characters** and **events**. Both may use each other's components (a puzzle with a
+  character in it; a sequence with a mechanism).
+- *Open question at the end:* whether puzzles and sequences eventually become one thing.
+
+### 2.2 Components (what logic can name)
+Shared kinds, usable in both pieces:
+| Kind | What it is | Today |
+|---|---|---|
+| **Area** | A region that notices *the player*, *objects* (any / a kind / a particular one), or both; counts and weighs what is inside; may be on the floor or stacked on another area | zone (player) + spot (objects) → merged |
+| **Mark** | A named place (x, depth, facing) | mark |
+| **Object** | An asset in the scene: show / hide / swap / take | sequence object, puzzle object |
+| **Character** | A library character placed in the piece | sequence character |
+| **Barrier** | Invisible wall while a condition holds | barrier (condition may now use values) |
+| **Mechanism** | A value 0–1, the objects bound to it (turn / slide / ride on), and *continuous* controls (Hold Action) | puzzle mechanism |
+| **Counter** *(new)* | A named number, local to the piece | — |
+
+### 2.3 Values (what logic can read)
+- **Flags** — yes / no, game-wide (unchanged; story flags).
+- **Counters** — numbers, local to a piece (later also game-wide, *story numbers*).
+- **Built-in readings** — a mechanism's value, an area's count / weight, the number of items held,
+  which character is being played.
+
+### 2.4 Lines: *When → only if → do*
+One line format for both pieces (sequence lines and puzzle rules become the same thing):
+- **When** (one trigger):
+  - the piece starts · the player enters / leaves an **area** · presses Action in an area
+    (button word set here) · an area becomes **filled** / emptied (all / any / count of areas)
+  - a **value** reaches / passes a number (mechanism open / closed / 0.5; counter = 3)
+  - a **flag** is set / cleared · another line **finishes**
+  - an **item** is used on an object / picked up / inspected · the puzzle is **solved**
+  - a **timer** (after *n* s, once or repeating) · a character **arrives** at a mark
+- **Only if**: the existing flag conditions + **compare a value** (*weight ≥ 2*, *counter < 3*) +
+  *who is being played*.
+- **Do** (in order, any number):
+  - **instant actions**: set / clear flag · add to / set a counter · mechanism open / close / toggle
+    / set to a value · object appear / disappear / change · give / take item · think a line ·
+    puzzle solved / reset · barrier on / off (via its condition)
+  - **run an event** (timed steps with roles, as today).
+- **Once / every time**, as today.
+
+**One action catalogue.** Instant actions and event steps come from one list of definitions: an
+event step *is* an action with a time and a role. Each action is implemented once (start,
+instant result for Skip / Complete / recovery, undo for Reset) — the `seqApplyStepInstant`
+pattern for everything.
+
+### 2.5 Continuous controls stay on the mechanism
+Things that happen *while* something is held (Hold Action to wind, falls back when let go) are
+not events, so they stay a mechanism control. Everything one-shot moves to lines:
+*Tap Action at the lever* = **When** Action in area → **do** toggle mechanism; *flag behaviour* =
+**When** flag set → open / **When** cleared → close. (Converted automatically.)
+
+---
+
+## 3. Architecture
+- **`logic-core.js`** *(new, pure, shared)*: the trigger / condition / action / value definitions,
+  `normalise` for lines, sentences for the list and graph, migration of old records. Replaces the
+  duplicated parts of `sequence-data.js` and `puzzle-logic.js` (both keep their own containers).
+- **`logic-runtime.js`** *(new, pure)*: evaluates lines each frame against a small **world adapter**
+  (where is the player, what is in an area, values, flags) and asks the adapter to apply actions.
+  No DOM, no WebGL — so it can be tested.
+- **`sidescroll.js`** keeps the adapter (drawing, physics, characters, the event-step player) and
+  loses the duplicated rule / zone / spot code and, later, the old coded puzzles.
+- **Editor**: one shared line editor and sentence builder (`logic-editor-kit.js`) used by the Story
+  tab and the Puzzle Logic tab; one graph (`story-flow.js` grows to show puzzle pieces too); the
+  Flags page becomes **Flags & values** (*where each is set / read*).
+- **Tests**: `tools/test_logic.js` (node, like `test_migrations.js`) runs lines against a fake world:
+  every trigger, condition and action has a case; old records migrate the same each time.
+
+## 4. Storage
+- **No new storage keys** for content: lines stay in the sequence bodies and the puzzle logic
+  record; areas / counters / mechanisms are components in those. Progress keeps its keys, adding
+  `counters {id: n}` beside `flags` / `mechanisms`.
+- Old shapes are read forever and rewritten on the next Save: zone → area (player), spot → area
+  (objects), puzzle rule → line (trigger *areas filled*), mechanism Tap / Flag behaviours → lines,
+  mechanism `driver` → Hold control.
+- `SIDESCROLL_EXPORT_COVERAGE.md`, the storage catalogue (if a key is added) and the bake tool's
+  migrations (`saved_data_migrations.py`, `test_migrations.js`) are updated in the same change as
+  any format change.
+
+## 5. Stages (each one usable on its own)
+1. **Shared vocabulary** — `logic-core.js` with today's triggers, conditions and actions from both
+   sides; both editors read sentences from it; `tools/test_logic.js`. *No behaviour change.*
+2. **One line format** — puzzle rules become lines (trigger *areas filled*), puzzles gain the
+   sequence triggers (zones, Action, flags, finishes, timers), sequences gain *areas filled* and the
+   puzzle actions. Shared line editor; Tap / Flag mechanism behaviours become lines.
+3. **Values** — counters, *value reaches* triggers, *compare* conditions, mechanism value / area
+   count / weight readings; barriers and mechanisms can follow values. *(The castle gate's weight.)*
+4. **Areas and components everywhere** — zone + spot → area; mechanisms, objects, barriers usable in
+   sequences, characters in puzzles; thought nodes become areas with a *think* line.
+5. **Runtime out of `sidescroll.js`** — `logic-runtime.js` + adapter; the player is carried by
+   moving parts; mechanism notches / locks (*hook*).
+6. **Rebuild the old puzzles as content** (Fallen Tree, Stone Wall, Broken Bridge with its cart and
+   river) and delete Cart Path, Socket Completion, Completion Reward, Entry / Exit and the
+   counterweight from the code. *(After this nothing puzzle-specific is hard-coded.)*
+7. **Castle gate stages 2–4** on top: playing as the fox and swapping, hook (a mechanism lock
+   action), lever (a line), weight (area weight value), story hooks.
+
+Stages 1–2 are the important ones; together about two sessions. 3–4 one or two more; 5–6 can run
+alongside new content.
+
+## 6. Adding something new later (the checklist)
+A new mechanic should only ever be one of:
+- a **trigger** (when), a **condition**, an **action** (with its instant / undo result), a **value**
+  reading, or a **component kind** —
+- defined once in `logic-core.js`, run in `logic-runtime.js` (+ the adapter if it touches the world),
+  a test in `tools/test_logic.js`, a row in `docs/content/MECHANICS.md`, an ⓘ text.
+If it can't be expressed as one of those, the model is missing a word — discuss before coding it in.
+
+## 7. Questions for you
+1. **Puzzles and sequences:** keep them as two kinds of piece sharing one core (this plan), or aim
+   to merge them into one placed thing later?
+2. **Counters:** local to a piece only at first, or also game-wide numbers (*coins found*) now?
+3. **Who is playing:** should conditions and triggers be able to say *only the fox* / *only Aureli*
+   now (needed for the gate's swap), or wait for stage 7?
+4. **Timers:** game time (pauses with the story clock) or real time?
