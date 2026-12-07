@@ -8967,6 +8967,7 @@ document.addEventListener('keydown',event=>{
     }
     if (runtime) { delete runtime.rules; delete runtime.mechanisms; delete runtime.mechTargets; } // mechanisms back to closed too
     if (typeof mechFlagWas !== 'undefined') mechFlagWas.clear();
+    puzzleLogicLive?.clear(); // starts, spots walked into and flags seen are noticed afresh
   }
   function puzzleObjectByRef(instance, id) {
     return (instance?.objects || []).find(obj => obj && !obj.deleted && obj.puzzleObjectId === id) || null;
@@ -8974,7 +8975,7 @@ document.addEventListener('keydown',event=>{
   // A rule's actions, in order. `instant` (⚑ Progress → Complete): no thoughts or reward spawn.
   function firePuzzleRule(instance, rule, { instant = false } = {}) {
     const progress = puzzleRulesProgress(instance.id);
-    progress.fired[rule.id] = true;
+    if (rule.once !== false) progress.fired[rule.id] = true; // an *every time* rule can fire again
     const state = savedPuzzleFor(instance.id);
     for (const a of rule.do || []) {
       if (a.type === 'think') { if (!instant && a.text) showPuzzleThought(a.text, 4200); }
@@ -9004,30 +9005,104 @@ document.addEventListener('keydown',event=>{
     if (typeof settleGameplayCrates === 'function') settleGameplayCrates();
     savePuzzleState();
   }
-  function checkPuzzleRules(instance) {
+  // ---- Rules: When → only if → do (docs/LOGIC_SYSTEM_PLAN.md stage 2) ------------------------
+  // Triggers: the puzzle starts · the player enters / leaves / presses Action in a spot · presses Action
+  // at an object (or anywhere in the puzzle) · spots are filled · another rule has run · a flag is set /
+  // cleared. Once (default) or every time. What happens only in this session (who stands where, which
+  // flags were seen) is in puzzleLogicLive; what lasts (fired once-rules, flags) in the puzzle's progress.
+  var puzzleLogicLive = new Map(); // var: clearPuzzleRulesProgress (earlier) clears it; instance id → {started, inside:Set(spot id), latched:Set(rule id), filledWas:Map}
+  const puzzleLive = id => { let v = puzzleLogicLive.get(id); if (!v) puzzleLogicLive.set(id, v = { started: false, inside: new Set(), latched: new Set(), filledWas: new Map() }); return v; };
+  function puzzleRuleReady(instance, rule) {
+    if (!rule.do?.length) return false;
+    if (rule.once !== false && savedPuzzleFor(instance.id).rules?.fired?.[rule.id]) return false;
+    return !rule.condition || !Seq?.conditionMet || Seq.conditionMet(rule.condition, seqProgress.flags);
+  }
+  // Fire a rule, then any rule that waits for it (After …), a few deep.
+  function firePuzzleRuleChain(instance, record, rule, depth = 0) {
+    firePuzzleRule(instance, rule);
+    if (depth > 8) return;
+    for (const next of record.rules) if (next.when?.type === 'finish' && next.when.line === rule.id && puzzleRuleReady(instance, next)) firePuzzleRuleChain(instance, record, next, depth + 1);
+  }
+  function playerInPuzzleSpot(instance, record, spotId) {
+    const spot = record.spots.find(s => s.id === spotId), box = spot && puzzleSpotWorld(instance, record, spot);
+    if (!box) return false;
+    const r = colliderWorld().radius, pz = character.z ?? pathZ;
+    return character.x + r >= box.minX && character.x - r <= box.maxX && pz >= box.minZ - 0.6 && pz <= box.maxZ + 0.6;
+  }
+  function checkPuzzleRules(instance, spotsToo = true) {
     const record = puzzleRulesRecord(instance?.marker);
     if (!record?.rules?.length) return;
-    const fired = savedPuzzleFor(instance.id).rules?.fired || {};
-    const pending = record.rules.filter(r => !fired[r.id] && r.when.spots.length && r.do.length);
-    if (!pending.length) return;
+    const live = puzzleLive(instance.id), rules = record.rules;
+    const fire = rule => firePuzzleRuleChain(instance, record, rule);
+    if (!live.started) {
+      live.started = true;
+      // Spots the player already stands in fire only once she has left them (as sequence zones).
+      for (const s of record.spots) if (playerInPuzzleSpot(instance, record, s.id)) live.inside.add(s.id);
+      for (const rule of rules) if (rule.when.type === 'load' && puzzleRuleReady(instance, rule)) fire(rule);
+    }
+    // Enter / leave a spot.
+    const areas = new Set(rules.filter(r => (r.when.type === 'enter' || r.when.type === 'leave') && r.when.spot).map(r => r.when.spot));
+    for (const spotId of areas) {
+      const inside = playerInPuzzleSpot(instance, record, spotId), was = live.inside.has(spotId);
+      if (inside === was) continue;
+      if (inside) live.inside.add(spotId); else live.inside.delete(spotId);
+      for (const rule of rules) if (rule.when.type === (inside ? 'enter' : 'leave') && rule.when.spot === spotId && puzzleRuleReady(instance, rule)) fire(rule);
+    }
+    // A flag set / cleared (fires when it becomes so, and at the start if it already is).
+    for (const rule of rules) {
+      if (rule.when.type !== 'flag' || !rule.when.flag) continue;
+      const on = rule.when.value === false ? !seqProgress.flags[rule.when.flag] : !!seqProgress.flags[rule.when.flag];
+      if (!on) { live.latched.delete(rule.id); continue; }
+      if (live.latched.has(rule.id)) continue;
+      live.latched.add(rule.id);
+      if (puzzleRuleReady(instance, rule)) fire(rule);
+    }
+    // Spots filled (once: whenever they are all filled and it hasn't fired; every time: each time they become so).
+    if (!spotsToo) return;
+    const spotRules = rules.filter(r => r.when.type === 'spots' && r.when.spots.length && r.do.length);
+    if (!spotRules.length) return;
     const fill = puzzleSpotFill(instance, record);
-    for (const rule of pending) {
-      if (!rule.when.spots.every(id => fill.has(id))) continue;
-      if (rule.condition && !(Seq?.conditionMet ? Seq.conditionMet(rule.condition, seqProgress.flags) : true)) continue;
-      firePuzzleRule(instance, rule);
+    for (const rule of spotRules) {
+      const all = rule.when.spots.every(id => fill.has(id)), was = !!live.filledWas.get(rule.id);
+      live.filledWas.set(rule.id, all);
+      if (!all || (rule.once === false && was) || !puzzleRuleReady(instance, rule)) continue;
+      fire(rule);
     }
   }
-  // Each frame (cheap): only puzzles where something happened, plus a slow re-check for rules
-  // that wait on flags as well. Rules don't run while editing (only in play and ▶ Play).
+  // The Action-button rule the player can use here, if any: {label, fire} (Action in a spot, or at an object).
+  function puzzleActionTrigger() {
+    if ((editLocked() && !puzzleTestMode) || !puzzleLogicLib()) return null;
+    for (const instance of activePuzzleInstances.values()) {
+      const record = puzzleRulesRecord(instance.marker);
+      for (const rule of record?.rules || []) {
+        const w = rule.when;
+        if (w.type !== 'action' && w.type !== 'use') continue;
+        let here = false;
+        if (w.type === 'action') here = !!w.spot && playerInPuzzleSpot(instance, record, w.spot);
+        else if (w.object) {
+          const obj = puzzleObjectByRef(instance, w.object);
+          if (obj) {
+            const d = Math.abs(objectXNear(obj, character.x) - character.x);
+            here = d <= Math.max(0.3, obj.sx * 0.5) + WIND_REACH && Math.abs((obj.z ?? pathZ) - (character.z ?? pathZ)) <= 2.5;
+          }
+        } else { const b = puzzleBounds(instance); here = character.x >= b.minX && character.x <= b.maxX; }
+        if (!here || !puzzleRuleReady(instance, rule)) continue;
+        return { label: w.label || 'Use', fire: () => {
+          if (w.type === 'use' && w.object) { const obj = puzzleObjectByRef(instance, w.object); const dir = obj ? Math.sign(objectXNear(obj, character.x) - character.x) : 0; if (dir) character.facing = dir; }
+          firePuzzleRuleChain(instance, record, rule);
+        } };
+      }
+    }
+    return null;
+  }
+  // Each frame: starts, spots walked into / out of and flags for every puzzle with rules (cheap);
+  // spots filled only where something happened, plus a slow re-check. Rules don't run while
+  // editing (only in play, ▶ Play and puzzle testing).
   function updatePuzzleRules(now) {
     if ((editLocked() && !puzzleTestMode) || !puzzleLogicLib()) return;
     const slow = now - puzzleRulesCheckedAt > 500;
-    if (!puzzleRulesDirty.size && !slow) return;
     if (slow) puzzleRulesCheckedAt = now;
-    for (const instance of activePuzzleInstances.values()) {
-      if (!slow && !puzzleRulesDirty.has(instance.id)) continue;
-      checkPuzzleRules(instance);
-    }
+    for (const instance of activePuzzleInstances.values()) checkPuzzleRules(instance, slow || puzzleRulesDirty.has(instance.id));
     puzzleRulesDirty.clear();
   }
   // ⚑ Progress → Complete: every rule that hasn't fired, now.
@@ -9035,7 +9110,7 @@ document.addEventListener('keydown',event=>{
     const record = puzzleRulesRecord(instance?.marker);
     if (!record?.rules?.length) return;
     const fired = puzzleRulesProgress(instance.id).fired;
-    for (const rule of record.rules) if (!fired[rule.id] && rule.do.length) firePuzzleRule(instance, rule, { instant: true });
+    for (const rule of record.rules) if (rule.once !== false && !fired[rule.id] && rule.do.length) firePuzzleRule(instance, rule, { instant: true });
   }
 
   // ---- Mechanisms (docs/content/puzzles/P05-castle-gate.md → stage 1) -----------------------
@@ -19912,12 +19987,29 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   // the previous beat, or with the previous step ("with"); a beat ends when all
   // its steps have.
   const seqLineKey = (p, l) => `${p.id}:${l.id}`;
-  const seqLineReady = (p, l) => !!seqEvents.get(l.event) && !(l.once && seqProgress.fired[seqLineKey(p, l)])
+  // What a line runs: its event, with the line's own actions (logic-core `actionStep`) first, at its start.
+  // A line with actions and no event runs just those. Cached per line and event.
+  const seqLineEventCache = new WeakMap();
+  function seqLineEvent(l) {
+    const event = l?.event ? seqEvents.get(l.event) : null;
+    if (!l?.do?.length) return event || null;
+    const cached = seqLineEventCache.get(l);
+    if (cached && cached.event === event) return cached.value;
+    const Logic = window.SideScrollLogic;
+    const steps = l.do.map(a => Logic?.actionStep(a)).filter(Boolean);
+    let value;
+    if (!event) value = { id: `do:${l.id}`, name: 'Line actions', timed: true, roles: [], steps: steps.map(st => ({ ...st, with: false, at: 0 })) };
+    else if (event.timed) value = { ...event, steps: [...steps.map(st => ({ ...st, with: false, at: 0 })), ...event.steps] };
+    else value = { ...event, steps: [...steps.map((st, i) => ({ ...st, with: i > 0, background: true })), ...event.steps] };
+    seqLineEventCache.set(l, { event, value });
+    return value;
+  }
+  const seqLineReady = (p, l) => !!seqLineEvent(l) && !(l.once && seqProgress.fired[seqLineKey(p, l)])
     && Seq.conditionMet(l.condition, seqProgress.flags);
   // The player's name on a Say step's subtitle: the character being played.
   const storyPlayerName = () => CharacterRegistry?.name?.(currentCharacterVariant) || '';
   function seqFireLine(p, body, l, test = false) {
-    const event = seqEvents.get(l.event);
+    const event = seqLineEvent(l);
     if (!event) return false;
     if (l.once && !test) { seqProgress.fired[seqLineKey(p, l)] = true; saveStoryProgress(); }
     seqRuns.push({ id: ++seqRunSerial, p, body, line: l, event, index: 0, active: [] });
@@ -19925,7 +20017,8 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   }
   // The component a role of a line's event is filled with.
   function seqBound(run, roleId) {
-    const compId = run.line.roles[roleId];
+    // A line's own actions name its components directly (`do:<component id>`).
+    const compId = typeof roleId === 'string' && roleId.startsWith('do:') ? roleId.slice(3) : run.line.roles[roleId];
     return compId ? run.body.components.find(c => c.id === compId) || null : null;
   }
   function seqCharacterNow(run, comp) {
@@ -20269,7 +20362,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       }
       for (const l of lines) {
         if (l.when.type !== 'flag' || !l.when.flag) continue;
-        const key = seqLineKey(p, l), on = !!seqProgress.flags[l.when.flag];
+        const key = seqLineKey(p, l), on = l.when.value === false ? !seqProgress.flags[l.when.flag] : !!seqProgress.flags[l.when.flag];
         if (!on) { seqFlagLatched.delete(key); continue; }
         if (seqFlagLatched.has(key)) continue;
         seqFlagLatched.add(key);
@@ -20298,7 +20391,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
         return { label: l.when.label || 'Talk', fire: () => seqFireLine(p, body, l) };
       }
     }
-    return null;
+    return puzzleActionTrigger();
   }
   function fireStoryTrigger(trigger) { trigger?.fire?.(); }
   // An event waiting for Action (a Wait for Action step), if any.
@@ -20419,7 +20512,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     for (const l of r.body.logic) {
       if (!seqLineReady(r.p, l)) continue;
       if (l.once) seqProgress.fired[seqLineKey(r.p, l)] = true;
-      const run = { id: ++seqRunSerial, p: r.p, body: r.body, line: l, event: seqEvents.get(l.event), index: 0, active: [], instant: true };
+      const run = { id: ++seqRunSerial, p: r.p, body: r.body, line: l, event: seqLineEvent(l), index: 0, active: [], instant: true };
       for (const step of seqStepOrder(run.event)) seqApplyStepInstant(run, step, now);
       seqControlLocks.delete(run.id);
     }
@@ -20499,7 +20592,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     for (const key of keys) {
       const [placedId, lineId] = key.split(':');
       const r = seqResolved.find(x => x.p.id === placedId), l = r?.body.logic.find(x => x.id === lineId);
-      const event = l && seqEvents.get(l.event);
+      const event = l && seqLineEvent(l);
       if (!event) continue;
       // Closed while asking for an item that was not given: the line plays again next time.
       if (event.steps.some(st => st.type === 'ask' && !(st.flag && seqProgress.flags[st.flag]))) { delete seqProgress.fired[seqLineKey(r.p, l)]; continue; }
@@ -20561,7 +20654,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     collectedState.dropped = collectedState.dropped.filter(d => d.from !== `seq:${placedId}` && d.bag !== `seq:${placedId}`);
     saveCollected();
     for (const key of Object.keys(seqProgress.fired)) if (key.startsWith(prefix)) delete seqProgress.fired[key];
-    if (r) for (const l of r.body.logic) for (const step of seqEvents.get(l.event)?.steps || [])
+    if (r) for (const l of r.body.logic) for (const step of seqLineEvent(l)?.steps || [])
       if (step.type === 'flag' && step.value && step.flag) delete seqProgress.flags[step.flag];
     removeInventoryFromSource(seqItemSource(placedId));
     for (const [itemId, count] of Object.entries(seqProgress.taken?.[placedId] || {}))

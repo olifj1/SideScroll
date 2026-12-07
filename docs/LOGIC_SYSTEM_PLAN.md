@@ -194,3 +194,16 @@ If it can't be expressed as one of those, the model is missing a word — discus
   TRIGGERS, ACTIONS, `actionParts`, `conditionText`); `sequence-data.js`, `puzzle-logic.js` and the
   story editor take them from there; `tools/test_logic.js` (also run by the publish Action). Checked
   that built-in and sample records clean up exactly as before.
+- **Stage 2a — done (6 Dec): one line format.** `logic-core.js` now cleans and reads *When* (`cleanWhen`,
+  `whenParts`, `whenMissing`; `triggersFor(piece)` with each piece's own wording) and actions
+  (`cleanAction`, `actionsFor`, `actionMissing`, `actionStep`). **Puzzle rules** take every sequence
+  trigger — the puzzle starts, walk into / out of / press Action in a **spot** (spots are the puzzle's
+  areas), press Action **at an object** or anywhere in the puzzle, another rule has run, a flag set or
+  **cleared** — besides spots filled, and *Once / Every time*. **Sequence lines** can *do* the instant
+  actions themselves (think, flag, an object appears / disappears / changes, give an item), with or
+  without an event: they run as the matching event steps at the line's start, so Skip, Complete,
+  recovery and Reset treat them like any step. Mechanism **Tap** and **Flag** behaviours became rules
+  (same ids every time; their speeds stay as the mechanism's *Rules* behaviour); only **Hold** stays a
+  behaviour. Tests: 81.
+- **Stage 2b — next:** one shared line editor (the Story tab's and the Logic tab's pages built from the
+  same parts) and one graph.

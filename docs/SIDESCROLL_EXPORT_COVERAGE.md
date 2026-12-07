@@ -16,6 +16,9 @@
   record; no new key, older parts have none and keep using Asset Lab → Moves.
 - (6 Dec) Mechanisms keep `controls: [...]` instead of `driver` (read as one Hold control until next saved) and parts may have
   `parent`; rules may have `{type 'mech'}` actions. Progress adds `mechTargets {id: 0 | 1}` beside `mechanisms` (cleared by Reset).
+- (6 Dec, logic stage 2a) Puzzle rules' `when` may be any puzzle trigger (`load`, `enter` / `leave` / `action` {spot}, `use` {object?, label},
+  `spots`, `finish` {line}, `flag` {flag, value?}) and rules may have `once: false`; mechanism Tap / Flag behaviours are rewritten as rules on
+  the next save. Sequence lines may have `do: [actions]` and a null `event`; flag triggers `value: false`. No new keys; older data reads as before.
   All three are already carried by Project Backup and publishing.
 
 ## 1 December 2026 — Collision copy / paste

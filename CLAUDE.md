@@ -667,7 +667,15 @@ end state of any line still `running` (the game closed mid-event) and feeds them
 `conditionFlags` / `conditionMet` / `conditionText`, `TRIGGERS` (`triggersFor(piece)`; `Seq.WHEN` = `triggersFor('sequence')`), `ACTIONS`
 (= `PuzzleLogic.ACTIONS`; `step` = the matching event step), `MECH_TO`, `actionParts`. Seq / PuzzleLogic re-export them under their old
 names. New triggers, conditions and actions are defined there first, with a case in `tools/test_logic.js` (run it after any change to
-logic-core / sequence-data / puzzle-logic; the publish Action runs it too).
+logic-core / sequence-data / puzzle-logic; the publish Action runs it too). **Stage 2a (6 Dec):** `TRIGGERS[id].labels[piece]` (`triggersFor`),
+`cleanWhen(raw, piece, refs)` (areas = a sequence's zones (`zone`) / a puzzle's spots (`spot`); `use` {object?, label}; `flag` {flag, value false =
+cleared}), `whenParts` / `whenMissing`; `ACTIONS[id].pieces` (`actionsFor`), `cleanAction(raw, piece)`, `actionMissing`, `actionStep` (a sequence
+line's action as an event step, objects as role `do:<component id>`). Sequence lines may have `do: [actions]` (`event` may be null): the game's
+`seqLineEvent(l)` puts their steps first (timed at 0; untimed as background beats) and `seqBound` reads `do:` roles, so every path that used
+`seqEvents.get(l.event)` now uses `seqLineEvent`. Puzzle rules: any puzzle trigger, `once: false` = every time (`when.spots` always present);
+runtime `checkPuzzleRules(instance, spotsToo)` each frame (session state `puzzleLogicLive`: started, spots stood in, flags seen, filled-before),
+`firePuzzleRuleChain` (rules waiting on *After*), `puzzleActionTrigger()` (Action in a spot / at an object), reached through `storyActionTrigger`.
+`PuzzleLogic.normalise` turns mechanism Tap / Flag behaviours into rules (`pr-<behaviour id>t|o|c`) and keeps their speeds as a Rules behaviour.
 **Puzzle logic: spots and rules** (30 Nov, `docs/PUZZLE_LOGIC_PLAN.md`; `puzzle-logic.js` = `window.SideScrollPuzzleLogic`, pure:
 `normalise`, `ruleSentence`, `graph`, `stackBase`; `puzzle-logic-editor.js` = the list in `#sidescroll-puzzle-rules` (Logic tab, rendered from
 `renderPuzzleLogicWorkspace`, throttled; class `pzl-page-open` on the Logic panel hides the coded systems while a spot / rule page is open) and the

@@ -84,28 +84,20 @@
     };
   }
   const cleanCondition = raw => Logic.normaliseCondition(raw);
-  function cleanAction(raw) {
-    if (!raw || typeof raw !== 'object' || !ACTIONS[raw.type]) return null;
-    switch (raw.type) {
-      case 'think': return { type: 'think', text: text(raw.text, 200) };
-      case 'flag': { const flag = flagName(raw.flag); return { type: 'flag', ...(flag ? { flag } : {}), value: raw.value !== false }; }
-      case 'hide': return { type: 'hide', ...(nameOr(raw.object) ? { object: raw.object } : {}) };
-      case 'swap': return { type: 'swap', ...(nameOr(raw.object) ? { object: raw.object } : {}), ...(nameOr(raw.asset) ? { asset: raw.asset } : {}) };
-      case 'give': return { type: 'give', ...(nameOr(raw.item) ? { item: raw.item } : {}) };
-      case 'mech': return { type: 'mech', ...(typeof raw.mech === 'string' && ID.mech.test(raw.mech) ? { mech: raw.mech } : {}), to: MECH_TO[raw.to] ? raw.to : 'open' };
-      default: return { type: 'solve' };
-    }
-  }
+  const cleanAction = raw => Logic.cleanAction(raw, 'puzzle');
   function cleanRule(raw, index, taken, spotIds) {
     if (!raw || typeof raw !== 'object') return null;
-    const when = raw.when && typeof raw.when === 'object' ? raw.when : {};
-    const spots = [...new Set((Array.isArray(when.spots) ? when.spots : []).filter(id => spotIds.has(id)))];
+    // When (logic-core triggers; a puzzle's spots are its areas). `spots` is always there (empty unless
+    // the trigger is *spots filled*), so spot lists can be edited whatever the trigger.
+    const when = Logic.cleanWhen(raw.when, 'puzzle', { areas: spotIds, spots: spotIds, lineId: ID.rule, objectOk: v => !!nameOr(v) });
+    if (!when.spots) when.spots = [];
     const out = {
       id: idOr(raw.id, ID.rule, 'pr', taken),
       name: text(raw.name, 40).trim() || `Rule ${index + 1}`,
-      when: { type: 'spots', spots, match: 'all' },
+      when,
       do: (Array.isArray(raw.do) ? raw.do : []).slice(0, MAX.actions).map(cleanAction).filter(Boolean)
     };
+    if (raw.once === false) out.once = false; // every time (default: once)
     const condition = cleanCondition(raw.condition);
     if (condition) out.condition = condition;
     return out;
@@ -179,8 +171,30 @@
       if (!ok) { s.mode = 'stack'; delete s.on; }
     }
     const spotIds = new Set(spots.map(s => s.id));
-    const rules = (Array.isArray(src.rules) ? src.rules : []).slice(0, MAX.rules).map((r, i) => cleanRule(r, i, taken, spotIds)).filter(Boolean);
     const mechanisms = (Array.isArray(src.mechanisms) ? src.mechanisms : []).slice(0, MAX.mechanisms).map((m, i) => cleanMechanism(m, i, taken)).filter(Boolean);
+    // (Stage 2) One-shot behaviours are rules now: a Tap behaviour = "When Action is pressed at … → toggle",
+    // a Flag behaviour = "When the flag is set → open" + "… cleared → close". Their speeds stay on the
+    // mechanism as its Rules behaviour. Ids come from the behaviour's, so this gives the same result each time.
+    const rawRules = (Array.isArray(src.rules) ? src.rules : []).slice();
+    for (const m of mechanisms) {
+      const keep = [];
+      let speeds = null;
+      for (const c of m.controls) {
+        if (c.kind !== 'tap' && c.kind !== 'flag') { keep.push(c); continue; }
+        speeds ||= { open: c.open, close: c.close };
+        const base = c.id.slice(3, 13), act = to => [{ type: 'mech', mech: m.id, to }];
+        const add = (suffix, name, when, to) => rawRules.push({ id: `pr-${base}${suffix}`, name, when, do: act(to), once: false });
+        if (c.kind === 'tap') add('t', `${m.name}: ${c.label || 'use'}`.slice(0, 40), { type: 'use', ...(c.at === 'object' && c.object ? { object: c.object } : {}), label: c.label || 'Use' }, 'toggle');
+        else if (c.condition) {
+          const f = Logic.conditionFlags(c.condition)[0], set = c.condition.when !== 'unset';
+          add('o', `${m.name}: opens`.slice(0, 40), { type: 'flag', flag: f, ...(set ? {} : { value: false }) }, 'open');
+          add('c', `${m.name}: closes`.slice(0, 40), { type: 'flag', flag: f, ...(set ? { value: false } : {}) }, 'close');
+        }
+      }
+      if (speeds && !keep.some(c => c.kind === 'rules')) keep.push({ id: `ct-${m.id.slice(3, 13)}r`, kind: 'rules', open: speeds.open, back: 0, close: speeds.close, slot: '', label: '' });
+      m.controls = keep;
+    }
+    const rules = rawRules.slice(0, MAX.rules).map((r, i) => cleanRule(r, i, taken, spotIds)).filter(Boolean);
     return { id: RECORD_ID, type: TYPE, spots, rules, mechanisms };
   }
   const empty = () => normalise(null);
@@ -201,18 +215,11 @@
     if (s.accepts.kind === 'object' && !s.accepts.object) out.push('which block');
     return out;
   }
-  function actionMissing(a) {
-    if (a.type === 'think' && !a.text.trim()) return 'the line';
-    if (a.type === 'flag' && !a.flag) return 'the flag';
-    if ((a.type === 'hide' || a.type === 'swap') && !a.object) return 'the object';
-    if (a.type === 'swap' && !a.asset) return 'what it changes to';
-    if (a.type === 'give' && !a.item) return 'the item';
-    if (a.type === 'mech' && !a.mech) return 'the mechanism';
-    return '';
-  }
+  const actionMissing = a => Logic.actionMissing(a);
+
   function ruleMissing(r) {
     const out = [];
-    if (!r.when.spots.length) out.push('the spots');
+    { const m = Logic.whenMissing(r.when, 'puzzle'); if (m) out.push(m); }
     if (!r.do.length) out.push('what happens');
     for (const a of r.do) { const m = actionMissing(a); if (m) out.push(m); }
     return out;
@@ -247,11 +254,12 @@
 
   // names: {spot(id), object(id), asset(name), item(id)} → display names ('' when unknown).
   function ruleSentence(record, r, names) {
-    const spots = r.when.spots.map(id => record.spots.find(s => s.id === id)?.name).filter(Boolean);
-    const parts = [{ text: 'When ' }];
-    if (!spots.length) parts.push({ text: 'the spots', missing: true });
-    else spots.forEach((s, i) => { if (i) parts.push({ text: i === spots.length - 1 ? ' and ' : ', ' }); parts.push({ text: s, strong: true }); });
-    parts.push({ text: spots.length > 1 ? ' are filled' : ' is filled' });
+    const spotName = id => record.spots.find(s => s.id === id)?.name || '';
+    const parts = Logic.whenParts(r.when, 'puzzle', {
+      area: spotName, object: id => names.object?.(id) || '', line: id => record.rules.find(x => x.id === id)?.name || '',
+      spots: ids => { const l = ids.map(spotName).filter(Boolean); return l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}` : l[0] || ''; }
+    }).map(p => (p.missing ? p : { ...p, strong: p.text !== 'When ' && !/^ /.test(p.text) && !/^When /.test(p.text) && p.text !== 'After ' }));
+    if (r.once === false) parts.push({ text: ' (every time)' });
     const cond = conditionText(r.condition);
     if (cond) parts.push({ text: ` · ${cond}` });
     parts.push({ text: ' → ' });
@@ -287,9 +295,10 @@
     const results = new Map();
     record.rules.forEach((r, row) => {
       const ruleNode = add({ id: `r:${r.id}`, kind: 'rule', ref: r.id, col: 1, row, title: r.name,
-        sub: `${r.when.spots.length ? `all ${r.when.spots.length} filled` : 'no spots yet'}${r.condition ? ` · ${conditionText(r.condition)}` : ''}`,
+        sub: `${r.when.type === 'spots' ? (r.when.spots.length ? `all ${r.when.spots.length} filled` : 'no spots yet') : (Logic.triggersFor('puzzle')[r.when.type] || '')}${r.condition ? ` · ${conditionText(r.condition)}` : ''}`,
         missing: ruleMissing(r).length > 0 });
-      for (const sid of r.when.spots) edges.push({ from: `s:${sid}`, to: ruleNode.id, kind: 'when' });
+      if (r.when.type === 'spots') for (const sid of r.when.spots) edges.push({ from: `s:${sid}`, to: ruleNode.id, kind: 'when' });
+      else if ((r.when.type === 'enter' || r.when.type === 'leave' || r.when.type === 'action') && r.when.spot) edges.push({ from: `s:${r.when.spot}`, to: ruleNode.id, kind: 'when' });
       const firstRow = actionRow;
       r.do.forEach((a, i) => {
         const id = `a:${r.id}:${i}`;

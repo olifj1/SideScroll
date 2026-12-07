@@ -279,20 +279,17 @@
   function normaliseLine(raw, taken, componentKinds, lineIds) {
     if (!raw || typeof raw !== 'object') return null;
     const id = idOr(raw.id, ID.line, 'l', taken);
-    const type = WHEN[raw.when?.type] ? raw.when.type : 'enter';
-    const when = { type };
-    if (type === 'enter' || type === 'leave' || type === 'action') {
-      if (componentKinds.get(raw.when.zone) === 'zone') when.zone = raw.when.zone;
-      if (type === 'action') when.label = text(raw.when.label, 14, 'Talk');
-    } else if (type === 'finish') {
-      if (typeof raw.when.line === 'string' && ID.line.test(raw.when.line)) when.line = raw.when.line;
-    } else if (type === 'flag') {
-      const f = flagName(raw.when.flag); if (f) when.flag = f;
-    }
+    const areas = new Set([...componentKinds].filter(([, k]) => k === 'zone').map(([id]) => id));
+    const when = Logic.cleanWhen(raw.when, 'sequence', { areas, lineId: ID.line });
     const out = { id, when, event: typeof raw.event === 'string' && ID.event.test(raw.event) ? raw.event : null,
       roles: {}, once: raw.once !== false };
     for (const [role, comp] of Object.entries(raw.roles && typeof raw.roles === 'object' ? raw.roles : {}))
       if (ID.role.test(role) && componentKinds.has(comp)) out.roles[role] = comp;
+    // Things it does straight away (logic-core ACTIONS; run as the matching steps at the line's start,
+    // before its event if it has one too). Objects are this sequence's object components.
+    const doList = (Array.isArray(raw.do) ? raw.do : []).slice(0, 12).map(x => Logic.cleanAction(x, 'sequence'))
+      .filter(x => x && (!x.object || componentKinds.get(x.object) === 'object'));
+    if (doList.length) out.do = doList;
     const condition = normaliseCondition(raw.condition);
     if (condition) out.condition = condition;
     return out;

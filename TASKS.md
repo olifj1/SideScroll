@@ -14,8 +14,8 @@ work (C1c, skin workflow, C4–C6). Clean-up items are small and slot in between
 
 ### One logic system for puzzles and sequences (agreed 6 Dec — `docs/LOGIC_SYSTEM_PLAN.md`)
 - [x] Stage 1: shared vocabulary `logic-core.js` + `tools/test_logic.js` (6 Dec).
-- [ ] Stage 2: one line format — puzzle rules become lines; every piece gets every trigger and action; shared line editor;
-  mechanism Tap / Flag behaviours become lines.
+- [x] Stage 2a: one line format — puzzle rules take every trigger, sequence lines do actions, Tap / Flag behaviours are rules (6 Dec).
+- [ ] Stage 2b: one shared line editor (Story tab and Logic tab pages from the same parts) and one graph.
 - [ ] Stage 3: values — counters (piece / whole game), *value reaches* triggers, compare conditions, *who is being played*,
   mechanism / area readings, timers on game time.
 - [ ] Stage 4: areas (zone + spot) and every component kind in both pieces; then decide the full merge into one piece.
@@ -124,6 +124,11 @@ mesh parts and skin are the character's own; abilities come from a shared list.
 ---
 
 ## Needs iPhone testing
+- [ ] **Logic stage 2a (6 Dec).** Puzzle → Logic → a rule → **When**: try *The player presses Action at an object* (button word
+  RING) → set a flag; ▶ Play, Action reads RING, the flag is set (⚑ Progress). Try *walks into a spot* (walk out and back in)
+  and *Another rule has run*. A mechanism that had a Tap or Flag behaviour now shows it as a rule and still works. Story tab →
+  a line → **Do straight away**: add *An object disappears* and *Set a flag*, with no event; walk into its zone: the object
+  goes, the flag is set; ⚑ Progress → Reset the sequence brings the object back and clears the flag.
 - [ ] **Logic core (6 Dec, no visible change).** Story tab: sequences, line sentences and *only while* flags read as before; a
   sequence still plays. Puzzle → Logic: rules and mechanisms read and work as before.
 Changes checked only in desktop/headless browsers, as one walkthrough (1 Nov). Tick
