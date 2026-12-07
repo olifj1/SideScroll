@@ -71,7 +71,7 @@ placed relative to the puzzle marker (moves with the puzzle).
 - **When it is checked:** only when something happens to a puzzle object (put down, picked up,
   a stack settles, a reset), never every frame; nothing writes to the page per frame (the graph's
   live view compares before writing).
-- Code: `puzzle-logic.js` (`window.SideScrollPuzzleLogic`, pure: clean, sentences, graph),
+- Code: `puzzle-logic.js` (`window.SideScrollPuzzleLogic`, pure: clean, sentences; the graph model is `story-flow.js` `puzzleGraph` since logic stage 2b),
   the game (`sidescroll.js`: spot fill, snap in `dropTargetForCarried`, rule firing, the editor
   overlay, `window.SideScrollPuzzleHost`), `puzzle-logic-editor.js` (list and graph).
 

@@ -15,7 +15,6 @@ work (C1c, skin workflow, C4–C6). Clean-up items are small and slot in between
 ### One logic system for puzzles and sequences (agreed 6 Dec — `docs/LOGIC_SYSTEM_PLAN.md`)
 - [x] Stage 1: shared vocabulary `logic-core.js` + `tools/test_logic.js` (6 Dec).
 - [x] Stage 2a: one line format — puzzle rules take every trigger, sequence lines do actions, Tap / Flag behaviours are rules (6 Dec).
-- [ ] Stage 2b: one shared line editor (Story tab and Logic tab pages from the same parts) and one graph.
 - [ ] Stage 3: values — counters (piece / whole game), *value reaches* triggers, compare conditions, *who is being played*,
   mechanism / area readings, timers on game time.
 - [ ] Stage 4: areas (zone + spot) and every component kind in both pieces; then decide the full merge into one piece.
@@ -124,6 +123,13 @@ mesh parts and skin are the character's own; abilities come from a shared list.
 ---
 
 ## Needs iPhone testing
+- [ ] **Logic stage 2b (7 Dec).** A Story-tab line page and a puzzle rule page now look the same: sentence, **When**, **Only**,
+  **Do**, (a line's *Then run an event*), **Runs**. On a rule: *Only → While flag is set* shows the flag box straight away
+  (type a new name, it sticks); *+ Another flag* works on rules now; actions move with ↑ ↓. On a line: Do's actions also
+  move with ↑ ↓; *Then run an event → No event* leaves a line with only its actions. ⤢ Graph on a puzzle: boxes in the order
+  things happen (spots / Action at an object → rules → flags, mechanisms, Solved), arrows as in a sequence's ⤢ Flow; + Spot
+  / + Rule in its bar; tapping a box gives the same menu as before; while playing, spots, rules and flags light up. A
+  sequence's ⤢ Flow shows an actions-only line as ⚡ and what it does.
 - [ ] **Logic stage 2a (6 Dec).** Puzzle → Logic → a rule → **When**: try *The player presses Action at an object* (button word
   RING) → set a flag; ▶ Play, Action reads RING, the flag is set (⚑ Progress). Try *walks into a spot* (walk out and back in)
   and *Another rule has run*. A mechanism that had a Tap or Flag behaviour now shows it as a rule and still works. Story tab →

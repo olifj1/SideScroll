@@ -16630,3 +16630,18 @@ body[data-game-id="game-16"] .sidescroll-move-pad-modes button{min-width:0;overf
 body[data-game-id="game-16"] .sidescroll-seq-do{border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:8px;display:grid;gap:6px;background:rgba(255,255,255,.04);}
 body[data-game-id="game-16"] .sidescroll-seq-do.is-missing{border-color:rgba(255,196,92,.55);}
 body[data-game-id="game-16"] .sidescroll-seq-do-head{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:12px;}
+
+/* Logic stage 2b: the shared line editor (logic-editor-kit.js) and the puzzle graph in the flow's layout. */
+body[data-game-id="game-16"] .sidescroll-seq-do-tools{display:flex;align-items:center;gap:4px;}
+body[data-game-id="game-16"] .sidescroll-seq-do-tools button:not(.sidescroll-seq-x){min-height:28px;min-width:30px;padding:0 6px;}
+body[data-game-id="game-16"] .sidescroll-seq-do-tools button.hidden{visibility:hidden;}
+body[data-game-id="game-16"] .sidescroll-seq-current.missing{color:#ffc35a;font-weight:600;}
+body[data-game-id="game-16"] .pzl-chips{display:flex;flex-wrap:wrap;gap:5px;}
+body[data-game-id="game-16"] .pzl-inline{display:flex;align-items:center;gap:8px;font-size:12px;}
+body[data-game-id="game-16"] .pzl-inline input{flex:1;min-width:0;}
+.pzl-graph .ss-flow-svg{z-index:0;}
+.pzl-graph .ss-flow-edge.is-on{stroke:#8ee8a0;stroke-width:2.4;}
+.pzl-graph .pzl-node{z-index:1;}
+.pzl-graph .pzl-node.kind-trigger{background:#262b2d;border-color:rgba(230,230,225,.32);}
+.pzl-graph .pzl-node.kind-flag{border-radius:calc(20px * var(--z,1));}
+.pzl-graph .pzl-node.kind-flag.external{border-style:dashed;background:#152523;}

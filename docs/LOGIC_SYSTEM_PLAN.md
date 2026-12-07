@@ -205,5 +205,11 @@ If it can't be expressed as one of those, the model is missing a word — discus
   recovery and Reset treat them like any step. Mechanism **Tap** and **Flag** behaviours became rules
   (same ids every time; their speeds stay as the mechanism's *Rules* behaviour); only **Hold** stays a
   behaviour. Tests: 81.
-- **Stage 2b — next:** one shared line editor (the Story tab's and the Logic tab's pages built from the
-  same parts) and one graph.
+- **Stage 2b — done (7 Dec): one editor, one graph.** `logic-editor-kit.js` (`window.SideScrollLogicKit`) builds a
+  line's page for both pieces from one context (`piece`, `line`, `set(fn)` — each editor keeps its own way of saving —
+  areas, objects, lines, flags, items, mechanisms): `whenField`, `onlyField` / `conditionField` (also barriers and objects),
+  `doField`, `runsField`, `lineForm`; ⓘ cards `line.*`. Sentences: logic-core `lineParts` (names bold, gaps amber). One
+  graph model: `story-flow.js` `puzzleGraph` (spots, Action-at-object and start triggers → rules → flags, mechanisms,
+  Solved), laid out by the same `layout` and drawn with the kit's `flowArrows`; the old fixed four-column `PL.graph` is gone.
+  Tests: 92.
+- **Stage 3 — next:** values (counters, *value reaches*, compare conditions, who is being played, readings, timers).

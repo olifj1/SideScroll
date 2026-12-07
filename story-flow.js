@@ -8,6 +8,9 @@
 //                              arrows), rows per thread (start first, then zones along the path).
 //   flagIndex(story, ctx)      every flag: where it is set (Flag steps, Inspect / take) and read.
 //   storyGraph(story, ctx)     every placed sequence along the journey, with flag links between.
+//   puzzleGraph(record, names) one puzzle's logic in the same model (logic stage 2b): what the player
+//                              does / spots → rules → flags, mechanisms, Solved; drawn by the puzzle
+//                              graph with the same layout and arrows (logic-editor-kit.js flowArrows).
 (() => {
   'use strict';
   const Seq = window.SideScrollSequences;
@@ -83,9 +86,10 @@
   }
 
   // ---- Layout: order of action -------------------------------------------------------
-  const SIZES = { trigger: [150, 56], event: [190, 70], flag: [140, 48], wait: [140, 48], seq: [170, 64] };
+  const SIZES = { trigger: [150, 56], event: [190, 70], flag: [140, 48], wait: [140, 48], seq: [170, 64],
+    spot: [160, 54], rule: [190, 60], mech: [160, 54], solved: [130, 48] };
   // Edges that decide the order (dashed "only while" ones don't).
-  const RANKS = new Set(['run', 'sets', 'clears', 'when', 'finish', 'waits', 'link']);
+  const RANKS = new Set(['run', 'sets', 'clears', 'when', 'finish', 'waits', 'link', 'stack']);
   function layout(graph, opts = {}) {
     const sizes = { ...SIZES, ...(opts.sizes || {}) };
     const gapX = opts.gapX ?? 54, gapY = opts.gapY ?? 22, padX = opts.padX ?? 24, padY = opts.padY ?? 24;
@@ -94,7 +98,7 @@
     const incoming = new Map(graph.nodes.map(n => [n.id, 0]));
     for (const e of graph.edges) if (RANKS.has(e.kind) && byId.has(e.from) && byId.has(e.to)) { out.get(e.from).push(e); incoming.set(e.to, incoming.get(e.to) + 1); }
     // Roots: what needs nothing else, in the order the player meets it (start, then along the path).
-    const rootRank = n => (n.kind === 'trigger' ? 0 : n.kind === 'flag' ? 1 : 2);
+    const rootRank = n => (n.kind === 'trigger' || n.kind === 'spot' ? 0 : n.kind === 'flag' ? 1 : 2);
     const roots = graph.nodes.filter(n => !incoming.get(n.id))
       .sort((a, b) => rootRank(a) - rootRank(b) || (a.order ?? 0) - (b.order ?? 0) || String(a.id).localeCompare(String(b.id)));
     // Depth-first from the roots: edges back to a node still on the path are loops.
@@ -248,5 +252,61 @@
     return { nodes, edges, loose, world, index };
   }
 
-  window.SideScrollStoryFlow = Object.freeze({ sequenceGraph, layout, flagIndex, storyGraph, SIZES });
+  // ---- One puzzle (logic stage 2b: the same model as a sequence's flow) ---------------------
+  // record: the puzzle's logic record (puzzle-logic.js); names: {object(id), asset(name), item(id)}.
+  // Nodes: trigger (puzzle starts, Action at an object), spot, rule, mech, flag, solved. Ids keep the
+  // puzzle graph's live keys: s:<spot>, r:<rule>, m:<mechanism>, f:<flag>, solved.
+  function puzzleGraph(record, names = {}) {
+    const L = window.SideScrollLogic, PL = window.SideScrollPuzzleLogic;
+    const nodes = new Map(), edges = [];
+    const add = (id, node) => { if (!nodes.has(id)) nodes.set(id, { id, ...node }); return nodes.get(id); };
+    const edge = (from, to, kind) => { if (from && to && !edges.some(e => e.from === from && e.to === to && e.kind === kind)) edges.push({ from, to, kind }); };
+    const spotIds = new Set(record.spots.map(sp => sp.id));
+    const baseX = sp => { const b = PL?.stackBase ? PL.stackBase(record, sp) : null; return { x: b?.base ? b.base.dx : sp.dx, level: b?.level || 0 }; };
+    for (const sp of record.spots) {
+      const b = baseX(sp);
+      add(`s:${sp.id}`, { kind: 'spot', ref: sp.id, title: sp.name, order: b.x + b.level * 0.001,
+        sub: PL?.spotSummary ? PL.spotSummary(record, sp, names) : '', missing: PL?.spotMissing ? PL.spotMissing(record, sp).length > 0 : false });
+    }
+    for (const sp of record.spots) if (sp.mode === 'stack' && spotIds.has(sp.on)) edge(`s:${sp.on}`, `s:${sp.id}`, 'stack');
+    (record.mechanisms || []).forEach((m, i) => add(`m:${m.id}`, { kind: 'mech', ref: m.id, title: m.name, order: 1e6 + i,
+      sub: PL?.mechanismSummary ? PL.mechanismSummary(m, names) : '', icon: (PL?.DRIVERS?.[m.controls?.[0]?.kind] || { icon: '⟳' }).icon,
+      missing: PL?.mechanismMissing ? PL.mechanismMissing(m).length > 0 : false }));
+    const flag = f => add(`f:${f}`, { kind: 'flag', flag: f, title: f, sub: 'story flag' });
+    const mechName = id => (record.mechanisms || []).find(m => m.id === id)?.name || '';
+    const actNames = { ...names, mech: mechName };
+    record.rules.forEach((r, i) => {
+      const w = r.when || { type: 'spots' };
+      const did = (r.do || []).map(a => L.actionParts(a, actNames).map(p => p.text).join('')).join(', ');
+      add(`r:${r.id}`, { kind: 'rule', ref: r.id, index: i, title: r.name, every: r.once === false,
+        sub: `${did || 'nothing yet'}${r.once === false ? ' · every time' : ''}`,
+        missing: PL?.ruleMissing ? PL.ruleMissing(r).length > 0 : false });
+    });
+    record.rules.forEach(r => {
+      const me = `r:${r.id}`, w = r.when || { type: 'spots' };
+      if (w.type === 'spots') for (const id of w.spots || []) edge(`s:${id}`, me, 'run');
+      else if ((w.type === 'enter' || w.type === 'leave' || w.type === 'action') && spotIds.has(w.spot)) edge(`s:${w.spot}`, me, 'run');
+      else if (w.type === 'load') edge(add('t:load', { kind: 'trigger', when: 'load', title: 'Puzzle starts', sub: 'when it loads', icon: '▶', order: -1e9 }).id, me, 'run');
+      else if (w.type === 'use') {
+        const obj = w.object ? names.object?.(w.object) || '' : '';
+        const id = `t:use:${w.object || '-'}:${w.label || 'Use'}`;
+        edge(add(id, { kind: 'trigger', when: 'use', title: `Presses ${w.label || 'Use'}`, sub: w.object ? `at ${obj || '…'}` : 'anywhere in the puzzle', icon: '☝', order: 1e5 }).id, me, 'run');
+      } else if (w.type === 'finish' && w.line && record.rules.some(x => x.id === w.line)) edge(`r:${w.line}`, me, 'finish');
+      else if (w.type === 'flag' && w.flag) edge(flag(w.flag).id, me, 'when');
+      for (const f of L.conditionFlags(r.condition).filter(Boolean)) edge(flag(f).id, me, 'only');
+      for (const a of r.do || []) {
+        if (a.type === 'flag' && a.flag) edge(me, flag(a.flag).id, a.value === false ? 'clears' : 'sets');
+        if (a.type === 'solve') edge(me, add('solved', { kind: 'solved', title: 'Solved', sub: 'puzzle complete', icon: '★' }).id, 'sets');
+        if (a.type === 'mech' && nodes.has(`m:${a.mech}`)) edge(me, `m:${a.mech}`, 'sets');
+      }
+    });
+    // A flag set here or only read here (set elsewhere).
+    for (const n of nodes.values()) if (n.kind === 'flag') {
+      n.setHere = edges.some(e => e.to === n.id && (e.kind === 'sets' || e.kind === 'clears'));
+      if (!n.setHere) n.sub = 'story flag · set elsewhere';
+    }
+    return { nodes: [...nodes.values()], edges };
+  }
+
+  window.SideScrollStoryFlow = Object.freeze({ sequenceGraph, puzzleGraph, layout, flagIndex, storyGraph, SIZES });
 })();
