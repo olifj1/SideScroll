@@ -51,6 +51,7 @@ const CORE_SHELL = [
   "./builtin-assets.js",
   "./asset-interactions.js",
   "./editor-help.js",
+  "./logic-editor-kit.js",
   "./story-flow.js",
   "./sequence-editor.js",
   "./puzzle-logic.js",

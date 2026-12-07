@@ -4,6 +4,12 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 `docs/patch-notes/`; history before that is in `docs/archive/SIDESCROLL_TASKS.md`.
 
 ## Unreleased
+- **One logic system, stage 2b: one editor, one graph.** A sequence's line pages and a puzzle's rule pages are now built
+  from the same parts (`logic-editor-kit.js`), in one order and one wording: the sentence, **When**, **Only**, **Do**, (a
+  line's *Then run an event*), **Runs** — so rules gain several-flag *Only* conditions and lines gain ↑ ↓ for their actions.
+  Both sentences come from `logic-core.js` (`lineParts`). The puzzle **⤢ Graph** now uses the sequence flow's model, layout
+  and arrows (`story-flow.js` `puzzleGraph`): boxes in the order things happen, loops under the rows, actions shown in their
+  rule's box; + Spot / + Rule in its bar. An actions-only sequence line shows as ⚡ in the flow. 92 logic tests.
 - **One logic system, stage 2a: one line format.** Puzzle rules can now start from anything a sequence line can — the
   puzzle starting, walking into / out of a spot, pressing Action in a spot, at an object or anywhere in the puzzle, another
   rule having run, a story flag being set **or cleared** — as well as spots being filled, and can run **once or every time**.

@@ -13,6 +13,7 @@ global.localStorage = { getItem: k => (store.has(k) ? store.get(k) : null), setI
 require(path.join(root, 'logic-core.js'));
 require(path.join(root, 'sequence-data.js'));
 require(path.join(root, 'puzzle-logic.js'));
+require(path.join(root, 'story-flow.js'));
 const L = window.SideScrollLogic, Seq = window.SideScrollSequences, PL = window.SideScrollPuzzleLogic;
 
 let failed = 0, passed = 0;
@@ -100,13 +101,41 @@ check('tap/flag → rules', mig.rules.map(r => [r.id, r.when.type, r.when.value 
   [['pr-tap001t', 'use', '', 'toggle', false], ['pr-flg001o', 'flag', '', 'open', false], ['pr-flg001c', 'flag', 'cleared', 'close', false]]);
 check('behaviours left: hold + rules speeds', mig.mechanisms[0].controls.map(c => [c.kind, c.open, c.close]), [['hold', 6, 6], ['rules', 2, 3]]);
 check('migration is stable', PL.normalise(mig), mig);
-check('rule sentence', text(PL.ruleSentence(mig, mig.rules[0], { object: id => id, mech: () => 'Gate' })), 'When the player presses PULL at lever (every time) → Gate opens or closes');
+check('rule sentence', text(PL.ruleSentence(mig, mig.rules[0], { object: id => id, mech: () => 'Gate' })), 'When the player presses PULL at lever → Gate opens or closes · every time');
 
 // Stage 2: sequence lines can do things themselves (with or without an event).
 const body = Seq.normaliseBody({ components: [{ id: 'c-obj1', kind: 'object', name: 'Note', asset: 'note' }, { id: 'c-zone1', kind: 'zone', name: 'Door', dx: 0, width: 2 }],
   logic: [{ id: 'l-aaaa', when: { type: 'enter', zone: 'c-zone1' }, event: null, do: [{ type: 'hide', object: 'c-obj1' }, { type: 'flag', flag: 'Note Gone' }, { type: 'mech' }, { type: 'hide', object: 'c-zone1' }] }] });
 check('line actions cleaned (mech / non-object dropped)', body.logic[0].do, [{ type: 'hide', object: 'c-obj1' }, { type: 'flag', flag: 'note-gone', value: true }]);
 check('line body stable', Seq.normaliseBody(JSON.parse(JSON.stringify(body))), body);
+
+// ---- Stage 2b: one sentence for a line, one graph model ------------------------------------------
+check('sequence line sentence (action, then event, every time)', text(L.lineParts(
+  { when: { type: 'enter', zone: 'c-z' }, condition: { flag: 'met', when: 'set' }, do: [{ type: 'flag', flag: 'seen', value: true }], once: false },
+  'sequence', { area: () => 'Gate' }, [{ text: 'Father leaves', strong: true }])),
+  'When the player enters Gate · only while met is set → set seen, then Father leaves · every time');
+check('sequence line with nothing to do', text(L.lineParts({ when: { type: 'load' } }, 'sequence')), 'When the sequence starts → choose an event or an action');
+check('names are bold, gaps amber', L.lineParts({ when: { type: 'enter' }, do: [{ type: 'hide' }] }, 'puzzle').map(p => (p.missing ? 'm' : p.strong ? 's' : '-')).join(''), '-m-m-');
+{
+  const Flow = window.SideScrollStoryFlow;
+  const rec = PL.normalise({ type: PL.TYPE, spots: [{ id: 'sp-aaaa', name: 'Pad', mode: 'floor', dx: 1 }, { id: 'sp-bbbb', name: 'Top', mode: 'stack', on: 'sp-aaaa' }],
+    mechanisms: [{ id: 'mc-gate', name: 'Gate', parts: [], controls: [] }],
+    rules: [
+      { id: 'pr-one1', name: 'Filled', when: { type: 'spots', spots: ['sp-aaaa', 'sp-bbbb'] }, do: [{ type: 'flag', flag: 'done' }, { type: 'mech', mech: 'mc-gate', to: 'open' }] },
+      { id: 'pr-two2', name: 'Ring', when: { type: 'use', label: 'RING' }, condition: { flag: 'done', when: 'set' }, do: [{ type: 'solve' }] },
+      { id: 'pr-thr3', name: 'After', when: { type: 'finish', line: 'pr-two2' }, do: [{ type: 'think', text: 'Hm' }] }] });
+  const g = Flow.puzzleGraph(rec, { object: id => id });
+  const has = (from, to, kind) => g.edges.some(e => e.from === from && e.to === to && e.kind === kind);
+  check('puzzle graph nodes', g.nodes.map(n => n.id).sort(), ['f:done', 'm:mc-gate', 'pr', 'r:pr-one1', 'r:pr-thr3', 'r:pr-two2', 's:sp-aaaa', 's:sp-bbbb', 'solved', 't:use:-:RING'].filter(x => x !== 'pr').sort());
+  ok('spots set off the rule', has('s:sp-aaaa', 'r:pr-one1', 'run') && has('s:sp-bbbb', 'r:pr-one1', 'run'));
+  ok('stacked spot after its base', has('s:sp-aaaa', 's:sp-bbbb', 'stack'));
+  ok('rule sets flag and moves the mechanism', has('r:pr-one1', 'f:done', 'sets') && has('r:pr-one1', 'm:mc-gate', 'sets'));
+  ok('Only is a dashed read, Action a trigger', has('f:done', 'r:pr-two2', 'only') && has('t:use:-:RING', 'r:pr-two2', 'run'));
+  ok('After = finish edge, solve → Solved', has('r:pr-two2', 'r:pr-thr3', 'finish') && has('r:pr-two2', 'solved', 'sets'));
+  const lay = Flow.layout(g);
+  ok('layout: rules after spots, results after rules', lay.pos.get('r:pr-one1').col > lay.pos.get('s:sp-bbbb').col && lay.pos.get('f:done').col > lay.pos.get('r:pr-one1').col);
+  ok('layout: every edge has a path', lay.paths.length === g.edges.length);
+}
 
 // ---- Built-in content cleans up the same twice over ---------------------------------------------------
 require(path.join(root, 'project-defaults-data.js'));

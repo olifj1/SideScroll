@@ -99,7 +99,7 @@
   }
   // A When as sentence parts. names: {area(id), object(id), line(id), spots(ids) → label}.
   function whenParts(w, piece, names = {}) {
-    const n = (v, fallback) => (v ? { text: v } : { text: fallback, missing: true });
+    const n = (v, fallback) => (v ? { text: v, strong: true } : { text: fallback, missing: true });
     const call = (fn, v) => (typeof fn === 'function' ? fn(v) : '');
     const area = n(call(names.area, w[AREA_FIELD[piece]]), piece === 'sequence' ? 'a zone' : 'a spot');
     switch (w.type) {
@@ -111,7 +111,7 @@
         : [{ text: `When the player presses ${w.label || 'Use'} in the puzzle` }];
       case 'spots': {
         const list = w.spots || [];
-        return list.length ? [{ text: 'When ' }, { text: call(names.spots, list) || `${list.length} spots` }, { text: list.length === 1 ? ' is filled' : ' are all filled' }]
+        return list.length ? [{ text: 'When ' }, { text: call(names.spots, list) || `${list.length} spots`, strong: true }, { text: list.length === 1 ? ' is filled' : ' are all filled' }]
           : [{ text: 'When ' }, { text: 'spots', missing: true }, { text: ' are filled' }];
       }
       case 'finish': return [{ text: 'After ' }, n(call(names.line, w.line), piece === 'sequence' ? 'another line' : 'another rule')];
@@ -174,7 +174,7 @@
   }
   // An action as sentence parts: [{text, missing?}]. names: {object(id), asset(name), item(id), mech(id)} → label.
   function actionParts(a, names = {}) {
-    const n = (v, fallback) => (v ? { text: v } : { text: fallback, missing: true });
+    const n = (v, fallback) => (v ? { text: v, strong: true } : { text: fallback, missing: true });
     const call = (fn, v) => (typeof fn === 'function' ? fn(v) : '');
     switch (a?.type) {
       case 'think': return [{ text: 'think ' }, String(a.text || '').trim() ? { text: `“${a.text.trim()}”` } : { text: '…', missing: true }];
@@ -188,7 +188,24 @@
     }
   }
 
+  // ---- A whole line as a sentence (stage 2b: both editors, the list and the graph) ----------------
+  // whenParts · condition → actions[, then extra] · every time. names: whenParts' and actionParts' names;
+  // extra: parts the piece adds after its actions (a sequence line's event).
+  function lineParts(line, piece, names = {}, extra = []) {
+    const parts = whenParts(line.when || { type: DEFAULT_WHEN[piece] }, piece, names);
+    const cond = conditionText(line.condition);
+    if (cond) parts.push({ text: ` · ${cond}` });
+    parts.push({ text: ' → ' });
+    const acts = line.do || [];
+    acts.forEach((a, i) => { if (i) parts.push({ text: ', ' }); parts.push(...actionParts(a, names)); });
+    if (extra.length) { if (acts.length) parts.push({ text: ', then ' }); parts.push(...extra); }
+    if (!acts.length && !extra.length) parts.push({ text: piece === 'sequence' ? 'choose an event or an action' : 'choose what happens', missing: true });
+    if (line.once === false) parts.push({ text: ' · every time' });
+    return parts;
+  }
+
   window.SideScrollLogic = Object.freeze({
+    lineParts,
     flagName, normaliseCondition, conditionFlags, conditionMet, conditionText,
     TRIGGERS, triggersFor, cleanWhen, whenMissing, whenParts, AREA_FIELD,
     ACTIONS, actionsFor, cleanAction, actionMissing, actionStep, MECH_TO, actionParts

@@ -466,7 +466,7 @@ Any new per-character storage must be added to `slicesFor()` there.
 | Page | Purpose | Main scripts |
 |---|---|---|
 | `index.html` | Splash/launcher, preloads game assets | `project-defaults-data.js`, `project-defaults.js`, `asset-paths.js`, `site-config.js`, `core.js`, `audio.js`, `home.js` |
-| `play.html` | The game + in-game scene/puzzle/sequences editor (`?mode=player` = play only) | `biped-rig.js`, `quadruped-baseline.js`, `quadruped-rig.js`, `puzzle-groups.js`, `character-game-runtime.js`, `near-rows.js`, `action-slots.js`, `logic-core.js`, `sequence-data.js`, `puzzle-logic.js`, `asset-interactions.js`, `character-props.js`, `sidescroll.js`, `editor-help.js`, `story-flow.js`, `sequence-editor.js`, `puzzle-logic-editor.js`, `editor-layout.js`, `colour-picker.js` |
+| `play.html` | The game + in-game scene/puzzle/sequences editor (`?mode=player` = play only) | `biped-rig.js`, `quadruped-baseline.js`, `quadruped-rig.js`, `puzzle-groups.js`, `character-game-runtime.js`, `near-rows.js`, `action-slots.js`, `logic-core.js`, `sequence-data.js`, `puzzle-logic.js`, `asset-interactions.js`, `character-props.js`, `sidescroll.js`, `editor-help.js`, `logic-editor-kit.js`, `story-flow.js`, `sequence-editor.js`, `puzzle-logic-editor.js`, `editor-layout.js`, `colour-picker.js` |
 | `walk-lab.html` | Character Lab (atlas, parts, rig, skin, props, animate, scene objects, animation manager) | `walk-lab.js`, `anim-lab-*.js`, `asset-library.js`, `character-props.js`, `rig-templates.js`, `animation-templates.js`, `action-slots.js`, `character-packages.js` (export/import, see below) |
 | `asset-lab.html` | Asset collision/states; **+ Import asset** | `asset-library.js`, `builtin-assets.js`, `asset-interactions.js`, `asset-lab.js`, `effects.js`; for the character effect preview `biped-rig.js`, `character-game-runtime.js`, `character-props.js`, `character-preview.js` |
 | `puzzle-lab.html` | Reusable puzzle groups | `puzzle-lab.js`, `puzzle-groups.js` |
@@ -676,8 +676,16 @@ line's action as an event step, objects as role `do:<component id>`). Sequence l
 runtime `checkPuzzleRules(instance, spotsToo)` each frame (session state `puzzleLogicLive`: started, spots stood in, flags seen, filled-before),
 `firePuzzleRuleChain` (rules waiting on *After*), `puzzleActionTrigger()` (Action in a spot / at an object), reached through `storyActionTrigger`.
 `PuzzleLogic.normalise` turns mechanism Tap / Flag behaviours into rules (`pr-<behaviour id>t|o|c`) and keeps their speeds as a Rules behaviour.
+**Stage 2b (7 Dec): one editor, one graph.** `logic-editor-kit.js` (`window.SideScrollLogicKit`, play only, after editor-help) is the line
+editor both the Story tab's line page (`lineEditor`) and a puzzle rule page (`rulePage` / `ruleContext`) are built from: `lineForm(ctx, extra)` =
+`whenField`, `onlyField`, `doField`, then `extra` (a line's event and placeholders), `runsField`; ctx = {piece, line, editing, set(fn, label) — the
+editor's own save: the Story draft + `change()`, or the puzzle's `edit()` — areas, addArea, objects, lines, flags(), items, mechs, chooseAsset,
+assetName; optional condition / writeCondition}; `conditionField` (also barriers / objects in the Story tab), `flagInput`, `sentenceNodes`,
+`flowArrows` (shared graph arrows). ⓘ ids `line.when|only|do|event|runs`. Sentences: `SideScrollLogic.lineParts(line, piece, names, extra)`
+(`ruleSentence` and the Story `lineSentence` wrap it). Graph: `SideScrollStoryFlow.puzzleGraph(record, names)` (ids s: / r: / m: / f: / solved /
+t:) laid out by `layout` like a sequence's flow; `PL.graph` is gone. New line fields go in the kit, never in one editor.
 **Puzzle logic: spots and rules** (30 Nov, `docs/PUZZLE_LOGIC_PLAN.md`; `puzzle-logic.js` = `window.SideScrollPuzzleLogic`, pure:
-`normalise`, `ruleSentence`, `graph`, `stackBase`; `puzzle-logic-editor.js` = the list in `#sidescroll-puzzle-rules` (Logic tab, rendered from
+`normalise`, `ruleSentence`, `stackBase`; `puzzle-logic-editor.js` = the list in `#sidescroll-puzzle-rules` (Logic tab, rendered from
 `renderPuzzleLogicWorkspace`, throttled; class `pzl-page-open` on the Logic panel hides the coded systems while a spot / rule page is open) and the
 ⤢ Graph layer `.pzl-graph` (sizes bar / half / full, sessionStorage `sidescroll.puzzle.graph-view`; shrinks to bar while playing; its own rAF loop
 follows `host.graphable()` and polls `host.live()`, writing classes only on change)). Data: one record `{id 'logic-puzzle-rules', type 'puzzle-rules',

@@ -439,130 +439,43 @@
       choices: list.map(a => ({ label: escapeHtml(a.name), thumb: '◇', description: a.group || '', onSelect: () => onPick(a.id) })) });
   }
 
-  function conditionEditor(r, editing) {
-    const c = r.condition;
-    const multi = c && Array.isArray(c.flags);
-    const mode = !c ? 'always' : c.when === 'unset' ? 'unset' : 'set';
-    const set = fn => edit('Change rule', record => { const x = findRule(record, r.id); if (!x) return false; return fn(x); });
-    if (multi) return field('Only', 'pzl.only', help(PL.conditionText(c)), editing ? btn('Always instead', () => set(x => { delete x.condition; })) : null);
-    const listId = flagList();
-    const input = el('input', { type: 'text', value: c?.flag || '', list: listId, maxlength: 40, placeholder: 'flag name', disabled: !editing });
-    input.addEventListener('change', () => set(x => { const f = PL.flagName(input.value); if (!f) { delete x.condition; return; } x.condition = { flag: f, when: x.condition?.when === 'unset' ? 'unset' : 'set' }; }));
-    return field('Only', 'pzl.only',
-      segmented([['always', 'Always'], ['set', 'While a flag is set'], ['unset', 'While it isn’t']], mode, v => set(x => {
-        if (v === 'always') { delete x.condition; return; }
-        x.condition = { flag: x.condition?.flag || PL.flagName(input.value) || '', when: v };
-        if (!x.condition.flag) { delete x.condition; host.hint('Type the flag’s name first'); }
-      }), !editing),
-      mode !== 'always' || editing ? input : null);
+  // A rule's page: the shared line editor (logic-editor-kit.js), as a sequence line's page.
+  let pendingOnly = null; // {rule, condition}: "While flag is set" chosen, its flag not typed yet
+  function ruleContext(rec, r, editing) {
+    const shownCondition = r.condition || (pendingOnly?.rule === r.id ? pendingOnly.condition : null);
+    return {
+      piece: 'puzzle', line: r, editing,
+      set: (fn, label) => edit(label || 'Change rule', record => { const x = findRule(record, r.id); if (!x) return false; return fn(x, record); }),
+      condition: shownCondition,
+      writeCondition: c => {
+        if (c && !window.SideScrollLogic.conditionFlags(c).some(Boolean)) { pendingOnly = { rule: r.id, condition: c }; render({ force: true }); return; }
+        pendingOnly = null;
+        if (!edit('Change rule', record => { const x = findRule(record, r.id); if (!x) return false; if (c) x.condition = c; else if (x.condition) delete x.condition; else return false; })) render({ force: true });
+      },
+      areas: rec.spots.map(s => ({ id: s.id, name: s.name })),
+      addArea: () => addSpot('floor'),
+      objects: (current.objects || []).map(o => ({ id: o.id, name: o.label })),
+      lines: rec.rules.filter(x => x.id !== r.id).map(x => ({ id: x.id, name: x.name })),
+      flags: () => host.flags(),
+      items: host.items(),
+      mechs: (rec.mechanisms || []).map(m => ({ id: m.id, name: m.name })),
+      chooseAsset: (key, title, onPick) => chooseAsset(title, onPick),
+      assetName: name => host.assetName(name)
+    };
   }
-
-  function actionEditor(r, a, index, editing) {
-    const set = (label, fn) => edit(label, record => { const x = findRule(record, r.id); const act = x?.do[index]; if (!act) return false; return fn(act, x); });
-    const objects = current.objects || [];
-    const objectSelect = () => objects.length
-      ? select_([['', 'Choose an object…'], ...objects.map(o => [o.id, o.label])], a.object, v => set('Change action', act => { act.object = v || undefined; if (!v) delete act.object; }), !editing)
-      : help('Add objects to this puzzle first (Contents).');
-    const body = [];
-    if (a.type === 'think') body.push(textField(a.text, v => set('Change action', act => { act.text = v; }), { max: 200, placeholder: 'What the player thinks', disabled: !editing }));
-    if (a.type === 'flag') {
-      const input = el('input', { type: 'text', value: a.flag || '', list: flagList(), maxlength: 40, placeholder: 'flag name', disabled: !editing });
-      input.addEventListener('change', () => set('Change action', act => { act.flag = PL.flagName(input.value) || undefined; if (!act.flag) delete act.flag; }));
-      body.push(segmented([['set', 'Set'], ['clear', 'Clear']], a.value === false ? 'clear' : 'set', v => set('Change action', act => { act.value = v === 'set'; }), !editing), input);
-    }
-    if (a.type === 'hide') body.push(objectSelect());
-    if (a.type === 'swap') body.push(objectSelect(), el('div', { class: 'pzl-pick' },
-      el('span', { class: a.asset ? '' : 'missing', text: a.asset ? `→ ${host.assetName(a.asset)}` : '→ choose what it changes to' }),
-      editing ? btn('Choose…', () => chooseAsset('Changes to which asset?', name => set('Change action', act => { act.asset = name; }))) : null));
-    if (a.type === 'mech') {
-      const mechs = current.record.mechanisms || [];
-      body.push(mechs.length ? select_([['', 'Choose a mechanism…'], ...mechs.map(m => [m.id, m.name])], a.mech, v => set('Change action', act => { if (v) act.mech = v; else delete act.mech; }), !editing)
-        : help('No mechanisms yet (Mechanisms below the rules).'),
-        segmented([['open', 'Open'], ['close', 'Close'], ['toggle', 'Open ⇄ close']], a.to || 'open', v => set('Change action', act => { act.to = v; }), !editing));
-    }
-    if (a.type === 'give') {
-      const items = host.items();
-      body.push(items.length ? select_([['', 'Choose an item…'], ...items.map(i => [i.id, i.label])], a.item, v => set('Change action', act => { act.item = v || undefined; if (!v) delete act.item; }), !editing)
-        : help('No items yet (Asset Lab → Interactions → Into the bag).'));
-    }
-    const move = d => set('Reorder actions', (act, x) => { const to = index + d; if (to < 0 || to >= x.do.length) return false; x.do.splice(to, 0, x.do.splice(index, 1)[0]); });
-    const def = PL.ACTIONS[a.type];
-    return el('div', { class: `pzl-action${PL.actionMissing(a) ? ' is-missing' : ''}` },
-      el('div', { class: 'pzl-action-head' },
-        el('strong', { text: `${def.icon} ${def.label}` }),
-        editing ? el('span', { class: 'pzl-action-tools' },
-          btn('↑', () => move(-1), index === 0 ? 'hidden' : '', 'Earlier'),
-          btn('↓', () => move(1), index === r.do.length - 1 ? 'hidden' : '', 'Later'),
-          el('button', { type: 'button', class: 'sidescroll-seq-x', 'aria-label': 'Remove', onclick: () => edit('Remove action', record => { const x = findRule(record, r.id); if (!x) return false; x.do.splice(index, 1); }) }, '×')) : null),
-      ...body);
-  }
-
   function rulePage(rec, editing) {
     const r = findRule(rec, view.id);
     if (!r) { view.page = 'list'; return listPage(rec, editing); }
-    const set = (label, fn) => edit(label, record => { const x = findRule(record, r.id); if (!x) return false; return fn(x); });
+    const K = window.SideScrollLogicKit;
+    const ctx = ruleContext(rec, r, editing);
     return [
       backBar('Spots and rules'),
       el('div', { class: 'sidescroll-seq-header pzl-name' },
-        textField(r.name, v => set('Rename rule', x => { x.name = v.trim() || x.name; }), { placeholder: 'Rule name', disabled: !editing })),
+        textField(r.name, v => ctx.set(x => { x.name = v.trim() || x.name; }, 'Rename rule'), { placeholder: 'Rule name', disabled: !editing })),
       el('p', { class: 'sidescroll-seq-sentence pzl-sentence' }, sentenceNode(r, '')),
-      field('When', 'pzl.when', ...whenEditor(rec, r, editing, set)),
-      conditionEditor(r, editing),
-      field('Then', 'pzl.do',
-        r.do.length ? el('div', { class: 'pzl-actions' }, r.do.map((a, i) => actionEditor(r, a, i, editing))) : help('Nothing happens yet: add what happens below.'),
-        editing ? el('div', { class: 'sidescroll-seq-addbar pzl-add-actions' },
-          Object.entries(window.SideScrollLogic.actionsFor('puzzle')).map(([type, def]) => btn(`+ ${def.label}`, () => addAction(r.id, type), '', ''))) : null),
-      field('Runs', null, segmented([['once', 'Once per player'], ['every', 'Every time']], r.once === false ? 'every' : 'once',
-        v => set('Change rule', x => { if (v === 'every') x.once = false; else delete x.once; }), !editing)),
+      ...K.lineForm(ctx),
       editing ? row(btn('Remove rule', () => removeRule(r.id), 'danger')) : null
     ];
-  }
-  // A rule's When (logic-core triggers for puzzles; spots are the areas).
-  function whenEditor(rec, r, editing, set) {
-    const L = window.SideScrollLogic, w = r.when, out = [];
-    const offered = L.triggersFor('puzzle');
-    out.push(select_(Object.entries(offered), w.type, v => set('Change rule', x => {
-      if (x.when.type === v) return false;
-      x.when = { type: v, spots: x.when.spots || [] };
-      if (v === 'action' || v === 'use') x.when.label = 'Use';
-    }), !editing));
-    const spotSelect = () => (rec.spots.length
-      ? select_([['', 'Choose a spot…'], ...rec.spots.map(sp => [sp.id, sp.name])], w.spot || '', v => set('Change rule', x => { if (v) x.when.spot = v; else delete x.when.spot; }), !editing)
-      : el('div', {}, help('No spots yet: a spot is also an area the player can walk into.'), editing ? btn('+ Floor spot', () => addSpot('floor')) : null));
-    const labelInput = () => {
-      const input = el('input', { type: 'text', value: w.label || 'Use', maxlength: 14, disabled: !editing, 'aria-label': 'Action button reads' });
-      input.addEventListener('change', () => set('Change rule', x => { x.when.label = input.value.trim() || 'Use'; }));
-      return el('label', { class: 'pzl-inline' }, el('span', { text: 'Action button reads' }), input);
-    };
-    switch (w.type) {
-      case 'spots':
-        out.push(rec.spots.length
-          ? el('div', { class: 'pzl-chips' }, rec.spots.map(sp => {
-            const on = w.spots.includes(sp.id);
-            return el('button', { type: 'button', class: on ? 'active' : '', 'aria-pressed': String(on), disabled: !editing, onclick: () => toggleRuleSpot(r.id, sp.id) }, `${on ? '✓ ' : ''}${sp.name}`);
-          }))
-          : el('div', {}, help('No spots yet.'), editing ? btn('+ Floor spot', () => addSpot('floor')) : null));
-        break;
-      case 'enter': case 'leave': out.push(spotSelect()); break;
-      case 'action': out.push(spotSelect(), labelInput()); break;
-      case 'use':
-        out.push(select_([['', 'Anywhere in the puzzle'], ...current.objects.map(o => [o.id, `At ${o.label}`])], w.object || '',
-          v => set('Change rule', x => { if (v) x.when.object = v; else delete x.when.object; }), !editing), labelInput());
-        break;
-      case 'finish':
-        out.push(select_([['', 'Choose a rule…'], ...rec.rules.filter(x => x.id !== r.id).map(x => [x.id, x.name])], w.line || '',
-          v => set('Change rule', x => { if (v) x.when.line = v; else delete x.when.line; }), !editing));
-        break;
-      case 'flag': {
-        const input = el('input', { type: 'text', value: w.flag || '', list: flagList(), maxlength: 40, placeholder: 'flag name', disabled: !editing });
-        input.addEventListener('change', () => set('Change rule', x => { const f = PL.flagName(input.value); if (f) x.when.flag = f; else delete x.when.flag; }));
-        out.push(input, segmented([['set', 'is set'], ['cleared', 'is cleared']], w.value === false ? 'cleared' : 'set',
-          v => set('Change rule', x => { if (v === 'cleared') x.when.value = false; else delete x.when.value; }), !editing));
-        break;
-      }
-      default: break;
-    }
-    return out;
   }
 
   // ---- Render (only when something changed) ------------------------------------------------
@@ -604,8 +517,6 @@
     let layer = null, isOpen = false, hidden = false, size = 'half', zoom = 1, menu = null, liveSig = '', raf = 0, lastSig = '';
     try { const saved = JSON.parse(sessionStorage.getItem(SIZE_KEY) || '{}'); if (['bar', 'half', 'full'].includes(saved.size)) size = saved.size; if (Number(saved.zoom) > 0) zoom = Math.min(1.6, Math.max(0.6, Number(saved.zoom))); } catch (_) {}
     const remember = () => { try { sessionStorage.setItem(SIZE_KEY, JSON.stringify({ size, zoom })); } catch (_) {} };
-    const NODE_W = 168, NODE_H = 54, GAP_X = 54, GAP_Y = 12, TOP = 30, LEFT = 12;
-    const COLS = ['Spots', 'Rules', 'Then', 'Results'];
 
     function ensure() {
       if (layer) return layer;
@@ -629,8 +540,6 @@
     function hideForNow() { if (isOpen && !hidden) { hidden = true; if (layer) layer.hidden = true; closeMenu(); host.showSpots(false); document.body.classList.remove('pzl-graph-open'); } }
     function closeMenu() { menu?.remove(); menu = null; }
 
-    function place(n) { return { x: LEFT + n.col * (NODE_W + GAP_X), y: TOP + n.row * (NODE_H + GAP_Y) }; }
-
     function refresh() {
       if (!isOpen || hidden || !layer || !current?.record) { if (layer && (!isOpen || hidden)) layer.hidden = true; return; }
       const editing = canEdit();
@@ -641,7 +550,7 @@
       if (sig === lastSig) return;
       lastSig = sig; liveSig = '';
       closeMenu();
-      const g = PL.graph(current.record, names());
+      const g = window.SideScrollStoryFlow.puzzleGraph(current.record, names());
       const sizeBtn = (k, label, title) => el('button', { type: 'button', class: size === k ? 'active' : '', title, 'aria-label': title,
         onclick: () => { size = k; sizeBeforePlay = null; remember(); lastSig = ''; refresh(); } }, label);
       const headBar = el('div', { class: 'pzl-graph-bar' },
@@ -651,6 +560,8 @@
           sizeBtn('bar', '▁', 'Bar'), sizeBtn('half', '▄', 'Half'), sizeBtn('full', '█', 'Full'),
           size !== 'bar' ? btn('−', () => { zoom = Math.max(0.6, Math.round((zoom - 0.1) * 10) / 10); remember(); lastSig = ''; refresh(); }, '', 'Zoom out') : null,
           size !== 'bar' ? btn('+', () => { zoom = Math.min(1.6, Math.round((zoom + 0.1) * 10) / 10); remember(); lastSig = ''; refresh(); }, '', 'Zoom in') : null,
+          editing && size !== 'bar' ? btn('+ Spot', () => addSpot('floor'), '', 'Add a floor spot') : null,
+          editing && size !== 'bar' ? btn('+ Rule', () => addRule(), '', 'Add a rule') : null,
           btn('✕', close, '', 'Close the graph')));
       if (size === 'bar') {
         // A strip: every spot and rule as a chip (live), tap opens its page.
@@ -663,56 +574,30 @@
         applyLive(true);
         return;
       }
-      const cols = 4;
-      const rows = Math.max(1, ...g.nodes.map(n => n.row + 1));
-      const width = LEFT * 2 + cols * NODE_W + (cols - 1) * GAP_X, height = TOP + rows * (NODE_H + GAP_Y) + 10;
-      const canvas = el('div', { class: 'pzl-graph-canvas', style: `width:${width * zoom}px;height:${height * zoom}px;--z:${zoom}` });
-      const svgNS = 'http://www.w3.org/2000/svg';
-      const svg = document.createElementNS(svgNS, 'svg');
-      svg.setAttribute('width', String(width * zoom)); svg.setAttribute('height', String(height * zoom));
-      svg.setAttribute('viewBox', `0 0 ${width} ${height}`); svg.classList.add('pzl-graph-edges');
-      const byId = new Map(g.nodes.map(n => [n.id, n]));
-      for (const e of g.edges) {
-        const a = byId.get(e.from), b = byId.get(e.to); if (!a || !b) continue;
-        const pa = place(a), pb = place(b);
-        let d;
-        if (a.col === b.col) { // a stack: down the column's left edge
-          const x = pa.x + 8; d = `M${x} ${pa.y + NODE_H} L${x} ${pb.y}`;
-        } else if (a.col > b.col) { // a flag read back into a rule: under the boxes
-          const x1 = pa.x, y1 = pa.y + NODE_H * 0.5, x2 = pb.x + NODE_W, y2 = pb.y + NODE_H * 0.5;
-          d = `M${x1} ${y1} C${x1 - 40} ${y1 + 30} ${x2 + 40} ${y2 + 30} ${x2} ${y2}`;
-        } else {
-          const x1 = pa.x + NODE_W, y1 = pa.y + NODE_H * 0.5, x2 = pb.x, y2 = pb.y + NODE_H * 0.5, mid = (x1 + x2) / 2;
-          d = `M${x1} ${y1} C${mid} ${y1} ${mid} ${y2} ${x2} ${y2}`;
-        }
-        const path = document.createElementNS(svgNS, 'path');
-        path.setAttribute('d', d); path.setAttribute('class', `pzl-edge kind-${e.kind}`); path.dataset.from = e.from; path.dataset.to = e.to;
-        svg.append(path);
-      }
-      canvas.append(svg);
-      // Column headings, with + on the ones you can add to.
-      COLS.forEach((title, i) => {
-        const plus = editing && i === 0 ? btn('+', ev => { ev.stopPropagation(); addSpot('floor'); }, 'pzl-col-add', 'Add a floor spot')
-          : editing && i === 1 ? btn('+', ev => { ev.stopPropagation(); addRule(); }, 'pzl-col-add', 'Add a rule') : null;
-        canvas.append(el('div', { class: 'pzl-col-head', style: `left:${(LEFT + i * (NODE_W + GAP_X)) * zoom}px;width:${NODE_W * zoom}px` }, el('span', { text: title }), plus));
-      });
+      // The same model, layout and arrows as a sequence's flow (story-flow.js, logic-editor-kit.js):
+      // columns in order of action, loops as return arrows under the boxes.
+      const Lay = window.SideScrollStoryFlow.layout(g, { padY: 16 });
+      const canvas = el('div', { class: 'pzl-graph-canvas', style: `width:${Lay.width * zoom}px;height:${Lay.height * zoom}px;--z:${zoom}` });
+      canvas.append(window.SideScrollLogicKit.flowArrows(Lay.paths, Lay.width, Lay.height, zoom));
+      const KIND_ICON = { spot: '▭ ', rule: '⟶ ', solved: '★ ', flag: '⚑ ', trigger: '' };
       for (const n of g.nodes) {
-        const p = place(n);
-        const node = el('button', { type: 'button', class: `pzl-node kind-${n.kind}${n.missing ? ' is-missing' : ''}${(n.kind === 'spot' && view.page === 'spot' && view.id === n.ref) || (n.kind === 'rule' && view.page === 'rule' && view.id === n.ref) || (n.kind === 'mech' && view.page === 'mech' && view.id === n.ref) ? ' is-open' : ''}`,
-          'data-node': n.id, style: `left:${p.x * zoom}px;top:${p.y * zoom}px;width:${NODE_W * zoom}px;height:${NODE_H * zoom}px` },
-        el('strong', { text: `${n.icon ? `${n.icon} ` : n.kind === 'spot' ? '▭ ' : n.kind === 'rule' ? '⟶ ' : n.kind === 'solved' ? '★ ' : '⚑ '}${n.title}` }),
+        const p = Lay.pos.get(n.id); if (!p) continue;
+        const isOpen = (n.kind === 'spot' && view.page === 'spot' && view.id === n.ref) || (n.kind === 'rule' && view.page === 'rule' && view.id === n.ref) || (n.kind === 'mech' && view.page === 'mech' && view.id === n.ref);
+        const node = el('button', { type: 'button', class: `pzl-node kind-${n.kind}${n.missing ? ' is-missing' : ''}${isOpen ? ' is-open' : ''}${n.kind === 'flag' && !n.setHere ? ' external' : ''}`,
+          'data-node': n.id, style: `left:${p.x * zoom}px;top:${p.y * zoom}px;width:${p.w * zoom}px;height:${p.h * zoom}px` },
+        el('strong', { text: `${n.icon ? `${n.icon} ` : KIND_ICON[n.kind] || ''}${n.title}` }),
         el('small', { text: n.sub || '' }));
-        node.addEventListener('click', ev => { ev.stopPropagation(); nodeMenu(n, node); });
+        node.addEventListener('click', ev => { ev.stopPropagation(); nodeMenu(n, node, g); });
         canvas.append(node);
       }
       const scroll = el('div', { class: 'pzl-graph-scroll' }, canvas);
       layer.replaceChildren(headBar, scroll);
-      if (!g.nodes.length) scroll.append(el('p', { class: 'pzl-graph-empty', text: editing ? 'Nothing yet: + in Spots adds a spot, + in Rules a rule.' : 'No spots or rules yet.' }));
+      if (!g.nodes.length) scroll.append(el('p', { class: 'pzl-graph-empty', text: editing ? 'Nothing yet: + Spot adds a spot, + Rule a rule.' : 'No spots or rules yet.' }));
       applyLive(true);
     }
 
     // A box's choices, in a small menu by the box.
-    function nodeMenu(n, node) {
+    function nodeMenu(n, node, g) {
       closeMenu();
       const editing = canEdit();
       const items = [];
@@ -732,12 +617,12 @@
       } else if (n.kind === 'rule') {
         items.push(['Open', () => open('rule', n.ref)]);
         if (editing) {
-          for (const [type, def] of Object.entries(PL.ACTIONS)) items.push([`+ ${def.label}`, () => { addAction(n.ref, type); open('rule', n.ref); }]);
+          for (const [type, def] of Object.entries(window.SideScrollLogic.actionsFor('puzzle'))) items.push([`+ ${def.label}`, () => { addAction(n.ref, type); open('rule', n.ref); }]);
           items.push(['Remove rule', () => removeRule(n.ref), 'danger']);
         }
-      } else if (n.kind === 'action') {
-        items.push(['Open its rule', () => open('rule', n.ref)]);
-        if (editing) items.push(['Remove this action', () => edit('Remove action', record => { const r = findRule(record, n.ref); if (!r) return false; r.do.splice(n.index, 1); }), 'danger']);
+      } else if (n.kind === 'trigger') {
+        // What the player does: the rules it sets off.
+        for (const e of g.edges) if (e.from === n.id) { const r = findRule(rec, e.to.slice(2)); if (r) items.push([`Open ${r.name}`, () => open('rule', r.id)]); }
       } else {
         items.push([n.kind === 'solved' ? 'Solved: the puzzle counts as complete' : `Story flag “${n.title}”: sequences can wait for it`, null]);
       }
@@ -770,14 +655,13 @@
         }
         const on = id.startsWith('s:') ? !!live.spots[id.slice(2)]
           : id.startsWith('r:') ? !!live.fired[id.slice(2)]
-          : id.startsWith('a:') ? !!live.fired[id.split(':')[1]]
           : id === 'solved' ? live.solved
           : id.startsWith('f:') ? !!live.flags[id.slice(2)] : false;
         node.classList.toggle('is-on', on);
       }
-      for (const path of layer.querySelectorAll('.pzl-edge')) {
-        const from = path.dataset.from;
-        const on = from.startsWith('s:') ? !!live.spots[from.slice(2)] : from.startsWith('r:') ? !!live.fired[from.slice(2)] : from.startsWith('a:') ? !!live.fired[from.split(':')[1]] : false;
+      for (const path of layer.querySelectorAll('.ss-flow-edge')) {
+        const from = path.getAttribute('data-from');
+        const on = from.startsWith('s:') ? !!live.spots[from.slice(2)] : from.startsWith('r:') ? !!live.fired[from.slice(2)] : false;
         path.classList.toggle('is-on', on);
       }
     }

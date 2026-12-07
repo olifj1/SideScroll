@@ -255,17 +255,9 @@
   // names: {spot(id), object(id), asset(name), item(id)} → display names ('' when unknown).
   function ruleSentence(record, r, names) {
     const spotName = id => record.spots.find(s => s.id === id)?.name || '';
-    const parts = Logic.whenParts(r.when, 'puzzle', {
+    return Logic.lineParts(r, 'puzzle', { ...names,
       area: spotName, object: id => names.object?.(id) || '', line: id => record.rules.find(x => x.id === id)?.name || '',
-      spots: ids => { const l = ids.map(spotName).filter(Boolean); return l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}` : l[0] || ''; }
-    }).map(p => (p.missing ? p : { ...p, strong: p.text !== 'When ' && !/^ /.test(p.text) && !/^When /.test(p.text) && p.text !== 'After ' }));
-    if (r.once === false) parts.push({ text: ' (every time)' });
-    const cond = conditionText(r.condition);
-    if (cond) parts.push({ text: ` · ${cond}` });
-    parts.push({ text: ' → ' });
-    if (!r.do.length) parts.push({ text: 'choose what happens', missing: true });
-    r.do.forEach((a, i) => { if (i) parts.push({ text: ', ' }); parts.push(...actionParts(a, names)); });
-    return parts;
+      spots: ids => { const l = ids.map(spotName).filter(Boolean); return l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}` : l[0] || ''; } });
   }
   function spotSummary(record, s, names) {
     const where = s.mode === 'stack'
@@ -276,59 +268,11 @@
     return `${where} · ${what}${s.mode === 'floor' && !s.snap ? ' · loose' : ''}`;
   }
 
-  // ---- The graph: columns in order of action -----------------------------------------
-  // spots → rules → actions → results (flags, Solved). Nothing about positions is stored.
-  function graph(record, names) {
-    const nodes = [], edges = [];
-    const add = n => { nodes.push(n); return n; };
-    const spots = record.spots.slice().sort((a, b) => {
-      const ba = stackBase(record, a), bb = stackBase(record, b);
-      const xa = ba.base ? ba.base.dx : a.dx, xb = bb.base ? bb.base.dx : b.dx;
-      return xa - xb || ba.level - bb.level;
-    });
-    spots.forEach((s, row) => add({ id: `s:${s.id}`, kind: 'spot', ref: s.id, col: 0, row, title: s.name,
-      sub: spotSummary(record, s, names), missing: spotMissing(record, s).length > 0 }));
-    for (const s of spots) if (s.mode === 'stack' && s.on) edges.push({ from: `s:${s.on}`, to: `s:${s.id}`, kind: 'stack' });
-    (record.mechanisms || []).forEach((m, i) => add({ id: `m:${m.id}`, kind: 'mech', ref: m.id, col: 0, row: spots.length + i, title: m.name,
-      sub: mechanismSummary(m, names), icon: (DRIVERS[m.controls[0]?.kind] || DRIVERS.hold).icon, missing: mechanismMissing(m).length > 0 }));
-    let actionRow = 0;
-    const results = new Map();
-    record.rules.forEach((r, row) => {
-      const ruleNode = add({ id: `r:${r.id}`, kind: 'rule', ref: r.id, col: 1, row, title: r.name,
-        sub: `${r.when.type === 'spots' ? (r.when.spots.length ? `all ${r.when.spots.length} filled` : 'no spots yet') : (Logic.triggersFor('puzzle')[r.when.type] || '')}${r.condition ? ` · ${conditionText(r.condition)}` : ''}`,
-        missing: ruleMissing(r).length > 0 });
-      if (r.when.type === 'spots') for (const sid of r.when.spots) edges.push({ from: `s:${sid}`, to: ruleNode.id, kind: 'when' });
-      else if ((r.when.type === 'enter' || r.when.type === 'leave' || r.when.type === 'action') && r.when.spot) edges.push({ from: `s:${r.when.spot}`, to: ruleNode.id, kind: 'when' });
-      const firstRow = actionRow;
-      r.do.forEach((a, i) => {
-        const id = `a:${r.id}:${i}`;
-        add({ id, kind: 'action', ref: r.id, index: i, col: 2, row: actionRow++, title: ACTIONS[a.type].label,
-          sub: actionParts(a, names).map(p => p.text).join(''), icon: ACTIONS[a.type].icon, missing: !!actionMissing(a) });
-        edges.push({ from: ruleNode.id, to: id, kind: 'do' });
-        if (a.type === 'mech' && a.mech && (record.mechanisms || []).some(m => m.id === a.mech)) edges.push({ from: id, to: `m:${a.mech}`, kind: 'sets' });
-        const key = a.type === 'flag' && a.flag ? `f:${a.flag}` : a.type === 'solve' ? 'solved' : '';
-        if (key) {
-          if (!results.has(key)) results.set(key, add({ id: key, kind: a.type === 'solve' ? 'solved' : 'flag', col: 3, row: results.size,
-            title: a.type === 'solve' ? 'Solved' : a.flag, sub: a.type === 'solve' ? 'puzzle complete' : 'story flag' }));
-          edges.push({ from: id, to: key, kind: a.type === 'flag' && a.value === false ? 'clears' : 'sets' });
-        }
-      });
-      if (actionRow === firstRow) actionRow += 1; // a rule with no actions still takes a row
-    });
-    // Flags read by a rule's Only if (dashed into the rule).
-    record.rules.forEach(r => {
-      for (const f of Logic.conditionFlags(r.condition)) {
-        const key = `f:${f}`;
-        if (!results.has(key)) results.set(key, add({ id: key, kind: 'flag', col: 3, row: results.size, title: f, sub: 'story flag' }));
-        edges.push({ from: key, to: `r:${r.id}`, kind: 'only' });
-      }
-    });
-    return { nodes, edges };
-  }
+  // The graph is story-flow.js puzzleGraph (logic stage 2b: one model and layout for puzzles and sequences).
 
   window.SideScrollPuzzleLogic = Object.freeze({
     TYPE, RECORD_ID, MAX, MODES, ACCEPTS, ACTIONS, DRIVERS, MECH_TO,
     normalise, empty, newId, cleanAction, cleanControl, stackBase, flagName, mechanismMissing, mechanismSummary, controlMissing, controlSummary,
-    spotMissing, ruleMissing, actionMissing, ruleSentence, actionParts, spotSummary, conditionText, graph
+    spotMissing, ruleMissing, actionMissing, ruleSentence, actionParts, spotSummary, conditionText
   });
 })();
