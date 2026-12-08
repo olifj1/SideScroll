@@ -58,6 +58,6 @@ Plan: [`puzzles/P05-castle-gate.md`](puzzles/P05-castle-gate.md) → *Build plan
 | **Second playable character + swap** — both in the world, swap button, *Control* step, the one left behind keeps holding | Planned (stage 2) | Conflicts with the Design Lab's "never a second joystick" — see P05. |
 | **Hook / lock** — holds a mechanism where it is | Planned (stage 3) | |
 | **Lever** — on / off driver | Planned (stage 3) | |
-| **Weight on a platform** — characters and stones each weigh something; a target weight drives a mechanism | Partly (8 Dec) | Logic stage 3 gives *how many things are in a spot* as a value and mechanisms that follow a value; real weights come with areas (logic stage 4). |
+| **Weight on a platform** — characters and stones each weigh something; a target weight drives a mechanism | Built (8 Dec) | Areas count and weigh what stands in them (assets: Asset Lab → Weight; characters: Character Lab → Weight; the player counts when she stands in it). A mechanism can follow the weight. |
 | **Side paths** — leave the path along an authored branch into the scene (round behind something, to a set-back ladder or doorway); collision by her depth | To consider (stage 5) | Not needed for the gate if the winch tower stands on the path. |
 | **Mechanism triggers** — "let go of the winch twice" → a thought / an event | Planned (stage 4) | |

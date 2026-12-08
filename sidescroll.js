@@ -8969,18 +8969,46 @@ document.addEventListener('keydown',event=>{
     saveStoryProgress();
   }
   const countResult = (now, op, n) => Math.max(-9999, Math.min(9999, op === 'set' ? Number(n) || 0 : now + (Number(n) || 0)));
-  // How many things stand in a spot (a floor spot: every block inside its box, stacked or not; a stacked spot: 0 or 1).
-  function puzzleSpotCount(instance, record, spotId) {
-    const spot = record?.spots?.find(x => x.id === spotId); if (!spot) return 0;
-    if (spot.mode === 'stack') return puzzleSpotFill(instance, record).has(spot.id) ? 1 : 0;
-    const w = puzzleSpotWorld(instance, record, spot); if (!w) return 0;
-    let n = 0;
-    for (const obj of puzzleSpotBlocks(instance)) {
-      if (!puzzleSpotAccepts(spot, obj)) continue;
-      const ox = objectXNear(obj, w.x), oz = Number(obj.z ?? pathZ);
-      if (ox >= w.minX && ox <= w.maxX && oz >= w.minZ - 0.05 && oz <= w.maxZ + 0.05) n++;
+  // ---- Areas (logic stage 4): what stands in them, counted and weighed ----
+  // A thing's weight is its asset's (Asset Lab → Collision → Weight, kg) or 10 kg; the player's is her character's
+  // (Character Lab → the character's ••• → Weight) or 50 kg. Counts never include the player; weights do when she
+  // stands in the area.
+  const DEFAULT_THING_KG = 10, DEFAULT_PLAYER_KG = 50;
+  function assetWeightKg(name) { const w = Number(assetLayoutDefaults?.[name]?.weight); return Number.isFinite(w) ? Math.max(0, w) : DEFAULT_THING_KG; }
+  function playerWeightKg() { const w = window.SideScrollCharacters?.weight?.(currentCharacterVariant); return Number.isFinite(w) ? w : DEFAULT_PLAYER_KG; }
+  // Blocks (anything that can be carried or stacked, not being carried) and things the player put down, anywhere.
+  let looseThingsCache = { at: -1, list: [] };
+  function looseThings() {
+    const now = performance.now();
+    if (now - looseThingsCache.at < 30) return looseThingsCache.list; // read by several lines a frame: once a frame is enough
+    const seen = new Set(), out = [];
+    const take = obj => { if (!obj || seen.has(obj) || obj.deleted || obj.carried || obj === carriedObject) return; seen.add(obj);
+      if (objectHasBehaviour(obj, 'carryable') || isGameplayCrate(obj)) out.push({ x: obj.x, z: Number(obj.z ?? pathZ), asset: obj.assetName, obj }); };
+    for (const obj of allSceneObjects()) take(obj);
+    for (const instance of activePuzzleInstances.values()) for (const obj of instance.objects || []) take(obj);
+    for (const d of collectedState.dropped || []) out.push({ x: d.x, z: Number(d.z ?? pathZ), asset: d.asset });
+    looseThingsCache = { at: now, list: out };
+    return out;
+  }
+  // {count, weight} of what is inside a box (minX..maxX along the path, minZ..maxZ across), plus the player's weight
+  // when playerIn. accept(thing) filters (a puzzle area that takes one kind of block).
+  function areaContents(box, playerIn, accept = null) {
+    let count = 0, weight = playerIn ? playerWeightKg() : 0;
+    for (const t of looseThings()) {
+      if (accept && !accept(t)) continue;
+      const x = t.obj ? objectXNear(t.obj, (box.minX + box.maxX) / 2) : t.x;
+      if (x < box.minX || x > box.maxX || t.z < box.minZ - 0.05 || t.z > box.maxZ + 0.05) continue;
+      count++; weight += assetWeightKg(t.asset);
     }
-    return n;
+    return { count, weight: Math.round(weight * 10) / 10 };
+  }
+  // A puzzle area: a floor area counts every accepted block inside its box (stacked or not) and anything put down
+  // there; a stacked area counts 0 or 1 (the block filling it) and weighs that block.
+  function puzzleAreaContents(instance, record, spotId) {
+    const spot = record?.spots?.find(x => x.id === spotId); if (!spot) return { count: 0, weight: 0 };
+    if (spot.mode === 'stack') { const obj = puzzleSpotFill(instance, record).get(spot.id); return obj ? { count: 1, weight: assetWeightKg(obj.assetName) } : { count: 0, weight: 0 }; }
+    const w = puzzleSpotWorld(instance, record, spot); if (!w) return { count: 0, weight: 0 };
+    return areaContents(w, playerInPuzzleSpot(instance, record, spot.id), t => !t.obj || puzzleSpotAccepts(spot, t.obj));
   }
   function puzzleCounterValue(instance, record, id) {
     const c = record?.counters?.find(x => x.id === id); if (!c) return NaN;
@@ -8995,7 +9023,8 @@ document.addEventListener('keydown',event=>{
         switch (v?.type) {
           case 'counter': return puzzleCounterValue(instance, record, v.counter);
           case 'mech': return Math.round((Number(puzzleMechanismValues(instance.id)[v.mech]) || 0) * 100);
-          case 'spot': return puzzleSpotCount(instance, record, v.spot);
+          case 'spot': return v.spot ? puzzleAreaContents(instance, record, v.spot).count : NaN;
+          case 'weight': return v.weight ? puzzleAreaContents(instance, record, v.weight).weight : NaN;
           case 'item': return v.item ? inventoryItemCount(v.item) : NaN;
           default: return NaN;
         }
@@ -19826,6 +19855,12 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       playing: currentCharacterVariant,
       read: v => {
         if (v?.type === 'item') return v.item ? inventoryItemCount(v.item) : NaN;
+        if (v?.type === 'spot' || v?.type === 'weight') {
+          // A sequence's area (zone): across the whole path at its stretch of the journey.
+          const c = body?.components.find(x => x.id === v[v.type] && x.kind === 'zone'); if (!c) return NaN;
+          const span = seqZoneSpan(p, c), got = areaContents({ minX: span.x0, maxX: span.x1, minZ: -Infinity, maxZ: Infinity }, seqZoneHas(p, c));
+          return v.type === 'spot' ? got.count : got.weight;
+        }
         if (v?.type !== 'counter') return NaN;
         const c = body?.components.find(x => x.id === v.counter && x.kind === 'counter');
         return c ? seqCounterValue(p, c) : NaN;

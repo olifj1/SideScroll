@@ -1,5 +1,10 @@
 # SideScroll — Export and Recovery Coverage
 
+## 8 December 2026 — Weights (logic areas)
+- No new storage key. `sidescroll.asset-layout.v1[asset].weight` (kg, Asset Lab → Collision → Weight; stored only when set)
+  and `sidescroll.characters.registry.v1` `characters[id].weight` (kg, Character Lab → ••• → Weight). Both are content keys
+  already published and backed up; character packages carry the registry entry, so a character's weight travels with it.
+
 ## 8 December 2026 — Logic values (counters, timers)
 - No new storage key. Counters are content inside existing records: a sequence's counter components (`kind 'counter'`,
   `start`, `scope`) in `sidescroll.story.sequences.v1`, and a puzzle's `counters: [{id cn-…, name, start, scope}]` in its

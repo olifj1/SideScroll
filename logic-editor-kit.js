@@ -76,7 +76,7 @@
     const offered = L_.valuesFor(ctx.piece);
     if (offered.counter) for (const c of ctx.counters || []) list.push([`counter:${c.id}`, `# ${c.name}${c.scope === 'game' ? ' (whole game)' : ''}`]);
     if (offered.mech) for (const m of ctx.mechs || []) list.push([`mech:${m.id}`, `⟳ ${m.name} (% open)`]);
-    if (offered.spot) for (const a of ctx.areas || []) list.push([`spot:${a.id}`, `▭ things in ${a.name}`]);
+    if (offered.spot) for (const a of ctx.areas || []) list.push([`spot:${a.id}`, `▭ things in ${a.name}`], [`weight:${a.id}`, `⚖ weight in ${a.name} (kg)`]);
     if (offered.item) for (const i of ctx.items || []) list.push([`item:${i.id}`, `🎒 how many ${i.label}`]);
     return list;
   }
@@ -84,7 +84,7 @@
   const keyValue = k => { const i = String(k).indexOf(':'); return i > 0 ? { type: k.slice(0, i), [k.slice(0, i)]: k.slice(i + 1) } : null; };
   function valueSelect(ctx, v, onSet, disabled) {
     const choices = valueChoices(ctx);
-    if (!choices.length) return help(ctx.piece === 'sequence' ? 'Nothing to read yet: add a counter (Components) or an item.' : 'Nothing to read yet: add a counter, a mechanism or a spot.');
+    if (!choices.length) return help(ctx.piece === 'sequence' ? 'Nothing to read yet: add a counter or an area (Components), or an item.' : 'Nothing to read yet: add a counter, a mechanism or an area.');
     const known = choices.some(([k]) => k === valueKey(v));
     return select_([['', 'Choose a value…'], ...(v && !known && L.valueRef(v) ? [[valueKey(v), '? (removed)']] : []), ...choices], valueKey(v), k => onSet(k ? keyValue(k) : null), disabled);
   }
@@ -174,7 +174,7 @@
   function whenField(ctx) {
     const { piece, line, editing } = ctx;
     const w = line.when || { type: L.cleanWhen(null, piece).type };
-    const field_ = L.AREA_FIELD[piece], areaWord = piece === 'sequence' ? 'zone' : 'spot';
+    const field_ = L.AREA_FIELD[piece], areaWord = 'area';
     const set = (fn, label = 'Change line') => ctx.set(fn, label);
     const rows = [select_(Object.entries(L.triggersFor(piece)), w.type, v => set(x => {
       if (x.when?.type === v) return false;
@@ -183,11 +183,11 @@
       if (v === 'value') { const first = valueChoices(ctx)[0]; if (first) x.when.value = keyValue(first[0]); x.when.op = 'gte'; x.when.n = 1; }
       if (v === 'timer') x.when.seconds = 5;
     }), !editing)];
-    const none = text => el('div', {}, help(text), ctx.addArea && editing ? btn(`+ ${piece === 'sequence' ? 'Zone' : 'Floor spot'}`, ctx.addArea) : null);
+    const none = text => el('div', {}, help(text), ctx.addArea && editing ? btn('+ Area', ctx.addArea) : null);
     const areaSelect = () => ((ctx.areas || []).length
-      ? select_([['', `Choose a ${areaWord}…`], ...ctx.areas.map(a => [a.id, `${piece === 'sequence' ? '⚑' : '▭'} ${a.name}`])], w[field_] || '',
+      ? select_([['', `Choose an ${areaWord}…`], ...ctx.areas.map(a => [a.id, `${piece === 'sequence' ? '⚑' : '▭'} ${a.name}`])], w[field_] || '',
         v => set(x => { if (v) x.when[field_] = v; else delete x.when[field_]; }), !editing)
-      : none(piece === 'sequence' ? 'Add a zone to this sequence first (Components).' : 'No spots yet: a spot is also an area the player can walk into.'));
+      : none(piece === 'sequence' ? 'Add an area to this sequence first (Components).' : 'No areas yet: add one, then the player can walk into it.'));
     const labelInput = () => el('label', { class: 'pzl-inline' }, el('span', { text: 'Action button reads' }),
       textField(w.label || defaultLabel(piece), v => set(x => { x.when.label = v.trim() || defaultLabel(piece); }), { max: 14, disabled: !editing, label: 'Action button reads' }));
     switch (w.type) {
@@ -205,7 +205,7 @@
               onclick: () => set(x => { const list = x.when.spots ||= []; const i = list.indexOf(sp.id); if (i >= 0) list.splice(i, 1); else list.push(sp.id); }) },
             `${on ? '✓ ' : ''}${sp.name}`);
           }))
-          : none('No spots yet.'));
+          : none('No areas yet.'));
         break;
       case 'finish':
         rows.push(select_([['', piece === 'sequence' ? 'Choose a line…' : 'Choose a rule…'], ...(ctx.lines || []).map(x => [x.id, x.name])], w.line || '',

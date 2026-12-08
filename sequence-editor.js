@@ -160,6 +160,7 @@
   }
   // What a sequence's logic can read (logic stage 3): its counters, the player's items; who can be played.
   const valueContext = body => ({ piece: 'sequence', counters: body.components.filter(c => c.kind === 'counter'), items: host.items?.() || [],
+    areas: body.components.filter(c => c.kind === 'zone').map(c => ({ id: c.id, name: c.name })),
     characters: characterChoices() });
   const flagInput = (value, onSet) => Kit.flagInput(value, onSet, knownFlags());
 
@@ -715,7 +716,7 @@
           btn('+ Character', () => openChooser('characters', 'Add a character', characterChoices().map(c => ({ value: c.id, label: c.name, thumb: c.family === 'quadruped' ? '🐾' : '☺', note: c.family === 'quadruped' ? 'Quadruped' : 'Biped' })),
             id => addComp('character', { name: characterName(id), character: id, animation: 'idle', scale: 1, blocks: 'auto', facing: 1 }, `Tap the ground where ${characterName(id)} stands`)), adding?.kind === 'character' ? 'active' : 'primary'),
           btn('+ Mark', () => addComp('mark', { name: `Mark ${count('mark')}`, facing: 1 }, 'Tap the ground where the mark goes'), adding?.kind === 'mark' ? 'active' : 'primary'),
-          btn('+ Zone', () => addComp('zone', { name: `Zone ${count('zone')}`, width: 2 }, 'Tap the path where the zone goes'), adding?.kind === 'zone' ? 'active' : 'primary'),
+          btn('+ Area', () => addComp('zone', { name: `Area ${count('zone')}`, width: 2 }, 'Tap the path where the area goes'), adding?.kind === 'zone' ? 'active' : 'primary'),
           btn('+ Object', () => chooseAsset('characters', 'Add an object', name => addComp('object', { name: propLabel(name), asset: name, size: 1, lift: 0, rotate: 0, facing: 1 }, `Tap the ground where ${propLabel(name)} stands`)), adding?.kind === 'object' ? 'active' : 'primary'),
           btn('+ Barrier', () => addComp('barrier', { name: `Barrier ${count('barrier')}` }, 'Tap the path where the barrier goes'), adding?.kind === 'barrier' ? 'active' : 'primary'),
           // A counter has no place in the scene: added straight away.
@@ -1460,9 +1461,9 @@
   }
   const TRIGGER_TEXT = {
     load: () => ['▶', 'Sequence starts', 'when it loads'],
-    enter: n => ['⚑', `Enters ${n.zoneName || '…'}`, n.x != null ? `at ${fmt(n.x, 1)} m` : 'choose a zone'],
-    leave: n => ['⚑', `Leaves ${n.zoneName || '…'}`, n.x != null ? `at ${fmt(n.x, 1)} m` : 'choose a zone'],
-    action: n => ['☝', `Presses ${n.label}`, n.zoneName ? `in ${n.zoneName}` : 'choose a zone'],
+    enter: n => ['⚑', `Enters ${n.zoneName || '…'}`, n.x != null ? `at ${fmt(n.x, 1)} m` : 'choose an area'],
+    leave: n => ['⚑', `Leaves ${n.zoneName || '…'}`, n.x != null ? `at ${fmt(n.x, 1)} m` : 'choose an area'],
+    action: n => ['☝', `Presses ${n.label}`, n.zoneName ? `in ${n.zoneName}` : 'choose an area'],
     inspect: n => ['◉', `Inspects ${n.zoneName}`, 'object'],
     collect: n => ['✚', `Picks up ${n.zoneName}`, 'object'],
     hold: n => ['✋', `Holds ${n.zoneName}`, 'object'],

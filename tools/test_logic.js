@@ -29,8 +29,8 @@ const text = parts => parts.map(p => p.text).join('');
 
 // ---- The shared vocabulary is the one both sides use ------------------------------------------
 check('sequence WHEN list', Seq.WHEN, {
-  load: 'The sequence starts', enter: 'The player walks into a zone', leave: 'The player leaves a zone',
-  action: 'The player presses Action in a zone', finish: 'Another line has finished', flag: 'A story flag is set or cleared',
+  load: 'The sequence starts', enter: 'The player walks into an area', leave: 'The player leaves an area',
+  action: 'The player presses Action in an area', finish: 'Another line has finished', flag: 'A story flag is set or cleared',
   value: 'A value reaches a number', timer: 'After some time' });
 check('puzzle triggers', Object.keys(L.triggersFor('puzzle')), ['load', 'enter', 'leave', 'action', 'use', 'spots', 'finish', 'flag', 'value', 'timer']);
 ok('puzzle ACTIONS are the core ACTIONS', PL.ACTIONS === L.ACTIONS);
@@ -182,6 +182,19 @@ check('names are bold, gaps amber', L.lineParts({ when: { type: 'enter' }, do: [
     Seq.saveProgress({ flags: {}, fired: {}, components: { 'sq-abcd:c-cnt1': { value: 4 } }, taken: {}, numbers: { rings: 3 } }); return Seq.loadProgress(); })();
   check('progress keeps numbers and counter values', [progress.numbers, progress.components['sq-abcd:c-cnt1']], [{ rings: 3 }, { value: 4 }]);
 }
+
+// ---- Stage 4a: areas count and weigh, in both pieces -------------------------------------------------
+check('area values in a sequence', L.valuesFor('sequence'), { counter: 'A counter', item: 'How many of an item the player has', spot: 'How many things are in an area', weight: 'How heavy what is in an area is (kg)' });
+check('weight value cleans (zone or spot ids)', [L.cleanValue({ type: 'weight', weight: 'c-zon1' }), L.cleanValue({ type: 'weight', weight: 'sp-abcd' }), L.cleanValue({ type: 'weight', weight: 'x' })],
+  [{ type: 'weight', weight: 'c-zon1' }, { type: 'weight', weight: 'sp-abcd' }, { type: 'weight' }]);
+check('weight sentence', text(L.whenParts({ type: 'value', value: { type: 'weight', weight: 'c-zon1' }, op: 'gte', n: 60 }, 'sequence', { area: () => 'Scales' })),
+  'When the weight in Scales (kg) is at least 60');
+{
+  const b = Seq.normaliseBody({ components: [{ id: 'c-zon1', kind: 'zone', name: 'Scales', dx: 0, width: 2 }],
+    logic: [{ id: 'l-wgt1', when: { type: 'value', value: { type: 'weight', weight: 'c-zon1' }, op: 'gte', n: 60 }, do: [{ type: 'flag', flag: 'heavy' }] }] });
+  check('a sequence line can wait for an area’s weight', b.logic[0].when, { type: 'value', value: { type: 'weight', weight: 'c-zon1' }, op: 'gte', n: 60 });
+}
+check('areas, not zones or spots, in the words', [L.triggersFor('puzzle').spots, L.triggersFor('sequence').enter], ['Areas are filled', 'The player walks into an area']);
 
 // ---- Stage 5a: the runtime (logic-runtime.js) against a fake world ---------------------------------
 {

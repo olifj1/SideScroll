@@ -4,6 +4,11 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 `docs/patch-notes/`; history before that is in `docs/archive/SIDESCROLL_TASKS.md`.
 
 ## Unreleased
+- **One logic system, stage 4a: areas.** A sequence's zones and a puzzle's spots are now both called **areas** and do the
+  same things: the player walks into / out of them or presses Action in them, and lines can read **how many things** are in
+  an area and **how heavy** they are (kg) — in sequences as well as puzzles. Things are blocks that can be carried or stacked
+  and things the player put down; the weight also counts the player when she stands in the area. **Weights:** Asset Lab →
+  Collision → **Weight** (10 kg when empty) and Character Lab → a character's ••• → **Weight** (50 kg when empty).
 - **Breaking up `sidescroll.js`, step 1: the logic runtime.** Puzzle rules and sequence lines now run in one place,
   `logic-runtime.js` (start, walking in / out, flags, values, timers, spots filled, *After* chains, the Action button), instead
   of two copies inside `sidescroll.js`, which only tells it about the world. Nothing should play differently. The runtime is

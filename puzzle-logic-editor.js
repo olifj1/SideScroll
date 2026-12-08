@@ -145,14 +145,14 @@
   }
   function addSpot(mode = 'floor', on = null) {
     let id = null;
-    const ok = edit(mode === 'stack' ? 'Add stacked spot' : 'Add spot', record => {
-      if (record.spots.length >= PL.MAX.spots) { host.hint('That is as many spots as a puzzle can have'); return false; }
+    const ok = edit(mode === 'stack' ? 'Add stacked area' : 'Add area', record => {
+      if (record.spots.length >= PL.MAX.spots) { host.hint('That is as many areas as a puzzle can have'); return false; }
       id = PL.newId('sp', takenIds(record));
       const base = on ? findSpot(record, on) : null;
-      record.spots.push({ id, name: `Spot ${record.spots.length + 1}`, mode, dx: base ? base.dx : host.viewDx(), dz: 0, width: base ? base.width : 1.2, depth: 1.2,
+      record.spots.push({ id, name: `Area ${record.spots.length + 1}`, mode, dx: base ? base.dx : host.viewDx(), dz: 0, width: base ? base.width : 1.2, depth: 1.2,
         ...(mode === 'stack' && on ? { on } : {}), accepts: { kind: 'any' }, snap: true });
     });
-    if (ok) { open('spot', id); host.hint(mode === 'stack' ? 'Stacked spot added' : 'Spot added at the view’s centre · Move by tap to place it'); }
+    if (ok) { open('spot', id); host.hint(mode === 'stack' ? 'Stacked area added' : 'Area added at the view’s centre · Move by tap to place it'); }
     return ok ? id : null;
   }
   function addRule(spots = null) {
@@ -168,7 +168,7 @@
   function removeSpot(id) {
     const s = current && findSpot(current.record, id); if (!s) return;
     if (!confirm(`Remove ${s.name}? Rules stop waiting for it.`)) return;
-    edit('Remove spot', record => {
+    edit('Remove area', record => {
       record.spots = record.spots.filter(x => x.id !== id);
       for (const r of record.rules) r.when.spots = r.when.spots.filter(x => x !== id);
     });
@@ -212,22 +212,22 @@
     const nm = names();
     return [
       el('div', { class: 'pzl-head' },
-        el('strong', { text: 'Spots and rules' }),
+        el('strong', { text: 'Areas and rules' }),
         btn('⤢ Graph', () => graph.toggle(), `sidescroll-seq-flow${graph.isOpen() ? ' active' : ''}`, 'This puzzle’s logic as a graph')),
       editing ? null : el('div', { class: 'sidescroll-story-note', 'data-help-anchor': '' },
         el('span', { class: 'sidescroll-seq-label' }, host.playing() ? 'Playing · watching only' : 'Edit Puzzle to change these', info('pzl.editFirst'))),
       el('section', { class: 'sidescroll-seq-section' },
-        el('h4', { class: 'sidescroll-seq-sechead', 'data-help-anchor': '' }, el('span', { text: `Spots · ${rec.spots.length}` }), info('pzl.spots')),
+        el('h4', { class: 'sidescroll-seq-sechead', 'data-help-anchor': '' }, el('span', { text: `Areas · ${rec.spots.length}` }), info('pzl.spots')),
         editing ? el('div', { class: 'sidescroll-seq-addbar' },
-          btn('+ Floor spot', () => addSpot('floor'), 'primary'),
-          btn('+ Stacked spot', () => { const last = rec.spots[rec.spots.length - 1]; if (!last) { host.hint('Add a floor spot first'); return; } addSpot('stack', last.id); }, 'primary')) : null,
+          btn('+ Floor area', () => addSpot('floor'), 'primary'),
+          btn('+ Stacked area', () => { const last = rec.spots[rec.spots.length - 1]; if (!last) { host.hint('Add a floor area first'); return; } addSpot('stack', last.id); }, 'primary')) : null,
         rec.spots.length ? el('div', { class: 'sidescroll-story-list pzl-list' }, rec.spots.map(s => el('div', { class: 'sidescroll-seq-item' },
           el('button', { type: 'button', onclick: () => open('spot', s.id) },
             el('span', { class: 'pzl-row-text' }, el('strong', { text: `${KIND[s.mode]} ${s.name}` }),
               el('small', { class: PL.spotMissing(rec, s).length ? 'missing' : '', text: PL.spotSummary(rec, s, nm) })),
             el('span', { class: 'sidescroll-seq-go', 'aria-hidden': 'true', text: '›' })),
           editing ? el('button', { type: 'button', class: 'sidescroll-seq-x', 'aria-label': `Remove ${s.name}`, onclick: () => removeSpot(s.id) }, '×') : null)))
-          : help('No spots yet.')),
+          : help('No areas yet.')),
       el('section', { class: 'sidescroll-seq-section' },
         el('h4', { class: 'sidescroll-seq-sechead', 'data-help-anchor': '' }, el('span', { text: `Rules · ${rec.rules.length}` }), info('pzl.rules')),
         editing ? el('div', { class: 'sidescroll-seq-addbar' }, btn('+ Rule', () => addRule(), 'primary')) : null,
@@ -361,7 +361,7 @@
           field('Open up (m)', null, num(mv.toY, -40, 40, 0.1, v => setMove('Change slide', o => { o.toY = v; }))))];
     };
     return [
-      backBar('Spots and rules'),
+      backBar('Areas and rules'),
       el('div', { class: 'sidescroll-seq-header pzl-name' },
         textField(m.name, v => set('Rename mechanism', x => { x.name = v.trim() || x.name; }), { placeholder: 'Mechanism name', disabled: !editing })),
       missing.length ? el('p', { class: 'sidescroll-story-help missing', text: `Still to choose: ${missing.join(', ')}` }) : null,
@@ -413,59 +413,59 @@
     const blocks = (current.objects || []).filter(o => o.block);
     const blockAssets = [...new Map(blocks.map(o => [o.asset, host.assetName(o.asset)])).entries()];
     const users = rec.rules.filter(r => r.when.spots.includes(s.id));
-    const nudge = d => btn(d > 0 ? `+${d}` : `−${-d}`, () => set('Move spot', x => { x.dx = Math.round((x.dx + d) * 100) / 100; }), '', `Move ${d > 0 ? 'right' : 'left'} ${Math.abs(d)} m`);
+    const nudge = d => btn(d > 0 ? `+${d}` : `−${-d}`, () => set('Move area', x => { x.dx = Math.round((x.dx + d) * 100) / 100; }), '', `Move ${d > 0 ? 'right' : 'left'} ${Math.abs(d)} m`);
     const nudges = el('div', { class: 'sidescroll-story-nudge' }, nudge(-0.5), nudge(-0.1),
-      numberField(s.dx, -200, 200, 0.1, v => set('Move spot', x => { x.dx = v; }), !editing), nudge(0.1), nudge(0.5));
+      numberField(s.dx, -200, 200, 0.1, v => set('Move area', x => { x.dx = v; }), !editing), nudge(0.1), nudge(0.5));
     for (const b of nudges.querySelectorAll('button')) b.disabled = !editing;
     const missing = PL.spotMissing(rec, s);
     return [
-      backBar('Spots and rules'),
+      backBar('Areas and rules'),
       el('div', { class: 'sidescroll-seq-header pzl-name' },
-        textField(s.name, v => set('Rename spot', x => { x.name = v.trim() || x.name; }), { placeholder: 'Spot name', disabled: !editing })),
+        textField(s.name, v => set('Rename area', x => { x.name = v.trim() || x.name; }), { placeholder: 'Area name', disabled: !editing })),
       missing.length ? el('p', { class: 'sidescroll-story-help missing', text: `Still to choose: ${missing.join(', ')}` }) : null,
       field('Where', 'pzl.where',
-        segmented([['floor', 'On the floor'], ['stack', 'Stacked on…']], s.mode, v => set('Change spot', x => {
+        segmented([['floor', 'On the floor'], ['stack', 'Stacked on…']], s.mode, v => set('Change area', x => {
           if (v === x.mode) return false;
           x.mode = v;
           if (v === 'stack' && !x.on) { const base = others.find(o => o.mode !== 'stack') || others[0]; if (base) x.on = base.id; }
         }), !editing),
         s.mode === 'stack' ? (others.length
-          ? select_([['', 'Choose the spot it sits on…'], ...others.map(o => [o.id, `${KIND[o.mode]} ${o.name}`])], s.on, v => set('Change spot', x => { x.on = v || undefined; if (!v) delete x.on; }), !editing)
-          : help('Add a floor spot first.')) : null),
+          ? select_([['', 'Choose the area it sits on…'], ...others.map(o => [o.id, `${KIND[o.mode]} ${o.name}`])], s.on, v => set('Change area', x => { x.on = v || undefined; if (!v) delete x.on; }), !editing)
+          : help('Add a floor area first.')) : null),
       s.mode === 'floor' ? field('Position along the path (m)', 'pzl.place', nudges,
         row(btn(placing ? 'Cancel' : 'Move by tap', () => {
           if (placing) { host.placeByTap(null); render({ force: true }); return; }
-          host.placeByTap(s.id, p => { set('Move spot', x => { x.dx = p.dx; }); host.hint(`${s.name} moved`); }); // along the path only: depth is Off the path
-          host.hint('Tap the ground where the spot goes');
+          host.placeByTap(s.id, p => { set('Move area', x => { x.dx = p.dx; }); host.hint(`${s.name} moved`); }); // along the path only: depth is Off the path
+          host.hint('Tap the ground where the area goes');
           render({ force: true });
         }, placing ? 'active' : '', ''),
-        btn('To view centre', () => set('Move spot', x => { x.dx = host.viewDx(); })),
+        btn('To view centre', () => set('Move area', x => { x.dx = host.viewDx(); })),
         btn('Show', () => host.lookAt(s.dx)))) : null,
       s.mode === 'floor' ? el('div', { class: 'pzl-grid' },
-        field('Width (m)', null, numberField(s.width, 0.3, 8, 0.1, v => set('Resize spot', x => { x.width = v; }), !editing)),
-        field('Depth (m)', null, numberField(s.depth, 0.3, 6, 0.1, v => set('Resize spot', x => { x.depth = v; }), !editing)),
-        field('Off the path (m)', null, numberField(s.dz, -6, 6, 0.1, v => set('Move spot', x => { x.dz = v; }), !editing)))
-        : field('Width (m)', null, numberField(s.width, 0.3, 8, 0.1, v => set('Resize spot', x => { x.width = v; }), !editing)),
+        field('Width (m)', null, numberField(s.width, 0.3, 8, 0.1, v => set('Resize area', x => { x.width = v; }), !editing)),
+        field('Depth (m)', null, numberField(s.depth, 0.3, 6, 0.1, v => set('Resize area', x => { x.depth = v; }), !editing)),
+        field('Off the path (m)', null, numberField(s.dz, -6, 6, 0.1, v => set('Move area', x => { x.dz = v; }), !editing)))
+        : field('Width (m)', null, numberField(s.width, 0.3, 8, 0.1, v => set('Resize area', x => { x.width = v; }), !editing)),
       field('Accepts', 'pzl.accepts',
-        segmented([['any', 'Any block'], ['asset', 'One kind'], ['object', 'One block']], s.accepts.kind, v => set('Change spot', x => {
+        segmented([['any', 'Any block'], ['asset', 'One kind'], ['object', 'One block']], s.accepts.kind, v => set('Change area', x => {
           x.accepts = { kind: v };
           if (v === 'asset' && blockAssets.length === 1) x.accepts.asset = blockAssets[0][0];
         }), !editing),
         s.accepts.kind === 'asset' ? el('div', { class: 'pzl-pick' },
           select_([['', 'Choose a kind of block…'], ...blockAssets.map(([a, label]) => [a, label]),
             ...(s.accepts.asset && !blockAssets.some(([a]) => a === s.accepts.asset) ? [[s.accepts.asset, host.assetName(s.accepts.asset)]] : [])],
-          s.accepts.asset, v => set('Change spot', x => { x.accepts = { kind: 'asset', ...(v ? { asset: v } : {}) }; }), !editing),
-          editing ? btn('Other…', () => chooseAsset('Accepts which kind of block?', a => set('Change spot', x => { x.accepts = { kind: 'asset', asset: a }; }))) : null) : null,
+          s.accepts.asset, v => set('Change area', x => { x.accepts = { kind: 'asset', ...(v ? { asset: v } : {}) }; }), !editing),
+          editing ? btn('Other…', () => chooseAsset('Accepts which kind of block?', a => set('Change area', x => { x.accepts = { kind: 'asset', asset: a }; }))) : null) : null,
         s.accepts.kind === 'object' ? (blocks.length
-          ? select_([['', 'Choose a block…'], ...blocks.map(o => [o.id, o.label])], s.accepts.object, v => set('Change spot', x => { x.accepts = { kind: 'object', ...(v ? { object: v } : {}) }; }), !editing)
+          ? select_([['', 'Choose a block…'], ...blocks.map(o => [o.id, o.label])], s.accepts.object, v => set('Change area', x => { x.accepts = { kind: 'object', ...(v ? { object: v } : {}) }; }), !editing)
           : help('Add a block to this puzzle first (Contents → + Add Puzzle Piece).')) : null),
       s.mode === 'floor' ? field('Placing a block', 'pzl.snap',
-        segmented([['snap', 'Snap onto it'], ['loose', 'Loose']], s.snap ? 'snap' : 'loose', v => set('Change spot', x => { x.snap = v === 'snap'; }), !editing)) : null,
+        segmented([['snap', 'Snap onto it'], ['loose', 'Loose']], s.snap ? 'snap' : 'loose', v => set('Change area', x => { x.snap = v === 'snap'; }), !editing)) : null,
       field('Used by', null, users.length
         ? el('div', { class: 'sidescroll-story-list pzl-list' }, users.map(r => el('div', { class: 'sidescroll-seq-item' },
           el('button', { type: 'button', class: 'sidescroll-seq-line', onclick: () => open('rule', r.id) }, sentenceNode(r)))))
-        : el('div', {}, help('No rule waits for this spot yet.'), editing ? btn('+ Rule for this spot', () => addRule([s.id])) : null)),
-      editing ? row(btn('+ Stacked spot on this', () => addSpot('stack', s.id)), btn('Remove spot', () => removeSpot(s.id), 'danger')) : null
+        : el('div', {}, help('No rule waits for this area yet.'), editing ? btn('+ Rule for this area', () => addRule([s.id])) : null)),
+      editing ? row(btn('+ Stacked area on this', () => addSpot('stack', s.id)), btn('Remove area', () => removeSpot(s.id), 'danger')) : null
     ];
   }
 
@@ -509,7 +509,7 @@
     const K = window.SideScrollLogicKit;
     const ctx = ruleContext(rec, r, editing);
     return [
-      backBar('Spots and rules'),
+      backBar('Areas and rules'),
       el('div', { class: 'sidescroll-seq-header pzl-name' },
         textField(r.name, v => ctx.set(x => { x.name = v.trim() || x.name; }, 'Rename rule'), { placeholder: 'Rule name', disabled: !editing })),
       el('p', { class: 'sidescroll-seq-sentence pzl-sentence' }, sentenceNode(r, '')),
@@ -600,7 +600,7 @@
           sizeBtn('bar', '▁', 'Bar'), sizeBtn('half', '▄', 'Half'), sizeBtn('full', '█', 'Full'),
           size !== 'bar' ? btn('−', () => { zoom = Math.max(0.6, Math.round((zoom - 0.1) * 10) / 10); remember(); lastSig = ''; refresh(); }, '', 'Zoom out') : null,
           size !== 'bar' ? btn('+', () => { zoom = Math.min(1.6, Math.round((zoom + 0.1) * 10) / 10); remember(); lastSig = ''; refresh(); }, '', 'Zoom in') : null,
-          editing && size !== 'bar' ? btn('+ Spot', () => addSpot('floor'), '', 'Add a floor spot') : null,
+          editing && size !== 'bar' ? btn('+ Area', () => addSpot('floor'), '', 'Add a floor area') : null,
           editing && size !== 'bar' ? btn('+ Rule', () => addRule(), '', 'Add a rule') : null,
           btn('✕', close, '', 'Close the graph')));
       if (size === 'bar') {
@@ -632,7 +632,7 @@
       }
       const scroll = el('div', { class: 'pzl-graph-scroll' }, canvas);
       layer.replaceChildren(headBar, scroll);
-      if (!g.nodes.length) scroll.append(el('p', { class: 'pzl-graph-empty', text: editing ? 'Nothing yet: + Spot adds a spot, + Rule a rule.' : 'No spots or rules yet.' }));
+      if (!g.nodes.length) scroll.append(el('p', { class: 'pzl-graph-empty', text: editing ? 'Nothing yet: + Area adds an area, + Rule a rule.' : 'No areas or rules yet.' }));
       applyLive(true);
     }
 
@@ -647,9 +647,9 @@
         items.push(['Show in the view', () => { const s = findSpot(rec, n.ref); const base = s && PL.stackBase(rec, s).base; if (base) host.lookAt(base.dx); }]);
         if (editing) {
           for (const r of rec.rules) items.push([`${r.when.spots.includes(n.ref) ? '✓ Sets off' : 'Connect to'} ${r.name}`, () => toggleRuleSpot(r.id, n.ref)]);
-          items.push(['+ Rule for this spot', () => addRule([n.ref])]);
-          items.push(['+ Stacked spot on this', () => addSpot('stack', n.ref)]);
-          items.push(['Remove spot', () => removeSpot(n.ref), 'danger']);
+          items.push(['+ Rule for this area', () => addRule([n.ref])]);
+          items.push(['+ Stacked area on this', () => addSpot('stack', n.ref)]);
+          items.push(['Remove area', () => removeSpot(n.ref), 'danger']);
         }
       } else if (n.kind === 'mech') {
         items.push(['Open', () => open('mech', n.ref)]);

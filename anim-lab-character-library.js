@@ -222,7 +222,13 @@
           remove.disabled=blocked||entry.roles.length>0;
           const duplicate=makeButton('Duplicate','duplicate',entry.id);
           duplicate.disabled=blocked||core.getLibraryCharacters().length>=24;
-          m.append(rename,select,up,down,duplicate,exported,...(convert?[convert]:[]),remove);
+          // Weight in kg (logic areas weigh who stands in them); empty = the game's default (50 kg).
+          const weight=document.createElement('label');weight.className='animlab-library-weight';
+          const kg=document.createElement('input');kg.type='number';kg.inputMode='decimal';kg.min='0';kg.max='2000';kg.step='1';kg.placeholder='50';
+          kg.dataset.action='weight';kg.dataset.characterId=entry.id;kg.setAttribute('aria-label',`Weight of ${entry.name} in kilograms`);
+          kg.value=Number.isFinite(entry.weight)?String(entry.weight):'';kg.disabled=blocked||typeof registry.setWeight!=='function';
+          weight.append(document.createTextNode('Weight '),kg,document.createTextNode(' kg'));
+          m.append(rename,select,weight,up,down,duplicate,exported,...(convert?[convert]:[]),remove);
           if(entry.roles.length){
             const note=document.createElement('small');note.className='animlab-library-footnote';
             note.textContent=`${entry.roles.map(r=>r.name).join(', ')}: move ${entry.roles.length===1?'this role':'these roles'} to another character before deleting.`;
@@ -397,6 +403,8 @@
 
   // ---- Open list actions ----------------------------------------------------
   list.addEventListener('change',event=>{
+    const kg=event.target.closest('input[data-action=weight]');
+    if(kg){registry.setWeight(kg.dataset.characterId,kg.value.trim()===''?null:Number(kg.value));setStatus('Weight changed.');rerender();return;}
     const select=event.target.closest('select[data-action=category]');if(!select)return;
     registry.setCategory(select.dataset.characterId,select.value);
     setStatus('Category changed.');rerender();

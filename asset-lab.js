@@ -56,6 +56,9 @@
   const stackRow = document.getElementById('assetlab-stack-row');
   const stackInput = document.getElementById('assetlab-stack');
   const stackNum = document.getElementById('assetlab-stack-num');
+  const weightRow = document.getElementById('assetlab-weight-row');
+  const weightNote = document.getElementById('assetlab-weight-note');
+  const weightNum = document.getElementById('assetlab-weight-num');
   const boxSize = document.getElementById('assetlab-box-size');
   const boxW = document.getElementById('assetlab-box-w'), boxWNum = document.getElementById('assetlab-box-w-num');
   const boxH = document.getElementById('assetlab-box-h'), boxHNum = document.getElementById('assetlab-box-h-num');
@@ -1721,6 +1724,10 @@
     const stackable=!!(collision&&effectiveBehaviour().stackable);
     stackRow.hidden=!stackable; stackNote.hidden=!stackable;
     if(stackable){const h=stackTopOf();stackInput.value=String(clamp(h,.2,3));if(document.activeElement!==stackNum)stackNum.value=h.toFixed(2);}
+    // Weight (logic areas weigh what stands in them): things that can be carried or stacked. Per asset, never per state.
+    const weighable=!!(effectiveBehaviour().carryable||effectiveBehaviour().stackable);
+    if(weightRow){weightRow.hidden=!weighable;weightNote.hidden=!weighable;
+      const w=Number(layoutStore[state.asset.name]?.weight);if(document.activeElement!==weightNum)weightNum.value=Number.isFinite(w)?String(w):'';}
     syncBoxSize(collision);
     if(collision){
       const width=assetWorldWidth();
@@ -2833,6 +2840,12 @@
   flipBtn?.addEventListener('click',()=>{const next=!effectiveVisual().flip;saveLayout({visualFlip:next});syncControls();renderPointEditor();draw();});
   brokenOffsetXInput?.addEventListener('input',()=>{const v=clamp(Number(brokenOffsetXInput.value)||0,-1,1);brokenOffsetXValue.textContent=`${v.toFixed(2)} m`;saveLayout({visualOffsetX:v});draw();});
   brokenOffsetYInput?.addEventListener('input',()=>{const v=clamp(Number(brokenOffsetYInput.value)||0,-.75,.75);brokenOffsetYValue.textContent=`${v.toFixed(2)} m`;saveLayout({visualOffsetY:v});draw();});
+  weightNum?.addEventListener('change',()=>{
+    const raw=weightNum.value.trim(),w=Number(raw),entry={...(layoutStore[state.asset.name]||{})};
+    if(raw===''||!Number.isFinite(w))delete entry.weight;else entry.weight=Math.round(clamp(w,0,2000)*10)/10;
+    if(Object.keys(entry).length)layoutStore[state.asset.name]=entry;else delete layoutStore[state.asset.name];
+    writeStore(LAYOUT_KEY,layoutStore);syncControls();
+  });
   stackInput?.addEventListener('input',()=>{const h=clamp(Number(stackInput.value)||STACK_ITEM_HEIGHT,.2,3);setStackTop(h);stackNum.value=h.toFixed(2);syncBoxSize(effectiveCollision());renderPointEditor();draw();});
   stackNum?.addEventListener('change',()=>{const h=Number(stackNum.value);if(!Number.isFinite(h)){syncControls();return;}setStackTop(clamp(h,.2,3));syncControls();buildList();draw();});
   // Box size of the selected shape (typed or slid), copy / paste.
