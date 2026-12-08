@@ -1,5 +1,11 @@
 # SideScroll Engine & UX Bible
 
+## New systems get their own file (8 Dec 2026)
+`sidescroll.js` (one ~26,600-line function) is taken apart one area at a time (`docs/LOGIC_SYSTEM_PLAN.md` §9). A new
+system never goes into it: it gets its own script — pure where it can be (tested in node, like `logic-runtime.js`),
+otherwise handed only what it needs — and `sidescroll.js` keeps a thin adapter. Moves are their own pull requests and
+change nothing the player sees.
+
 ## Editor panels: tidy lists and ⓘ Info (27 Nov 2026)
 Agreed from `docs/STORY_EDITOR_UX_PLAN.md` (stage 1, first applied to the Story tab). For every editor panel:
 - **Lists are full height:** uniform rows (name only, with an optional very short right-hand detail), never

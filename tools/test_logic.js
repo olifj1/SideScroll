@@ -14,6 +14,7 @@ require(path.join(root, 'logic-core.js'));
 require(path.join(root, 'sequence-data.js'));
 require(path.join(root, 'puzzle-logic.js'));
 require(path.join(root, 'story-flow.js'));
+require(path.join(root, 'logic-runtime.js'));
 const L = window.SideScrollLogic, Seq = window.SideScrollSequences, PL = window.SideScrollPuzzleLogic;
 
 let failed = 0, passed = 0;
@@ -180,6 +181,81 @@ check('names are bold, gaps amber', L.lineParts({ when: { type: 'enter' }, do: [
   const progress = (() => { const store = {}; global.localStorage = { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = v; }, removeItem: k => { delete store[k]; } };
     Seq.saveProgress({ flags: {}, fired: {}, components: { 'sq-abcd:c-cnt1': { value: 4 } }, taken: {}, numbers: { rings: 3 } }); return Seq.loadProgress(); })();
   check('progress keeps numbers and counter values', [progress.numbers, progress.components['sq-abcd:c-cnt1']], [{ rings: 3 }, { value: 4 }]);
+}
+
+// ---- Stage 5a: the runtime (logic-runtime.js) against a fake world ---------------------------------
+{
+  const R = window.SideScrollLogicRuntime;
+  // A fake piece: lines record what ran; the world is plain values the test changes between steps.
+  const make = (lines, extra = {}) => {
+    const ran = [], fired = new Set();
+    const world = { now: 0, flags: {}, area: new Set(), objects: new Set(), filledSpots: new Set(), values: {}, piece: false,
+      get ctx() { return { read: v => world.values[L.valueRef(v)], playing: 'char-1' }; },
+      hasWork: l => !!l.do?.length, fired: l => fired.has(l.id),
+      inArea: id => world.area.has(id), atObject: id => world.objects.has(id), inPiece: () => world.piece,
+      filled: ids => ids.every(id => world.filledSpots.has(id)),
+      run: l => { ran.push(l.id); if (l.once !== false) fired.add(l.id); return extra.mode || 'done'; } };
+    return { lines, state: R.newState(), world, ran, fired };
+  };
+  const act = [{ type: 'think', text: 'x' }];
+  {
+    const t = make([{ id: 'l1', when: { type: 'load' }, do: act }, { id: 'l2', when: { type: 'enter', zone: 'z1' }, do: act, once: false },
+      { id: 'l3', when: { type: 'leave', zone: 'z1' }, do: act }, { id: 'l4', when: { type: 'finish', line: 'l1' }, do: act }]);
+    t.world.area.add('z1'); // she starts inside the zone
+    R.step(t.lines, t.state, t.world);
+    check('start: load runs, then what waits for it; a zone she stands in waits', t.ran, ['l1', 'l4']);
+    t.world.area.delete('z1'); R.step(t.lines, t.state, t.world);
+    t.world.area.add('z1'); R.step(t.lines, t.state, t.world);
+    t.world.area.delete('z1'); R.step(t.lines, t.state, t.world);
+    t.world.area.add('z1'); R.step(t.lines, t.state, t.world);
+    check('leave once, enter every time', t.ran, ['l1', 'l4', 'l3', 'l2', 'l2']);
+  }
+  {
+    const t = make([{ id: 'f1', when: { type: 'flag', flag: 'a' }, do: act, once: false }, { id: 'f2', when: { type: 'flag', flag: 'a', value: false }, do: act, once: false },
+      { id: 'c1', when: { type: 'load' }, do: act, condition: { flag: 'b', when: 'set' } }]);
+    R.step(t.lines, t.state, t.world);                      // a is clear: f2 runs; c1 waits for b and misses its start
+    t.world.flags.a = true; R.step(t.lines, t.state, t.world); R.step(t.lines, t.state, t.world);
+    delete t.world.flags.a; R.step(t.lines, t.state, t.world);
+    check('flag lines fire as it changes, once per change', t.ran, ['f2', 'f1', 'f2']);
+  }
+  {
+    const t = make([{ id: 'v1', when: { type: 'value', value: { type: 'counter', counter: 'cn-aaaa' }, op: 'gte', n: 2 }, do: act, once: false },
+      { id: 't1', when: { type: 'timer', seconds: 1 }, do: act }, { id: 't2', when: { type: 'timer', seconds: 0.5, repeat: true }, do: act, once: false },
+      { id: 't3', when: { type: 'timer', seconds: 1, line: 'v1' }, do: act }]);
+    const tick = (now, n) => { t.world.now = now; if (n !== undefined) t.world.values['cn-aaaa'] = n; R.step(t.lines, t.state, t.world); };
+    tick(0, 0); tick(0.4, 1); tick(0.6, 2); tick(0.8, 3); tick(1.0, 1); tick(1.2, 2); tick(2.3);
+    check('values fire on reaching, timers on game time, a timer after a line', t.ran, ['v1', 't2', 't1', 't2', 'v1', 't2', 't3']);
+  }
+  {
+    const t = make([{ id: 's1', when: { type: 'spots', spots: ['a', 'b'] }, do: act, once: false }]);
+    const tick = (...spots) => { t.world.filledSpots = new Set(spots); R.step(t.lines, t.state, t.world, { spots: true }); };
+    tick('a'); tick('a', 'b'); tick('a', 'b'); tick('a'); tick('a', 'b');
+    check('every-time spots fire each time they become filled', t.ran, ['s1', 's1']);
+  }
+  {
+    const t = make([{ id: 'u1', when: { type: 'use', object: 'o1', label: 'Ring' }, do: act }, { id: 'u2', when: { type: 'use', label: 'Any' }, do: act },
+      { id: 'a1', when: { type: 'action', zone: 'z' }, do: act }, { id: 'after', when: { type: 'finish', line: 'u1' }, do: act }]);
+    R.step(t.lines, t.state, t.world);
+    check('no Action line out of reach', R.actionLine(t.lines, t.state, t.world), null);
+    t.world.piece = true; check('Action anywhere in the piece', R.actionLine(t.lines, t.state, t.world)?.id, 'u2');
+    t.world.objects.add('o1'); const l = R.actionLine(t.lines, t.state, t.world);
+    check('Action at an object comes first', l?.id, 'u1');
+    R.fire(t.lines, t.state, t.world, l);
+    check('firing runs what waits for it; a spent once-line is no longer offered', [t.ran, R.actionLine(t.lines, t.state, t.world)?.id], [['u1', 'after'], 'u2']);
+  }
+  {
+    // A sequence: its lines play on ('running'); their After lines run when the game reports them finished.
+    const t = make([{ id: 'e1', when: { type: 'load' }, do: act }, { id: 'e2', when: { type: 'finish', line: 'e1' }, do: act }], { mode: 'running' });
+    R.step(t.lines, t.state, t.world);
+    check('a running line waits for its end', t.ran, ['e1']);
+    R.step(t.lines, t.state, t.world, { finished: ['e1'] });
+    check('then what follows it runs', t.ran, ['e1', 'e2']);
+  }
+  {
+    const t = make([{ id: 'p1', when: { type: 'load' }, do: act, condition: { playing: 'char-3' } }, { id: 'p2', when: { type: 'load' }, do: act, condition: { playing: 'char-1' } }]);
+    R.step(t.lines, t.state, t.world);
+    check('played as', t.ran, ['p2']);
+  }
 }
 
 // ---- Built-in content cleans up the same twice over ---------------------------------------------------

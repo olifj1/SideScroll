@@ -466,7 +466,7 @@ Any new per-character storage must be added to `slicesFor()` there.
 | Page | Purpose | Main scripts |
 |---|---|---|
 | `index.html` | Splash/launcher, preloads game assets | `project-defaults-data.js`, `project-defaults.js`, `asset-paths.js`, `site-config.js`, `core.js`, `audio.js`, `home.js` |
-| `play.html` | The game + in-game scene/puzzle/sequences editor (`?mode=player` = play only) | `biped-rig.js`, `quadruped-baseline.js`, `quadruped-rig.js`, `puzzle-groups.js`, `character-game-runtime.js`, `near-rows.js`, `action-slots.js`, `logic-core.js`, `sequence-data.js`, `puzzle-logic.js`, `asset-interactions.js`, `character-props.js`, `sidescroll.js`, `editor-help.js`, `logic-editor-kit.js`, `story-flow.js`, `sequence-editor.js`, `puzzle-logic-editor.js`, `editor-layout.js`, `colour-picker.js` |
+| `play.html` | The game + in-game scene/puzzle/sequences editor (`?mode=player` = play only) | `biped-rig.js`, `quadruped-baseline.js`, `quadruped-rig.js`, `puzzle-groups.js`, `character-game-runtime.js`, `near-rows.js`, `action-slots.js`, `logic-core.js`, `sequence-data.js`, `puzzle-logic.js`, `logic-runtime.js`, `asset-interactions.js`, `character-props.js`, `sidescroll.js`, `editor-help.js`, `logic-editor-kit.js`, `story-flow.js`, `sequence-editor.js`, `puzzle-logic-editor.js`, `editor-layout.js`, `colour-picker.js` |
 | `walk-lab.html` | Character Lab (atlas, parts, rig, skin, props, animate, scene objects, animation manager) | `walk-lab.js`, `anim-lab-*.js`, `asset-library.js`, `character-props.js`, `rig-templates.js`, `animation-templates.js`, `action-slots.js`, `character-packages.js` (export/import, see below) |
 | `asset-lab.html` | Asset collision/states; **+ Import asset** | `asset-library.js`, `builtin-assets.js`, `asset-interactions.js`, `asset-lab.js`, `effects.js`; for the character effect preview `biped-rig.js`, `character-game-runtime.js`, `character-props.js`, `character-preview.js` |
 | `puzzle-lab.html` | Reusable puzzle groups | `puzzle-lab.js`, `puzzle-groups.js` |
@@ -687,13 +687,21 @@ t:) laid out by `layout` like a sequence's flow; `PL.graph` is gone. New line fi
 **Stage 3 (8 Dec): values.** logic-core `VALUES` / `valuesFor(piece)` (value refs `{type 'counter'|'item'|'mech'|'spot', <type>: id}`;
 `cleanValue`, `valueParts`, `OPS` (gte lte eq ne gt lt), `compareOp`); a condition may add `compare: [{value, op, n}]` and `playing` (character id),
 read through `conditionMet(c, flags, ctx {read(value), playing})` — every caller passes its piece's ctx (`puzzleValueCtx(instance)`,
-`seqValueCtx(p)`, `seqCtxFor(id)`; barriers / takeWhen too). Triggers `value` {value, op, n} and `timer` {seconds, repeat?, line?} run in the shared
-`checkLogicValuesAndTimers` (story clock, so paused with it; puzzle `live.startedAt / ran / timers`, sequence `seqStartedAt / seqLineRanAt /
-seqTimers`). Action `count` {counter, op 'add'|'set', n} (puzzle `setPuzzleCounter`; sequence line-only step `count`, `Seq.LINE_STEPS`) and mech
+`seqValueCtx(p)`, `seqCtxFor(id)`; barriers / takeWhen too). Triggers `value` {value, op, n} and `timer` {seconds, repeat?, line?} run in the logic
+runtime (story clock, so paused with it). Action `count` {counter, op 'add'|'set', n} (puzzle `setPuzzleCounter`; sequence line-only step `count`, `Seq.LINE_STEPS`) and mech
 `to 'set'` {n %}. Counters: sequence component kind `counter` {start, scope 'piece'|'game'} (value in progress `components["sq:c"].value`), puzzle
 record `counters [{id cn-…, name, start, scope}]` (value in runtime `counters`); scope game = story progress `numbers[flagName(name)]` (puzzle Reset
 restores from `rules.numbers`, sequence Reset deletes the ones its lines change). Mechanism control `follow` {value, from, to} sets `mechTargets`
 each frame. Kit: `numberField` (± for negatives), `valueChoices` / `valueSelect` / `compareRow`; ctx adds `counters`, `characters`.
+**Stage 5a (8 Dec): the logic runtime** — `logic-runtime.js` (`window.SideScrollLogicRuntime`, pure, play only, after puzzle-logic.js) runs
+every piece's lines: `newState()` (per piece: started, startedAt, inside, latched, timers, ran, filledWas), `step(lines, state, world, {spots,
+finished})` (start + load lines, enter / leave, flag / value latches, timers, spots filled, *After* chains), `fire` (an Action press, with its
+chain), `ready`, `actionLine`, `noteInside`, `noteRan`. sidescroll.js is only the **world** adapter: `puzzleWorld(instance, record)` (spots via
+`playerInPuzzleSpot`, objects via `playerAtPuzzleObject`, `filled`, `run` = `firePuzzleRule` → 'done') with state `puzzleLive(id)`, and
+`seqWorld(p, body)` (zones, `run` = `seqFireLine` → 'running'; ended runs come back through `opts.finished`) with state `seqLogicState(p.id)`
+(map `seqLogic`; a sequence's Reset deletes its entry). `seqLineReady` = `LogicRuntime.ready`. New trigger kinds are handled in the runtime,
+tested in `tools/test_logic.js` against its fake world. **Breaking up sidescroll.js** (plan §9): new systems get their own file, never
+sidescroll.js.
 **Puzzle logic: spots and rules** (30 Nov, `docs/PUZZLE_LOGIC_PLAN.md`; `puzzle-logic.js` = `window.SideScrollPuzzleLogic`, pure:
 `normalise`, `ruleSentence`, `stackBase`; `puzzle-logic-editor.js` = the list in `#sidescroll-puzzle-rules` (Logic tab, rendered from
 `renderPuzzleLogicWorkspace`, throttled; class `pzl-page-open` on the Logic panel hides the coded systems while a spot / rule page is open) and the
@@ -843,7 +851,8 @@ Save/Revert). World Lab's `normaliseBiomeState` must keep `nearRows`.
   what to check on the device, and add it to `TASKS.md` → Needs iPhone testing.
 
 ## Gotchas
-- `sidescroll.js` is ~24k lines and `style.css` ~16k; grep, don't read whole.
+- `sidescroll.js` is ~26.6k lines and `style.css` ~16.6k; grep, don't read whole. It is being taken apart one area at a time
+  (`docs/LOGIC_SYSTEM_PLAN.md` §9): **a new system gets its own file, never `sidescroll.js`.**
 - `biped-rig.js` line 79 is an 821 KB base64 image — never print it.
 - Rigs: any rig with a `RIG_DESIGNER` (joints, bones, groups) and rest-rig functions
   works in the Rig Designer, Parts, Skin and game mesh drawing. The Biped

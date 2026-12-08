@@ -18,7 +18,10 @@ work (C1c, skin workflow, C4–C6). Clean-up items are small and slot in between
 - [ ] Stage 3 follow-ups: Story → Flags becomes **Flags & values** (where each counter is changed / read); weights in
   spots (with stage 4 areas); a pause menu / open Inspect view also stopping timers.
 - [ ] Stage 4: areas (zone + spot) and every component kind in both pieces; then decide the full merge into one piece.
-- [ ] Stage 5: `logic-runtime.js` out of `sidescroll.js`; carried on moving parts; mechanism locks.
+- [x] Stage 5a: `logic-runtime.js` — the runtime out of `sidescroll.js` (8 Dec, moved ahead of stage 4).
+- [ ] Stage 5 rest: carried on moving parts; mechanism locks.
+- [ ] **Break up `sidescroll.js`** one area per pull request, no behaviour change (`docs/LOGIC_SYSTEM_PLAN.md` §9): values
+  and counters + puzzle spots (with stage 4), items, sequence playback, the editor, rendering and lights.
 - [ ] Stage 6: rebuild the old puzzles as content, delete the coded systems.
 
 ### Castle gate and playing as the fox (agreed 2 Dec — `docs/content/puzzles/P05-castle-gate.md`)
@@ -123,6 +126,9 @@ mesh parts and skin are the character's own; abilities come from a shared list.
 ---
 
 ## Needs iPhone testing
+- [ ] **Logic runtime moved (8 Dec): nothing should change.** Play through the start: the father's sequence and the
+  eccentric's (walking into its zone), a puzzle with rules (Action at an object, spots filled), a story flag line, a timer.
+  Editor ▶ Play and ↺ Restart; ⚑ Progress → Reset a sequence, then walk in again (it runs again). Story timeline scrubbing.
 - [ ] **Logic stage 3, values (8 Dec).** Puzzle → Logic → **+ Counter** (Bell). A rule *When the player presses Action at
   an object → Change a counter: Add 1 to Bell* (Every time); a rule *When → A value reaches a number: Bell is at least 2 →
   set a flag*; ▶ Play, press Action twice: the flag is set. A rule *After some time → 3 s* thinks a line 3 s after the

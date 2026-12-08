@@ -220,4 +220,27 @@ If it can't be expressed as one of those, the model is missing a word — discus
   story progress `numbers` by name). Mechanism behaviour `follow` {value, from, to}. Runtime: `checkLogicValuesAndTimers`
   (shared), `puzzleValueCtx` / `seqValueCtx`. Editors: kit `numberField` (±), `valueSelect`, `compareRow`, conditions with
   values and *Played as*. Graphs: counter boxes. Not yet: weights (with stage 4 areas), Flags & values page.
+- **Stage 5a — done (8 Dec), moved ahead of stage 4: the runtime out of `sidescroll.js`.** `logic-runtime.js`
+  (`window.SideScrollLogicRuntime`, pure): `newState`, `step(lines, state, world, {spots, finished})`, `fire`, `ready`,
+  `actionLine`, `noteInside`, `noteRan`. One loop now runs both pieces' lines (start, enter / leave, flags, values, timers,
+  spots filled, *After* chains — instant lines chain at once, running ones when the game reports them finished); the game
+  only supplies a **world** per piece (`puzzleWorld(instance)`, `seqWorld(p, body)`) and does the lines. The duplicated
+  puzzle and sequence trigger code is gone; `tools/test_logic.js` runs the runtime against a fake world (137 checks).
+  Still in the game (the adapter): what each action does, the event-step player, mechanisms' movement. Stage 5's other
+  parts (carrying the player on moving parts, mechanism locks) come later.
 - **Stage 4 — next:** areas (zone + spot) and every component kind in both pieces.
+
+## 9. Breaking up `sidescroll.js` (agreed 8 Dec)
+`sidescroll.js` is one function of about 26,600 lines: every system can reach every other's variables, each session has
+to search it, and nearly every pull request edits it. It is taken apart **one area at a time**, each in its own pull
+request that moves code without changing what the game does, in this order:
+1. **The logic runtime** — done (stage 5a above).
+2. **Values and counters** (the `puzzleValueCtx` / `seqValueCtx` readers, counters) and **puzzle spots** — next to the
+   runtime, as part of stage 4's areas.
+3. **Items** (inventory, Items panel, hold / wear / use / combine, quick bar).
+4. **Sequence playback** (the event-step player, story camera, speech, effects on characters).
+5. **The editor** (transform pad, scene undo, panels, the TEST bar).
+6. **Rendering and lights.**
+How: each new file is a pure module where it can be (tested in node, like `logic-runtime.js`), otherwise a
+`create(game)` module that is handed only what it needs. **Rule from now on: a new system gets its own file, never
+`sidescroll.js`.** `style.css`'s ~10,000 lines of leftover GameHub styles are removed separately (TASKS.md).
