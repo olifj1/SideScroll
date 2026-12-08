@@ -196,6 +196,23 @@ check('weight sentence', text(L.whenParts({ type: 'value', value: { type: 'weigh
 }
 check('areas, not zones or spots, in the words', [L.triggersFor('puzzle').spots, L.triggersFor('sequence').enter], ['Areas are filled', 'The player walks into an area']);
 
+// ---- Flags & values: every counter, where it is changed and read ------------------------------------
+{
+  const Flow = window.SideScrollStoryFlow;
+  const story = { placed: [{ id: 'sq-aaaa', body: Seq.normaliseBody({ components: [
+      { id: 'c-cnt1', kind: 'counter', name: 'Rings', start: 1, scope: 'game' }, { id: 'c-cnt2', kind: 'counter', name: 'Own' },
+      { id: 'c-wal1', kind: 'barrier', dx: 2, active: { compare: [{ value: { type: 'counter', counter: 'c-cnt2' }, op: 'lt', n: 2 }] } }],
+    logic: [{ id: 'l-one1', when: { type: 'load' }, do: [{ type: 'count', counter: 'c-cnt1', n: 2 }, { type: 'count', counter: 'c-cnt2', op: 'set', n: 5 }] },
+      { id: 'l-two2', when: { type: 'value', value: { type: 'counter', counter: 'c-cnt1' }, op: 'gte', n: 3 }, do: [{ type: 'flag', flag: 'x' }] }] }) }] };
+  const puzzles = [{ id: 'marker-1', name: 'Bells', record: PL.normalise({ type: PL.TYPE, counters: [{ id: 'cn-ring', name: 'Rings', scope: 'game' }],
+    mechanisms: [{ id: 'mc-gate', name: 'Gate', parts: [], controls: [{ id: 'ct-f001', kind: 'follow', value: { type: 'counter', counter: 'cn-ring' }, from: 0, to: 3 }] }],
+    rules: [{ id: 'pr-r001', when: { type: 'use', label: 'Ring' }, do: [{ type: 'count', counter: 'cn-ring' }] }] }) }];
+  const idx = Flow.counterIndex(story, puzzles, { bodyOf: p => p.body });
+  check('counters: whole-game ones once by name, own ones each', idx.map(v => [v.name, v.scope, v.homes.length]), [['Rings', 'game', 2], ['Own', 'piece', 1]]);
+  check('changed by (sequence and puzzle)', idx[0].changes.map(c => `${c.kind}:${c.line || c.rule}:${c.op}${c.n}`), ['sequence:l-one1:add2', 'puzzle:pr-r001:add1']);
+  check('read by (a value line, a mechanism; a barrier)', [idx[0].reads.map(r => r.type), idx[1].reads.map(r => r.type)], [['when', 'follow'], ['barrier']]);
+}
+
 // ---- Stage 5a: the runtime (logic-runtime.js) against a fake world ---------------------------------
 {
   const R = window.SideScrollLogicRuntime;

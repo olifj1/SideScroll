@@ -16371,6 +16371,7 @@ p.sidescroll-seq-sentence{padding:7px 9px;border-radius:8px;background:rgba(255,
 .sidescroll-flag-head strong{font:700 13px system-ui,sans-serif;}
 .sidescroll-flag-state{padding:1px 7px;border-radius:9px;background:rgba(255,255,255,.08);font:600 10.5px/16px system-ui,sans-serif;opacity:.8;}
 .sidescroll-flag-state.on{background:#1f6a55;opacity:1;}
+.sidescroll-flag-place{font:500 11px/16px system-ui,sans-serif;opacity:.75;}
 .sidescroll-flag-warn{padding:1px 7px;border-radius:9px;background:rgba(255,195,90,.16);color:#ffc35a;font:600 10.5px/16px system-ui,sans-serif;}
 .sidescroll-flag-cols{display:grid;gap:5px;}
 .sidescroll-flag-sub{display:block;font:700 10px/1.4 system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;opacity:.65;}
