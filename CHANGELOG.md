@@ -4,6 +4,10 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 `docs/patch-notes/`; history before that is in `docs/archive/SIDESCROLL_TASKS.md`.
 
 ## Unreleased
+- **Breaking up `sidescroll.js`, step 1: the logic runtime.** Puzzle rules and sequence lines now run in one place,
+  `logic-runtime.js` (start, walking in / out, flags, values, timers, spots filled, *After* chains, the Action button), instead
+  of two copies inside `sidescroll.js`, which only tells it about the world. Nothing should play differently. The runtime is
+  tested in node against a fake world (137 logic tests). Plan for the rest of the file: `docs/LOGIC_SYSTEM_PLAN.md` §9.
 - **One logic system, stage 3: values.** **Counters** — numbers a puzzle (Logic → Counters) or a sequence (+ Counter) keeps,
   for that piece or the **whole game** (shared by name, like flags); lines **change** them (add, take away, set). New
   triggers: **a value reaches a number** (a counter, how many of an item the player has; in puzzles also how open a
