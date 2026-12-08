@@ -8872,14 +8872,11 @@ document.addEventListener('keydown',event=>{
   }
   // A floor spot's place in the world: {x, z, minX, maxX, minZ, maxZ}; a stacked spot stands
   // over the floor spot at the bottom of its stack, `level` blocks up.
+  // (The maths is logic-areas.js: SideScrollLogicAreas.box.)
+  const LogicAreas = window.SideScrollLogicAreas || null;
   function puzzleSpotWorld(instance, record, spot) {
-    if (!instance || !spot) return null;
-    const PL = puzzleLogicLib();
-    const { base, level } = spot.mode === 'stack' ? (PL ? PL.stackBase(record, spot) : { base: null, level: 0 }) : { base: spot, level: 0 };
-    if (!base) return null;
-    const x = instance.marker.x + base.dx, z = pathZ + base.dz;
-    const halfW = (spot.mode === 'stack' ? spot.width : base.width) * 0.5, halfD = base.depth * 0.5;
-    return { x, z, level, base, minX: x - halfW, maxX: x + halfW, minZ: z - halfD, maxZ: z + halfD };
+    if (!instance || !spot || !LogicAreas) return null;
+    return LogicAreas.box(instance.marker.x, pathZ, record, spot, puzzleLogicLib()?.stackBase);
   }
   // The things that can fill a spot: the puzzle's own blocks (anything that can be carried, or
   // stacked like a crate), not being carried.
@@ -8887,49 +8884,22 @@ document.addEventListener('keydown',event=>{
     return (instance?.objects || []).filter(obj => obj && !obj.deleted && !obj.carried && obj !== carriedObject
       && (objectHasBehaviour(obj, 'carryable') || isGameplayCrate(obj)));
   }
-  function puzzleSpotAccepts(spot, obj) {
-    const a = spot?.accepts || { kind: 'any' };
-    if (a.kind === 'asset') return !!a.asset && obj.assetName === a.asset;
-    if (a.kind === 'object') return !!a.object && obj.puzzleObjectId === a.object;
-    return true;
+  const puzzleSpotAccepts = (spot, obj) => !!LogicAreas?.accepts(spot, { asset: obj.assetName, objectId: obj.puzzleObjectId });
+  // A block as logic-areas.js reads it (its x near another place, its top, whether it is at the bottom of its stack).
+  function areaBlock(obj) {
+    const crate = isGameplayCrate(obj);
+    return { ref: obj, x: obj.x, z: Number(obj.z ?? pathZ), y: obj.y, top: obj.y + (crate ? crateHeight(obj) : 0),
+      bottom: !crate || stackBottomFor(obj, objectXNear(obj, obj.x)) === obj,
+      asset: obj.assetName, objectId: obj.puzzleObjectId, xNear: x => objectXNear(obj, x) };
   }
-  // Which block fills each spot: Map(spot id → object). Floor spots first (the most particular
-  // ones choose first), then stacked spots, lowest first. One block fills one spot.
+  // Which block fills each spot: Map(spot id → object) (logic-areas.js fill: floor spots first, the most particular ones
+  // choosing first, then stacked spots, lowest first; one block fills one spot).
   function puzzleSpotFill(instance, record = puzzleRulesRecord(instance?.marker)) {
     const fill = new Map();
-    if (!instance || !record?.spots?.length) return fill;
-    const blocks = puzzleSpotBlocks(instance), used = new Set();
-    const rank = s => (s.accepts.kind === 'object' ? 0 : s.accepts.kind === 'asset' ? 1 : 2);
-    const floor = record.spots.filter(s => s.mode !== 'stack').sort((a, b) => rank(a) - rank(b));
-    for (const spot of floor) {
-      const w = puzzleSpotWorld(instance, record, spot); if (!w) continue;
-      let best = null, bestD = Infinity;
-      for (const obj of blocks) {
-        if (used.has(obj) || !puzzleSpotAccepts(spot, obj)) continue;
-        const ox = objectXNear(obj, w.x), oz = Number(obj.z ?? pathZ);
-        if (ox < w.minX || ox > w.maxX || oz < w.minZ - 0.05 || oz > w.maxZ + 0.05) continue;
-        if (isGameplayCrate(obj) && stackBottomFor(obj, ox) !== obj) continue; // on the floor, not on a stack
-        const d = Math.abs(ox - w.x);
-        if (d < bestD) { bestD = d; best = obj; }
-      }
-      if (best) { fill.set(spot.id, best); used.add(best); }
-    }
-    const PL = puzzleLogicLib();
-    const stacked = record.spots.filter(s => s.mode === 'stack').sort((a, b) => (PL ? PL.stackBase(record, a).level - PL.stackBase(record, b).level : 0));
-    for (const spot of stacked) {
-      const under = fill.get(spot.on); if (!under) continue;
-      const ux = objectXNear(under, under.x), top = under.y + crateHeight(under);
-      const reach = Math.max(STACK_COLUMN_ALIGN_TOLERANCE, spot.width * 0.5);
-      let best = null, bestD = Infinity;
-      for (const obj of blocks) {
-        if (used.has(obj) || obj === under || !puzzleSpotAccepts(spot, obj)) continue;
-        const ox = objectXNear(obj, ux);
-        if (Math.abs(ox - ux) > reach || Math.abs(obj.y - top) > 0.2) continue;
-        const d = Math.abs(ox - ux);
-        if (d < bestD) { bestD = d; best = obj; }
-      }
-      if (best) { fill.set(spot.id, best); used.add(best); }
-    }
+    if (!instance || !record?.spots?.length || !LogicAreas) return fill;
+    const got = LogicAreas.fill(record, spot => puzzleSpotWorld(instance, record, spot), puzzleSpotBlocks(instance).map(areaBlock),
+      { stackBase: puzzleLogicLib()?.stackBase, align: STACK_COLUMN_ALIGN_TOLERANCE });
+    for (const [id, t] of got) fill.set(id, t.ref);
     return fill;
   }
   // Snap: the carried block is put exactly on an empty floor spot it is put down near.
@@ -8968,7 +8938,7 @@ document.addEventListener('keydown',event=>{
     seqProgress.numbers[k] = Math.round(value * 100) / 100;
     saveStoryProgress();
   }
-  const countResult = (now, op, n) => Math.max(-9999, Math.min(9999, op === 'set' ? Number(n) || 0 : now + (Number(n) || 0)));
+  const countResult = (now, op, n) => (LogicAreas ? LogicAreas.countResult(now, op, n) : now);
   // ---- Areas (logic stage 4): what stands in them, counted and weighed ----
   // A thing's weight is its asset's (Asset Lab → Collision → Weight, kg) or 10 kg; the player's is her character's
   // (Character Lab → the character's ••• → Weight) or 50 kg. Counts never include the player; weights do when she
@@ -8993,14 +8963,9 @@ document.addEventListener('keydown',event=>{
   // {count, weight} of what is inside a box (minX..maxX along the path, minZ..maxZ across), plus the player's weight
   // when playerIn. accept(thing) filters (a puzzle area that takes one kind of block).
   function areaContents(box, playerIn, accept = null) {
-    let count = 0, weight = playerIn ? playerWeightKg() : 0;
-    for (const t of looseThings()) {
-      if (accept && !accept(t)) continue;
-      const x = t.obj ? objectXNear(t.obj, (box.minX + box.maxX) / 2) : t.x;
-      if (x < box.minX || x > box.maxX || t.z < box.minZ - 0.05 || t.z > box.maxZ + 0.05) continue;
-      count++; weight += assetWeightKg(t.asset);
-    }
-    return { count, weight: Math.round(weight * 10) / 10 };
+    if (!LogicAreas) return { count: 0, weight: 0 };
+    const things = looseThings().map(t => ({ ...t, kg: assetWeightKg(t.asset), ...(t.obj ? { xNear: x => objectXNear(t.obj, x) } : {}) }));
+    return LogicAreas.contents(box, things, { playerKg: playerIn ? playerWeightKg() : 0, accept });
   }
   // A puzzle area: a floor area counts every accepted block inside its box (stacked or not) and anything put down
   // there; a stacked area counts 0 or 1 (the block filling it) and weighs that block.

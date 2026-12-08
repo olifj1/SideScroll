@@ -466,7 +466,7 @@ Any new per-character storage must be added to `slicesFor()` there.
 | Page | Purpose | Main scripts |
 |---|---|---|
 | `index.html` | Splash/launcher, preloads game assets | `project-defaults-data.js`, `project-defaults.js`, `asset-paths.js`, `site-config.js`, `core.js`, `audio.js`, `home.js` |
-| `play.html` | The game + in-game scene/puzzle/sequences editor (`?mode=player` = play only) | `biped-rig.js`, `quadruped-baseline.js`, `quadruped-rig.js`, `puzzle-groups.js`, `character-game-runtime.js`, `near-rows.js`, `action-slots.js`, `logic-core.js`, `sequence-data.js`, `puzzle-logic.js`, `logic-runtime.js`, `asset-interactions.js`, `character-props.js`, `sidescroll.js`, `editor-help.js`, `logic-editor-kit.js`, `story-flow.js`, `sequence-editor.js`, `puzzle-logic-editor.js`, `editor-layout.js`, `colour-picker.js` |
+| `play.html` | The game + in-game scene/puzzle/sequences editor (`?mode=player` = play only) | `biped-rig.js`, `quadruped-baseline.js`, `quadruped-rig.js`, `puzzle-groups.js`, `character-game-runtime.js`, `near-rows.js`, `action-slots.js`, `logic-core.js`, `sequence-data.js`, `puzzle-logic.js`, `logic-runtime.js`, `logic-areas.js`, `asset-interactions.js`, `character-props.js`, `sidescroll.js`, `editor-help.js`, `logic-editor-kit.js`, `story-flow.js`, `sequence-editor.js`, `puzzle-logic-editor.js`, `editor-layout.js`, `colour-picker.js` |
 | `walk-lab.html` | Character Lab (atlas, parts, rig, skin, props, animate, scene objects, animation manager) | `walk-lab.js`, `anim-lab-*.js`, `asset-library.js`, `character-props.js`, `rig-templates.js`, `animation-templates.js`, `action-slots.js`, `character-packages.js` (export/import, see below) |
 | `asset-lab.html` | Asset collision/states; **+ Import asset** | `asset-library.js`, `builtin-assets.js`, `asset-interactions.js`, `asset-lab.js`, `effects.js`; for the character effect preview `biped-rig.js`, `character-game-runtime.js`, `character-props.js`, `character-preview.js` |
 | `puzzle-lab.html` | Reusable puzzle groups | `puzzle-lab.js`, `puzzle-groups.js` |
@@ -696,7 +696,7 @@ each frame. Kit: `numberField` (± for negatives), `valueChoices` / `valueSelect
 **Stage 4a (8 Dec): areas** — a sequence's zones and a puzzle's spots are both *areas* in the editors (data keeps `zone` / `spot`;
 `Seq.COMPONENT_KINDS.zone` = 'Area'). Values `spot` {spot} (how many things) and `weight` {weight} (kg) take either kind of id; runtime
 `looseThings()` (carryable / stackable blocks not carried, scene and puzzle, plus `collectedState.dropped`; cached once a frame), `areaContents(box,
-playerIn, accept)`, `puzzleAreaContents(instance, record, spotId)` and, in `seqValueCtx`, a zone's span across the whole path. Weights: `assetWeightKg`
+playerIn, accept)`, `puzzleAreaContents(instance, record, spotId)` and, in `seqValueCtx`, a zone's span across the whole path. The maths is `logic-areas.js` (`window.SideScrollLogicAreas`, pure, play only, after logic-runtime.js): `box` (= `puzzleSpotWorld`), `accepts`, `fill` (= `puzzleSpotFill`, blocks given as `areaBlock(obj)` records), `contents`, `countResult`. Weights: `assetWeightKg`
 (asset layout `weight`, default 10) and `playerWeightKg` (`SideScrollCharacters.weight(id)` / `setWeight`, registry `characters[id].weight`, default 50).
 **Stage 5a (8 Dec): the logic runtime** — `logic-runtime.js` (`window.SideScrollLogicRuntime`, pure, play only, after puzzle-logic.js) runs
 every piece's lines: `newState()` (per piece: started, startedAt, inside, latched, timers, ran, filledWas), `step(lines, state, world, {spots,
