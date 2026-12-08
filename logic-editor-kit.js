@@ -10,8 +10,8 @@
  *   { piece 'sequence'|'puzzle', line (read), editing, set(fn, label) — apply fn to the live line and
  *     save (fn may return false = no change), areas [{id, name}], addArea() (optional: shown when there
  *     are none), objects [{id, name}], lines [{id, name}] (the other lines), flags() → names,
- *     items [{id, label}], mechs [{id, name}], chooseAsset(key, title, onPick), assetName(name),
- *     names (for logic-core sentences) }
+ *     items [{id, label}], mechs [{id, name}], counters [{id, name, scope}], characters [{id, name}],
+ *     chooseAsset(key, title, onPick), assetName(name) }
  * Also the graph's arrows (`flowArrows`), shared by the Story flow and the puzzle graph, which both
  * place their boxes with story-flow.js `layout`. Nothing here is stored.
  */
@@ -57,6 +57,48 @@
     input.addEventListener('change', () => onSave(input.value));
     return input;
   }
+  // A number saved when the field is left; where it can go negative a ± button flips it (iPhone's number pad has no minus key).
+  function numberField(value, onSave, { min = -9999, max = 9999, step = 1, disabled = false, label = '', unit = '' } = {}) {
+    const fmt = n => String(Math.round((Number(n) || 0) * 100) / 100);
+    const input = el('input', { type: 'number', min, max, step, value: fmt(value), inputmode: 'decimal', disabled, ...(label ? { 'aria-label': label } : {}) });
+    const save = n => onSave(Math.min(max, Math.max(min, n)));
+    input.addEventListener('change', () => { const n = Number(input.value); if (Number.isFinite(n)) save(n); });
+    const flip = min < 0 && !disabled ? el('button', { type: 'button', class: 'pzl-sign', 'aria-label': 'Make negative / positive', onclick: () => {
+      const n = -(Number(input.value) || 0); input.value = fmt(n); save(n);
+    } }, '±') : null;
+    return el('span', { class: 'pzl-number ss-logic-number' }, input, flip, unit ? el('small', { text: unit }) : null);
+  }
+
+  // ---- Values (logic stage 3) --------------------------------------------------------------
+  // Every value this piece can read, for one select: ctx.counters, ctx.mechs, ctx.areas (a puzzle's spots), ctx.items.
+  function valueChoices(ctx) {
+    const L_ = L, list = [];
+    const offered = L_.valuesFor(ctx.piece);
+    if (offered.counter) for (const c of ctx.counters || []) list.push([`counter:${c.id}`, `# ${c.name}${c.scope === 'game' ? ' (whole game)' : ''}`]);
+    if (offered.mech) for (const m of ctx.mechs || []) list.push([`mech:${m.id}`, `⟳ ${m.name} (% open)`]);
+    if (offered.spot) for (const a of ctx.areas || []) list.push([`spot:${a.id}`, `▭ things in ${a.name}`]);
+    if (offered.item) for (const i of ctx.items || []) list.push([`item:${i.id}`, `🎒 how many ${i.label}`]);
+    return list;
+  }
+  const valueKey = v => (v ? `${v.type}:${L.valueRef(v)}` : '');
+  const keyValue = k => { const i = String(k).indexOf(':'); return i > 0 ? { type: k.slice(0, i), [k.slice(0, i)]: k.slice(i + 1) } : null; };
+  function valueSelect(ctx, v, onSet, disabled) {
+    const choices = valueChoices(ctx);
+    if (!choices.length) return help(ctx.piece === 'sequence' ? 'Nothing to read yet: add a counter (Components) or an item.' : 'Nothing to read yet: add a counter, a mechanism or a spot.');
+    const known = choices.some(([k]) => k === valueKey(v));
+    return select_([['', 'Choose a value…'], ...(v && !known && L.valueRef(v) ? [[valueKey(v), '? (removed)']] : []), ...choices], valueKey(v), k => onSet(k ? keyValue(k) : null), disabled);
+  }
+  const OP_CHOICES = Object.entries(L.OPS).map(([k, [sym, words]]) => [k, `${words} (${sym})`]);
+  // value · comparison · number, as one row. onSet({value, op, n}).
+  function compareRow(ctx, c, onSet, disabled) {
+    const cur = { value: c?.value || null, op: c?.op || 'gte', n: c?.n ?? 1 };
+    return el('div', { class: 'ss-logic-compare' },
+      valueSelect(ctx, cur.value, v => onSet({ ...cur, value: v }), disabled),
+      el('div', { class: 'ss-logic-compare-row' },
+        select_(OP_CHOICES, cur.op, op => onSet({ ...cur, op }), disabled),
+        numberField(cur.n, n => onSet({ ...cur, n }), { disabled, label: 'Number' })));
+  }
+
   // Flag names: one shared suggestions list, refreshed whenever a flag field is drawn.
   function flagList(flags) {
     let list = document.getElementById('ss-logic-flags');
@@ -78,21 +120,26 @@
     : p.strong ? el('b', { text: p.text }) : p.node || document.createTextNode(p.text)));
   const sentence = parts => el('p', { class: 'sidescroll-seq-sentence' }, ...sentenceNodes(parts));
 
-  // ---- Only (a condition on story flags) ---------------------------------------------------
-  // Always / while set / while not set, one or more flags, and with several: all or any.
+  // ---- Only (a condition) -----------------------------------------------------------------
+  // Story flags (always / while set / while not set, one or more, all or any), then (stage 3, when the
+  // context offers them) values compared with numbers and who is being played; all must hold.
   // write(condition | null) saves it. Also used for barriers and objects (Blocks, Can be taken).
-  function conditionField(c, write, { title = 'Only', labels = ['Always', 'While flag is set', 'While flag is not set'], helpId = 'line.only', flags = [], editing = true } = {}) {
+  // opts.ctx: a line context (values to read: counters, mechs, areas, items; characters [{id, name}]).
+  function conditionField(c, write, { title = 'Only', labels = ['Always', 'While flag is set', 'While flag is not set'], helpId = 'line.only', flags = [], editing = true, ctx = null } = {}) {
     const list = c ? L.conditionFlags(c) : [];
-    const put = (fl, when, match) => {
-      if (!when) return write(null);
-      // Several flags: "set" defaults to all of them; "not set" to *any* not set (= until all are set).
-      write(fl.length > 1 ? { flags: fl, match: match === 'any' || match === 'all' ? match : (when === 'unset' ? 'any' : 'all'), when } : { flag: fl[0] || '', when });
-    };
+    const rest = () => ({ ...(c?.compare?.length ? { compare: c.compare } : {}), ...(c?.playing ? { playing: c.playing } : {}) });
+    const flagPart = (fl, when, match) => (!when ? {} : fl.length > 1
+      ? { flags: fl, match: match === 'any' || match === 'all' ? match : (when === 'unset' ? 'any' : 'all'), when } : { flag: fl[0] || '', when });
+    const done = next => write(Object.keys(next).length ? next : null);
+    // Several flags: "set" defaults to all of them; "not set" to *any* not set (= until all are set).
+    const put = (fl, when, match) => done({ ...flagPart(fl, when, match), ...rest() });
+    const mode = c?.when && (list.length || 'flag' in c || 'flags' in c) ? c.when : 'none';
     const parts = [el('span', { class: 'sidescroll-seq-label', 'data-help-anchor': '' }, title, helpId ? info(helpId) : null),
-      segmented([['none', labels[0]], ['set', labels[1]], ['unset', labels[2]]], c ? c.when : 'none', v => {
+      // With values or a character chosen as well, the first choice only means "no flag".
+      segmented([['none', ctx && (c?.compare?.length || c?.playing) ? 'No flag' : labels[0]], ['set', labels[1]], ['unset', labels[2]]], mode, v => {
         if (v === 'none') put([], null); else put(list.length ? list : [flags[0] || ''], v, c?.match);
       }, !editing)];
-    if (c) {
+    if (mode !== 'none') {
       list.forEach((f, i) => parts.push(el('div', { class: 'sidescroll-seq-flagrow' },
         flagInput(f, v => { const next = [...list]; next[i] = v; put(next, c.when, c.match); }, flags, !editing),
         list.length > 1 && editing ? xBtn(() => put(list.filter((_, j) => j !== i), c.when, c.match), 'Remove this flag') : null)));
@@ -101,6 +148,23 @@
         ? segmented([['any', 'Until all of them are set'], ['all', 'Until any of them is set']], c.match === 'all' ? 'all' : 'any', v => put(list, c.when, v), !editing)
         : segmented([['all', 'All of them'], ['any', 'Any of them']], c.match === 'any' ? 'any' : 'all', v => put(list, c.when, v), !editing));
       if (list.length < 12 && editing) parts.push(btn('+ Another flag', () => put([...list, ''], c.when, c.match)));
+    }
+    if (ctx) {
+      // Values compared with numbers (each must hold).
+      const flagsNow = mode !== 'none' ? flagPart(list, c.when, c.match) : {};
+      const compare = c?.compare || [];
+      const putCompare = next => done({ ...flagsNow, ...(next.length ? { compare: next } : {}), ...(c?.playing ? { playing: c.playing } : {}) });
+      compare.forEach((x, i) => parts.push(el('div', { class: 'sidescroll-seq-flagrow ss-logic-onlyrow' },
+        compareRow(ctx, x, v => putCompare(compare.map((y, j) => (j === i ? v : y))), !editing),
+        editing ? xBtn(() => putCompare(compare.filter((_, j) => j !== i)), 'Remove this comparison') : null)));
+      if (editing && compare.length < 6) parts.push(btn('+ Compare a value', () => {
+        const first = valueChoices(ctx)[0];
+        putCompare([...compare, { value: first ? keyValue(first[0]) : { type: 'counter' }, op: 'gte', n: 1 }]);
+      }));
+      // Who is being played.
+      const chars = ctx.characters || [];
+      if (chars.length) parts.push(el('label', { class: 'pzl-inline' }, el('span', { text: 'Played as' }),
+        select_([['', 'Anyone'], ...chars.map(ch => [ch.id, ch.name])], c?.playing || '', v => done({ ...flagsNow, ...(compare.length ? { compare } : {}), ...(v ? { playing: v } : {}) }), !editing)));
     }
     return el('div', { class: 'sidescroll-story-field sidescroll-seq-condition' }, ...parts);
   }
@@ -116,6 +180,8 @@
       if (x.when?.type === v) return false;
       x.when = { type: v, ...(piece === 'puzzle' ? { spots: x.when?.spots || [] } : {}) };
       if (v === 'action' || v === 'use') x.when.label = defaultLabel(piece);
+      if (v === 'value') { const first = valueChoices(ctx)[0]; if (first) x.when.value = keyValue(first[0]); x.when.op = 'gte'; x.when.n = 1; }
+      if (v === 'timer') x.when.seconds = 5;
     }), !editing)];
     const none = text => el('div', {}, help(text), ctx.addArea && editing ? btn(`+ ${piece === 'sequence' ? 'Zone' : 'Floor spot'}`, ctx.addArea) : null);
     const areaSelect = () => ((ctx.areas || []).length
@@ -145,6 +211,16 @@
         rows.push(select_([['', piece === 'sequence' ? 'Choose a line…' : 'Choose a rule…'], ...(ctx.lines || []).map(x => [x.id, x.name])], w.line || '',
           v => set(x => { if (v) x.when.line = v; else delete x.when.line; }), !editing));
         break;
+      case 'value':
+        rows.push(compareRow(ctx, { value: w.value, op: w.op, n: w.n }, c => set(x => { x.when.value = c.value || undefined; if (!c.value) delete x.when.value; x.when.op = c.op; x.when.n = c.n; }), !editing));
+        break;
+      case 'timer':
+        rows.push(segmented([['once', 'Once, after'], ['repeat', 'Every']], w.repeat ? 'repeat' : 'once', v => set(x => { if (v === 'repeat') x.when.repeat = true; else delete x.when.repeat; }), !editing),
+          numberField(w.seconds ?? 5, n => set(x => { x.when.seconds = n; }), { min: 0.1, max: 3600, step: 0.5, disabled: !editing, label: 'Seconds', unit: 's' }),
+          select_([['', piece === 'sequence' ? 'counting from when the sequence starts' : 'counting from when the puzzle starts'],
+            ...(ctx.lines || []).map(x => [x.id, `counting from when ${x.name} runs`])], w.line || '',
+          v => set(x => { if (v) x.when.line = v; else delete x.when.line; }), !editing));
+        break;
       case 'flag':
         rows.push(flagInput(w.flag, v => set(x => { if (v) x.when.flag = v; else delete x.when.flag; }), ctx.flags?.() || [], !editing),
           segmented([['set', 'is set'], ['cleared', 'is cleared']], w.value === false ? 'cleared' : 'set',
@@ -161,12 +237,13 @@
   function onlyField(ctx) {
     const c = 'condition' in ctx ? ctx.condition : ctx.line.condition;
     const write = ctx.writeCondition || (next => ctx.set(x => { if (next) x.condition = next; else delete x.condition; }, 'Change line'));
-    return conditionField(c, write, { flags: ctx.flags?.() || [], editing: ctx.editing });
+    return conditionField(c, write, { flags: ctx.flags?.() || [], editing: ctx.editing, ctx });
   }
 
   // ---- Do (the line's own instant actions, logic-core ACTIONS) ------------------------------
   function newAction(type) {
-    return type === 'flag' ? { type: 'flag', value: true } : type === 'think' ? { type: 'think', text: '' } : type === 'mech' ? { type: 'mech', to: 'open' } : { type };
+    return type === 'flag' ? { type: 'flag', value: true } : type === 'think' ? { type: 'think', text: '' } : type === 'mech' ? { type: 'mech', to: 'open' }
+      : type === 'count' ? { type: 'count', op: 'add', n: 1 } : { type };
   }
   function actionRow(ctx, a, index, count) {
     const { editing, piece } = ctx;
@@ -193,7 +270,15 @@
       const mechs = ctx.mechs || [];
       fields.push(mechs.length ? select_([['', 'Choose a mechanism…'], ...mechs.map(m => [m.id, m.name])], a.mech, v => set(act => { if (v) act.mech = v; else delete act.mech; }), !editing)
         : help('No mechanisms yet (Mechanisms below the rules).'),
-        segmented([['open', 'Open'], ['close', 'Close'], ['toggle', 'Open ⇄ close']], a.to || 'open', v => set(act => { act.to = v; }), !editing));
+        segmented([['open', 'Open'], ['close', 'Close'], ['toggle', 'Open ⇄ close'], ['set', 'To…']], a.to || 'open', v => set(act => { act.to = v; if (v === 'set' && act.n === undefined) act.n = 50; }), !editing),
+        a.to === 'set' ? numberField(a.n ?? 50, n => set(act => { act.n = n; }), { min: 0, max: 100, step: 5, disabled: !editing, label: 'How open', unit: '% open' }) : null);
+    } else if (a.type === 'count') {
+      const counters = ctx.counters || [];
+      fields.push(counters.length ? select_([['', 'Choose a counter…'], ...counters.map(c => [c.id, `# ${c.name}`])], a.counter, v => set(act => { if (v) act.counter = v; else delete act.counter; }), !editing)
+        : help(piece === 'sequence' ? 'Add a counter to this sequence first (Components).' : 'Add a counter to this puzzle first (Counters).'),
+        el('div', { class: 'ss-logic-compare-row' },
+          segmented([['add', 'Add'], ['set', 'Set to']], a.op === 'set' ? 'set' : 'add', v => set(act => { act.op = v; }), !editing),
+          numberField(a.n ?? 1, n => set(act => { act.n = n; }), { disabled: !editing, label: a.op === 'set' ? 'Set to' : 'Add (− takes away)' })));
     }
     const move = d => ctx.set(x => { const to = index + d; if (!x.do || to < 0 || to >= x.do.length) return false; x.do.splice(to, 0, x.do.splice(index, 1)[0]); }, 'Reorder actions');
     const def = L.ACTIONS[a.type] || { icon: '', label: a.type };
@@ -259,7 +344,7 @@
   }
 
   window.SideScrollLogicKit = Object.freeze({
-    el, btn, info, help, field, stack, segmented, select_, textField, flagInput, flagList, xBtn,
+    el, btn, info, help, field, stack, segmented, select_, textField, numberField, flagInput, flagList, xBtn, valueChoices, valueSelect, compareRow,
     sentence, sentenceNodes, conditionField, whenField, onlyField, doField, runsField, lineForm, flowArrows
   });
 })();

@@ -153,10 +153,14 @@
   // set, one or more flags, and with several: all of them or any of them (Seq.normaliseCondition).
   // A condition on story flags (a line's Only, a barrier's Blocks, an object's Can be taken): the shared
   // editor (logic-editor-kit.js → conditionField; Seq.normaliseCondition cleans it on Save).
-  function conditionField(owner, key, title, labels, helpId) {
+  // body (optional): the sequence it belongs to, so values (its counters, items) and who is played can be used too.
+  function conditionField(owner, key, title, labels, helpId, body = null) {
     return Kit.conditionField(owner[key], c => { if (c) owner[key] = c; else delete owner[key]; change(); },
-      { title, labels, helpId: helpId || null, flags: knownFlags() });
+      { title, labels, helpId: helpId || null, flags: knownFlags(), ctx: body ? valueContext(body) : null });
   }
+  // What a sequence's logic can read (logic stage 3): its counters, the player's items; who can be played.
+  const valueContext = body => ({ piece: 'sequence', counters: body.components.filter(c => c.kind === 'counter'), items: host.items?.() || [],
+    characters: characterChoices() });
   const flagInput = (value, onSet) => Kit.flagInput(value, onSet, knownFlags());
 
   // ---- Preview, change, navigation ------------------------------------------
@@ -351,7 +355,7 @@
   }
 
   // ---- Sequence page -------------------------------------------------------------
-  const KIND_ICON = { character: '☺', mark: '◆', zone: '⚑', object: '▢', barrier: '▮' };
+  const KIND_ICON = { character: '☺', mark: '◆', zone: '⚑', object: '▢', barrier: '▮', counter: '#' };
   const STEP_ICON = { ask: '⇄', move: '→', animate: '↻', face: '⇆', say: '❝', think: '☁', wait: '⏱', flag: '⚑', show: '◐', control: '✋', camera: '▣', screen: '▬', prompt: '◇', item: '✚', look: '◑', effect: '✺', prop: '⚒', object: '▢', wear: '◒' };
 
   // ---- Steps: timing, summaries, beats, moving (step list and timeline) --------
@@ -470,6 +474,12 @@
   // its own speed gets an estimated length; drag its edge to change it).
   function timeAll(d) { for (const e of d.events) makeTimed(e); return d; }
   function componentEditor(p, body, c) {
+    if (c.kind === 'counter') return el('div', { class: 'sidescroll-story-editor' },
+      field('Name', textInput(c, 'name', 30)),
+      el('div', { class: 'sidescroll-story-field' }, el('span', { text: 'Starts at' }), Kit.numberField(c.start ?? 0, n => { c.start = n; change(); }, { label: 'Starts at' })),
+      el('div', { class: 'sidescroll-story-field' }, el('span', { class: 'sidescroll-seq-label', 'data-help-anchor': '' }, 'Belongs to', info('logic.counters')),
+        segmented([['piece', 'This sequence'], ['game', 'Whole game']], c.scope || 'piece', v => { c.scope = v; change(); })),
+      help('Lines change it with Do → Change a counter, and read it with When → A value reaches a number, or Only → Compare a value.'));
     const moving = placeMode?.kind === 'component' && placeMode.id === c.id;
     const worldX = el('input', { type: 'number', step: '0.1', value: fmt(p.x + c.dx, 2), inputmode: 'decimal' });
     worldX.addEventListener('change', () => { const n = Number(worldX.value); if (Number.isFinite(n)) { c.dx = n - p.x; change(); } });
@@ -481,7 +491,7 @@
       row(btn(moving ? 'Cancel move' : 'Move by tap', () => setPlaceMode(moving ? null : { kind: 'component', id: c.id }, 'Tap the ground where it goes'), moving ? 'active' : ''))
     ];
     if (c.kind === 'barrier') parts.push(
-      conditionField(c, 'active', 'Blocks', ['Always', 'While flag is set', 'While flag is not set'], 'comp.barrier'),
+      conditionField(c, 'active', 'Blocks', ['Always', 'While flag is set', 'While flag is not set'], 'comp.barrier', body),
       field('The player thinks (on walking into it)', textInput(c, 'say', 120)));
     if (c.kind !== 'zone' && c.kind !== 'barrier') parts.push(slider(c, 'depth', -15, 8, 0.05, 'Depth (0 = path centre, + nearer)', 2, ' m'),
       el('div', { class: 'sidescroll-story-field' }, el('span', { text: 'Facing' }), segmented([['-1', 'Left'], ['1', 'Right']], String(c.facing), v => { c.facing = Number(v); change(); })));
@@ -498,7 +508,7 @@
       (c.rotate ??= 0, slider(c, 'rotate', -180, 180, 1, 'Rotate (about its centre)', 0, '°')),
       el('label', { class: 'sidescroll-story-check' }, el('input', { type: 'checkbox', checked: !!c.startHidden, onchange: ev => { if (ev.target.checked) c.startHidden = true; else delete c.startHidden; change(); } }),
         'Hidden at the start (an Object step shows it)', info('comp.object')),
-      conditionField(c, 'takeWhen', 'Can be taken', ['Always', 'While flag is set', 'While flag is not set'], 'comp.takeWhen'),
+      conditionField(c, 'takeWhen', 'Can be taken', ['Always', 'While flag is set', 'While flag is not set'], 'comp.takeWhen', body),
       ...(c.takeWhen ? [field('Until then the player thinks', textInput(c, 'notYet', 160))] : []));
     if (c.kind === 'character') parts.push(
       el('div', { class: 'sidescroll-story-field' }, el('span', { text: 'Character' }),
@@ -538,7 +548,11 @@
   function removeComponent(body, c) {
     if (!confirm(`Remove ${c.name}? Logic using it loses that part.`)) return;
     body.components = body.components.filter(x => x.id !== c.id);
-    for (const l of body.logic) { for (const [r, id] of Object.entries(l.roles || {})) if (id === c.id) delete l.roles[r]; if (l.when?.zone === c.id) delete l.when.zone; }
+    for (const l of body.logic) {
+      for (const [r, id] of Object.entries(l.roles || {})) if (id === c.id) delete l.roles[r];
+      if (l.when?.zone === c.id) delete l.when.zone;
+      if (l.do) l.do = l.do.filter(a => a.object !== c.id && a.counter !== c.id);
+    }
     if (view.component === c.id) { view.component = null; if (view.page === 'component') view.page = 'sequence'; }
     syncSelection(); change();
   }
@@ -579,7 +593,8 @@
     const L = window.SideScrollLogic, e = eventById(l.event);
     const items = host.items?.() || [];
     const comp = id => body.components.find(c => c.id === id)?.name || '';
-    const names = { area: comp, object: comp, asset: n => propLabel(n) || n, item: id => items.find(i => i.id === id)?.label || id,
+    const names = { area: comp, object: comp, counter: comp, asset: n => propLabel(n) || n, item: id => items.find(i => i.id === id)?.label || id,
+      character: id => characterName(id),
       line: id => { const other = body.logic.find(x => x.id === id); return other ? `line ${body.logic.indexOf(other) + 1}` : ''; } };
     const extra = [];
     if (e) {
@@ -602,6 +617,7 @@
       objects: body.components.filter(c => c.kind === 'object').map(c => ({ id: c.id, name: c.name })),
       lines: body.logic.filter(x => x !== l).map(x => ({ id: x.id, name: lineName(body, x) })),
       flags: knownFlags, items: host.items?.() || [],
+      counters: body.components.filter(c => c.kind === 'counter'), characters: characterChoices(),
       chooseAsset: (key, title, onPick) => chooseAsset(key, title, onPick), assetName: n => propLabel(n)
     };
     const roleRows = (event?.roles || []).map(r => {
@@ -701,7 +717,13 @@
           btn('+ Mark', () => addComp('mark', { name: `Mark ${count('mark')}`, facing: 1 }, 'Tap the ground where the mark goes'), adding?.kind === 'mark' ? 'active' : 'primary'),
           btn('+ Zone', () => addComp('zone', { name: `Zone ${count('zone')}`, width: 2 }, 'Tap the path where the zone goes'), adding?.kind === 'zone' ? 'active' : 'primary'),
           btn('+ Object', () => chooseAsset('characters', 'Add an object', name => addComp('object', { name: propLabel(name), asset: name, size: 1, lift: 0, rotate: 0, facing: 1 }, `Tap the ground where ${propLabel(name)} stands`)), adding?.kind === 'object' ? 'active' : 'primary'),
-          btn('+ Barrier', () => addComp('barrier', { name: `Barrier ${count('barrier')}` }, 'Tap the path where the barrier goes'), adding?.kind === 'barrier' ? 'active' : 'primary')),
+          btn('+ Barrier', () => addComp('barrier', { name: `Barrier ${count('barrier')}` }, 'Tap the path where the barrier goes'), adding?.kind === 'barrier' ? 'active' : 'primary'),
+          // A counter has no place in the scene: added straight away.
+          btn('+ Counter', () => {
+            const id = Seq.newId('c', takenIds());
+            body.components.push({ id, kind: 'counter', name: `Counter ${count('counter')}`, start: 0, scope: 'piece', dx: 0, depth: 0, facing: 1 });
+            change(false); open('component', id);
+          }, 'primary')),
         chooserBox('characters'),
         adding ? el('div', { class: 'sidescroll-story-note' }, el('span', { text: `Tap the ground in the view to place ${adding.name}.` }), btn('Cancel', () => setPlaceMode(null))) : null,
         body.components.length ? el('div', { class: 'sidescroll-story-list' }, body.components.map(c => el('div', { class: 'sidescroll-seq-item', 'data-reveal': c.id },
@@ -1444,7 +1466,9 @@
     inspect: n => ['◉', `Inspects ${n.zoneName}`, 'object'],
     collect: n => ['✚', `Picks up ${n.zoneName}`, 'object'],
     hold: n => ['✋', `Holds ${n.zoneName}`, 'object'],
-    wear: n => ['◍', `Puts on ${n.zoneName}`, 'object']
+    wear: n => ['◍', `Puts on ${n.zoneName}`, 'object'],
+    timer: n => ['⏱', `${n.repeat ? 'Every' : 'After'} ${fmt(n.seconds, 1)} s`, 'from the sequence starting'],
+    value: () => ['🎒', 'Item count', 'the player’s items']
   };
   // The When a new line gets when added from a trigger.
   const whenFromTrigger = n => (n.when === 'load' ? { type: 'load' } : ['enter', 'leave'].includes(n.when) ? { type: n.when, zone: n.zone || undefined }
@@ -1471,7 +1495,7 @@
   // A line's own actions in words ("set line-did, Note disappears").
   function doSummary(body, l) {
     const items = host.items?.() || [], comp = id => body.components.find(c => c.id === id)?.name || '';
-    return (l.do || []).map(a => window.SideScrollLogic.actionParts(a, { object: comp, asset: n => propLabel(n), item: id => items.find(i => i.id === id)?.label || id }).map(x => x.text).join('')).join(', ');
+    return (l.do || []).map(a => window.SideScrollLogic.actionParts(a, { object: comp, counter: comp, asset: n => propLabel(n), item: id => items.find(i => i.id === id)?.label || id }).map(x => x.text).join('')).join(', ');
   }
   function flowNodeEl(p, body, n, box, z) {
     const style = `left:${box.x * z}px;top:${box.y * z}px;width:${box.w * z}px;height:${box.h * z}px;--z:${z}`;
@@ -1508,6 +1532,10 @@
           el('b', { text: `⚑ ${n.flag}` }), el('small', { text: sub })),
         plus(`Add a line that runs when ${n.flag} is set`, () => flowAddLine(p, { type: 'flag', flag: n.flag }, `When ${n.flag} is set: run which event?`)));
     }
+    // A counter (logic stage 3): where lines change and read it.
+    if (n.kind === 'counter') return el('div', { class: 'ss-flow-node kind-flag kind-counter', 'data-node': n.id, style },
+      el('button', { type: 'button', class: 'ss-flow-body', title: `Open ${n.name}`, onclick: () => flowToPanel(() => open('component', n.component, { placed: p.id })) },
+        el('b', { text: `# ${n.name}` }), el('small', { text: n.scope === 'game' ? 'counter · whole game' : 'counter' })));
     // A barrier or object waiting for a flag.
     return el('div', { class: 'ss-flow-node kind-wait', 'data-node': n.id, style },
       el('button', { type: 'button', class: 'ss-flow-body', onclick: () => flowToPanel(() => open('component', n.component, { placed: p.id })) },

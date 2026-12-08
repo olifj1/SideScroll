@@ -31,7 +31,7 @@
   'use strict';
   const TYPE = 'puzzle-rules';
   const RECORD_ID = 'logic-puzzle-rules';
-  const MAX = { spots: 24, rules: 24, actions: 12, mechanisms: 12, parts: 8, controls: 6 };
+  const MAX = { spots: 24, rules: 24, actions: 12, mechanisms: 12, parts: 8, controls: 6, counters: 12 };
   const MODES = Object.freeze({ floor: 'On the floor', stack: 'Stacked on a spot' });
   const ACCEPTS = Object.freeze({ any: 'Any block', asset: 'One kind of block', object: 'One particular block' });
   const Logic = window.SideScrollLogic; // the shared vocabulary (logic-core.js)
@@ -43,12 +43,13 @@
   const text = (v, max) => (typeof v === 'string' ? v.replace(/[\u0000-\u0009\u000b-\u001f]/g, ' ').slice(0, max) : '');
   const NAME = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$/; // asset names, object ids, items
   const nameOr = v => (NAME.test(String(v || '')) ? String(v) : '');
-  const ID = { spot: /^sp-[a-z0-9]{4,12}$/, rule: /^pr-[a-z0-9]{4,12}$/, mech: /^mc-[a-z0-9]{4,12}$/, control: /^ct-[a-z0-9]{4,12}$/ };
+  const ID = { spot: /^sp-[a-z0-9]{4,12}$/, rule: /^pr-[a-z0-9]{4,12}$/, mech: /^mc-[a-z0-9]{4,12}$/, control: /^ct-[a-z0-9]{4,12}$/, counter: /^cn-[a-z0-9]{4,12}$/ };
   const DRIVERS = Object.freeze({
     hold: { label: 'Hold Action', icon: '⟳', word: 'HOLD TO WIND' },
     tap: { label: 'Tap Action', icon: '⇅', word: 'USE' },
     flag: { label: 'A story flag', icon: '⚑', word: '' },
-    rules: { label: 'Rules', icon: '⚙', word: '' }
+    rules: { label: 'Rules', icon: '⚙', word: '' },
+    follow: { label: 'Follows a value', icon: '↗', word: '' }
   });
   const MECH_TO = Logic.MECH_TO;
   const SLOT = /^[a-z0-9][a-z0-9_-]{0,63}$/;
@@ -144,6 +145,8 @@
     const kind = c.kind === 'wind' || c.kind === 'none' ? (c.kind === 'wind' ? 'hold' : 'rules') : (DRIVERS[c.kind] ? c.kind : 'hold');
     const condition = kind === 'flag' ? cleanCondition(c.condition) : null;
     const usable = kind === 'hold' || kind === 'tap';
+    // Follows a value (logic stage 3): closed at `from`, open at `to` (a counter 0 → 3, a spot's 0 → 2 things).
+    const follow = kind === 'follow' ? { value: Logic.cleanValue(c.value) || { type: 'counter' }, from: Logic.cleanNumber(c.from ?? 0), to: Logic.cleanNumber(c.to ?? 1) } : null;
     const at = usable ? (c.at === 'puzzle' ? 'puzzle' : 'object') : '';
     return {
       id: idOr(c.id, ID.control, 'ct', taken), kind,
@@ -153,7 +156,8 @@
       close: round(clamp(c.close, 0.2, 120, finite(c.open, 6))),
       slot: usable && typeof c.slot === 'string' && SLOT.test(c.slot) ? c.slot : '',
       label: usable ? text(c.label, 24).trim().toUpperCase() : '',
-      ...(condition ? { condition } : {})
+      ...(condition ? { condition } : {}),
+      ...(follow || {})
     };
   }
   // The puzzle-rules record, clean. Unknown spot references are dropped; a stacked spot whose
@@ -194,8 +198,15 @@
       if (speeds && !keep.some(c => c.kind === 'rules')) keep.push({ id: `ct-${m.id.slice(3, 13)}r`, kind: 'rules', open: speeds.open, back: 0, close: speeds.close, slot: '', label: '' });
       m.controls = keep;
     }
+    // Counters (logic stage 3): numbers the rules change and read; `scope` game = shared by name with every
+    // other whole-game counter (sequences' too), like a story flag.
+    const counters = (Array.isArray(src.counters) ? src.counters : []).slice(0, MAX.counters).filter(c => c && typeof c === 'object')
+      .map((c, i) => ({ id: idOr(c.id, ID.counter, 'cn', taken), name: text(c.name, 30).trim() || `Counter ${i + 1}`,
+        start: Logic.cleanNumber(c.start ?? 0), scope: c.scope === 'game' ? 'game' : 'piece' }));
+    const counterIds = new Set(counters.map(c => c.id));
     const rules = rawRules.slice(0, MAX.rules).map((r, i) => cleanRule(r, i, taken, spotIds)).filter(Boolean);
-    return { id: RECORD_ID, type: TYPE, spots, rules, mechanisms };
+    for (const r of rules) r.do = r.do.filter(a => a.type !== 'count' || !a.counter || counterIds.has(a.counter));
+    return { id: RECORD_ID, type: TYPE, spots, rules, mechanisms, ...(counters.length ? { counters } : {}) };
   }
   const empty = () => normalise(null);
 
@@ -229,6 +240,7 @@
   function controlMissing(c) {
     if ((c.kind === 'hold' || c.kind === 'tap') && c.at === 'object' && !c.object) return 'where Action works';
     if (c.kind === 'flag' && !c.condition) return 'the flag';
+    if (c.kind === 'follow' && !Logic.valueRef(c.value)) return 'the value it follows';
     return '';
   }
   function mechanismMissing(m) {
@@ -243,6 +255,7 @@
     if (c.kind === 'hold') return `hold ${where} · ${c.back > 0 ? `falls back in ${c.back} s` : 'stays'}`;
     if (c.kind === 'tap') return `tap ${where}`;
     if (c.kind === 'flag') return (conditionText(c.condition) || 'when a flag…').replace(/^only while/, 'while');
+    if (c.kind === 'follow') return `follows ${Logic.valueParts(c.value, names).map(p => p.text).join('')} (${c.from} → ${c.to})`;
     return 'from rules';
   }
   function mechanismSummary(m, names) {

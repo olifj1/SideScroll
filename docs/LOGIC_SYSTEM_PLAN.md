@@ -212,4 +212,12 @@ If it can't be expressed as one of those, the model is missing a word — discus
   graph model: `story-flow.js` `puzzleGraph` (spots, Action-at-object and start triggers → rules → flags, mechanisms,
   Solved), laid out by the same `layout` and drawn with the kit's `flowArrows`; the old fixed four-column `PL.graph` is gone.
   Tests: 92.
-- **Stage 3 — next:** values (counters, *value reaches*, compare conditions, who is being played, readings, timers).
+- **Stage 3 — done (8 Dec): values.** logic-core `VALUES` (counter, item; puzzles also mech % open, things in a spot),
+  `cleanValue` / `valueParts` / `OPS` / `compareOp`; conditions gain `compare: [{value, op, n}]` and `playing` (character
+  id) — `conditionMet(c, flags, ctx {read, playing})`; triggers `value` (fires when the comparison becomes true, latched like
+  flags) and `timer` (`seconds`, `repeat`, `line`: game time, `storyNow`); actions `count` {counter, op add|set, n} and mech
+  `to: 'set'` {n %}. Counters: a sequence's component kind `counter` / a puzzle record's `counters`, scope piece | game (game =
+  story progress `numbers` by name). Mechanism behaviour `follow` {value, from, to}. Runtime: `checkLogicValuesAndTimers`
+  (shared), `puzzleValueCtx` / `seqValueCtx`. Editors: kit `numberField` (±), `valueSelect`, `compareRow`, conditions with
+  values and *Played as*. Graphs: counter boxes. Not yet: weights (with stage 4 areas), Flags & values page.
+- **Stage 4 — next:** areas (zone + spot) and every component kind in both pieces.

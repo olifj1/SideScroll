@@ -14,33 +14,96 @@
   'use strict';
   const flagName = v => String(v || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
 
+  // ---- Values (stage 3) ------------------------------------------------------------------
+  // What logic can read as a number. A value reference is {type, …}:
+  //   counter {counter: id}  — one of the piece's counters (a sequence's counter component c-…, a puzzle's cn-…)
+  //   mech    {mech: id}     — how open a puzzle mechanism is, 0–100 %
+  //   spot    {spot: id}     — how many things stand in a puzzle spot
+  //   item    {item: id}     — how many of an item the player has
+  const BOTH_PIECES = ['sequence', 'puzzle'];
+  const VALUES = Object.freeze({
+    counter: { label: 'A counter', pieces: BOTH_PIECES },
+    item:    { label: 'How many of an item the player has', pieces: BOTH_PIECES },
+    mech:    { label: 'How open a mechanism is (%)', pieces: ['puzzle'] },
+    spot:    { label: 'How many things are in a spot', pieces: ['puzzle'] }
+  });
+  const valuesFor = piece => Object.fromEntries(Object.entries(VALUES).filter(([, v]) => v.pieces.includes(piece)).map(([k, v]) => [k, v.label]));
+  const VALUE_REF = { counter: /^(c|cn)-[a-z0-9]{4,12}$/, mech: /^mc-[a-z0-9]{4,12}$/, spot: /^sp-[a-z0-9]{4,12}$/, item: /^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$/ };
+  function cleanValue(raw) {
+    if (!raw || typeof raw !== 'object' || !VALUES[raw.type]) return null;
+    const id = raw[raw.type];
+    return { type: raw.type, ...(typeof id === 'string' && VALUE_REF[raw.type].test(id) ? { [raw.type]: id } : {}) };
+  }
+  const valueRef = v => (v && v[v.type]) || '';
+  // Comparisons: id → [symbol, words]. Words read "Stones is at least 3".
+  const OPS = Object.freeze({ gte: ['≥', 'is at least'], lte: ['≤', 'is at most'], eq: ['=', 'is'], ne: ['≠', 'is not'], gt: ['>', 'is more than'], lt: ['<', 'is less than'] });
+  const cleanOp = op => (OPS[op] ? op : 'gte');
+  const cleanNumber = (v, lo = -9999, hi = 9999) => { const n = Number(v); return Number.isFinite(n) ? Math.round(Math.max(lo, Math.min(hi, n)) * 100) / 100 : 0; };
+  function compareOp(v, op, n) {
+    if (!Number.isFinite(v)) return false;
+    switch (op) { case 'lte': return v <= n; case 'eq': return Math.abs(v - n) < 1e-6; case 'ne': return Math.abs(v - n) >= 1e-6; case 'gt': return v > n; case 'lt': return v < n; default: return v >= n; }
+  }
+  // A value as sentence parts. names: {counter(id), mech(id), spot(id), item(id)} → label.
+  function valueParts(v, names = {}) {
+    const n = (x, fallback) => (x ? { text: x, strong: true } : { text: fallback, missing: true });
+    const call = (fn, x) => (typeof fn === 'function' && x ? fn(x) : '');
+    switch (v?.type) {
+      case 'counter': return [n(call(names.counter, v.counter), 'a counter')];
+      case 'mech': return [n(call(names.mech, v.mech), 'a mechanism'), { text: ' (% open)' }];
+      case 'spot': return [{ text: 'things in ' }, n(call(names.spot || names.area, v.spot), 'a spot')];
+      case 'item': return [{ text: 'the player’s ' }, n(call(names.item, v.item), 'item'), { text: ' count' }];
+      default: return [{ text: 'a value', missing: true }];
+    }
+  }
+  const valueMissing = v => (!v ? 'the value' : !valueRef(v) ? ({ counter: 'the counter', mech: 'the mechanism', spot: 'the spot', item: 'the item' })[v.type] : '');
+  const PLAYING = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,79}$/; // a character id
+
   // ---- Conditions ----------------------------------------------------------------------
   // On story flags: {flag, when} (one flag, the original form) or, for several flags,
-  // {flags:[…], match 'all'|'any', when}; when 'set' | 'unset'.
+  // {flags:[…], match 'all'|'any', when}; when 'set' | 'unset'. Stage 3 adds (each optional, all must
+  // hold): compare:[{value, op, n}] — values against numbers — and playing: character id (who is played).
   function normaliseCondition(raw) {
     if (!raw || typeof raw !== 'object') return null;
-    const when = raw.when === 'unset' ? 'unset' : 'set';
+    const out = {};
     const list = [...new Set((Array.isArray(raw.flags) ? raw.flags : [raw.flag]).map(flagName).filter(Boolean))].slice(0, 12);
-    if (!list.length) return null;
-    if (list.length === 1) return { flag: list[0], when };
-    return { flags: list, match: raw.match === 'any' ? 'any' : 'all', when };
+    if (list.length === 1) Object.assign(out, { flag: list[0], when: raw.when === 'unset' ? 'unset' : 'set' });
+    else if (list.length) Object.assign(out, { flags: list, match: raw.match === 'any' ? 'any' : 'all', when: raw.when === 'unset' ? 'unset' : 'set' });
+    const compare = (Array.isArray(raw.compare) ? raw.compare : []).slice(0, 6)
+      .map(c => ({ value: cleanValue(c?.value), op: cleanOp(c?.op), n: cleanNumber(c?.n) })).filter(c => c.value);
+    if (compare.length) out.compare = compare;
+    if (typeof raw.playing === 'string' && PLAYING.test(raw.playing)) out.playing = raw.playing;
+    return Object.keys(out).length ? out : null;
   }
   const conditionFlags = condition => Array.isArray(condition?.flags) ? condition.flags : (condition?.flag ? [condition.flag] : []);
-  // Against a player's flags; no condition is always met.
-  function conditionMet(condition, flags) {
+  // Against a player's flags and, for values and who is played, ctx {read(value) → number, playing (character id)};
+  // without ctx those parts are not met. No condition is always met.
+  function conditionMet(condition, flags, ctx = null) {
+    if (!condition) return true;
     const list = conditionFlags(condition);
-    if (!list.length) return true;
-    const want = condition.when !== 'unset', ok = f => !!flags?.[f] === want;
-    return condition.match === 'any' ? list.some(ok) : list.every(ok);
+    if (list.length) {
+      const want = condition.when !== 'unset', ok = f => !!flags?.[f] === want;
+      if (!(condition.match === 'any' ? list.some(ok) : list.every(ok))) return false;
+    }
+    for (const c of condition.compare || []) if (!ctx?.read || !compareOp(Number(ctx.read(c.value)), c.op, c.n)) return false;
+    if (condition.playing && ctx?.playing !== condition.playing) return false;
+    return true;
   }
-  // "only while bag-fixed is set", "only until a, b are all set" … ('' = no condition).
-  function conditionText(c) {
+  // "only while bag-fixed is set", "only until a, b are all set", "only while x is set and Stones is at least 3
+  // and Fox is played" … ('' = no condition). names: valueParts' names + character(id).
+  function conditionText(c, names = {}) {
+    if (!c) return '';
+    const phrases = [];
     const flags = conditionFlags(c).filter(Boolean);
-    if (!c || !flags.length) return '';
-    const list = flags.join(', ');
-    if (flags.length === 1) return `only while ${list} is ${c.when === 'unset' ? 'not set' : 'set'}`;
-    if (c.when === 'unset') return c.match === 'all' ? `only until any of ${list} is set` : `only until ${list} are all set`;
-    return c.match === 'any' ? `only while any of ${list} is set` : `only while ${list} are all set`;
+    if (flags.length) {
+      const list = flags.join(', ');
+      if (flags.length === 1) phrases.push(`while ${list} is ${c.when === 'unset' ? 'not set' : 'set'}`);
+      else if (c.when === 'unset') phrases.push(c.match === 'all' ? `until any of ${list} is set` : `until ${list} are all set`);
+      else phrases.push(c.match === 'any' ? `while any of ${list} is set` : `while ${list} are all set`);
+    }
+    for (const x of c.compare || []) phrases.push(`while ${valueParts(x.value, names).map(p => p.text).join('')} ${OPS[x.op]?.[1] || 'is'} ${x.n}`);
+    if (c.playing) phrases.push(`while ${(typeof names.character === 'function' && names.character(c.playing)) || c.playing} is played`);
+    if (!phrases.length) return '';
+    return `only ${phrases.map((p, i) => (i ? p.replace(/^while /, '') : p)).join(' and ')}`;
   }
 
   // ---- Triggers (When …) ---------------------------------------------------------------------
@@ -54,7 +117,9 @@
     use:    { labels: { puzzle: 'The player presses Action at an object' } },
     spots:  { labels: { puzzle: 'Spots are filled' } },
     finish: { labels: { sequence: 'Another line has finished', puzzle: 'Another rule has run' } },
-    flag:   { labels: { sequence: 'A story flag is set or cleared', puzzle: 'A story flag is set or cleared' } }
+    flag:   { labels: { sequence: 'A story flag is set or cleared', puzzle: 'A story flag is set or cleared' } },
+    value:  { labels: { sequence: 'A value reaches a number', puzzle: 'A value reaches a number' } },
+    timer:  { labels: { sequence: 'After some time', puzzle: 'After some time' } }
   });
   const triggersFor = piece => Object.fromEntries(Object.entries(TRIGGERS).filter(([, t]) => t.labels[piece]).map(([k, t]) => [k, t.labels[piece]]));
   const AREA_FIELD = { sequence: 'zone', puzzle: 'spot' };
@@ -81,6 +146,15 @@
     } else if (type === 'flag') {
       const f = flagName(w.flag); if (f) out.flag = f;
       if (w.value === false) out.value = false; // cleared (absent = set)
+    } else if (type === 'value') {
+      // Fires when the comparison becomes true (and at the start if it already is).
+      const v = cleanValue(w.value); if (v) out.value = v;
+      out.op = cleanOp(w.op); out.n = cleanNumber(w.n);
+    } else if (type === 'timer') {
+      // Game time (stops while the game is paused), from the piece starting or from another line running.
+      out.seconds = Math.max(0.1, cleanNumber(w.seconds ?? 5, 0.1, 3600));
+      if (w.repeat) out.repeat = true;
+      if (typeof w.line === 'string' && (!refs.lineId || refs.lineId.test(w.line))) out.line = w.line;
     }
     return out;
   }
@@ -95,6 +169,7 @@
     if (w.type === 'spots' && !(w.spots || []).length) return 'the spots';
     if (w.type === 'finish' && !w.line) return piece === 'sequence' ? 'the line' : 'the rule';
     if (w.type === 'flag' && !w.flag) return 'the flag';
+    if (w.type === 'value') return valueMissing(w.value);
     return '';
   }
   // A When as sentence parts. names: {area(id), object(id), line(id), spots(ids) → label}.
@@ -116,6 +191,12 @@
       }
       case 'finish': return [{ text: 'After ' }, n(call(names.line, w.line), piece === 'sequence' ? 'another line' : 'another rule')];
       case 'flag': return [{ text: 'When ' }, n(w.flag, 'a flag'), { text: w.value === false ? ' is cleared' : ' is set' }];
+      case 'value': return [{ text: 'When ' }, ...valueParts(w.value, names), { text: ` ${OPS[w.op]?.[1] || 'is at least'} ${w.n ?? 0}` }];
+      case 'timer': {
+        const after = w.line ? [{ text: ' after ' }, n(call(names.line, w.line), piece === 'sequence' ? 'another line' : 'another rule')]
+          : [{ text: piece === 'sequence' ? ' after the sequence starts' : ' after the puzzle starts' }];
+        return w.repeat ? [{ text: `Every ${w.seconds} s` }, ...after] : [{ text: `${w.seconds} s` }, ...after];
+      }
       default: return [{ text: 'When …', missing: true }];
     }
   }
@@ -131,11 +212,12 @@
     hide:  { label: 'An object disappears', icon: '⊘', step: 'object', pieces: BOTH },
     swap:  { label: 'An object changes to…', icon: '⇄', step: 'object', pieces: BOTH },
     give:  { label: 'Give an item', icon: '🎒', step: 'item', pieces: BOTH },
+    count: { label: 'Change a counter', icon: '#', step: 'count', pieces: BOTH },
     mech:  { label: 'Move a mechanism', icon: '⟳', step: '', pieces: ['puzzle'] },
     solve: { label: 'The puzzle is solved', icon: '★', step: '', pieces: ['puzzle'] }
   });
   const actionsFor = piece => Object.fromEntries(Object.entries(ACTIONS).filter(([, a]) => a.pieces.includes(piece)));
-  const MECH_TO = Object.freeze({ open: 'opens', close: 'closes', toggle: 'opens or closes' });
+  const MECH_TO = Object.freeze({ open: 'opens', close: 'closes', toggle: 'opens or closes', set: 'moves to' });
   const NAME = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$/; // asset names, object / component ids, items
   const nameOr = v => (NAME.test(String(v || '')) ? String(v) : '');
   const MECH_ID = /^mc-[a-z0-9]{4,12}$/;
@@ -148,7 +230,12 @@
       case 'show': case 'hide': return { type: raw.type, ...(nameOr(raw.object) ? { object: raw.object } : {}) };
       case 'swap': return { type: 'swap', ...(nameOr(raw.object) ? { object: raw.object } : {}), ...(nameOr(raw.asset) ? { asset: raw.asset } : {}) };
       case 'give': return { type: 'give', ...(nameOr(raw.item) ? { item: raw.item } : {}) };
-      case 'mech': return { type: 'mech', ...(typeof raw.mech === 'string' && MECH_ID.test(raw.mech) ? { mech: raw.mech } : {}), to: MECH_TO[raw.to] ? raw.to : 'open' };
+      case 'mech': {
+        const to = MECH_TO[raw.to] ? raw.to : 'open';
+        return { type: 'mech', ...(typeof raw.mech === 'string' && MECH_ID.test(raw.mech) ? { mech: raw.mech } : {}), to, ...(to === 'set' ? { n: cleanNumber(raw.n, 0, 100) } : {}) };
+      }
+      case 'count': return { type: 'count', ...(typeof raw.counter === 'string' && VALUE_REF.counter.test(raw.counter) ? { counter: raw.counter } : {}),
+        op: raw.op === 'set' ? 'set' : 'add', n: cleanNumber(raw.n ?? 1) };
       default: return { type: 'solve' };
     }
   }
@@ -159,6 +246,7 @@
     if (a.type === 'swap' && !a.asset) return 'what it changes to';
     if (a.type === 'give' && !a.item) return 'the item';
     if (a.type === 'mech' && !a.mech) return 'the mechanism';
+    if (a.type === 'count' && !a.counter) return 'the counter';
     return '';
   }
   // A sequence line's action as the event step that does it (roles `do:<component id>`, read by the game).
@@ -169,6 +257,7 @@
       case 'show': case 'hide': return a.object ? { type: 'object', actor: `do:${a.object}`, action: a.type } : null;
       case 'swap': return a.object && a.asset ? { type: 'object', actor: `do:${a.object}`, action: 'swap', asset: a.asset } : null;
       case 'give': return a.item ? { type: 'item', item: a.item, give: true, count: 1 } : null;
+      case 'count': return a.counter ? { type: 'count', actor: `do:${a.counter}`, op: a.op, n: a.n } : null;
       default: return null;
     }
   }
@@ -183,7 +272,12 @@
       case 'hide': return [n(call(names.object, a.object), 'an object'), { text: ' disappears' }];
       case 'swap': return [n(call(names.object, a.object), 'an object'), { text: ' changes to ' }, n(call(names.asset, a.asset), 'something')];
       case 'give': return [{ text: 'give ' }, n(call(names.item, a.item), 'an item')];
-      case 'mech': return [n(call(names.mech, a.mech), 'a mechanism'), { text: ` ${MECH_TO[a.to] || 'opens'}` }];
+      case 'mech': return [n(call(names.mech, a.mech), 'a mechanism'), { text: ` ${MECH_TO[a.to] || 'opens'}${a.to === 'set' ? ` ${a.n ?? 0} %` : ''}` }];
+      case 'count': {
+        const c = n(call(names.counter, a.counter), 'a counter');
+        if (a.op === 'set') return [{ text: 'set ' }, c, { text: ` to ${a.n}` }];
+        return a.n < 0 ? [{ text: `take ${-a.n} from ` }, c] : [{ text: `add ${a.n} to ` }, c];
+      }
       default: return [{ text: 'the puzzle is solved' }];
     }
   }
@@ -193,7 +287,7 @@
   // extra: parts the piece adds after its actions (a sequence line's event).
   function lineParts(line, piece, names = {}, extra = []) {
     const parts = whenParts(line.when || { type: DEFAULT_WHEN[piece] }, piece, names);
-    const cond = conditionText(line.condition);
+    const cond = conditionText(line.condition, names);
     if (cond) parts.push({ text: ` · ${cond}` });
     parts.push({ text: ' → ' });
     const acts = line.do || [];
@@ -205,6 +299,7 @@
   }
 
   window.SideScrollLogic = Object.freeze({
+    VALUES, valuesFor, cleanValue, valueRef, valueParts, valueMissing, OPS, compareOp, cleanNumber,
     lineParts,
     flagName, normaliseCondition, conditionFlags, conditionMet, conditionText,
     TRIGGERS, triggersFor, cleanWhen, whenMissing, whenParts, AREA_FIELD,

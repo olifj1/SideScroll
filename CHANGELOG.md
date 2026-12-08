@@ -4,6 +4,13 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 `docs/patch-notes/`; history before that is in `docs/archive/SIDESCROLL_TASKS.md`.
 
 ## Unreleased
+- **One logic system, stage 3: values.** **Counters** — numbers a puzzle (Logic → Counters) or a sequence (+ Counter) keeps,
+  for that piece or the **whole game** (shared by name, like flags); lines **change** them (add, take away, set). New
+  triggers: **a value reaches a number** (a counter, how many of an item the player has; in puzzles also how open a
+  mechanism is and how many things are in a spot) and **after some time** (once or every *n* s, from the piece starting or
+  another line running, on game time that stops while paused). **Only** can also **compare values** and say who must be
+  **played**, for lines, rules, barriers and objects. Mechanisms can **follow a value** and be moved **to a set amount**.
+  Counters show in both graphs. Reset puts counters back. 125 logic tests.
 - **One logic system, stage 2b: one editor, one graph.** A sequence's line pages and a puzzle's rule pages are now built
   from the same parts (`logic-editor-kit.js`), in one order and one wording: the sentence, **When**, **Only**, **Do**, (a
   line's *Then run an event*), **Runs** — so rules gain several-flag *Only* conditions and lines gain ↑ ↓ for their actions.

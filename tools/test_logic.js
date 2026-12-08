@@ -29,15 +29,16 @@ const text = parts => parts.map(p => p.text).join('');
 // ---- The shared vocabulary is the one both sides use ------------------------------------------
 check('sequence WHEN list', Seq.WHEN, {
   load: 'The sequence starts', enter: 'The player walks into a zone', leave: 'The player leaves a zone',
-  action: 'The player presses Action in a zone', finish: 'Another line has finished', flag: 'A story flag is set or cleared' });
-check('puzzle triggers', Object.keys(L.triggersFor('puzzle')), ['load', 'enter', 'leave', 'action', 'use', 'spots', 'finish', 'flag']);
+  action: 'The player presses Action in a zone', finish: 'Another line has finished', flag: 'A story flag is set or cleared',
+  value: 'A value reaches a number', timer: 'After some time' });
+check('puzzle triggers', Object.keys(L.triggersFor('puzzle')), ['load', 'enter', 'leave', 'action', 'use', 'spots', 'finish', 'flag', 'value', 'timer']);
 ok('puzzle ACTIONS are the core ACTIONS', PL.ACTIONS === L.ACTIONS);
 ok('sequence conditions are the core ones', Seq.normaliseCondition === L.normaliseCondition && Seq.conditionMet === L.conditionMet);
 ok('puzzle conditionText is the core one', PL.conditionText === L.conditionText);
 for (const [id, t] of Object.entries(L.TRIGGERS)) ok(`trigger ${id} has labels`, Object.keys(t.labels).length);
 for (const [id, a] of Object.entries(L.ACTIONS)) {
   ok(`action ${id} has a label and icon`, a.label && a.icon);
-  if (a.step) ok(`action ${id}'s event step exists`, Seq.STEPS[a.step]);
+  if (a.step) ok(`action ${id}'s event step exists`, Seq.STEPS[a.step] || Seq.LINE_STEPS.includes(a.step));
   for (const piece of a.pieces) ok(`action ${id} cleans up for ${piece}`, L.cleanAction({ type: id }, piece)?.type === id);
 }
 check('mech is puzzle-only', L.cleanAction({ type: 'mech' }, 'sequence'), null);
@@ -135,6 +136,50 @@ check('names are bold, gaps amber', L.lineParts({ when: { type: 'enter' }, do: [
   const lay = Flow.layout(g);
   ok('layout: rules after spots, results after rules', lay.pos.get('r:pr-one1').col > lay.pos.get('s:sp-bbbb').col && lay.pos.get('f:done').col > lay.pos.get('r:pr-one1').col);
   ok('layout: every edge has a path', lay.paths.length === g.edges.length);
+}
+
+// ---- Stage 3: values, compare conditions, who is played, value / timer triggers, counters -----------
+{
+  const flags = { a: true };
+  const read = v => ({ 'counter:cn-aaaa': 3, 'mech:mc-gate': 40, 'item:apple': 0 })[`${v.type}:${L.valueRef(v)}`];
+  const ctx = { read, playing: 'char-3' };
+  const c = L.normaliseCondition({ flag: 'a', when: 'set', compare: [{ value: { type: 'counter', counter: 'cn-aaaa' }, op: 'gte', n: 3 }], playing: 'char-3' });
+  check('condition keeps flags, compare and playing', c, { flag: 'a', when: 'set', compare: [{ value: { type: 'counter', counter: 'cn-aaaa' }, op: 'gte', n: 3 }], playing: 'char-3' });
+  ok('all parts met', L.conditionMet(c, flags, ctx));
+  ok('compare fails below', !L.conditionMet({ ...c, compare: [{ ...c.compare[0], n: 4 }] }, flags, ctx));
+  ok('played as someone else fails', !L.conditionMet(c, flags, { ...ctx, playing: 'char-1' }));
+  ok('values without a ctx are not met', !L.conditionMet(c, flags));
+  check('compare-only condition', L.normaliseCondition({ compare: [{ value: { type: 'mech', mech: 'mc-gate' }, op: 'lt', n: 50 }] }),
+    { compare: [{ value: { type: 'mech', mech: 'mc-gate' }, op: 'lt', n: 50 }] });
+  ok('compare-only met', L.conditionMet({ compare: [{ value: { type: 'mech', mech: 'mc-gate' }, op: 'lt', n: 50 }] }, {}, ctx));
+  check('empty condition is none', L.normaliseCondition({ compare: [{ value: { type: 'nope' } }], playing: '' }), null);
+  check('condition text', L.conditionText(c, { counter: () => 'Stones', character: () => 'Fox' }), 'only while a is set and Stones is at least 3 and Fox is played');
+  check('flag-only text unchanged', L.conditionText({ flag: 'a', when: 'unset' }), 'only while a is not set');
+  check('value trigger cleans', L.cleanWhen({ type: 'value', value: { type: 'counter', counter: 'cn-aaaa' }, op: 'eq', n: '2' }, 'puzzle'), { type: 'value', value: { type: 'counter', counter: 'cn-aaaa' }, op: 'eq', n: 2 });
+  check('value trigger sentence', text(L.whenParts({ type: 'value', value: { type: 'counter', counter: 'c-aaaa' }, op: 'gte', n: 3 }, 'sequence', { counter: () => 'Rings' })), 'When Rings is at least 3');
+  check('timer cleans (min 0.1 s)', L.cleanWhen({ type: 'timer', seconds: 0, repeat: 1 }, 'sequence'), { type: 'timer', seconds: 0.1, repeat: true });
+  check('timer sentence', text(L.whenParts({ type: 'timer', seconds: 5 }, 'puzzle')), '5 s after the puzzle starts');
+  check('repeating timer after a rule', text(L.whenParts({ type: 'timer', seconds: 2, repeat: true, line: 'pr-x1y2' }, 'puzzle', { line: () => 'Ring' })), 'Every 2 s after Ring');
+  check('count action cleans', L.cleanAction({ type: 'count', counter: 'cn-aaaa', op: 'set', n: '7' }, 'puzzle'), { type: 'count', counter: 'cn-aaaa', op: 'set', n: 7 });
+  check('count sentence: take', text(L.actionParts({ type: 'count', counter: 'c-aaaa', op: 'add', n: -2 }, { counter: () => 'Rings' })), 'take 2 from Rings');
+  check('count as a line step', L.actionStep({ type: 'count', counter: 'c-aaaa', op: 'add', n: 1 }), { type: 'count', actor: 'do:c-aaaa', op: 'add', n: 1 });
+  check('mech to a set amount', L.cleanAction({ type: 'mech', mech: 'mc-gate', to: 'set', n: 150 }, 'puzzle'), { type: 'mech', mech: 'mc-gate', to: 'set', n: 100 });
+  const body = Seq.normaliseBody({ components: [{ id: 'c-cnt1', kind: 'counter', name: 'Rings', start: 2, scope: 'game' }, { id: 'c-zon1', kind: 'zone', dx: 0 }],
+    logic: [{ id: 'l-one1', when: { type: 'value', value: { type: 'mech', mech: 'mc-gate' } } }, { id: 'l-two2', when: { type: 'action', zone: 'c-zon1' }, do: [{ type: 'count', counter: 'c-cnt1', n: 1 }, { type: 'count', counter: 'c-zon1' }] }] });
+  check('sequence counter component', body.components[0], { id: 'c-cnt1', kind: 'counter', name: 'Rings', dx: 0, depth: 0, facing: 1, start: 2, scope: 'game' });
+  ok('sequence lines read no mechanisms', !body.logic[0].when.value);
+  check('sequence count actions only point at counters', body.logic[1].do, [{ type: 'count', counter: 'c-cnt1', op: 'add', n: 1 }]);
+  const rec = PL.normalise({ type: PL.TYPE, counters: [{ id: 'cn-bell', name: 'Bell', start: 1, scope: 'game' }, { name: '' }],
+    mechanisms: [{ id: 'mc-gate', name: 'Gate', parts: [], controls: [{ id: 'ct-flw1', kind: 'follow', value: { type: 'counter', counter: 'cn-bell' }, from: 0, to: 3 }] }],
+    rules: [{ id: 'pr-cnt1', when: { type: 'use' }, do: [{ type: 'count', counter: 'cn-bell' }, { type: 'count', counter: 'cn-gone' }] }] });
+  check('puzzle counters', rec.counters.map(c => [c.name, c.start, c.scope]), [['Bell', 1, 'game'], ['Counter 2', 0, 'piece']]);
+  check('follow behaviour kept', rec.mechanisms[0].controls[0].kind + ':' + rec.mechanisms[0].controls[0].to, 'follow:3');
+  check('count actions to missing counters dropped', rec.rules[0].do, [{ type: 'count', counter: 'cn-bell', op: 'add', n: 1 }]);
+  const g = window.SideScrollStoryFlow.puzzleGraph(rec, {});
+  ok('graph: rule changes the counter, the counter moves the mechanism', g.edges.some(e => e.from === 'r:pr-cnt1' && e.to === 'n:cn-bell') && g.edges.some(e => e.from === 'n:cn-bell' && e.to === 'm:mc-gate'));
+  const progress = (() => { const store = {}; global.localStorage = { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = v; }, removeItem: k => { delete store[k]; } };
+    Seq.saveProgress({ flags: {}, fired: {}, components: { 'sq-abcd:c-cnt1': { value: 4 } }, taken: {}, numbers: { rings: 3 } }); return Seq.loadProgress(); })();
+  check('progress keeps numbers and counter values', [progress.numbers, progress.components['sq-abcd:c-cnt1']], [{ rings: 3 }, { value: 4 }]);
 }
 
 // ---- Built-in content cleans up the same twice over ---------------------------------------------------

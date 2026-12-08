@@ -38,8 +38,15 @@
         return add(id, { kind: 'trigger', when: w.type, zone: z?.id || null, zoneName: z?.name || '', label: w.label || 'Action',
           x: z ? xOf(z) : null, order: z ? xOf(z) : 1e8 });
       }
-      return null; // flag / finish lines are fed by other nodes
+      // Time (logic stage 3): from the sequence starting, or (with a line) fed by that line below.
+      if (w.type === 'timer' && !w.line) return add(`t:timer:${l.id}`, { kind: 'trigger', when: 'timer', seconds: w.seconds, repeat: !!w.repeat, order: -1e8 });
+      // A value other than a counter (an item count): its own trigger.
+      if (w.type === 'value' && w.value?.type !== 'counter') return add(`t:value:${l.id}`, { kind: 'trigger', when: 'value', label: 'item count', order: 1e7 });
+      return null; // flag / finish / counter lines are fed by other nodes
     };
+    // Counters (logic stage 3): a box each where lines change or read them.
+    const counterNode = id => { const c = comp(id); return c ? add(`c:${id}`, { kind: 'counter', component: id, name: c.name, scope: c.scope || 'piece' }) : null; };
+    const valueCounters = cond => (cond?.compare || []).filter(x => x.value?.type === 'counter' && x.value.counter).map(x => x.value.counter);
     body.logic.forEach((l, i) => {
       const e = events.get(l.event) || null;
       const roles = (e?.roles || []).map(r => ({ name: r.name, kind: r.kind, filled: !!comp(l.roles?.[r.id]), as: comp(l.roles?.[r.id])?.name || '' }));
@@ -52,8 +59,11 @@
       const t = triggerOf(l);
       if (t) edge(t.id, me, 'run');
       else if (w.type === 'flag' && w.flag) edge(flagNode(w.flag).id, me, 'when');
-      else if (w.type === 'finish' && nodes.has(`l:${w.line}`)) edge(`l:${w.line}`, me, 'finish');
+      else if ((w.type === 'finish' || w.type === 'timer') && w.line && nodes.has(`l:${w.line}`)) edge(`l:${w.line}`, me, 'finish');
+      else if (w.type === 'value' && w.value?.counter) { const cn = counterNode(w.value.counter); if (cn) edge(cn.id, me, 'when'); }
       for (const f of condFlags(l.condition)) edge(flagNode(f).id, me, 'only', { unset: l.condition?.when === 'unset' });
+      for (const id of valueCounters(l.condition)) { const cn = counterNode(id); if (cn) edge(cn.id, me, 'only'); }
+      for (const a of l.do || []) if (a.type === 'count' && a.counter) { const cn = counterNode(a.counter); if (cn) edge(me, cn.id, 'sets'); }
       const e = events.get(l.event);
       for (const s of e?.steps || []) if ((s.type === 'flag' || s.type === 'ask') && s.flag) edge(me, flagNode(s.flag).id, s.type === 'ask' || s.value ? 'sets' : 'clears');
       for (const a of l.do || []) if (a.type === 'flag' && a.flag) edge(me, flagNode(a.flag).id, a.value !== false ? 'sets' : 'clears');
@@ -87,7 +97,7 @@
 
   // ---- Layout: order of action -------------------------------------------------------
   const SIZES = { trigger: [150, 56], event: [190, 70], flag: [140, 48], wait: [140, 48], seq: [170, 64],
-    spot: [160, 54], rule: [190, 60], mech: [160, 54], solved: [130, 48] };
+    spot: [160, 54], rule: [190, 60], mech: [160, 54], solved: [130, 48], counter: [140, 48] };
   // Edges that decide the order (dashed "only while" ones don't).
   const RANKS = new Set(['run', 'sets', 'clears', 'when', 'finish', 'waits', 'link', 'stack']);
   function layout(graph, opts = {}) {
@@ -98,7 +108,7 @@
     const incoming = new Map(graph.nodes.map(n => [n.id, 0]));
     for (const e of graph.edges) if (RANKS.has(e.kind) && byId.has(e.from) && byId.has(e.to)) { out.get(e.from).push(e); incoming.set(e.to, incoming.get(e.to) + 1); }
     // Roots: what needs nothing else, in the order the player meets it (start, then along the path).
-    const rootRank = n => (n.kind === 'trigger' || n.kind === 'spot' ? 0 : n.kind === 'flag' ? 1 : 2);
+    const rootRank = n => (n.kind === 'trigger' || n.kind === 'spot' ? 0 : n.kind === 'flag' || n.kind === 'counter' ? 1 : 2);
     const roots = graph.nodes.filter(n => !incoming.get(n.id))
       .sort((a, b) => rootRank(a) - rootRank(b) || (a.order ?? 0) - (b.order ?? 0) || String(a.id).localeCompare(String(b.id)));
     // Depth-first from the roots: edges back to a node still on the path are loops.
@@ -273,6 +283,9 @@
       sub: PL?.mechanismSummary ? PL.mechanismSummary(m, names) : '', icon: (PL?.DRIVERS?.[m.controls?.[0]?.kind] || { icon: '⟳' }).icon,
       missing: PL?.mechanismMissing ? PL.mechanismMissing(m).length > 0 : false }));
     const flag = f => add(`f:${f}`, { kind: 'flag', flag: f, title: f, sub: 'story flag' });
+    // Values (logic stage 3): counters get a box; mechanisms and spots are boxes already.
+    const counter = id => { const c = (record.counters || []).find(x => x.id === id); return c ? add(`n:${id}`, { kind: 'counter', ref: id, title: c.name, icon: '#', sub: c.scope === 'game' ? `whole game · starts at ${c.start}` : `starts at ${c.start}` }) : null; };
+    const valueNode = v => (v?.type === 'counter' ? counter(v.counter)?.id : v?.type === 'mech' && v.mech ? `m:${v.mech}` : v?.type === 'spot' && v.spot ? `s:${v.spot}` : null);
     const mechName = id => (record.mechanisms || []).find(m => m.id === id)?.name || '';
     const actNames = { ...names, mech: mechName };
     record.rules.forEach((r, i) => {
@@ -286,6 +299,9 @@
       const me = `r:${r.id}`, w = r.when || { type: 'spots' };
       if (w.type === 'spots') for (const id of w.spots || []) edge(`s:${id}`, me, 'run');
       else if ((w.type === 'enter' || w.type === 'leave' || w.type === 'action') && spotIds.has(w.spot)) edge(`s:${w.spot}`, me, 'run');
+      else if (w.type === 'timer' && w.line && record.rules.some(x => x.id === w.line)) edge(`r:${w.line}`, me, 'finish');
+      else if (w.type === 'timer') edge(add(`t:timer:${r.id}`, { kind: 'trigger', when: 'timer', title: `${w.repeat ? 'Every' : 'After'} ${w.seconds} s`, sub: 'from the puzzle starting', icon: '⏱', order: -1e8 }).id, me, 'run');
+      else if (w.type === 'value' && w.value?.type === 'item') edge(add(`t:value:${r.id}`, { kind: 'trigger', when: 'value', title: 'Item count', sub: 'the player’s items', icon: '🎒', order: 1e5 }).id, me, 'run');
       else if (w.type === 'load') edge(add('t:load', { kind: 'trigger', when: 'load', title: 'Puzzle starts', sub: 'when it loads', icon: '▶', order: -1e9 }).id, me, 'run');
       else if (w.type === 'use') {
         const obj = w.object ? names.object?.(w.object) || '' : '';
@@ -298,8 +314,13 @@
         if (a.type === 'flag' && a.flag) edge(me, flag(a.flag).id, a.value === false ? 'clears' : 'sets');
         if (a.type === 'solve') edge(me, add('solved', { kind: 'solved', title: 'Solved', sub: 'puzzle complete', icon: '★' }).id, 'sets');
         if (a.type === 'mech' && nodes.has(`m:${a.mech}`)) edge(me, `m:${a.mech}`, 'sets');
+        if (a.type === 'count' && a.counter) { const cn = counter(a.counter); if (cn) edge(me, cn.id, 'sets'); }
       }
+      for (const v of (r.condition?.compare || []).map(x => x.value)) { const n = valueNode(v); if (n) edge(n, me, 'only'); }
+      if (w.type === 'value') { const n = valueNode(w.value); if (n) edge(n, me, 'when'); }
     });
+    // A mechanism that follows a value.
+    for (const m of record.mechanisms || []) for (const c of m.controls || []) if (c.kind === 'follow') { const n = valueNode(c.value); if (n) edge(n, `m:${m.id}`, 'when'); }
     // A flag set here or only read here (set elsewhere).
     for (const n of nodes.values()) if (n.kind === 'flag') {
       n.setHere = edges.some(e => e.to === n.id && (e.kind === 'sets' || e.kind === 'clears'));
