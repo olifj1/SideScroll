@@ -17,8 +17,8 @@ work (C1c, skin workflow, C4–C6). Clean-up items are small and slot in between
 - [x] Stage 2a: one line format — puzzle rules take every trigger, sequence lines do actions, Tap / Flag behaviours are rules (6 Dec).
 - [ ] Stage 3 follow-up: a pause menu / open Inspect view also stopping timers.
 - [x] Stage 4a: areas — zones and spots one idea, counted and weighed in both pieces (8 Dec).
-- [ ] Stage 4b: every component kind in both pieces (mechanisms / barriers / counters / objects in either, characters in
-  puzzles); thought nodes as areas with a *think* line; then decide the full merge into one piece.
+- [x] Stage 4b: barriers in puzzles (8 Dec).
+- [ ] Stage 4b rest: mechanisms / objects in sequences, characters in puzzles; thought nodes as areas with a *think* line; then decide the full merge into one piece.
 - [x] Stage 5a: `logic-runtime.js` — the runtime out of `sidescroll.js` (8 Dec, moved ahead of stage 4).
 - [x] Stage 5: mechanism locks (8 Dec).
 - [ ] Stage 5 rest: the player carried on moving parts.
@@ -128,6 +128,9 @@ mesh parts and skin are the character's own; abilities come from a shared list.
 ---
 
 ## Needs iPhone testing
+- [ ] **Barriers in puzzles.** Puzzle → Logic → **+ Barrier**, *Move by tap* onto the path, *Blocks → While flag is not set*
+  with a flag a rule sets, and a thought. ▶ Play: the player can't walk through it (and thinks the line); after the rule
+  runs she can. The barrier shows as a red post while the Logic tab is open (dashed while it doesn't block).
 - [ ] **Mechanism locks.** A winch mechanism and a rule *When … → Move a mechanism → Lock* (e.g. when a flag is set): once
   locked, holding Action no longer winds it and it doesn't fall back; another rule *→ Unlock* frees it. ⚑ Progress → Reset
   unlocks it.

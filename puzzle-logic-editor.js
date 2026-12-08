@@ -102,7 +102,46 @@
   const findSpot = (record, id) => record.spots.find(s => s.id === id);
   const findRule = (record, id) => record.rules.find(r => r.id === id);
   const findMech = (record, id) => (record.mechanisms || []).find(m => m.id === id);
-  const takenIds = record => new Set([...record.spots.map(s => s.id), ...record.rules.map(r => r.id), ...(record.mechanisms || []).map(m => m.id), ...(record.counters || []).map(c => c.id)]);
+  const findBarrier = (record, id) => (record.barriers || []).find(b => b.id === id);
+  const takenIds = record => new Set([...record.spots.map(s => s.id), ...record.rules.map(r => r.id), ...(record.mechanisms || []).map(m => m.id), ...(record.counters || []).map(c => c.id), ...(record.barriers || []).map(b => b.id)]);
+  // Barriers (logic stage 4b): invisible walls across the path, as in a sequence.
+  function addBarrier() {
+    let id = null;
+    const ok = edit('Add barrier', record => {
+      record.barriers ||= [];
+      if (record.barriers.length >= (PL.MAX.barriers || 12)) { host.hint('That is as many barriers as a puzzle can have'); return false; }
+      id = PL.newId('br', takenIds(record));
+      record.barriers.push({ id, name: `Barrier ${record.barriers.length + 1}`, dx: host.viewDx() });
+    });
+    if (ok && id) { open('barrier', id); host.hint('Barrier added at the view’s centre · Move by tap to place it'); }
+  }
+  function barrierPage(rec, editing) {
+    const b = findBarrier(rec, view.id);
+    if (!b) { view.page = 'list'; return listPage(rec, editing); }
+    const K = window.SideScrollLogicKit;
+    const set = (label, fn) => edit(label, r => { const x = findBarrier(r, b.id); if (!x) return false; return fn(x, r); });
+    const placing = host.placing() === b.id;
+    const vctx = { piece: 'puzzle', counters: rec.counters || [], mechs: (rec.mechanisms || []).map(m => ({ id: m.id, name: m.name })),
+      areas: rec.spots.map(sp => ({ id: sp.id, name: sp.name })), items: host.items(), characters: host.characters?.() || [] };
+    return [
+      backBar('Areas and rules'),
+      el('div', { class: 'sidescroll-seq-header pzl-name' },
+        textField(b.name, v => set('Rename barrier', x => { x.name = v.trim() || x.name; }), { placeholder: 'Barrier name', disabled: !editing })),
+      field('Position along the path (m)', 'pzl.place',
+        el('div', { class: 'sidescroll-story-nudge' }, K.numberField(b.dx, v => set('Move barrier', x => { x.dx = v; }), { min: -200, max: 200, step: 0.1, disabled: !editing, label: 'Position' })),
+        row(btn(placing ? 'Cancel' : 'Move by tap', () => {
+          if (placing) { host.placeByTap(null); render({ force: true }); return; }
+          host.placeByTap(b.id, p => { set('Move barrier', x => { x.dx = p.dx; }); host.hint(`${b.name} moved`); });
+          host.hint('Tap the ground where the barrier goes');
+          render({ force: true });
+        }, placing ? 'active' : ''), btn('To view centre', () => set('Move barrier', x => { x.dx = host.viewDx(); })), btn('Show', () => host.lookAt(b.dx)))),
+      K.conditionField(b.active, c => { if (!edit('Change barrier', r => { const x = findBarrier(r, b.id); if (!x) return false; if (c) x.active = c; else if (x.active) delete x.active; else return false; })) render({ force: true }); },
+        { title: 'Blocks', labels: ['Always', 'While flag is set', 'While flag is not set'], helpId: 'comp.barrier', flags: host.flags(), editing, ctx: vctx }),
+      field('The player thinks (when she walks into it)', null,
+        textField(b.say || '', v => set('Change barrier', x => { const t = v.trim(); if (t) x.say = t; else delete x.say; }), { max: 140, placeholder: 'e.g. I can’t get past yet.', disabled: !editing })),
+      editing ? row(btn('Remove barrier', () => edit('Remove barrier', r => { r.barriers = (r.barriers || []).filter(x => x.id !== b.id); }), 'danger')) : null
+    ];
+  }
   // Counters (logic stage 3): numbers the rules change and read.
   function addCounter() {
     edit('Add counter', record => {
@@ -200,7 +239,7 @@
   function open(page, id = null) {
     if (view.page === 'mech' && (page !== 'mech' || id !== view.id)) { host.previewMechanism(null); host.selectMech?.(null); host.pivotByTap?.(null); tryValue = 0; }
     view.page = page; view.id = id;
-    host.selectSpot(page === 'spot' ? id : null);
+    host.selectSpot(page === 'spot' || page === 'barrier' ? id : null);
     if (page !== 'spot') host.placeByTap(null);
     host.closePicker();
     render({ force: true });
@@ -246,6 +285,16 @@
             el('span', { class: 'sidescroll-seq-go', 'aria-hidden': 'true', text: '›' })),
           editing ? el('button', { type: 'button', class: 'sidescroll-seq-x', 'aria-label': `Remove ${m.name}`, onclick: () => removeMechanism(m.id) }, '×') : null)))
           : help('No mechanisms yet.')),
+      el('section', { class: 'sidescroll-seq-section' },
+        el('h4', { class: 'sidescroll-seq-sechead', 'data-help-anchor': '' }, el('span', { text: `Barriers · ${(rec.barriers || []).length}` }), info('comp.barrier')),
+        editing ? el('div', { class: 'sidescroll-seq-addbar' }, btn('+ Barrier', () => addBarrier(), 'primary')) : null,
+        (rec.barriers || []).length ? el('div', { class: 'sidescroll-story-list pzl-list' }, rec.barriers.map(b => el('div', { class: 'sidescroll-seq-item' },
+          el('button', { type: 'button', onclick: () => open('barrier', b.id) },
+            el('span', { class: 'pzl-row-text' }, el('strong', { text: `▮ ${b.name}` }),
+              el('small', { text: `${b.dx.toFixed(1)} m · ${b.active ? window.SideScrollLogic.conditionText(b.active, names()).replace(/^only /, 'blocks ') : 'blocks always'}` })),
+            el('span', { class: 'sidescroll-seq-go', 'aria-hidden': 'true', text: '›' })),
+          editing ? el('button', { type: 'button', class: 'sidescroll-seq-x', 'aria-label': `Remove ${b.name}`, onclick: () => edit('Remove barrier', r => { r.barriers = (r.barriers || []).filter(x => x.id !== b.id); }) }, '×') : null)))
+          : help('No barriers yet.')),
       el('section', { class: 'sidescroll-seq-section' },
         el('h4', { class: 'sidescroll-seq-sechead', 'data-help-anchor': '' }, el('span', { text: `Counters · ${(rec.counters || []).length}` }), info('logic.counters')),
         editing ? el('div', { class: 'sidescroll-seq-addbar' }, btn('+ Counter', () => addCounter(), 'primary')) : null,
@@ -543,8 +592,9 @@
     if (view.page === 'mech' && !findMech(rec, view.id)) { view.page = 'list'; view.id = null; host.previewMechanism(null); }
     if (view.page === 'mech' && !editing) host.previewMechanism(null);
     if (view.page !== 'mech') host.selectMech?.(null);
-    host.selectSpot(view.page === 'spot' ? view.id : null);
-    const content = view.page === 'spot' ? spotPage(rec, editing) : view.page === 'rule' ? rulePage(rec, editing) : view.page === 'mech' ? mechPage(rec, editing) : listPage(rec, editing);
+    if (view.page === 'barrier' && !findBarrier(rec, view.id)) { view.page = 'list'; view.id = null; }
+    host.selectSpot(view.page === 'spot' || view.page === 'barrier' ? view.id : null);
+    const content = view.page === 'spot' ? spotPage(rec, editing) : view.page === 'rule' ? rulePage(rec, editing) : view.page === 'mech' ? mechPage(rec, editing) : view.page === 'barrier' ? barrierPage(rec, editing) : listPage(rec, editing);
     root.replaceChildren(...content.filter(Boolean));
     // A spot or rule page is the panel's next page: the older systems below step out of the way.
     if (logicPanel) logicPanel.classList.toggle('pzl-page-open', view.page !== 'list');
@@ -619,7 +669,7 @@
       const Lay = window.SideScrollStoryFlow.layout(g, { padY: 16 });
       const canvas = el('div', { class: 'pzl-graph-canvas', style: `width:${Lay.width * zoom}px;height:${Lay.height * zoom}px;--z:${zoom}` });
       canvas.append(window.SideScrollLogicKit.flowArrows(Lay.paths, Lay.width, Lay.height, zoom));
-      const KIND_ICON = { spot: '▭ ', rule: '⟶ ', solved: '★ ', flag: '⚑ ', trigger: '', counter: '# ' };
+      const KIND_ICON = { spot: '▭ ', rule: '⟶ ', solved: '★ ', flag: '⚑ ', trigger: '', counter: '# ', barrier: '▮ ' };
       for (const n of g.nodes) {
         const p = Lay.pos.get(n.id); if (!p) continue;
         const isOpen = (n.kind === 'spot' && view.page === 'spot' && view.id === n.ref) || (n.kind === 'rule' && view.page === 'rule' && view.id === n.ref) || (n.kind === 'mech' && view.page === 'mech' && view.id === n.ref);
@@ -663,6 +713,8 @@
       } else if (n.kind === 'trigger') {
         // What the player does: the rules it sets off.
         for (const e of g.edges) if (e.from === n.id) { const r = findRule(rec, e.to.slice(2)); if (r) items.push([`Open ${r.name}`, () => open('rule', r.id)]); }
+      } else if (n.kind === 'barrier') {
+        items.push([`Open ${n.title}`, () => open('barrier', n.ref)]);
       } else if (n.kind === 'counter') {
         // Where it is changed and read.
         for (const e of g.edges) { const id = e.from === n.id ? e.to : e.to === n.id ? e.from : null; const r = id?.startsWith('r:') && findRule(rec, id.slice(2)); if (r) items.push([`Open ${r.name}`, () => open('rule', r.id)]); }

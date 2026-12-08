@@ -241,6 +241,15 @@ check('lock sentence', text(L.actionParts({ type: 'mech', mech: 'mc-gate', to: '
 check('locked value', [L.cleanValue({ type: 'locked', locked: 'mc-gate' }), text(L.valueParts({ type: 'locked', locked: 'mc-gate' }, { mech: () => 'Gate' }))],
   [{ type: 'locked', locked: 'mc-gate' }, 'Gate locked (1 / 0)']);
 
+// ---- Barriers in puzzles (stage 4b) ------------------------------------------------------------------
+{
+  const rec = PL.normalise({ type: PL.TYPE, barriers: [{ name: 'Gate wall', dx: 3.25, active: { flag: 'Gate Shut', when: 'set' }, say: '  Not yet.  ' }, { dx: 999 }, 'x'] });
+  check('puzzle barriers cleaned', rec.barriers.map(b => ({ ...b, id: b.id.slice(0, 3) })),
+    [{ id: 'br-', name: 'Gate wall', dx: 3.25, active: { flag: 'gate-shut', when: 'set' }, say: 'Not yet.' }, { id: 'br-', name: 'Barrier 2', dx: 200 }]);
+  const g = window.SideScrollStoryFlow.puzzleGraph(rec, {});
+  ok('graph: a barrier waits for its flag', g.edges.some(e => e.from === 'f:gate-shut' && e.to === `b:${rec.barriers[0].id}` && e.kind === 'only'));
+}
+
 // ---- Stage 5a: the runtime (logic-runtime.js) against a fake world ---------------------------------
 {
   const R = window.SideScrollLogicRuntime;

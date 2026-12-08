@@ -1,5 +1,8 @@
 # SideScroll — Export and Recovery Coverage
 
+## 8 December 2026 — Puzzle barriers
+- No new storage key: a puzzle's logic record (Start State / template, like its areas and rules) gains `barriers`.
+
 ## 8 December 2026 — Mechanism locks
 - No new storage key: a puzzle's runtime progress gains `mechLocks {mechanism id: true}` (progress scope, cleared by Reset).
 

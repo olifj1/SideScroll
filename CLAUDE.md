@@ -720,6 +720,9 @@ stack; stacked: on the block filling `on`), Snap in `dropTargetForCarried` (`puz
 `editLocked()` unless `puzzleTestMode`), `firePuzzleRule` (think / flag / hide / swap / give / solve; progress `rules {fired, flags}` in the
 puzzle's runtime state; `clearPuzzleRulesProgress` in `applyPuzzleSnapshot` restores flags), `completePuzzleRules` (⚑ Progress → Complete),
 `drawPuzzleSpotsGuide` (Logic tab or graph open), spot Move by tap (`puzzleSpotTap`, the tap's crossing of the path).
+**Puzzle barriers** (8 Dec): the record's `barriers: [{id br-…, name, dx, active?, say?}]` (`PL.normalise`); `barriersNear(x)` gives every
+sequence and puzzle barrier near x as {key, x, say, on()} to `resolveSequenceBarriers`; editor `barrierPage` / `addBarrier` (view.page 'barrier',
+`host.placeByTap` / `selectSpot` reused), overlay `drawPuzzleBarriersGuide`, graph node kind `barrier` (`b:<id>`).
 **Mechanisms** (2 Dec; general since 6 Dec): the record's `mechanisms: [{id mc-…, name, parts:[{object, start 'placed'|'moved', move?,
 parent? (rides on another part: `mechLinkParents` → `obj.mech.chain`, `mechStepsOf`, `mechTotalAngle`)}], controls:[{id ct-…, kind
 'hold'|'tap'|'flag'|'rules', at 'object'|'puzzle', object?, open, back, close, slot, label, condition?}]}]` (an older `driver` = controls[0]:

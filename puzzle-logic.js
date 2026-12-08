@@ -31,7 +31,7 @@
   'use strict';
   const TYPE = 'puzzle-rules';
   const RECORD_ID = 'logic-puzzle-rules';
-  const MAX = { spots: 24, rules: 24, actions: 12, mechanisms: 12, parts: 8, controls: 6, counters: 12 };
+  const MAX = { spots: 24, rules: 24, actions: 12, mechanisms: 12, parts: 8, controls: 6, counters: 12, barriers: 12 };
   const MODES = Object.freeze({ floor: 'On the floor', stack: 'Stacked on a spot' });
   const ACCEPTS = Object.freeze({ any: 'Any block', asset: 'One kind of block', object: 'One particular block' });
   const Logic = window.SideScrollLogic; // the shared vocabulary (logic-core.js)
@@ -43,7 +43,7 @@
   const text = (v, max) => (typeof v === 'string' ? v.replace(/[\u0000-\u0009\u000b-\u001f]/g, ' ').slice(0, max) : '');
   const NAME = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$/; // asset names, object ids, items
   const nameOr = v => (NAME.test(String(v || '')) ? String(v) : '');
-  const ID = { spot: /^sp-[a-z0-9]{4,12}$/, rule: /^pr-[a-z0-9]{4,12}$/, mech: /^mc-[a-z0-9]{4,12}$/, control: /^ct-[a-z0-9]{4,12}$/, counter: /^cn-[a-z0-9]{4,12}$/ };
+  const ID = { spot: /^sp-[a-z0-9]{4,12}$/, rule: /^pr-[a-z0-9]{4,12}$/, mech: /^mc-[a-z0-9]{4,12}$/, control: /^ct-[a-z0-9]{4,12}$/, counter: /^cn-[a-z0-9]{4,12}$/, barrier: /^br-[a-z0-9]{4,12}$/ };
   const DRIVERS = Object.freeze({
     hold: { label: 'Hold Action', icon: '⟳', word: 'HOLD TO WIND' },
     tap: { label: 'Tap Action', icon: '⇅', word: 'USE' },
@@ -204,9 +204,17 @@
       .map((c, i) => ({ id: idOr(c.id, ID.counter, 'cn', taken), name: text(c.name, 30).trim() || `Counter ${i + 1}`,
         start: Logic.cleanNumber(c.start ?? 0), scope: c.scope === 'game' ? 'game' : 'piece' }));
     const counterIds = new Set(counters.map(c => c.id));
+    // Barriers (logic stage 4b, as a sequence's): invisible walls across the path at dx from the marker, while `active`
+    // holds (no condition = always); `say` is thought when the player walks into one.
+    const barriers = (Array.isArray(src.barriers) ? src.barriers : []).slice(0, MAX.barriers).filter(b => b && typeof b === 'object')
+      .map((b, i) => {
+        const active = cleanCondition(b.active), say = text(b.say, 140).trim();
+        return { id: idOr(b.id, ID.barrier, 'br', taken), name: text(b.name, 30).trim() || `Barrier ${i + 1}`, dx: round(clamp(b.dx, -200, 200, 0)),
+          ...(active ? { active } : {}), ...(say ? { say } : {}) };
+      });
     const rules = rawRules.slice(0, MAX.rules).map((r, i) => cleanRule(r, i, taken, spotIds)).filter(Boolean);
     for (const r of rules) r.do = r.do.filter(a => a.type !== 'count' || !a.counter || counterIds.has(a.counter));
-    return { id: RECORD_ID, type: TYPE, spots, rules, mechanisms, ...(counters.length ? { counters } : {}) };
+    return { id: RECORD_ID, type: TYPE, spots, rules, mechanisms, ...(counters.length ? { counters } : {}), ...(barriers.length ? { barriers } : {}) };
   }
   const empty = () => normalise(null);
 
