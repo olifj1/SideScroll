@@ -684,6 +684,16 @@ assetName; optional condition / writeCondition}; `conditionField` (also barriers
 `flowArrows` (shared graph arrows). ⓘ ids `line.when|only|do|event|runs`. Sentences: `SideScrollLogic.lineParts(line, piece, names, extra)`
 (`ruleSentence` and the Story `lineSentence` wrap it). Graph: `SideScrollStoryFlow.puzzleGraph(record, names)` (ids s: / r: / m: / f: / solved /
 t:) laid out by `layout` like a sequence's flow; `PL.graph` is gone. New line fields go in the kit, never in one editor.
+**Stage 3 (8 Dec): values.** logic-core `VALUES` / `valuesFor(piece)` (value refs `{type 'counter'|'item'|'mech'|'spot', <type>: id}`;
+`cleanValue`, `valueParts`, `OPS` (gte lte eq ne gt lt), `compareOp`); a condition may add `compare: [{value, op, n}]` and `playing` (character id),
+read through `conditionMet(c, flags, ctx {read(value), playing})` — every caller passes its piece's ctx (`puzzleValueCtx(instance)`,
+`seqValueCtx(p)`, `seqCtxFor(id)`; barriers / takeWhen too). Triggers `value` {value, op, n} and `timer` {seconds, repeat?, line?} run in the shared
+`checkLogicValuesAndTimers` (story clock, so paused with it; puzzle `live.startedAt / ran / timers`, sequence `seqStartedAt / seqLineRanAt /
+seqTimers`). Action `count` {counter, op 'add'|'set', n} (puzzle `setPuzzleCounter`; sequence line-only step `count`, `Seq.LINE_STEPS`) and mech
+`to 'set'` {n %}. Counters: sequence component kind `counter` {start, scope 'piece'|'game'} (value in progress `components["sq:c"].value`), puzzle
+record `counters [{id cn-…, name, start, scope}]` (value in runtime `counters`); scope game = story progress `numbers[flagName(name)]` (puzzle Reset
+restores from `rules.numbers`, sequence Reset deletes the ones its lines change). Mechanism control `follow` {value, from, to} sets `mechTargets`
+each frame. Kit: `numberField` (± for negatives), `valueChoices` / `valueSelect` / `compareRow`; ctx adds `counters`, `characters`.
 **Puzzle logic: spots and rules** (30 Nov, `docs/PUZZLE_LOGIC_PLAN.md`; `puzzle-logic.js` = `window.SideScrollPuzzleLogic`, pure:
 `normalise`, `ruleSentence`, `stackBase`; `puzzle-logic-editor.js` = the list in `#sidescroll-puzzle-rules` (Logic tab, rendered from
 `renderPuzzleLogicWorkspace`, throttled; class `pzl-page-open` on the Logic panel hides the coded systems while a spot / rule page is open) and the

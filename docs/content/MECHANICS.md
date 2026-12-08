@@ -44,6 +44,9 @@ plan docs named here.
 | Sequences: components + *When → run event* | Built | Story tab (`docs/SEQUENCE_SYSTEM_DESIGN.md`) | S01, S02 |
 | Event steps: control, camera, screen, say / think, move, animate, face, prop, object, wear, item, look, effect, flag, wait for Action | Built | Event timeline | S01, S02 |
 | Flags and conditions | Built | Flag steps, interactions, rules; Story → Flags | S01, P04 |
+| Values: counters (piece / whole game), *value reaches* triggers, compare conditions, *played as* | Built (8 Dec) | Story → + Counter; Puzzle → Logic → Counters; any line's When / Only / Do | — |
+| Timers (after / every *n* s, game time) | Built (8 Dec) | Any line's When → After some time | — |
+| Mechanism follows a value | Built (8 Dec) | Puzzle → Logic → a mechanism → + Follows a value | — |
 | Skip, recovery after closing mid-event | Built | automatic | all sequences |
 
 ## Planned for the castle gate (P05)
@@ -55,6 +58,6 @@ Plan: [`puzzles/P05-castle-gate.md`](puzzles/P05-castle-gate.md) → *Build plan
 | **Second playable character + swap** — both in the world, swap button, *Control* step, the one left behind keeps holding | Planned (stage 2) | Conflicts with the Design Lab's "never a second joystick" — see P05. |
 | **Hook / lock** — holds a mechanism where it is | Planned (stage 3) | |
 | **Lever** — on / off driver | Planned (stage 3) | |
-| **Weight on a platform** — characters and stones each weigh something; a target weight drives a mechanism | Planned (stage 3) | Brings back the retired counterweight idea in a controlled form. |
+| **Weight on a platform** — characters and stones each weigh something; a target weight drives a mechanism | Partly (8 Dec) | Logic stage 3 gives *how many things are in a spot* as a value and mechanisms that follow a value; real weights come with areas (logic stage 4). |
 | **Side paths** — leave the path along an authored branch into the scene (round behind something, to a set-back ladder or doorway); collision by her depth | To consider (stage 5) | Not needed for the gate if the winch tower stands on the path. |
 | **Mechanism triggers** — "let go of the winch twice" → a thought / an event | Planned (stage 4) | |

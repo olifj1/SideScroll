@@ -79,7 +79,9 @@
     object: id => current?.objects.find(o => o.id === id)?.label || '',
     asset: name => host.assetName(name),
     item: id => host.items().find(i => i.id === id)?.label || id || '',
-    mech: id => (current?.record.mechanisms || []).find(m => m.id === id)?.name || ''
+    mech: id => (current?.record.mechanisms || []).find(m => m.id === id)?.name || '',
+    counter: id => (current?.record.counters || []).find(c => c.id === id)?.name || '',
+    character: id => (host.characters?.() || []).find(c => c.id === id)?.name || id
   });
   const sentenceNode = (rule, cls = 'sidescroll-seq-sentence') => el('span', { class: cls },
     PL.ruleSentence(current.record, rule, names()).map(p => p.missing ? el('b', { class: 'missing', text: p.text }) : p.strong ? el('b', { text: p.text }) : p.text));
@@ -100,7 +102,29 @@
   const findSpot = (record, id) => record.spots.find(s => s.id === id);
   const findRule = (record, id) => record.rules.find(r => r.id === id);
   const findMech = (record, id) => (record.mechanisms || []).find(m => m.id === id);
-  const takenIds = record => new Set([...record.spots.map(s => s.id), ...record.rules.map(r => r.id), ...(record.mechanisms || []).map(m => m.id)]);
+  const takenIds = record => new Set([...record.spots.map(s => s.id), ...record.rules.map(r => r.id), ...(record.mechanisms || []).map(m => m.id), ...(record.counters || []).map(c => c.id)]);
+  // Counters (logic stage 3): numbers the rules change and read.
+  function addCounter() {
+    edit('Add counter', record => {
+      record.counters ||= [];
+      if (record.counters.length >= PL.MAX.counters) { host.hint('That is as many counters as a puzzle can have'); return false; }
+      record.counters.push({ id: PL.newId('cn', takenIds(record)), name: `Counter ${record.counters.length + 1}`, start: 0, scope: 'piece' });
+    });
+  }
+  function counterRow(c, editing) {
+    const setC = (label, fn) => edit(label, record => { const x = (record.counters || []).find(y => y.id === c.id); if (!x) return false; return fn(x); });
+    const K = window.SideScrollLogicKit;
+    return el('div', { class: 'pzl-counter' },
+      el('div', { class: 'pzl-counter-head' },
+        textField(c.name, v => setC('Rename counter', x => { x.name = v.trim() || x.name; }), { placeholder: 'Counter name', disabled: !editing }),
+        editing ? el('button', { type: 'button', class: 'sidescroll-seq-x', 'aria-label': `Remove ${c.name}`, onclick: () => {
+          if (!confirm(`Remove ${c.name}? Rules that change it lose that action.`)) return;
+          edit('Remove counter', record => { record.counters = (record.counters || []).filter(x => x.id !== c.id); });
+        } }, '×') : null),
+      el('div', { class: 'ss-logic-compare-row' },
+        el('label', { class: 'pzl-inline' }, el('span', { text: 'Starts at' }), K.numberField(c.start, v => setC('Change counter', x => { x.start = v; }), { disabled: !editing, label: 'Starts at' })),
+        segmented([['piece', 'This puzzle'], ['game', 'Whole game']], c.scope, v => setC('Change counter', x => { if (x.scope === v) return false; x.scope = v; }), !editing)));
+  }
   function addMechanism() {
     let id = null;
     const ok = edit('Add mechanism', record => {
@@ -221,7 +245,11 @@
               el('small', { class: PL.mechanismMissing(m).length ? 'missing' : '', text: PL.mechanismSummary(m, nm) })),
             el('span', { class: 'sidescroll-seq-go', 'aria-hidden': 'true', text: '›' })),
           editing ? el('button', { type: 'button', class: 'sidescroll-seq-x', 'aria-label': `Remove ${m.name}`, onclick: () => removeMechanism(m.id) }, '×') : null)))
-          : help('No mechanisms yet.'))
+          : help('No mechanisms yet.')),
+      el('section', { class: 'sidescroll-seq-section' },
+        el('h4', { class: 'sidescroll-seq-sechead', 'data-help-anchor': '' }, el('span', { text: `Counters · ${(rec.counters || []).length}` }), info('logic.counters')),
+        editing ? el('div', { class: 'sidescroll-seq-addbar' }, btn('+ Counter', () => addCounter(), 'primary')) : null,
+        (rec.counters || []).length ? el('div', { class: 'pzl-actions' }, rec.counters.map(c => counterRow(c, editing))) : help('No counters yet.'))
     ];
   }
 
@@ -273,6 +301,15 @@
           segmented([['set', 'it is set'], ['unset', 'it isn’t set']], c.condition?.when === 'unset' ? 'unset' : 'set', v => setC('Change behaviour', cc => { if (!cc.condition) return false; cc.condition.when = v; }), !editing)));
       }
       if (c.kind === 'rules') body.push(help('A rule’s “Move a mechanism” action opens or shuts it at these speeds.'));
+      if (c.kind === 'follow') {
+        const K = window.SideScrollLogicKit;
+        const vctx = { piece: 'puzzle', counters: rec.counters || [], mechs: (rec.mechanisms || []).filter(x => x.id !== m.id).map(x => ({ id: x.id, name: x.name })),
+          areas: rec.spots.map(sp => ({ id: sp.id, name: sp.name })), items: host.items() };
+        body.push(field('Follows', 'logic.follow', K.valueSelect(vctx, c.value, v => setC('Change behaviour', cc => { if (v) cc.value = v; }), !editing)),
+          el('div', { class: 'pzl-grid' },
+            field('Closed at', null, K.numberField(c.from ?? 0, v => setC('Change behaviour', cc => { cc.from = v; }), { disabled: !editing, label: 'Closed at' })),
+            field('Open at', null, K.numberField(c.to ?? 1, v => setC('Change behaviour', cc => { cc.to = v; }), { disabled: !editing, label: 'Open at' }))));
+      }
       if (usable) {
         const lab = el('input', { type: 'text', value: c.label || '', maxlength: 24, placeholder: PL.DRIVERS[c.kind].word, disabled: !editing });
         lab.addEventListener('change', () => setC('Change behaviour', cc => { cc.label = lab.value.trim().toUpperCase(); }));
@@ -331,9 +368,10 @@
       field('How it moves', 'pzl.controls',
         m.controls.length ? el('div', { class: 'pzl-actions' }, m.controls.map((c, i) => controlEditor(c, i))) : help('Nothing moves it yet: add how it moves.'),
         editing ? el('div', { class: 'sidescroll-seq-addbar pzl-add-actions' },
-          Object.entries(PL.DRIVERS).filter(([kind]) => kind === 'hold' || kind === 'rules').map(([kind, def]) => btn(`+ ${def.label}`, () => set('Add behaviour', x => {
+          Object.entries(PL.DRIVERS).filter(([kind]) => kind === 'hold' || kind === 'rules' || kind === 'follow').map(([kind, def]) => btn(`+ ${def.label}`, () => set('Add behaviour', x => {
             if (x.controls.length >= PL.MAX.controls) return false;
-            x.controls.push({ id: PL.newId('ct', new Set(x.controls.map(cc => cc.id))), kind, at: 'object', open: 6, back: kind === 'hold' ? 4 : 0, close: 6, slot: '', label: '' });
+            x.controls.push({ id: PL.newId('ct', new Set(x.controls.map(cc => cc.id))), kind, at: 'object', open: 6, back: kind === 'hold' ? 4 : 0, close: 6, slot: '', label: '',
+              ...(kind === 'follow' ? { value: (rec.counters || [])[0] ? { type: 'counter', counter: rec.counters[0].id } : { type: 'counter' }, from: 0, to: 1 } : {}) });
           })))) : null),
       field('Objects it moves', 'pzl.mechParts',
         m.parts.length ? el('div', { class: 'sidescroll-story-list pzl-list' }, m.parts.map((p, i) => {
@@ -448,7 +486,7 @@
       set: (fn, label) => edit(label || 'Change rule', record => { const x = findRule(record, r.id); if (!x) return false; return fn(x, record); }),
       condition: shownCondition,
       writeCondition: c => {
-        if (c && !window.SideScrollLogic.conditionFlags(c).some(Boolean)) { pendingOnly = { rule: r.id, condition: c }; render({ force: true }); return; }
+        if (c && c.when && !window.SideScrollLogic.conditionFlags(c).some(Boolean) && !c.compare?.length && !c.playing) { pendingOnly = { rule: r.id, condition: c }; render({ force: true }); return; }
         pendingOnly = null;
         if (!edit('Change rule', record => { const x = findRule(record, r.id); if (!x) return false; if (c) x.condition = c; else if (x.condition) delete x.condition; else return false; })) render({ force: true });
       },
@@ -459,6 +497,8 @@
       flags: () => host.flags(),
       items: host.items(),
       mechs: (rec.mechanisms || []).map(m => ({ id: m.id, name: m.name })),
+      counters: rec.counters || [],
+      characters: host.characters?.() || [],
       chooseAsset: (key, title, onPick) => chooseAsset(title, onPick),
       assetName: name => host.assetName(name)
     };
@@ -579,7 +619,7 @@
       const Lay = window.SideScrollStoryFlow.layout(g, { padY: 16 });
       const canvas = el('div', { class: 'pzl-graph-canvas', style: `width:${Lay.width * zoom}px;height:${Lay.height * zoom}px;--z:${zoom}` });
       canvas.append(window.SideScrollLogicKit.flowArrows(Lay.paths, Lay.width, Lay.height, zoom));
-      const KIND_ICON = { spot: '▭ ', rule: '⟶ ', solved: '★ ', flag: '⚑ ', trigger: '' };
+      const KIND_ICON = { spot: '▭ ', rule: '⟶ ', solved: '★ ', flag: '⚑ ', trigger: '', counter: '# ' };
       for (const n of g.nodes) {
         const p = Lay.pos.get(n.id); if (!p) continue;
         const isOpen = (n.kind === 'spot' && view.page === 'spot' && view.id === n.ref) || (n.kind === 'rule' && view.page === 'rule' && view.id === n.ref) || (n.kind === 'mech' && view.page === 'mech' && view.id === n.ref);
@@ -623,6 +663,10 @@
       } else if (n.kind === 'trigger') {
         // What the player does: the rules it sets off.
         for (const e of g.edges) if (e.from === n.id) { const r = findRule(rec, e.to.slice(2)); if (r) items.push([`Open ${r.name}`, () => open('rule', r.id)]); }
+      } else if (n.kind === 'counter') {
+        // Where it is changed and read.
+        for (const e of g.edges) { const id = e.from === n.id ? e.to : e.to === n.id ? e.from : null; const r = id?.startsWith('r:') && findRule(rec, id.slice(2)); if (r) items.push([`Open ${r.name}`, () => open('rule', r.id)]); }
+        items.push([`Counter “${n.title}”: ${n.sub}`, null]);
       } else {
         items.push([n.kind === 'solved' ? 'Solved: the puzzle counts as complete' : `Story flag “${n.title}”: sequences can wait for it`, null]);
       }

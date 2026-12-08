@@ -1,5 +1,15 @@
 # SideScroll — Export and Recovery Coverage
 
+## 8 December 2026 — Logic values (counters, timers)
+- No new storage key. Counters are content inside existing records: a sequence's counter components (`kind 'counter'`,
+  `start`, `scope`) in `sidescroll.story.sequences.v1`, and a puzzle's `counters: [{id cn-…, name, start, scope}]` in its
+  puzzle-rules logic record (Start State / template, like spots and rules). Value / timer triggers, compare / played-as
+  conditions, *Change a counter* actions and the mechanism *Follows a value* behaviour sit in the same records.
+- Progress: `sidescroll.player.story-progress.v2` gains `numbers {name: n}` (whole-game counters) and
+  `components["sq:c"].value` (a sequence's own counter); a puzzle's runtime state gains `counters {id: n}` and
+  `rules.numbers {name: before}` (what its Reset puts back). All progress scope, in Project Backup, never published.
+  No migration: absent = each counter's start value.
+
 ## 3 December 2026 — Terrain detail and water
 - No new storage key. A section's detail is saved in the existing `sidescroll.terrain-sections.v1` (content, World) as
   `detail: {"<section>": {steps, offsets, layers}}` and the shared section edges as `detailEdges: {"<boundary>": m}`

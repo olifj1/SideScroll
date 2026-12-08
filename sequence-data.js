@@ -23,7 +23,9 @@
   const ROLE_KINDS = Object.freeze({ character: 'Character', mark: 'Mark', object: 'Object' });
   // object: any asset (built-in prop or imported picture) standing in the sequence
   // — a chopping block, a note, the food — that events can show, hide or swap.
-  const COMPONENT_KINDS = Object.freeze({ character: 'Character', mark: 'Mark', zone: 'Zone', object: 'Object', barrier: 'Barrier' });
+  const COMPONENT_KINDS = Object.freeze({ character: 'Character', mark: 'Mark', zone: 'Zone', object: 'Object', barrier: 'Barrier', counter: 'Counter' });
+  // Steps that exist only as a line's own actions (logic-core actionStep), never on an event's timeline.
+  const LINE_STEPS = Object.freeze(['count']);
   // Event steps. `roles` lists which fields name a role, and of which kind.
   const STEPS = Object.freeze({
     move:    { label: 'Move', help: 'walks / runs to a mark', roles: { actor: 'character', to: 'mark' } },
@@ -263,6 +265,12 @@
       if (active) out.active = active;
       const say = text(raw.say, 120);
       if (say) out.say = say;
+    } else if (raw.kind === 'counter') {
+      // A number the lines can change and read (logic stage 3): its start value, and whether it belongs to this
+      // sequence or is shared by the whole game (game counters with the same name are one number, like flags).
+      out.dx = 0; out.depth = 0;
+      out.start = round(clamp(raw.start, -9999, 9999, 0), 100);
+      out.scope = raw.scope === 'game' ? 'game' : 'piece';
     } else if (raw.kind === 'object') {
       out.asset = propName(raw.asset);
       if (!out.asset) return null;
@@ -281,6 +289,7 @@
     const id = idOr(raw.id, ID.line, 'l', taken);
     const areas = new Set([...componentKinds].filter(([, k]) => k === 'zone').map(([id]) => id));
     const when = Logic.cleanWhen(raw.when, 'sequence', { areas, lineId: ID.line });
+    if (when.value && !['counter', 'item'].includes(when.value.type)) delete when.value; // a sequence reads its counters and items
     const out = { id, when, event: typeof raw.event === 'string' && ID.event.test(raw.event) ? raw.event : null,
       roles: {}, once: raw.once !== false };
     for (const [role, comp] of Object.entries(raw.roles && typeof raw.roles === 'object' ? raw.roles : {}))
@@ -288,7 +297,7 @@
     // Things it does straight away (logic-core ACTIONS; run as the matching steps at the line's start,
     // before its event if it has one too). Objects are this sequence's object components.
     const doList = (Array.isArray(raw.do) ? raw.do : []).slice(0, 12).map(x => Logic.cleanAction(x, 'sequence'))
-      .filter(x => x && (!x.object || componentKinds.get(x.object) === 'object'));
+      .filter(x => x && (!x.object || componentKinds.get(x.object) === 'object') && (!x.counter || componentKinds.get(x.counter) === 'counter'));
     if (doList.length) out.do = doList;
     const condition = normaliseCondition(raw.condition);
     if (condition) out.condition = condition;
@@ -341,7 +350,9 @@
   //  running:{"<placed id>:<line id>":true} — lines whose event has taken control and not
   //    finished; if the game closes first, the next start finishes them (as a Skip)}
   function loadProgress() {
-    const raw = read(PROGRESS_KEY), out = { flags: {}, fired: {}, components: {}, taken: {} };
+    const raw = read(PROGRESS_KEY), out = { flags: {}, fired: {}, components: {}, taken: {}, numbers: {} };
+    // Whole-game counters by name (logic stage 3), like flags.
+    for (const [k, v] of Object.entries(raw?.numbers || {})) if (flagName(k) === k && Number.isFinite(Number(v))) out.numbers[k] = round(clamp(v, -9999, 9999, 0), 100);
     if (raw?.look && /^look-[a-z0-9]{4,20}$/.test(raw.look.id || '')) out.look = { id: raw.look.id, by: /^sq-[a-z0-9]+$/.test(raw.look.by || '') ? raw.look.by : null };
     for (const [k, v] of Object.entries(raw?.taken || {})) {
       if (!/^sq-[a-z0-9]+$/.test(k) || !v || typeof v !== 'object') continue;
@@ -360,6 +371,7 @@
       if (v.facing !== undefined) c.facing = facing(v.facing);
       const a = animationKey(v.animation, null); if (a) c.animation = a;
       if (v.hidden !== undefined) c.hidden = !!v.hidden;
+      if (Number.isFinite(Number(v.value))) c.value = round(clamp(v.value, -9999, 9999, 0), 100); // a counter component's number
       // Props: what it holds now (a Prop step changed it) and what it dropped.
       if (Array.isArray(v.holding)) c.holding = [...new Set(v.holding.map(propName).filter(Boolean))].slice(0, MAX_HELD);
       if (Array.isArray(v.dropped)) {
@@ -379,14 +391,15 @@
   }
   function saveProgress(p) {
     const empty = !Object.keys(p?.flags || {}).length && !Object.keys(p?.fired || {}).length && !Object.keys(p?.components || {}).length
-      && !Object.keys(p?.taken || {}).length && !p?.look && !Object.keys(p?.running || {}).length;
+      && !Object.keys(p?.taken || {}).length && !p?.look && !Object.keys(p?.running || {}).length && !Object.keys(p?.numbers || {}).length;
     if (empty) localStorage.removeItem(PROGRESS_KEY);
     else localStorage.setItem(PROGRESS_KEY, JSON.stringify({ schema: PROGRESS_KEY, flags: p.flags, fired: p.fired, components: p.components, taken: p.taken || {},
-      ...(p.look ? { look: p.look } : {}), ...(Object.keys(p.running || {}).length ? { running: p.running } : {}) }));
+      ...(p.look ? { look: p.look } : {}), ...(Object.keys(p.running || {}).length ? { running: p.running } : {}),
+      ...(Object.keys(p.numbers || {}).length ? { numbers: p.numbers } : {}) }));
   }
 
   window.SideScrollSequences = Object.freeze({
-    EVENTS_KEY, SEQUENCES_KEY, PROGRESS_KEY, ROLE_KINDS, COMPONENT_KINDS, STEPS, OBJECT_ACTIONS, WHEN, DEPTH, SCREEN_ACTIONS, PROP_ACTIONS, PLAYER,
+    EVENTS_KEY, SEQUENCES_KEY, PROGRESS_KEY, ROLE_KINDS, COMPONENT_KINDS, LINE_STEPS, STEPS, OBJECT_ACTIONS, WHEN, DEPTH, SCREEN_ACTIONS, PROP_ACTIONS, PLAYER,
     normaliseEvents, normaliseSequences, normaliseBody, bodyOf, load, save, loadProgress, saveProgress,
     flagName, conditionMet, conditionFlags, normaliseCondition, newId
   });

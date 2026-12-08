@@ -15,8 +15,8 @@ work (C1c, skin workflow, C4–C6). Clean-up items are small and slot in between
 ### One logic system for puzzles and sequences (agreed 6 Dec — `docs/LOGIC_SYSTEM_PLAN.md`)
 - [x] Stage 1: shared vocabulary `logic-core.js` + `tools/test_logic.js` (6 Dec).
 - [x] Stage 2a: one line format — puzzle rules take every trigger, sequence lines do actions, Tap / Flag behaviours are rules (6 Dec).
-- [ ] Stage 3: values — counters (piece / whole game), *value reaches* triggers, compare conditions, *who is being played*,
-  mechanism / area readings, timers on game time.
+- [ ] Stage 3 follow-ups: Story → Flags becomes **Flags & values** (where each counter is changed / read); weights in
+  spots (with stage 4 areas); a pause menu / open Inspect view also stopping timers.
 - [ ] Stage 4: areas (zone + spot) and every component kind in both pieces; then decide the full merge into one piece.
 - [ ] Stage 5: `logic-runtime.js` out of `sidescroll.js`; carried on moving parts; mechanism locks.
 - [ ] Stage 6: rebuild the old puzzles as content, delete the coded systems.
@@ -123,6 +123,13 @@ mesh parts and skin are the character's own; abilities come from a shared list.
 ---
 
 ## Needs iPhone testing
+- [ ] **Logic stage 3, values (8 Dec).** Puzzle → Logic → **+ Counter** (Bell). A rule *When the player presses Action at
+  an object → Change a counter: Add 1 to Bell* (Every time); a rule *When → A value reaches a number: Bell is at least 2 →
+  set a flag*; ▶ Play, press Action twice: the flag is set. A rule *After some time → 3 s* thinks a line 3 s after the
+  puzzle starts; TEST ❚❚ Pause stops it counting. A mechanism **+ Follows a value** (Bell, closed at 0, open at 2) opens
+  half after one press. **Only → + Compare a value** and **Played as** on a rule and on a sequence line (and a barrier's
+  *Blocks*). Story → a sequence → **+ Counter** (whole game): a line adds to it, another waits for it; ⚑ Progress → Reset
+  the sequence puts it back. The number boxes' **±** works for "take 1 away".
 - [ ] **Logic stage 2b (7 Dec).** A Story-tab line page and a puzzle rule page now look the same: sentence, **When**, **Only**,
   **Do**, (a line's *Then run an event*), **Runs**. On a rule: *Only → While flag is set* shows the flag box straight away
   (type a new name, it sticks); *+ Another flag* works on rules now; actions move with ↑ ↓. On a line: Do's actions also
