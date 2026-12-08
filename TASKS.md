@@ -20,7 +20,8 @@ work (C1c, skin workflow, C4–C6). Clean-up items are small and slot in between
 - [ ] Stage 4b: every component kind in both pieces (mechanisms / barriers / counters / objects in either, characters in
   puzzles); thought nodes as areas with a *think* line; then decide the full merge into one piece.
 - [x] Stage 5a: `logic-runtime.js` — the runtime out of `sidescroll.js` (8 Dec, moved ahead of stage 4).
-- [ ] Stage 5 rest: carried on moving parts; mechanism locks.
+- [x] Stage 5: mechanism locks (8 Dec).
+- [ ] Stage 5 rest: the player carried on moving parts.
 - [ ] **Break up `sidescroll.js`** one area per pull request, no behaviour change (`docs/LOGIC_SYSTEM_PLAN.md` §9): areas done
   (8 Dec); next items, sequence playback, the editor, rendering and lights.
 - [ ] Stage 6: rebuild the old puzzles as content, delete the coded systems.
@@ -127,6 +128,9 @@ mesh parts and skin are the character's own; abilities come from a shared list.
 ---
 
 ## Needs iPhone testing
+- [ ] **Mechanism locks.** A winch mechanism and a rule *When … → Move a mechanism → Lock* (e.g. when a flag is set): once
+  locked, holding Action no longer winds it and it doesn't fall back; another rule *→ Unlock* frees it. ⚑ Progress → Reset
+  unlocks it.
 - [ ] **Areas maths moved (8 Dec): nothing should change.** A puzzle with areas: blocks put in floor areas and stacked
   areas still count as filled (the rule fires), *Snap* still puts a block on an empty area, and "accepts one kind" areas
   still take only that kind.

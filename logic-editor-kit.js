@@ -75,7 +75,7 @@
     const L_ = L, list = [];
     const offered = L_.valuesFor(ctx.piece);
     if (offered.counter) for (const c of ctx.counters || []) list.push([`counter:${c.id}`, `# ${c.name}${c.scope === 'game' ? ' (whole game)' : ''}`]);
-    if (offered.mech) for (const m of ctx.mechs || []) list.push([`mech:${m.id}`, `⟳ ${m.name} (% open)`]);
+    if (offered.mech) for (const m of ctx.mechs || []) list.push([`mech:${m.id}`, `⟳ ${m.name} (% open)`], [`locked:${m.id}`, `🔒 ${m.name} locked (1 / 0)`]);
     if (offered.spot) for (const a of ctx.areas || []) list.push([`spot:${a.id}`, `▭ things in ${a.name}`], [`weight:${a.id}`, `⚖ weight in ${a.name} (kg)`]);
     if (offered.item) for (const i of ctx.items || []) list.push([`item:${i.id}`, `🎒 how many ${i.label}`]);
     return list;
@@ -270,7 +270,7 @@
       const mechs = ctx.mechs || [];
       fields.push(mechs.length ? select_([['', 'Choose a mechanism…'], ...mechs.map(m => [m.id, m.name])], a.mech, v => set(act => { if (v) act.mech = v; else delete act.mech; }), !editing)
         : help('No mechanisms yet (Mechanisms below the rules).'),
-        segmented([['open', 'Open'], ['close', 'Close'], ['toggle', 'Open ⇄ close'], ['set', 'To…']], a.to || 'open', v => set(act => { act.to = v; if (v === 'set' && act.n === undefined) act.n = 50; }), !editing),
+        segmented([['open', 'Open'], ['close', 'Close'], ['toggle', 'Open ⇄ close'], ['set', 'To…'], ['lock', 'Lock'], ['unlock', 'Unlock']], a.to || 'open', v => set(act => { act.to = v; if (v === 'set' && act.n === undefined) act.n = 50; }), !editing),
         a.to === 'set' ? numberField(a.n ?? 50, n => set(act => { act.n = n; }), { min: 0, max: 100, step: 5, disabled: !editing, label: 'How open', unit: '% open' }) : null);
     } else if (a.type === 'count') {
       const counters = ctx.counters || [];

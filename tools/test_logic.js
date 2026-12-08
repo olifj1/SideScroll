@@ -234,6 +234,13 @@ check('areas, not zones or spots, in the words', [L.triggersFor('puzzle').spots,
   check('counters keep to ±9999', [A.countResult(9998, 'add', 5), A.countResult(3, 'set', -2), A.countResult(1, 'add', -3)], [9999, -2, -2]);
 }
 
+// ---- Mechanism locks (stage 5, the hook) -------------------------------------------------------------
+check('lock / unlock actions', [L.cleanAction({ type: 'mech', mech: 'mc-gate', to: 'lock' }, 'puzzle'), L.cleanAction({ type: 'mech', mech: 'mc-gate', to: 'unlock', n: 5 }, 'puzzle')],
+  [{ type: 'mech', mech: 'mc-gate', to: 'lock' }, { type: 'mech', mech: 'mc-gate', to: 'unlock' }]);
+check('lock sentence', text(L.actionParts({ type: 'mech', mech: 'mc-gate', to: 'lock' }, { mech: () => 'Gate' })), 'Gate locks where it is');
+check('locked value', [L.cleanValue({ type: 'locked', locked: 'mc-gate' }), text(L.valueParts({ type: 'locked', locked: 'mc-gate' }, { mech: () => 'Gate' }))],
+  [{ type: 'locked', locked: 'mc-gate' }, 'Gate locked (1 / 0)']);
+
 // ---- Stage 5a: the runtime (logic-runtime.js) against a fake world ---------------------------------
 {
   const R = window.SideScrollLogicRuntime;

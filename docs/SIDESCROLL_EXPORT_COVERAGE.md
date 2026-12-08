@@ -1,5 +1,8 @@
 # SideScroll — Export and Recovery Coverage
 
+## 8 December 2026 — Mechanism locks
+- No new storage key: a puzzle's runtime progress gains `mechLocks {mechanism id: true}` (progress scope, cleared by Reset).
+
 ## 8 December 2026 — Weights (logic areas)
 - No new storage key. `sidescroll.asset-layout.v1[asset].weight` (kg, Asset Lab → Collision → Weight; stored only when set)
   and `sidescroll.characters.registry.v1` `characters[id].weight` (kg, Character Lab → ••• → Weight). Both are content keys
