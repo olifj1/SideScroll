@@ -4,6 +4,9 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 `docs/patch-notes/`; history before that is in `docs/archive/SIDESCROLL_TASKS.md`.
 
 ## Unreleased
+- **Breaking up `sidescroll.js`, step 2: areas.** Where a puzzle area is, which block fills each one, and how many things
+  stand in an area and what they weigh now live in `logic-areas.js` (pure, tested in node); `sidescroll.js` only hands it the
+  blocks around. Nothing should play differently.
 - **Story → Flags & values.** The Flags tab also lists **every counter** — in sequences and in puzzles, whole-game ones once
   by name — with its number now, what changes it (lines, rules) and what reads it (*value reaches* lines, *Only* comparisons,
   barriers, mechanisms that follow it). Sequence lines open with a tap.

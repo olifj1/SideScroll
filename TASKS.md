@@ -21,8 +21,8 @@ work (C1c, skin workflow, C4–C6). Clean-up items are small and slot in between
   puzzles); thought nodes as areas with a *think* line; then decide the full merge into one piece.
 - [x] Stage 5a: `logic-runtime.js` — the runtime out of `sidescroll.js` (8 Dec, moved ahead of stage 4).
 - [ ] Stage 5 rest: carried on moving parts; mechanism locks.
-- [ ] **Break up `sidescroll.js`** one area per pull request, no behaviour change (`docs/LOGIC_SYSTEM_PLAN.md` §9): values
-  and counters + puzzle spots (with stage 4), items, sequence playback, the editor, rendering and lights.
+- [ ] **Break up `sidescroll.js`** one area per pull request, no behaviour change (`docs/LOGIC_SYSTEM_PLAN.md` §9): areas done
+  (8 Dec); next items, sequence playback, the editor, rendering and lights.
 - [ ] Stage 6: rebuild the old puzzles as content, delete the coded systems.
 
 ### Castle gate and playing as the fox (agreed 2 Dec — `docs/content/puzzles/P05-castle-gate.md`)
@@ -127,6 +127,9 @@ mesh parts and skin are the character's own; abilities come from a shared list.
 ---
 
 ## Needs iPhone testing
+- [ ] **Areas maths moved (8 Dec): nothing should change.** A puzzle with areas: blocks put in floor areas and stacked
+  areas still count as filled (the rule fires), *Snap* still puts a block on an empty area, and "accepts one kind" areas
+  still take only that kind.
 - [ ] **Flags & values page.** Story → **Flags & values**: under the flags, *Every counter* lists each counter with its number
   now, *Changed by* and *Read by*; tap a sequence line to open it. A puzzle counter shows as ◇ <puzzle> · rule.
 - [ ] **Areas and weights (stage 4a).** Asset Lab → a log → Collision → **Weight** 25 kg. Character Lab → a character's

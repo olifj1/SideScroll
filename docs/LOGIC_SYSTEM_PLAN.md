@@ -242,8 +242,8 @@ If it can't be expressed as one of those, the model is missing a word — discus
 to search it, and nearly every pull request edits it. It is taken apart **one area at a time**, each in its own pull
 request that moves code without changing what the game does, in this order:
 1. **The logic runtime** — done (stage 5a above).
-2. **Values and counters** (the `puzzleValueCtx` / `seqValueCtx` readers, counters) and **puzzle spots** — next to the
-   runtime, as part of stage 4's areas.
+2. **Areas** — done (8 Dec): `logic-areas.js` (`window.SideScrollLogicAreas`, pure): `box`, `accepts`, `fill`, `contents`,
+   `countResult`. The value readers (`puzzleValueCtx` / `seqValueCtx`) stay as the adapter.
 3. **Items** (inventory, Items panel, hold / wear / use / combine, quick bar).
 4. **Sequence playback** (the event-step player, story camera, speech, effects on characters).
 5. **The editor** (transform pad, scene undo, panels, the TEST bar).

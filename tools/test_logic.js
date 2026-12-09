@@ -15,6 +15,7 @@ require(path.join(root, 'sequence-data.js'));
 require(path.join(root, 'puzzle-logic.js'));
 require(path.join(root, 'story-flow.js'));
 require(path.join(root, 'logic-runtime.js'));
+require(path.join(root, 'logic-areas.js'));
 const L = window.SideScrollLogic, Seq = window.SideScrollSequences, PL = window.SideScrollPuzzleLogic;
 
 let failed = 0, passed = 0;
@@ -211,6 +212,26 @@ check('areas, not zones or spots, in the words', [L.triggersFor('puzzle').spots,
   check('counters: whole-game ones once by name, own ones each', idx.map(v => [v.name, v.scope, v.homes.length]), [['Rings', 'game', 2], ['Own', 'piece', 1]]);
   check('changed by (sequence and puzzle)', idx[0].changes.map(c => `${c.kind}:${c.line || c.rule}:${c.op}${c.n}`), ['sequence:l-one1:add2', 'puzzle:pr-r001:add1']);
   check('read by (a value line, a mechanism; a barrier)', [idx[0].reads.map(r => r.type), idx[1].reads.map(r => r.type)], [['when', 'follow'], ['barrier']]);
+}
+
+// ---- Areas maths (logic-areas.js) ------------------------------------------------------------------
+{
+  const A = window.SideScrollLogicAreas;
+  const rec = PL.normalise({ type: PL.TYPE, spots: [
+    { id: 'sp-flr1', name: 'Pad', mode: 'floor', dx: 2, dz: 0, width: 2, depth: 2 },
+    { id: 'sp-top1', name: 'Top', mode: 'stack', on: 'sp-flr1', width: 1 },
+    { id: 'sp-log1', name: 'Logs only', mode: 'floor', dx: 6, width: 2, depth: 2, accepts: { kind: 'asset', asset: 'log' } }] });
+  const boxOf = sp => A.box(10, 0, rec, sp, PL.stackBase);
+  check('a floor area’s box', boxOf(rec.spots[0]), { x: 12, z: 0, level: 0, base: rec.spots[0], minX: 11, maxX: 13, minZ: -1, maxZ: 1 });
+  check('a stacked area stands over its base', [boxOf(rec.spots[1]).x, boxOf(rec.spots[1]).level], [12, 1]);
+  const box1 = { ref: 'b1', x: 12.2, z: 0, y: 0, top: 0.68, bottom: true, asset: 'crate' };
+  const box2 = { ref: 'b2', x: 12.25, z: 0, y: 0.68, top: 1.36, bottom: false, asset: 'crate' };
+  const crate = { ref: 'b3', x: 16, z: 0, y: 0, top: 0.68, bottom: true, asset: 'crate' };
+  const log = { ref: 'b4', x: 16.3, z: 0.4, y: 0, top: 0.68, bottom: true, asset: 'log' };
+  const fill = A.fill(rec, boxOf, [box2, box1, crate, log], { stackBase: PL.stackBase, align: 0.3 });
+  check('fill: the stack bottom, the block on it, only the right kind', [...fill].map(([k, v]) => `${k}=${v.ref}`), ['sp-log1=b4', 'sp-flr1=b1', 'sp-top1=b2']);
+  check('contents: count and weight with the player', A.contents(boxOf(rec.spots[0]), [{ ...box1, kg: 12 }, { ...box2, kg: 8.5 }, { ...crate, kg: 10 }], { playerKg: 50 }), { count: 2, weight: 70.5 });
+  check('counters keep to ±9999', [A.countResult(9998, 'add', 5), A.countResult(3, 'set', -2), A.countResult(1, 'add', -3)], [9999, -2, -2]);
 }
 
 // ---- Stage 5a: the runtime (logic-runtime.js) against a fake world ---------------------------------
