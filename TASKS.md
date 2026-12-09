@@ -15,7 +15,7 @@ work (C1c, skin workflow, C4–C6). Clean-up items are small and slot in between
 ### One logic system for puzzles and sequences (agreed 6 Dec — `docs/LOGIC_SYSTEM_PLAN.md`)
 - [x] Stage 1: shared vocabulary `logic-core.js` + `tools/test_logic.js` (6 Dec).
 - [x] Stage 2a: one line format — puzzle rules take every trigger, sequence lines do actions, Tap / Flag behaviours are rules (6 Dec).
-- [ ] Stage 3 follow-up: a pause menu / open Inspect view also stopping timers.
+- [ ] Stage 3 follow-up: a pause menu (when there is one) stopping timers too (`holdLogicTime`).
 - [x] Stage 4a: areas — zones and spots one idea, counted and weighed in both pieces (8 Dec).
 - [x] Stage 4b: barriers in puzzles (8 Dec).
 - [ ] Stage 4b rest: mechanisms / objects in sequences, characters in puzzles; thought nodes as areas with a *think* line; then decide the full merge into one piece.
@@ -128,6 +128,8 @@ mesh parts and skin are the character's own; abilities come from a shared list.
 ---
 
 ## Needs iPhone testing
+- [ ] **Timers and Inspect.** A rule or line *After some time → 10 s*: open an Inspect view for a while before it runs; the
+  timer waits while it is open (it runs 10 s of play after the start, not counting the reading time).
 - [ ] **Barriers in puzzles.** Puzzle → Logic → **+ Barrier**, *Move by tap* onto the path, *Blocks → While flag is not set*
   with a flag a rule sets, and a thought. ▶ Play: the player can't walk through it (and thinks the line); after the rule
   runs she can. The barrier shows as a red post while the Logic tab is open (dashed while it doesn't block).

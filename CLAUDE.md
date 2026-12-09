@@ -688,7 +688,7 @@ t:) laid out by `layout` like a sequence's flow; `PL.graph` is gone. New line fi
 `cleanValue`, `valueParts`, `OPS` (gte lte eq ne gt lt), `compareOp`); a condition may add `compare: [{value, op, n}]` and `playing` (character id),
 read through `conditionMet(c, flags, ctx {read(value), playing})` — every caller passes its piece's ctx (`puzzleValueCtx(instance)`,
 `seqValueCtx(p)`, `seqCtxFor(id)`; barriers / takeWhen too). Triggers `value` {value, op, n} and `timer` {seconds, repeat?, line?} run in the logic
-runtime (story clock, so paused with it). Action `count` {counter, op 'add'|'set', n} (puzzle `setPuzzleCounter`; sequence line-only step `count`, `Seq.LINE_STEPS`) and mech
+runtime on **logic time** (`logicNow()` = the story clock, so paused with it, less the time an Inspect view was open: `holdLogicTime(on)` in `openInspect` / `closeInspect`; worlds' `now` and `noteRan` use it). Action `count` {counter, op 'add'|'set', n} (puzzle `setPuzzleCounter`; sequence line-only step `count`, `Seq.LINE_STEPS`) and mech
 `to 'set'` {n %}. Counters: sequence component kind `counter` {start, scope 'piece'|'game'} (value in progress `components["sq:c"].value`), puzzle
 record `counters [{id cn-…, name, start, scope}]` (value in runtime `counters`); scope game = story progress `numbers[flagName(name)]` (puzzle Reset
 restores from `rules.numbers`, sequence Reset deletes the ones its lines change). Mechanism control `follow` {value, from, to} sets `mechTargets`

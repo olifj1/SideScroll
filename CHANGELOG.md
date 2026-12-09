@@ -4,6 +4,8 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 `docs/patch-notes/`; history before that is in `docs/archive/SIDESCROLL_TASKS.md`.
 
 ## Unreleased
+- **Timers wait while an Inspect view is open.** Logic timers (*After some time*) count game time, which now also stops while
+  the player reads an Inspect view, as well as while the game is paused.
 - **Barriers in puzzles.** A puzzle's Logic tab has **Barriers** like a sequence's: an invisible wall across the path that
   blocks while its condition holds (flags, values, who is played), with a thought when the player walks into it. Placed by
   number, *Move by tap* or the view's centre; drawn in the scene while the Logic tab is open; shown in the graph.

@@ -186,8 +186,8 @@ If it can't be expressed as one of those, the model is missing a word — discus
 2. **Counters** — both scopes, chosen when a counter is made: *this piece* or *whole game*.
 3. **Who is playing** — a condition (*only while the fox / Aureli is played*) and a trigger filter,
    added with the values in stage 3, ready for the swap.
-4. **Timers** — game time: they stop whenever the game is paused (the editor's pause today, a pause
-   menu or an open Inspect view later), like the story clock.
+4. **Timers** — game time: they stop whenever the game is paused (the editor's pause, an open Inspect view since 8 Dec
+   — `logicNow()` / `holdLogicTime` — and a pause menu when there is one), like the story clock.
 
 ## 8. Progress
 - **Stage 1 — done (6 Dec):** `logic-core.js` (`window.SideScrollLogic`: flags and conditions,

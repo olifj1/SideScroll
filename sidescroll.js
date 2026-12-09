@@ -9042,7 +9042,7 @@ document.addEventListener('keydown',event=>{
   function firePuzzleRule(instance, rule, { instant = false } = {}) {
     const progress = puzzleRulesProgress(instance.id);
     if (rule.once !== false) progress.fired[rule.id] = true; // an *every time* rule can fire again
-    LogicRuntime?.noteRan(puzzleLive(instance.id), rule.id, storyNow()); // timers that count from this rule running
+    LogicRuntime?.noteRan(puzzleLive(instance.id), rule.id, logicNow()); // timers that count from this rule running
     const state = savedPuzzleFor(instance.id);
     for (const a of rule.do || []) {
       if (a.type === 'think') { if (!instant && a.text) showPuzzleThought(a.text, 4200); }
@@ -9103,7 +9103,7 @@ document.addEventListener('keydown',event=>{
   function puzzleWorld(instance, record = puzzleRulesRecord(instance?.marker)) {
     let fill = null;
     return {
-      now: storyNow(), flags: seqProgress.flags,
+      now: logicNow(), flags: seqProgress.flags,
       get ctx() { return puzzleValueCtx(instance, record); },
       hasWork: rule => !!rule.do?.length,
       fired: rule => !!savedPuzzleFor(instance.id).rules?.fired?.[rule.id],
@@ -19883,6 +19883,15 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   }
   if (Seq) setSeqState(Seq.load());
   let inspectOpen = null; // the Inspect view while it is open (asset interactions)
+  // Logic time (timers, logic-runtime.js world.now): the story clock — which stops while the game is paused — less the
+  // time an Inspect view was open, so a timer waits while the player reads (decision 4 in docs/LOGIC_SYSTEM_PLAN.md).
+  let logicHeldFor = 0, logicHeldAt = null;
+  function logicNow() { const now = storyNow(); return now - logicHeldFor - (logicHeldAt !== null ? now - logicHeldAt : 0); }
+  function holdLogicTime(on) {
+    const now = storyNow();
+    if (on && logicHeldAt === null) logicHeldAt = now;
+    else if (!on && logicHeldAt !== null) { logicHeldFor += Math.max(0, now - logicHeldAt); logicHeldAt = null; }
+  }
   const storyControlLocked = () => seqControlLocks.size > 0 || storyPaused() || !!inspectOpen;
   function saveStoryProgress() { try { Seq?.saveProgress(seqProgress); } catch (_) {} }
   const seqLiveFor = key => { if (!seqLive.has(key)) seqLive.set(key, {}); return seqLive.get(key); };
@@ -20123,7 +20132,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   function seqWorld(p, body = seqResolved.find(x => x.p.id === p.id)?.body) {
     const px = storyPlayerX(), r = colliderWorld().radius;
     return {
-      now: storyNow(), flags: seqProgress.flags,
+      now: logicNow(), flags: seqProgress.flags,
       get ctx() { return seqValueCtx(p, body); },
       hasWork: l => !!seqLineEvent(l),
       fired: l => !!seqProgress.fired[seqLineKey(p, l)],
@@ -20139,7 +20148,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     const event = seqLineEvent(l);
     if (!event) return false;
     if (l.once && !test) { seqProgress.fired[seqLineKey(p, l)] = true; saveStoryProgress(); }
-    LogicRuntime.noteRan(seqLogicState(p.id), l.id, storyNow());
+    LogicRuntime.noteRan(seqLogicState(p.id), l.id, logicNow());
     seqRuns.push({ id: ++seqRunSerial, p, body, line: l, event, index: 0, active: [] });
     return true;
   }
@@ -20609,7 +20618,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       for (const step of seqStepOrder(run.event)) seqApplyStepInstant(run, step, now);
       seqControlLocks.delete(run.id);
     }
-    { const st = seqLogicState(placedId); if (!st.started) { st.started = true; st.startedAt = now; } }
+    { const st = seqLogicState(placedId); if (!st.started) { st.started = true; st.startedAt = logicNow(); } }
     saveStoryProgress();
     return true;
   }
@@ -23042,6 +23051,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     el.querySelector('[data-inspect-use]').hidden = !usable;
     const token = {};
     inspectOpen = { asset: target.asset, token, target: fromInventory ? null : target };
+    holdLogicTime(true);
     if (large) assetPictureUrl(target.asset).then(url => { if (url && inspectOpen?.token === token) img.src = url; });
     el.hidden = false;
     document.body.classList.add('sidescroll-inspect-open');
@@ -23053,6 +23063,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   function closeInspect() {
     if (!inspectOpen) return;
     inspectOpen = null;
+    holdLogicTime(false);
     if (inspectEl) inspectEl.hidden = true;
     document.body.classList.remove('sidescroll-inspect-open');
   }
