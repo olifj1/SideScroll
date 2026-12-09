@@ -46,6 +46,7 @@ plan docs named here.
 | Flags and conditions | Built | Flag steps, interactions, rules; Story → Flags | S01, P04 |
 | Values: counters (piece / whole game), *value reaches* triggers, compare conditions, *played as* | Built (8 Dec) | Story → + Counter; Puzzle → Logic → Counters; any line's When / Only / Do | — |
 | Timers (after / every *n* s, game time) | Built (8 Dec) | Any line's When → After some time | — |
+| Mechanism locks (hook): lock where it is / unlock | Built (8 Dec) | A rule's Move a mechanism → Lock / Unlock; value *locked* | — |
 | Mechanism follows a value | Built (8 Dec) | Puzzle → Logic → a mechanism → + Follows a value | — |
 | Skip, recovery after closing mid-event | Built | automatic | all sequences |
 

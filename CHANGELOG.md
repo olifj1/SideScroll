@@ -4,6 +4,9 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 `docs/patch-notes/`; history before that is in `docs/archive/SIDESCROLL_TASKS.md`.
 
 ## Unreleased
+- **Mechanism locks (the hook).** A rule's *Move a mechanism* can now **Lock** it where it is or **Unlock** it: a locked
+  mechanism doesn't wind, fall back, follow a value or move to a target, and the Action button won't offer to wind it.
+  New value *whether a mechanism is locked* (1 / 0) for When and Only. Reset unlocks.
 - **Breaking up `sidescroll.js`, step 2: areas.** Where a puzzle area is, which block fills each one, and how many things
   stand in an area and what they weigh now live in `logic-areas.js` (pure, tested in node); `sidescroll.js` only hands it the
   blocks around. Nothing should play differently.

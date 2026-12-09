@@ -8988,6 +8988,7 @@ document.addEventListener('keydown',event=>{
         switch (v?.type) {
           case 'counter': return puzzleCounterValue(instance, record, v.counter);
           case 'mech': return Math.round((Number(puzzleMechanismValues(instance.id)[v.mech]) || 0) * 100);
+          case 'locked': return v.locked ? (mechanismLocked(instance.id, v.locked) ? 1 : 0) : NaN;
           case 'spot': return v.spot ? puzzleAreaContents(instance, record, v.spot).count : NaN;
           case 'weight': return v.weight ? puzzleAreaContents(instance, record, v.weight).weight : NaN;
           case 'item': return v.item ? inventoryItemCount(v.item) : NaN;
@@ -9030,7 +9031,7 @@ document.addEventListener('keydown',event=>{
       for (const [k, before] of Object.entries(numbers)) { if (Number.isFinite(before)) seqProgress.numbers[k] = before; else delete seqProgress.numbers[k]; }
       saveStoryProgress();
     }
-    if (runtime) { delete runtime.rules; delete runtime.mechanisms; delete runtime.mechTargets; delete runtime.counters; } // mechanisms back to closed too
+    if (runtime) { delete runtime.rules; delete runtime.mechanisms; delete runtime.mechTargets; delete runtime.mechLocks; delete runtime.counters; } // mechanisms back to closed too
     if (typeof mechFlagWas !== 'undefined') mechFlagWas.clear();
     puzzleLogicLive?.clear(); // starts, spots walked into and flags seen are noticed afresh
   }
@@ -9200,8 +9201,27 @@ document.addEventListener('keydown',event=>{
   const MECH_WORDS = { hold: 'HOLD TO WIND', tap: 'USE' };
   // Speeds a target is reached at: the control that set it (a rule: the Rules control, else the first).
   const mechTargetBy = new Map(); // `${instance}:${mech}` → control
+  // Locks (logic stage 5, the hook): a locked mechanism keeps its value — no winding, falling back, following or
+  // moving to a target — until a rule unlocks it. Progress `mechLocks {id: true}` (Reset clears it).
+  function puzzleMechanismLocks(instanceId) {
+    const state = savedPuzzleFor(instanceId);
+    if (!state.mechLocks || typeof state.mechLocks !== 'object') state.mechLocks = {};
+    return state.mechLocks;
+  }
+  const mechanismLocked = (instanceId, mechId) => !!savedPuzzleFor(instanceId).mechLocks?.[mechId];
   function setMechanismTarget(instance, mechId, to, control = null, n = 0) {
     const m = (puzzleRulesRecord(instance.marker)?.mechanisms || []).find(x => x.id === mechId); if (!m) return;
+    if (to === 'lock' || to === 'unlock') {
+      const locks = puzzleMechanismLocks(instance.id);
+      if (to === 'lock') {
+        locks[mechId] = true;
+        // It stops where it is: no target left to move on to afterwards.
+        delete puzzleMechanismTargets(instance.id)[mechId];
+        if (windState?.instanceId === instance.id && windState.mechId === mechId) stopWinding();
+      } else delete locks[mechId];
+      mechanismSavePending = true; mechanismSaveAt = 0;
+      return;
+    }
     const targets = puzzleMechanismTargets(instance.id), values = puzzleMechanismValues(instance.id);
     const now = Object.prototype.hasOwnProperty.call(targets, mechId) ? targets[mechId] : ((Number(values[mechId]) || 0) >= 0.5 ? 1 : 0);
     targets[mechId] = to === 'close' ? 0 : to === 'toggle' ? 1 - now : to === 'set' ? Rig.clamp((Number(n) || 0) / 100, 0, 1) : 1;
@@ -9266,7 +9286,7 @@ document.addEventListener('keydown',event=>{
     for (const instance of activePuzzleInstances.values()) {
       const record = puzzleRulesRecord(instance.marker);
       for (const m of record?.mechanisms || []) {
-        if (!m.parts?.length) continue;
+        if (!m.parts?.length || mechanismLocked(instance.id, m.id)) continue; // a locked mechanism can't be wound
         for (const c of mechControls(m)) {
           if (c.kind !== 'hold' && c.kind !== 'tap') continue;
           if (c.at === 'puzzle') { // anywhere in the puzzle's area (objects near Action win)
@@ -9332,6 +9352,7 @@ document.addEventListener('keydown',event=>{
       for (const m of mechs) {
         let v;
         if (editing) v = mechanismPreview && mechanismPreview.instanceId === instance.id && mechanismPreview.mechId === m.id ? mechanismPreview.value : null;
+        else if (mechanismLocked(instance.id, m.id)) v = Rig.clamp(Number(values[m.id]) || 0, 0, 1); // locked: stays put
         else {
           const controls = mechControls(m), key = `${instance.id}:${m.id}`;
           // Flag behaviours open the mechanism when their flags become true and close it when they stop.

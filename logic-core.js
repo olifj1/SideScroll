@@ -27,11 +27,13 @@
     mech:    { label: 'How open a mechanism is (%)', pieces: ['puzzle'] },
     // Areas (stage 4): a puzzle's areas (spots, sp-…) and a sequence's areas (zones, c-…) both count and weigh the
     // things standing in them (blocks, things the player put down); weight adds the player when she stands in it.
+    // 1 while a mechanism is locked (a rule's Move a mechanism → Lock), else 0 (stage 5: the hook).
+    locked:  { label: 'Whether a mechanism is locked (1 = locked)', pieces: ['puzzle'] },
     spot:    { label: 'How many things are in an area', pieces: BOTH_PIECES },
     weight:  { label: 'How heavy what is in an area is (kg)', pieces: BOTH_PIECES }
   });
   const valuesFor = piece => Object.fromEntries(Object.entries(VALUES).filter(([, v]) => v.pieces.includes(piece)).map(([k, v]) => [k, v.label]));
-  const VALUE_REF = { counter: /^(c|cn)-[a-z0-9]{4,12}$/, mech: /^mc-[a-z0-9]{4,12}$/, spot: /^(sp|c)-[a-z0-9]{4,12}$/, weight: /^(sp|c)-[a-z0-9]{4,12}$/, item: /^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$/ };
+  const VALUE_REF = { counter: /^(c|cn)-[a-z0-9]{4,12}$/, mech: /^mc-[a-z0-9]{4,12}$/, locked: /^mc-[a-z0-9]{4,12}$/, spot: /^(sp|c)-[a-z0-9]{4,12}$/, weight: /^(sp|c)-[a-z0-9]{4,12}$/, item: /^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$/ };
   function cleanValue(raw) {
     if (!raw || typeof raw !== 'object' || !VALUES[raw.type]) return null;
     const id = raw[raw.type];
@@ -53,13 +55,14 @@
     switch (v?.type) {
       case 'counter': return [n(call(names.counter, v.counter), 'a counter')];
       case 'mech': return [n(call(names.mech, v.mech), 'a mechanism'), { text: ' (% open)' }];
+      case 'locked': return [n(call(names.mech, v.locked), 'a mechanism'), { text: ' locked (1 / 0)' }];
       case 'spot': return [{ text: 'things in ' }, n(call(names.spot || names.area, v.spot), 'an area')];
       case 'weight': return [{ text: 'the weight in ' }, n(call(names.spot || names.area, v.weight), 'an area'), { text: ' (kg)' }];
       case 'item': return [{ text: 'the player’s ' }, n(call(names.item, v.item), 'item'), { text: ' count' }];
       default: return [{ text: 'a value', missing: true }];
     }
   }
-  const valueMissing = v => (!v ? 'the value' : !valueRef(v) ? ({ counter: 'the counter', mech: 'the mechanism', spot: 'the area', weight: 'the area', item: 'the item' })[v.type] : '');
+  const valueMissing = v => (!v ? 'the value' : !valueRef(v) ? ({ counter: 'the counter', mech: 'the mechanism', locked: 'the mechanism', spot: 'the area', weight: 'the area', item: 'the item' })[v.type] : '');
   const PLAYING = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,79}$/; // a character id
 
   // ---- Conditions ----------------------------------------------------------------------
@@ -221,7 +224,7 @@
     solve: { label: 'The puzzle is solved', icon: '★', step: '', pieces: ['puzzle'] }
   });
   const actionsFor = piece => Object.fromEntries(Object.entries(ACTIONS).filter(([, a]) => a.pieces.includes(piece)));
-  const MECH_TO = Object.freeze({ open: 'opens', close: 'closes', toggle: 'opens or closes', set: 'moves to' });
+  const MECH_TO = Object.freeze({ open: 'opens', close: 'closes', toggle: 'opens or closes', set: 'moves to', lock: 'locks where it is', unlock: 'unlocks' });
   const NAME = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$/; // asset names, object / component ids, items
   const nameOr = v => (NAME.test(String(v || '')) ? String(v) : '');
   const MECH_ID = /^mc-[a-z0-9]{4,12}$/;

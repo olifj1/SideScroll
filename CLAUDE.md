@@ -737,7 +737,7 @@ second; Reset clears it in `clearPuzzleRulesProgress`) and sets each part's tran
 — never its x / y, so nothing moved is saved; while `editLocked()` parts show as placed (or the editor's preview). `mechMovePoint` applies it in
 `drawObject` (origin + rotation) and `collisionWorldShapePoints` (so collision follows). **Winding:** `actionHeld` (Action button pointer down /
 E key down), `nearestWinch()` (puzzle winch object in reach, same height), `performAction` → `startWinding`; ACTION label HOLD TO WIND / WINDING;
-`windState` blocks walking and Jump; `applyWindPose` loops the driver's slot animation (biped). `host.live()` has `mechs` / `winding`. Host
+`windState` blocks walking and Jump; **locks** (rule action mech `to 'lock'|'unlock'`, progress `mechLocks`, `mechanismLocked(instance, mech)`, value `locked`): a locked mechanism keeps its value and `nearestWinch` skips it; `applyWindPose` loops the driver's slot animation (biped). `host.live()` has `mechs` / `winding`. Host
 `window.SideScrollPuzzleHost` (`current`, `save` = one editor transaction, `live`, `placeByTap`, `pick`, …; `puzzleLogicInstance()` = the open
 puzzle, also in ▶ Play, or the one under test). ⓘ ids `pzl.*`.
 
