@@ -17225,6 +17225,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   function drawPuzzleSpotsGuide(ctx,instance){
     if(!instance||!((puzzleWorkspaceVisible()&&puzzleWorkspaceTab==='logic')||puzzleSpotsShown))return;
     const record=puzzleRulesRecord(instance.marker);
+    drawPuzzleBarriersGuide(ctx,instance,record);
     if(!record?.spots?.length)return;
     const fill=puzzleSpotFill(instance,record);
     ctx.save();
@@ -17259,6 +17260,23 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     ctx.restore();
   }
 
+  // A puzzle's barriers (logic stage 4b): a post across the path, solid while it blocks now, dashed while not.
+  function drawPuzzleBarriersGuide(ctx,instance,record){
+    if(!record?.barriers?.length)return;
+    ctx.save();ctx.font='800 9px -apple-system,BlinkMacSystemFont,sans-serif';
+    for(const b of record.barriers){
+      const bx=instance.marker.x+b.dx,y=playSurfaceYAt(bx);
+      const foot=projectWorldPoint(bx,y,pathZ),top=projectWorldPoint(bx,y+2.2,pathZ);if(!foot||!top)continue;
+      const on=!b.active||!!Seq?.conditionMet(b.active,seqProgress.flags,puzzleValueCtx(instance,record));
+      const selected=b.id===puzzleSpotSelectedId||puzzleSpotTap?.id===b.id;
+      ctx.strokeStyle=on?'rgba(255,140,120,.95)':'rgba(255,140,120,.45)';ctx.lineWidth=selected?5:3;ctx.setLineDash(on?[]:[6,5]);
+      ctx.beginPath();ctx.moveTo(foot.x,foot.y);ctx.lineTo(top.x,top.y);ctx.stroke();ctx.setLineDash([]);
+      const label=`▮ ${b.name}${puzzleSpotTap?.id===b.id?' · TAP TO MOVE':''}`,tw=ctx.measureText(label).width+12;
+      const lx=Math.max(5,Math.min(ctx.canvas.clientWidth-tw-5,top.x-tw*.5)),ly=Math.max(48,top.y-20);
+      ctx.fillStyle='rgba(20,31,38,.88)';ctx.fillRect(lx,ly,tw,17);ctx.fillStyle='#ffd2c8';ctx.fillText(label,lx+6,ly+12);
+    }
+    ctx.restore();
+  }
   function drawPuzzleEntryExitGuide(ctx,instance){
     if(!instance||!puzzleWorkspaceVisible()||puzzleWorkspaceTab!=='logic')return;
     const record=currentPuzzleLogic(instance.marker).find(item=>item.id===selectedPuzzleLogicId&&item.type==='entry-exit');
@@ -21104,26 +21122,40 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   // into it shows its thought (`say`), at most every few seconds.
   const seqBarrierThought = new Map();
   const seqBarrierActive = (c, p = null) => Seq.conditionMet(c.active, seqProgress.flags, c.active && p ? seqValueCtx(p) : null);
+  // Every barrier near x: a sequence's barrier components and (logic stage 4b) a puzzle's barriers, as
+  // {key, x, say, on()} — on() reads its Blocks condition with that piece's values.
+  function barriersNear(x) {
+    const out = [];
+    if (Seq) for (const { p, body } of seqResolved) for (const c of body.components) {
+      if (c.kind !== 'barrier' || Math.abs(p.x + c.dx - x) > 6) continue;
+      out.push({ key: `${p.id}:${c.id}`, x: p.x + c.dx, say: c.say, on: () => seqBarrierActive(c, p) });
+    }
+    if ((!editLocked() || puzzleTestMode) && puzzleLogicLib()) for (const instance of activePuzzleInstances.values()) {
+      const record = puzzleRulesRecord(instance.marker);
+      for (const b of record?.barriers || []) {
+        if (Math.abs(instance.marker.x + b.dx - x) > 6) continue;
+        out.push({ key: `${instance.id}:${b.id}`, x: instance.marker.x + b.dx, say: b.say,
+          on: () => !b.active || !!Seq?.conditionMet(b.active, seqProgress.flags, puzzleValueCtx(instance, record)) });
+      }
+    }
+    return out;
+  }
   function resolveSequenceBarriers(cameraX, previousX) {
-    if (!Seq || !seqResolved.length) return cameraX;
     const capsule = colliderWorld();
     const offset = character.screenOffsetX + capsule.offsetX, half = capsule.radius + 0.02;
     const before = previousX + offset;
     let x = cameraX + offset;
-    for (const { p, body } of seqResolved) {
-      for (const c of body.components) {
-        if (c.kind !== 'barrier') continue;
-        const bx = p.x + c.dx;
-        if (Math.abs(bx - x) > 6 || !seqBarrierActive(c, p)) continue;
-        const crossed = (before - bx) * (x - bx) < 0;
-        if (!crossed && Math.abs(x - bx) >= half) continue;
-        const side = before < bx - 0.001 ? -1 : (before > bx + 0.001 ? 1 : (x <= bx ? -1 : 1));
-        const pushed = Math.abs((bx + side * half) - x) > 0.0005 && Math.sign(x - before) === -side;
-        x = bx + side * half;
-        if (pushed && c.say) {
-          const key = `${p.id}:${c.id}`, now = performance.now();
-          if (now - (seqBarrierThought.get(key) || 0) > 4000) { seqBarrierThought.set(key, now); showPuzzleThought(c.say, 2600); }
-        }
+    for (const b of barriersNear(x)) {
+      const bx = b.x;
+      if (!b.on()) continue;
+      const crossed = (before - bx) * (x - bx) < 0;
+      if (!crossed && Math.abs(x - bx) >= half) continue;
+      const side = before < bx - 0.001 ? -1 : (before > bx + 0.001 ? 1 : (x <= bx ? -1 : 1));
+      const pushed = Math.abs((bx + side * half) - x) > 0.0005 && Math.sign(x - before) === -side;
+      x = bx + side * half;
+      if (pushed && b.say) {
+        const now = performance.now();
+        if (now - (seqBarrierThought.get(b.key) || 0) > 4000) { seqBarrierThought.set(b.key, now); showPuzzleThought(b.say, 2600); }
       }
     }
     return x - offset;

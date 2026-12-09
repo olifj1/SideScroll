@@ -238,6 +238,9 @@ If it can't be expressed as one of those, the model is missing a word — discus
 - **Stage 5 — mechanism locks done (8 Dec):** action mech `to: 'lock' | 'unlock'`, value `locked` {locked: mech id} (1 / 0);
   progress `mechLocks {id: true}`; a locked mechanism keeps its value (`updatePuzzleMechanisms`) and `nearestWinch` skips it.
   Still to come in stage 5: carrying the player on moving parts.
+- **Stage 4b — barriers in puzzles done (8 Dec):** record `barriers: [{id br-…, name, dx, active?, say?}]`; runtime
+  `barriersNear(x)` gathers sequence and puzzle barriers for `resolveSequenceBarriers`; editor `barrierPage`; graph kind
+  `barrier`; overlay `drawPuzzleBarriersGuide`.
 - **Stage 4b — next:** every component kind in both pieces; thought nodes as areas.
 
 ## 9. Breaking up `sidescroll.js` (agreed 8 Dec)

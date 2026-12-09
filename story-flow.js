@@ -97,7 +97,7 @@
 
   // ---- Layout: order of action -------------------------------------------------------
   const SIZES = { trigger: [150, 56], event: [190, 70], flag: [140, 48], wait: [140, 48], seq: [170, 64],
-    spot: [160, 54], rule: [190, 60], mech: [160, 54], solved: [130, 48], counter: [140, 48] };
+    spot: [160, 54], rule: [190, 60], mech: [160, 54], solved: [130, 48], counter: [140, 48], barrier: [150, 48] };
   // Edges that decide the order (dashed "only while" ones don't).
   const RANKS = new Set(['run', 'sets', 'clears', 'when', 'finish', 'waits', 'link', 'stack']);
   function layout(graph, opts = {}) {
@@ -319,6 +319,12 @@
       for (const v of (r.condition?.compare || []).map(x => x.value)) { const n = valueNode(v); if (n) edge(n, me, 'only'); }
       if (w.type === 'value') { const n = valueNode(w.value); if (n) edge(n, me, 'when'); }
     });
+    // Barriers (stage 4b): what they wait for.
+    for (const b of record.barriers || []) {
+      const id = add(`b:${b.id}`, { kind: 'barrier', ref: b.id, title: b.name, icon: '▮', sub: b.active ? 'blocks while…' : 'blocks always', order: 2e6 }).id;
+      for (const f of L.conditionFlags(b.active).filter(Boolean)) edge(flag(f).id, id, 'only');
+      for (const v of (b.active?.compare || []).map(x => x.value)) { const n = valueNode(v); if (n) edge(n, id, 'only'); }
+    }
     // A mechanism that follows a value.
     for (const m of record.mechanisms || []) for (const c of m.controls || []) if (c.kind === 'follow') { const n = valueNode(c.value); if (n) edge(n, `m:${m.id}`, 'when'); }
     // A flag set here or only read here (set elsewhere).

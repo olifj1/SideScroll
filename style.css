@@ -16662,3 +16662,4 @@ body[data-game-id="game-16"] .pzl-counter-head{display:flex;gap:6px;align-items:
 body[data-game-id="game-16"] .pzl-counter-head input{flex:1;min-width:0;}
 .pzl-graph .pzl-node.kind-counter{background:#2c2614;border-color:rgba(240,200,110,.55);border-radius:calc(20px * var(--z,1));}
 .ss-flow-node.kind-flag.kind-counter{background:#2c2614;border-color:rgba(240,200,110,.6);}
+.pzl-graph .pzl-node.kind-barrier{background:#2d1d1b;border-color:rgba(255,150,130,.55);}

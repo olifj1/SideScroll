@@ -4,6 +4,9 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 `docs/patch-notes/`; history before that is in `docs/archive/SIDESCROLL_TASKS.md`.
 
 ## Unreleased
+- **Barriers in puzzles.** A puzzle's Logic tab has **Barriers** like a sequence's: an invisible wall across the path that
+  blocks while its condition holds (flags, values, who is played), with a thought when the player walks into it. Placed by
+  number, *Move by tap* or the view's centre; drawn in the scene while the Logic tab is open; shown in the graph.
 - **Mechanism locks (the hook).** A rule's *Move a mechanism* can now **Lock** it where it is or **Unlock** it: a locked
   mechanism doesn't wind, fall back, follow a value or move to a target, and the Action button won't offer to wind it.
   New value *whether a mechanism is locked* (1 / 0) for When and Only. Reset unlocks.
