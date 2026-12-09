@@ -285,7 +285,7 @@
     const flag = f => add(`f:${f}`, { kind: 'flag', flag: f, title: f, sub: 'story flag' });
     // Values (logic stage 3): counters get a box; mechanisms and spots are boxes already.
     const counter = id => { const c = (record.counters || []).find(x => x.id === id); return c ? add(`n:${id}`, { kind: 'counter', ref: id, title: c.name, icon: '#', sub: c.scope === 'game' ? `whole game · starts at ${c.start}` : `starts at ${c.start}` }) : null; };
-    const valueNode = v => (v?.type === 'counter' ? counter(v.counter)?.id : v?.type === 'mech' && v.mech ? `m:${v.mech}` : v?.type === 'spot' && v.spot ? `s:${v.spot}` : null);
+    const valueNode = v => (v?.type === 'counter' ? counter(v.counter)?.id : v?.type === 'mech' && v.mech ? `m:${v.mech}` : v?.type === 'spot' && v.spot ? `s:${v.spot}` : v?.type === 'weight' && v.weight ? `s:${v.weight}` : null);
     const mechName = id => (record.mechanisms || []).find(m => m.id === id)?.name || '';
     const actNames = { ...names, mech: mechName };
     record.rules.forEach((r, i) => {

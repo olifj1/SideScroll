@@ -693,6 +693,11 @@ runtime (story clock, so paused with it). Action `count` {counter, op 'add'|'set
 record `counters [{id cn-…, name, start, scope}]` (value in runtime `counters`); scope game = story progress `numbers[flagName(name)]` (puzzle Reset
 restores from `rules.numbers`, sequence Reset deletes the ones its lines change). Mechanism control `follow` {value, from, to} sets `mechTargets`
 each frame. Kit: `numberField` (± for negatives), `valueChoices` / `valueSelect` / `compareRow`; ctx adds `counters`, `characters`.
+**Stage 4a (8 Dec): areas** — a sequence's zones and a puzzle's spots are both *areas* in the editors (data keeps `zone` / `spot`;
+`Seq.COMPONENT_KINDS.zone` = 'Area'). Values `spot` {spot} (how many things) and `weight` {weight} (kg) take either kind of id; runtime
+`looseThings()` (carryable / stackable blocks not carried, scene and puzzle, plus `collectedState.dropped`; cached once a frame), `areaContents(box,
+playerIn, accept)`, `puzzleAreaContents(instance, record, spotId)` and, in `seqValueCtx`, a zone's span across the whole path. Weights: `assetWeightKg`
+(asset layout `weight`, default 10) and `playerWeightKg` (`SideScrollCharacters.weight(id)` / `setWeight`, registry `characters[id].weight`, default 50).
 **Stage 5a (8 Dec): the logic runtime** — `logic-runtime.js` (`window.SideScrollLogicRuntime`, pure, play only, after puzzle-logic.js) runs
 every piece's lines: `newState()` (per piece: started, startedAt, inside, latched, timers, ran, filledWas), `step(lines, state, world, {spots,
 finished})` (start + load lines, enter / leave, flag / value latches, timers, spots filled, *After* chains), `fire` (an Action press, with its

@@ -17,7 +17,9 @@ work (C1c, skin workflow, C4–C6). Clean-up items are small and slot in between
 - [x] Stage 2a: one line format — puzzle rules take every trigger, sequence lines do actions, Tap / Flag behaviours are rules (6 Dec).
 - [ ] Stage 3 follow-ups: Story → Flags becomes **Flags & values** (where each counter is changed / read); weights in
   spots (with stage 4 areas); a pause menu / open Inspect view also stopping timers.
-- [ ] Stage 4: areas (zone + spot) and every component kind in both pieces; then decide the full merge into one piece.
+- [x] Stage 4a: areas — zones and spots one idea, counted and weighed in both pieces (8 Dec).
+- [ ] Stage 4b: every component kind in both pieces (mechanisms / barriers / counters / objects in either, characters in
+  puzzles); thought nodes as areas with a *think* line; then decide the full merge into one piece.
 - [x] Stage 5a: `logic-runtime.js` — the runtime out of `sidescroll.js` (8 Dec, moved ahead of stage 4).
 - [ ] Stage 5 rest: carried on moving parts; mechanism locks.
 - [ ] **Break up `sidescroll.js`** one area per pull request, no behaviour change (`docs/LOGIC_SYSTEM_PLAN.md` §9): values
@@ -126,6 +128,10 @@ mesh parts and skin are the character's own; abilities come from a shared list.
 ---
 
 ## Needs iPhone testing
+- [ ] **Areas and weights (stage 4a).** Asset Lab → a log → Collision → **Weight** 25 kg. Character Lab → a character's
+  ••• → **Weight**. A puzzle area with a rule *When the weight in <area> is at least 50 → set a flag*: stand in it (and
+  put logs in it) and watch the flag. A sequence area (Story → + Area) with *When → A value reaches a number → things in /
+  weight in* works the same. The words say **area** everywhere (+ Area, Areas and rules, When → walks into an area).
 - [ ] **Logic runtime moved (8 Dec): nothing should change.** Play through the start: the father's sequence and the
   eccentric's (walking into its zone), a puzzle with rules (Action at an object, spots filled), a story flag line, a timer.
   Editor ▶ Play and ↺ Restart; ⚑ Progress → Reset a sequence, then walk in again (it runs again). Story timeline scrubbing.

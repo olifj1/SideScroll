@@ -228,7 +228,13 @@ If it can't be expressed as one of those, the model is missing a word — discus
   puzzle and sequence trigger code is gone; `tools/test_logic.js` runs the runtime against a fake world (137 checks).
   Still in the game (the adapter): what each action does, the event-step player, mechanisms' movement. Stage 5's other
   parts (carrying the player on moving parts, mechanism locks) come later.
-- **Stage 4 — next:** areas (zone + spot) and every component kind in both pieces.
+- **Stage 4a — done (8 Dec): areas.** Zones and spots are one idea, called *areas* in both editors (data keeps `zone` /
+  `spot`). Values `spot` (how many things) and `weight` (kg) read any area in either piece (`VALUE_REF` takes `sp-…` and
+  `c-…` ids). Things = carryable / stackable blocks not being carried + things the player put down; weight adds the player
+  when she stands in it. Weights: asset layout `weight` (Asset Lab → Collision → Weight; 10 kg default) and the character
+  registry's `weight` (Character Lab → ••• → Weight; 50 kg default). Runtime `areaContents` / `puzzleAreaContents` /
+  `looseThings` (once a frame).
+- **Stage 4b — next:** every component kind in both pieces; thought nodes as areas.
 
 ## 9. Breaking up `sidescroll.js` (agreed 8 Dec)
 `sidescroll.js` is one function of about 26,600 lines: every system can reach every other's variables, each session has

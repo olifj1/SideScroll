@@ -25,10 +25,13 @@
     counter: { label: 'A counter', pieces: BOTH_PIECES },
     item:    { label: 'How many of an item the player has', pieces: BOTH_PIECES },
     mech:    { label: 'How open a mechanism is (%)', pieces: ['puzzle'] },
-    spot:    { label: 'How many things are in a spot', pieces: ['puzzle'] }
+    // Areas (stage 4): a puzzle's areas (spots, sp-…) and a sequence's areas (zones, c-…) both count and weigh the
+    // things standing in them (blocks, things the player put down); weight adds the player when she stands in it.
+    spot:    { label: 'How many things are in an area', pieces: BOTH_PIECES },
+    weight:  { label: 'How heavy what is in an area is (kg)', pieces: BOTH_PIECES }
   });
   const valuesFor = piece => Object.fromEntries(Object.entries(VALUES).filter(([, v]) => v.pieces.includes(piece)).map(([k, v]) => [k, v.label]));
-  const VALUE_REF = { counter: /^(c|cn)-[a-z0-9]{4,12}$/, mech: /^mc-[a-z0-9]{4,12}$/, spot: /^sp-[a-z0-9]{4,12}$/, item: /^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$/ };
+  const VALUE_REF = { counter: /^(c|cn)-[a-z0-9]{4,12}$/, mech: /^mc-[a-z0-9]{4,12}$/, spot: /^(sp|c)-[a-z0-9]{4,12}$/, weight: /^(sp|c)-[a-z0-9]{4,12}$/, item: /^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$/ };
   function cleanValue(raw) {
     if (!raw || typeof raw !== 'object' || !VALUES[raw.type]) return null;
     const id = raw[raw.type];
@@ -50,12 +53,13 @@
     switch (v?.type) {
       case 'counter': return [n(call(names.counter, v.counter), 'a counter')];
       case 'mech': return [n(call(names.mech, v.mech), 'a mechanism'), { text: ' (% open)' }];
-      case 'spot': return [{ text: 'things in ' }, n(call(names.spot || names.area, v.spot), 'a spot')];
+      case 'spot': return [{ text: 'things in ' }, n(call(names.spot || names.area, v.spot), 'an area')];
+      case 'weight': return [{ text: 'the weight in ' }, n(call(names.spot || names.area, v.weight), 'an area'), { text: ' (kg)' }];
       case 'item': return [{ text: 'the player’s ' }, n(call(names.item, v.item), 'item'), { text: ' count' }];
       default: return [{ text: 'a value', missing: true }];
     }
   }
-  const valueMissing = v => (!v ? 'the value' : !valueRef(v) ? ({ counter: 'the counter', mech: 'the mechanism', spot: 'the spot', item: 'the item' })[v.type] : '');
+  const valueMissing = v => (!v ? 'the value' : !valueRef(v) ? ({ counter: 'the counter', mech: 'the mechanism', spot: 'the area', weight: 'the area', item: 'the item' })[v.type] : '');
   const PLAYING = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,79}$/; // a character id
 
   // ---- Conditions ----------------------------------------------------------------------
@@ -111,11 +115,11 @@
   // puzzles the sequence triggers (their spots are the areas) and both the flag *cleared* variant.
   const TRIGGERS = Object.freeze({
     load:   { labels: { sequence: 'The sequence starts', puzzle: 'The puzzle starts' } },
-    enter:  { labels: { sequence: 'The player walks into a zone', puzzle: 'The player walks into a spot' } },
-    leave:  { labels: { sequence: 'The player leaves a zone', puzzle: 'The player leaves a spot' } },
-    action: { labels: { sequence: 'The player presses Action in a zone', puzzle: 'The player presses Action in a spot' } },
+    enter:  { labels: { sequence: 'The player walks into an area', puzzle: 'The player walks into an area' } },
+    leave:  { labels: { sequence: 'The player leaves an area', puzzle: 'The player leaves an area' } },
+    action: { labels: { sequence: 'The player presses Action in an area', puzzle: 'The player presses Action in an area' } },
     use:    { labels: { puzzle: 'The player presses Action at an object' } },
-    spots:  { labels: { puzzle: 'Spots are filled' } },
+    spots:  { labels: { puzzle: 'Areas are filled' } },
     finish: { labels: { sequence: 'Another line has finished', puzzle: 'Another rule has run' } },
     flag:   { labels: { sequence: 'A story flag is set or cleared', puzzle: 'A story flag is set or cleared' } },
     value:  { labels: { sequence: 'A value reaches a number', puzzle: 'A value reaches a number' } },

@@ -122,6 +122,8 @@
         category,
         order: Number.isFinite(meta.order) ? meta.order : row.seq,
         hidden: !!meta.hidden && !row.library,
+        // What the character weighs in a logic area (kg); null = the game's default.
+        weight: Number.isFinite(meta.weight) ? meta.weight : null,
         roles: reg.roles.filter(r => r.character === row.id).map(r => ({ id: r.id, name: r.name }))
       };
     });
@@ -132,6 +134,12 @@
   const name = id => find(id)?.name || null;
 
   function update(work) { const reg = load(); work(reg); save(reg); return true; }
+  // A character's weight in kg (logic areas weigh who stands in them); null clears it back to the default.
+  function setWeight(id, kg) {
+    const n = Number(kg);
+    return update(reg => { const m = meta(reg, id); if (kg === null || kg === '' || !Number.isFinite(n)) delete m.weight; else m.weight = Math.round(Math.max(0, Math.min(2000, n)) * 10) / 10; });
+  }
+  const weight = id => { const w = current().characters?.[id]?.weight; return Number.isFinite(w) ? w : null; };
   function meta(reg, id) { return (reg.characters[id] ||= {}); }
 
   // Renames a non-library character. Library characters are renamed through
@@ -223,7 +231,7 @@
   window.SideScrollCharacters = Object.freeze({
     KEY, ORIGINAL_IDS: Object.freeze(Object.keys(ORIGINAL)),
     isOriginal: id => has(ORIGINAL, id),
-    load, list, find, name, renameOriginal, setCategory, move,
+    load, list, find, name, renameOriginal, setCategory, move, weight, setWeight,
     rolesOf, canDelete, assignRole, addRole, renameRole,
     addCategory, renameCategory, setCategoryPlayable, moveCategory, removeCategory,
     hideOriginal, forget, defaultPlayer, isPlayable,

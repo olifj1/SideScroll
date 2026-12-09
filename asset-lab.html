@@ -9,7 +9,7 @@
   <meta name="theme-color" content="#172026">
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="style.css?v=1.1.140">
+  <link rel="stylesheet" href="style.css?v=1.1.156">
   <title>Asset Lab · SideScroll</title>
 </head>
 <body class="ss-asset-lab">
@@ -196,6 +196,10 @@
           <span><strong>Stack height</strong><span class="assetlab-num-wrap"><input class="assetlab-num" id="assetlab-stack-num" type="number" inputmode="decimal" min="0.2" max="3" step="0.01" aria-label="Stack height in metres"> m</span></span>
           <input id="assetlab-stack" type="range" min="0.2" max="3" step="0.01" value="0.68">
         </label>
+        <label class="assetlab-range-row" id="assetlab-weight-row" hidden>
+          <span><strong>Weight</strong><span class="assetlab-num-wrap"><input class="assetlab-num" id="assetlab-weight-num" type="number" inputmode="decimal" min="0" max="2000" step="0.5" placeholder="10" aria-label="Weight in kilograms"> kg</span></span>
+        </label>
+        <p class="assetlab-note" id="assetlab-weight-note" hidden>What one of these weighs when it stands in an area (puzzle and sequence logic: <em>How heavy the things in an area are</em>). Empty = 10 kg.</p>
         <p class="assetlab-note" id="assetlab-stack-note" hidden>Stackable: the next piece stacks on the top of this collision shape. Drag the top points, or set the height here (it moves the shape's top). <button type="button" id="assetlab-stack-fit" class="assetlab-inline-action">Match the picture's height</button></p>
         <div class="assetlab-point-editor" id="assetlab-point-editor" hidden>
           <div class="assetlab-point-head"><strong>Collision shapes</strong><small>multiple boxes / polygons</small></div>
@@ -470,7 +474,7 @@
   <script src="saved-data-migrations.js?v=1.1.33"></script>
   <script src="project-defaults.js?v=1.1.33"></script>
   <script src="asset-paths.js?v=1.1.28"></script>
-  <script src="character-registry.js?v=1.1.48"></script>
+  <script src="character-registry.js?v=1.1.156"></script>
   <script src="site-config.js?v=1.0.62"></script>
   <script src="core.js?v=1.0.62"></script>
   <script src="biped-rig.js?v=1.1.136"></script>
@@ -484,8 +488,8 @@
   <script src="builtin-assets.js?v=1.1.99"></script>
   <script src="action-slots.js?v=1.1.123"></script>
   <script src="asset-interactions.js?v=1.1.133"></script>
-  <script src="editor-help.js?v=1.1.133"></script>
-  <script src="asset-lab.js?v=1.1.141"></script>
+  <script src="editor-help.js?v=1.1.156"></script>
+  <script src="asset-lab.js?v=1.1.156"></script>
   <script src="colour-picker.js?v=1.1.121"></script>
   <script src="lab-data.js?v=1.1.52"></script>
 </body>

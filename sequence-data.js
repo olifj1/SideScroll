@@ -23,7 +23,7 @@
   const ROLE_KINDS = Object.freeze({ character: 'Character', mark: 'Mark', object: 'Object' });
   // object: any asset (built-in prop or imported picture) standing in the sequence
   // — a chopping block, a note, the food — that events can show, hide or swap.
-  const COMPONENT_KINDS = Object.freeze({ character: 'Character', mark: 'Mark', zone: 'Zone', object: 'Object', barrier: 'Barrier', counter: 'Counter' });
+  const COMPONENT_KINDS = Object.freeze({ character: 'Character', mark: 'Mark', zone: 'Area', object: 'Object', barrier: 'Barrier', counter: 'Counter' });
   // Steps that exist only as a line's own actions (logic-core actionStep), never on an event's timeline.
   const LINE_STEPS = Object.freeze(['count']);
   // Event steps. `roles` lists which fields name a role, and of which kind.
@@ -289,7 +289,7 @@
     const id = idOr(raw.id, ID.line, 'l', taken);
     const areas = new Set([...componentKinds].filter(([, k]) => k === 'zone').map(([id]) => id));
     const when = Logic.cleanWhen(raw.when, 'sequence', { areas, lineId: ID.line });
-    if (when.value && !['counter', 'item'].includes(when.value.type)) delete when.value; // a sequence reads its counters and items
+    if (when.value && !['counter', 'item', 'spot', 'weight'].includes(when.value.type)) delete when.value; // a sequence reads its counters, areas and items
     const out = { id, when, event: typeof raw.event === 'string' && ID.event.test(raw.event) ? raw.event : null,
       roles: {}, once: raw.once !== false };
     for (const [role, comp] of Object.entries(raw.roles && typeof raw.roles === 'object' ? raw.roles : {}))
