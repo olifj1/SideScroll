@@ -234,6 +234,7 @@ If it can't be expressed as one of those, the model is missing a word — discus
   when she stands in it. Weights: asset layout `weight` (Asset Lab → Collision → Weight; 10 kg default) and the character
   registry's `weight` (Character Lab → ••• → Weight; 50 kg default). Runtime `areaContents` / `puzzleAreaContents` /
   `looseThings` (once a frame).
+- **Flags & values page — done (8 Dec):** `story-flow.js` `counterIndex`, Story → Flags & values → *Every counter*.
 - **Stage 4b — next:** every component kind in both pieces; thought nodes as areas.
 
 ## 9. Breaking up `sidescroll.js` (agreed 8 Dec)

@@ -329,5 +329,49 @@
     return { nodes: [...nodes.values()], edges };
   }
 
-  window.SideScrollStoryFlow = Object.freeze({ sequenceGraph, puzzleGraph, layout, flagIndex, storyGraph, SIZES });
+  // ---- Values: every counter, where it is changed and where it is read (logic stage 3 follow-up) ----
+  // story: {placed, …} with ctx.bodyOf; puzzles: [{id, name, record}] (the puzzles' logic records). A whole-game
+  // counter is one entry per name (key g:<name>) however many pieces define it; a piece's own is p:<piece>:<id>.
+  // Entry: {key, name, scope, homes:[{kind, placed|puzzle, id, start}], changes:[…], reads:[…]}; changes / reads are
+  // {kind 'sequence', placed, line, …} or {kind 'puzzle', puzzle, rule | mech, …} with type when | only | barrier |
+  // take | follow and, for changes, op / n.
+  function counterIndex(story, puzzles = [], ctx = {}) {
+    const L = window.SideScrollLogic;
+    const bodyOf = ctx.bodyOf || (p => p.body);
+    const map = new Map();
+    const keyOf = (pieceKind, pieceId, c) => (c.scope === 'game' ? `g:${L ? L.flagName(c.name) : c.name}` : `p:${pieceKind}:${pieceId}:${c.id}`);
+    const entry = (key, c) => { if (!map.has(key)) map.set(key, { key, name: c.name, scope: c.scope === 'game' ? 'game' : 'piece', homes: [], changes: [], reads: [] }); return map.get(key); };
+    const compares = cond => (cond?.compare || []).filter(x => x.value?.type === 'counter' && x.value.counter).map(x => x.value.counter);
+    for (const p of story.placed || []) {
+      const b = bodyOf(p); if (!b) continue;
+      const own = new Map(b.components.filter(c => c.kind === 'counter').map(c => [c.id, keyOf('sequence', p.id, c)]));
+      for (const c of b.components) if (c.kind === 'counter') entry(own.get(c.id), c).homes.push({ kind: 'sequence', placed: p.id, id: c.id, start: c.start ?? 0 });
+      const at = id => (own.has(id) ? map.get(own.get(id)) : null);
+      for (const l of b.logic) {
+        for (const a of l.do || []) if (a.type === 'count' && at(a.counter)) at(a.counter).changes.push({ kind: 'sequence', placed: p.id, line: l.id, op: a.op, n: a.n });
+        if (l.when?.type === 'value' && l.when.value?.type === 'counter' && at(l.when.value.counter)) at(l.when.value.counter).reads.push({ kind: 'sequence', placed: p.id, line: l.id, type: 'when' });
+        for (const id of compares(l.condition)) if (at(id)) at(id).reads.push({ kind: 'sequence', placed: p.id, line: l.id, type: 'only' });
+      }
+      for (const c of b.components) {
+        for (const id of compares(c.active)) if (at(id)) at(id).reads.push({ kind: 'sequence', placed: p.id, component: c.id, type: 'barrier' });
+        for (const id of compares(c.takeWhen)) if (at(id)) at(id).reads.push({ kind: 'sequence', placed: p.id, component: c.id, type: 'take' });
+      }
+    }
+    for (const pz of puzzles) {
+      const rec = pz.record; if (!rec) continue;
+      const own = new Map((rec.counters || []).map(c => [c.id, keyOf('puzzle', pz.id, c)]));
+      for (const c of rec.counters || []) entry(own.get(c.id), c).homes.push({ kind: 'puzzle', puzzle: pz.id, id: c.id, start: c.start ?? 0 });
+      const at = id => (own.has(id) ? map.get(own.get(id)) : null);
+      for (const r of rec.rules || []) {
+        for (const a of r.do || []) if (a.type === 'count' && at(a.counter)) at(a.counter).changes.push({ kind: 'puzzle', puzzle: pz.id, rule: r.id, op: a.op, n: a.n });
+        if (r.when?.type === 'value' && r.when.value?.type === 'counter' && at(r.when.value.counter)) at(r.when.value.counter).reads.push({ kind: 'puzzle', puzzle: pz.id, rule: r.id, type: 'when' });
+        for (const id of compares(r.condition)) if (at(id)) at(id).reads.push({ kind: 'puzzle', puzzle: pz.id, rule: r.id, type: 'only' });
+      }
+      for (const m of rec.mechanisms || []) for (const c of m.controls || [])
+        if (c.kind === 'follow' && c.value?.type === 'counter' && at(c.value.counter)) at(c.value.counter).reads.push({ kind: 'puzzle', puzzle: pz.id, mech: m.id, type: 'follow' });
+    }
+    return [...map.values()].sort((a, b) => (a.scope === b.scope ? a.name.localeCompare(b.name) : a.scope === 'game' ? -1 : 1));
+  }
+
+  window.SideScrollStoryFlow = Object.freeze({ sequenceGraph, puzzleGraph, layout, flagIndex, counterIndex, storyGraph, SIZES });
 })();

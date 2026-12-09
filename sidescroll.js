@@ -21368,6 +21368,13 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   let timelinePlayStarted = false; // the timeline's ▶ turned on editor play
   window.SideScrollSequenceHost = Object.freeze({
     frameShot: seqFrameShot,
+    // Story → Flags & values: every puzzle's logic record with its counters' numbers now (by counter id).
+    puzzleValues: () => scenePuzzleMarkers().map(marker => {
+      const record = puzzleRulesRecord(marker);
+      if (!record) return null;
+      const values = Object.fromEntries((record.counters || []).map(c => [c.id, puzzleCounterValue({ id: marker.id }, record, c.id)]));
+      return { id: marker.id, name: markerDefinition(marker)?.label || 'Puzzle', record, values };
+    }).filter(Boolean),
     state: () => seqState,
     // Live preview of an edit (the editor saves through SideScrollSequences.save).
     preview: next => { setSeqState(next); seqRuns = []; seqLive.clear(); seqControlLocks.clear(); for (const st of seqLogic.values()) st.started = false; seqResetScreen(); if (seqProgress.running) { delete seqProgress.running; saveStoryProgress(); } },

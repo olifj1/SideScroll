@@ -4,6 +4,9 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 `docs/patch-notes/`; history before that is in `docs/archive/SIDESCROLL_TASKS.md`.
 
 ## Unreleased
+- **Story → Flags & values.** The Flags tab also lists **every counter** — in sequences and in puzzles, whole-game ones once
+  by name — with its number now, what changes it (lines, rules) and what reads it (*value reaches* lines, *Only* comparisons,
+  barriers, mechanisms that follow it). Sequence lines open with a tap.
 - **One logic system, stage 4a: areas.** A sequence's zones and a puzzle's spots are now both called **areas** and do the
   same things: the player walks into / out of them or presses Action in them, and lines can read **how many things** are in
   an area and **how heavy** they are (kg) — in sequences as well as puzzles. Things are blocks that can be carried or stacked

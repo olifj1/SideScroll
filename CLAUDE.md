@@ -523,7 +523,7 @@ and `storyGraph` (placed sequences + flag links). The timeline's layer has `time
 (`renderFlow` / `renderMap`, shared shell `mountLayer` / `afterMount` / `layerChrome`); event box → `flowToEvent`
 (`timeline.flowReturn` gives the timeline ‹ Flow); panel pages close the layer (`flowToPanel`). 3b: `host.flowState(placedId)`
 → {playing, paused, runs:[{line, clock}], flags, fired} polled by `syncFlowLive` each frame. 3c: `flowAddLine(p, when)`.
-Story tab → **Flags** (`flagsPage`; `view.flag` focuses one); ⚑ Progress → *Where each flag is used…* →
+Story tab → **Flags & values** (`flagsPage`; `view.flag` focuses one; `countersSection()` below it reads `Flow.counterIndex(story, puzzles, {bodyOf})` — every counter keyed `g:<name>` (whole game) or `p:<piece kind>:<piece>:<id>`, with homes / changes / reads — and `host.puzzleValues()` (each puzzle's logic record + counter numbers)); ⚑ Progress → *Where each flag is used…* →
 `SideScrollSequenceEditor.openFlags()`. Nothing here is stored (zoom is in memory).
 
 `sw.js` is the service worker. `style.css` is shared by index/play/walk-lab/asset-lab.

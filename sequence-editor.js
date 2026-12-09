@@ -274,7 +274,7 @@
     const placed = [...draft.placed].sort((a, b) => a.x - b.x);
     const uses = id => draft.placed.reduce((n, p) => n + bodyOf(p).logic.filter(l => l.event === id).length, 0);
     return [
-      segmented([['sequences', `Sequences (${draft.placed.length})`], ['events', `Events (${draft.events.length})`], ['flags', `Flags (${knownFlags().length})`]], view.tab, v => { view.tab = v; view.flag = null; placeMode = null; render(); }),
+      segmented([['sequences', `Sequences (${draft.placed.length})`], ['events', `Events (${draft.events.length})`], ['flags', `Flags & values (${knownFlags().length})`]], view.tab, v => { view.tab = v; view.flag = null; placeMode = null; render(); }),
       ...(view.tab === 'flags' ? flagsPage() : view.tab === 'sequences' ? [
         addBar(btn(placeMode?.kind === 'new-sequence' ? 'Cancel' : '+ New sequence', () => setPlaceMode(placeMode?.kind === 'new-sequence' ? null : { kind: 'new-sequence' }, 'Tap the ground where the sequence goes'), placeMode?.kind === 'new-sequence' ? 'active' : 'primary'),
           draft.templates.length ? btn(placeMode?.kind === 'place-template' ? 'Cancel' : '+ Place a template', () => placeMode?.kind === 'place-template' ? setPlaceMode(null)
@@ -351,7 +351,50 @@
     };
     return [
       el('h4', { class: 'sidescroll-seq-sechead', 'data-help-anchor': '' }, el('span', { text: 'Every story flag' }), info('list.flags')),
-      names.length ? el('div', { class: 'sidescroll-flag-list' }, names.map(card)) : help('No flags yet: a Flag step in an event sets one.')
+      names.length ? el('div', { class: 'sidescroll-flag-list' }, names.map(card)) : help('No flags yet: a Flag step in an event sets one.'),
+      ...countersSection()
+    ];
+  }
+  // Every counter (logic stage 3): where it lives, its number now, what changes it and what reads it.
+  function countersSection() {
+    if (!Flow?.counterIndex) return [];
+    const puzzles = host.puzzleValues?.() || [];
+    const list = Flow.counterIndex(storyForIndex(), puzzles, { bodyOf });
+    const numbers = host.progress().numbers || {};
+    const puzzleById = new Map(puzzles.map(pz => [pz.id, pz]));
+    const linkBtn = (text, fn, cls = '') => el('button', { type: 'button', class: `sidescroll-flag-link ${cls}`, onclick: fn }, text);
+    const lineNo = (pid, lid) => { const p = placedById(pid), b = p && bodyOf(p); return b ? b.logic.findIndex(l => l.id === lid) + 1 : 0; };
+    const READ = { when: 'When it reaches a number', only: 'Only while', barrier: 'Barrier', take: 'Can be taken', follow: 'A mechanism follows it' };
+    const ref = r => {
+      if (r.kind === 'puzzle') {
+        const pz = puzzleById.get(r.puzzle), rule = pz?.record.rules.find(x => x.id === r.rule), mech = pz?.record.mechanisms?.find(x => x.id === r.mech);
+        return el('span', { class: 'sidescroll-flag-place', text: `◇ ${pz?.name || 'Puzzle'} · ${rule ? `rule “${rule.name}”` : mech ? `⟳ ${mech.name}` : '…'}` });
+      }
+      const p = placedById(r.placed);
+      if (!p) return null;
+      if (r.component) { const c = bodyOf(p).components.find(x => x.id === r.component); return linkBtn(`▣ ${p.name} · ${KIND_ICON[c?.kind] || ''} ${c?.name || '…'}`, () => open('component', r.component, { placed: r.placed })); }
+      return linkBtn(`▣ ${p.name} · line ${lineNo(r.placed, r.line)}`, () => open('line', r.line, { placed: r.placed }));
+    };
+    const change = r => el('div', { class: 'sidescroll-flag-row' }, ref(r), el('small', { text: r.op === 'set' ? `sets it to ${r.n}` : r.n < 0 ? `takes ${-r.n}` : `adds ${r.n}` }));
+    const read = r => el('div', { class: 'sidescroll-flag-row' }, ref(r), el('small', { text: READ[r.type] || r.type }));
+    const now = v => {
+      if (v.scope === 'game') { const n = numbers[window.SideScrollLogic.flagName(v.name)]; return Number.isFinite(n) ? n : v.homes[0]?.start ?? 0; }
+      const h = v.homes[0];
+      if (h?.kind === 'puzzle') return puzzleById.get(h.puzzle)?.values?.[h.id] ?? h.start;
+      const saved = host.progress().components?.[`${h?.placed}:${h?.id}`]?.value;
+      return Number.isFinite(saved) ? saved : h?.start ?? 0;
+    };
+    const home = h => (h.kind === 'puzzle' ? `◇ ${puzzleById.get(h.puzzle)?.name || 'Puzzle'}` : `▣ ${placedById(h.placed)?.name || '…'}`);
+    const card = v => el('div', { class: 'sidescroll-flag-card' },
+      el('div', { class: 'sidescroll-flag-head' }, el('strong', { text: `# ${v.name}` }),
+        el('span', { class: 'sidescroll-flag-state on', text: `now ${now(v)}` }),
+        el('span', { class: 'sidescroll-flag-place', text: `${v.scope === 'game' ? 'whole game' : 'own'} · ${v.homes.map(home).join(', ')}` })),
+      el('div', { class: 'sidescroll-flag-cols' },
+        el('div', {}, el('span', { class: 'sidescroll-flag-sub', text: 'Changed by' }), ...(v.changes.length ? v.changes.map(change) : [el('small', { class: 'warn', text: 'nothing changes it' })])),
+        el('div', {}, el('span', { class: 'sidescroll-flag-sub', text: 'Read by' }), ...(v.reads.length ? v.reads.map(read).filter(Boolean) : [el('small', { text: 'nothing reads it' })]))));
+    return [
+      el('h4', { class: 'sidescroll-seq-sechead', 'data-help-anchor': '' }, el('span', { text: 'Every counter' }), info('list.counters')),
+      list.length ? el('div', { class: 'sidescroll-flag-list' }, list.map(card)) : help('No counters yet: + Counter in a sequence’s Components, or in a puzzle’s Logic.')
     ];
   }
 
