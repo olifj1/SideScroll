@@ -400,7 +400,7 @@
 
   // ---- Sequence page -------------------------------------------------------------
   const KIND_ICON = { character: '☺', mark: '◆', zone: '⚑', object: '▢', barrier: '▮', counter: '#' };
-  const STEP_ICON = { ask: '⇄', move: '→', animate: '↻', face: '⇆', say: '❝', think: '☁', wait: '⏱', flag: '⚑', show: '◐', control: '✋', camera: '▣', screen: '▬', prompt: '◇', item: '✚', look: '◑', effect: '✺', prop: '⚒', object: '▢', wear: '◒' };
+  const STEP_ICON = { ask: '⇄', move: '→', animate: '↻', face: '⇆', say: '❝', think: '☁', wait: '⏱', flag: '⚑', show: '◐', companion: '⇄', control: '✋', camera: '▣', screen: '▬', prompt: '◇', item: '✚', look: '◑', effect: '✺', prop: '⚒', object: '▢', wear: '◒' };
 
   // ---- Steps: timing, summaries, beats, moving (step list and timeline) --------
   // A beat is a step and the "at the same time" steps after it; the next beat
@@ -435,6 +435,7 @@
       case 'wait': return `Wait ${fmt(s.seconds, s.seconds % 1 ? 1 : 0)} s`;
       case 'flag': return `${s.value ? 'Set' : 'Clear'} ${s.flag}`;
       case 'show': return `${who} ${s.visible ? 'appears' : 'disappears'}`;
+      case 'companion': return s.action === 'leave' ? `${who} stops being a companion` : `${who} joins as a companion (⇄)`;
       case 'control': return s.take ? 'Take control' : 'Give control back';
       case 'camera': return s.mode === 'back' ? 'Camera back' : `Camera → ${s.target ? roleName(e, s.target) : 'player'}`;
       case 'screen': return Seq.SCREEN_ACTIONS[s.action] || s.action;
@@ -461,7 +462,7 @@
   // props), then Player, Camera, Screen (fades, bars, unnamed captions), Look and
   // Game (control, flags, items, Wait for Action, waits). A step's row follows
   // from what it is, so rows never need arranging.
-  const CHAR_STEPS = ['say', 'move', 'animate', 'face', 'show', 'effect', 'prop', 'ask'];
+  const CHAR_STEPS = ['say', 'move', 'animate', 'face', 'show', 'effect', 'prop', 'ask', 'companion'];
   const itemName = id => (host.items?.() || []).find(i => i.id === id)?.label || id || '…';
   const ROW_OF_TYPE = { think: 'player', wear: 'player', camera: 'camera', screen: 'screen', look: 'look' }; // else 'game'
   function rowKeyOf(s) {
@@ -476,6 +477,7 @@
     show: { type: 'show', label: 'Appear / disappear' }, effect: { type: 'effect', label: 'Effect on it (dissolve…)' },
     prop: { type: 'prop', label: 'Hold / put away / drop a prop' }, think: { type: 'think', label: 'Think' },
     ask: { type: 'ask', label: 'Ask the player for an item' },
+    companion: { type: 'companion', label: 'Join / leave as a companion (⇄ swap)' },
     playerSay: { type: 'say', label: 'Say a line' }, caption: { type: 'say', label: 'Caption (no name shown)' },
     shot: { type: 'camera', label: 'Frame a shot', preset: { mode: 'shot' } }, back: { type: 'camera', label: 'Back to the player', preset: { mode: 'back' } },
     screen: { type: 'screen', label: 'Fade / letterbox bars' }, look: { type: 'look', label: 'Change the look' },
@@ -487,7 +489,7 @@
   };
   function timelineRows(e) {
     const rows = e.roles.filter(r => r.kind === 'character').map(r => ({ key: `role:${r.id}`, role: r.id, label: r.name, icon: '☺',
-      adds: ['say', 'move', 'animate', 'face', 'effect', 'prop', 'ask', 'show'] }));
+      adds: ['say', 'move', 'animate', 'face', 'effect', 'prop', 'ask', 'show', 'companion'] }));
     // Object placeholders: a row each (appear / disappear / change).
     for (const r of e.roles.filter(r => r.kind === 'object')) rows.push({ key: `role:${r.id}`, role: r.id, object: true, label: r.name, icon: '▢', adds: ['objectHide', 'objectShow', 'objectSwap'] });
     if (e.steps.some(s => rowKeyOf(s) === 'role:?')) rows.push({ key: 'role:?', label: 'No one chosen', icon: '?', adds: [] });
@@ -844,6 +846,10 @@
       case 'show':
         rows.push(field('Who (character placeholder)', roleSelect('actor', 'character')), segmented([['show', 'Show'], ['hide', 'Hide']], s.visible === false ? 'hide' : 'show', v => { s.visible = v === 'show'; change(); }));
         break;
+      case 'companion':
+        rows.push(field('Who (character placeholder)', roleSelect('actor', 'character')),
+          segmented([['join', 'Joins the player'], ['leave', 'Leaves']], s.action === 'leave' ? 'leave' : 'join', v => { s.action = v; change(); }));
+        break;
       case 'control':
         rows.push(segmented([['take', 'Take control from the player'], ['give', 'Give control back']], s.take === false ? 'give' : 'take', v => { s.take = v === 'take'; change(); }));
         break;
@@ -1010,6 +1016,7 @@
       case 'say': case 'think': return `“${clip(s.text, 60)}”`;
       case 'wait': return 'Wait';
       case 'show': return s.visible ? 'Appears' : 'Disappears';
+      case 'companion': return s.action === 'leave' ? 'Leaves' : 'Joins (⇄)';
       case 'effect': return (host.effects?.() || []).find(x => x.id === s.asset)?.name || 'Effect';
       case 'prop': return `${Seq.PROP_ACTIONS[s.action] || ''}: ${clip((host.props?.() || []).find(x => x.id === s.asset)?.name || s.asset || '…', 18)}`;
       case 'camera': return s.mode === 'back' ? 'Back to the player' : `Shot on ${s.target ? roleName(e, s.target) : 'the player'}`;
@@ -1946,6 +1953,7 @@
       case 'look': return 'step.look';
       case 'prompt': return 'step.prompt';
       case 'ask': return 'step.ask';
+      case 'companion': return 'step.companion';
       case 'screen': return 'step.screen';
       default: return null;
     }

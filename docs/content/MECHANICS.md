@@ -58,8 +58,8 @@ Plan: [`puzzles/P05-castle-gate.md`](puzzles/P05-castle-gate.md) → *Build plan
 |---|---|---|
 | **Mechanisms** — a placed object moves by a value 0–1: turns about a hinge or slides; its collision moves with it | **Built (2 Dec)** | Puzzle → Logic → Mechanisms: a value with any number of behaviours (hold / tap Action at any object or anywhere in the puzzle, a story flag, rules) and the objects bound to it, each turning / sliding (set in the scene with the transform pad), optionally riding on another (6 Dec). Asset Lab → Moves is the per-asset fallback. Reusable for doors, lifts, gates, bridges. |
 | **Wind** — hold Action at a winch: the value rises, falls back when let go | **Built (2 Dec)** | ACTION reads HOLD TO WIND; an action slot loops while winding. |
-| **Second playable character + swap** — both in the world, swap button, *Control* step, the one left behind keeps holding | Planned (stage 2) | Conflicts with the Design Lab's "never a second joystick" — see P05. |
-| **Hook / lock** — holds a mechanism where it is | Planned (stage 3) | |
+| **Second playable character + swap** — both in the world, swap button, the one left behind keeps holding | **Built (10 Dec)** | Event step *Companion* + the ⇄ button (taking turns). A *Control* step option to choose who is played is still to come. |
+| **Hook / lock** — holds a mechanism where it is | **Built (8 Dec)** | A rule's *Move a mechanism → Lock / Unlock*. |
 | **Lever** — on / off driver | Planned (stage 3) | |
 | **Weight on a platform** — characters and stones each weigh something; a target weight drives a mechanism | Built (8 Dec) | Areas count and weigh what stands in them (assets: Asset Lab → Weight; characters: Character Lab → Weight; the player counts when she stands in it). A mechanism can follow the weight. |
 | **Side paths** — leave the path along an authored branch into the scene (round behind something, to a set-back ladder or doorway); collision by her depth | To consider (stage 5) | Not needed for the gate if the winch tower stands on the path. |

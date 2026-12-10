@@ -29,9 +29,14 @@ work (C1c, skin workflow, C4–C6). Clean-up items are small and slot in between
 ### Castle gate and playing as the fox (agreed 2 Dec — `docs/content/puzzles/P05-castle-gate.md`)
 - [ ] **Stage 1 follow-ups:** Character Lab still calls a slot
   used only for winding "not hooked up yet"; a part's editor outline / selection shows it as placed.
-- [ ] **Stage 2 — The fox as a second playable character:** companion step, swap button, Control step chooses who the
-  player is, the one left behind keeps holding; saved and recovered safely.
-- [ ] **Stage 3 — Hook, lever and weight:** lock a mechanism, lever driver, weight on a platform (character and stone weights).
+- [x] **Stage 2 — taking turns (10 Dec):** Companion step, ⇄ button, the one left behind keeps holding a winch and weighs
+  down an area; saved and reset safely. Still open: a *Control* step option that makes the player a given character.
+- [x] **Stage 3 — Hook, lever and weight:** all buildable now as content — hook = *Move a mechanism → Lock*, lever = *Action
+  at an object → Move a mechanism*, weight = a mechanism that *Follows a value* (the weight in an area).
+- [ ] **Build the castle gate (P05)** with these pieces once its art is in (placeholder first): moat, keeper's tower,
+  drawbridge (hold-to-wind + fox hooks = lock), lever, lift (follows the weight in its area), portcullis riding on it.
+- [ ] **Design Lab:** update *The fox as a partner* (it says "never a second joystick") to the agreed *taking turns* —
+  a new entry with a new id (merge rule).
 - [ ] **Stage 4 — Story hooks:** mechanism triggers (opened, let go N times, locked), run an event from a rule; build P05.
 - [ ] **Terrain detail follow-ups:** World Lab's terrain profile doesn't show a section's detail yet; tapping a flat water
   plane in the scene uses its standing box (select it from the Environment list); later — one continuous terrain mesh with
@@ -126,6 +131,12 @@ mesh parts and skin are the character's own; abilities come from a shared list.
 ---
 
 ## Needs iPhone testing
+- [ ] **Taking turns (companion swap).** Story → an event with a character placeholder → its row → **Join / leave as a
+  companion** (Joins). Play it: a **⇄ <name>** button appears (bottom left). Tap it: you play that character where it stood,
+  and the one you were stands where you left her; ⇄ again swaps back. Close and reopen the game while swapped: still
+  swapped. Hold Action at a winch and tap ⇄ with another finger: the winch stays where it was while you play the other
+  character. A puzzle area's *weight* counts the character left standing in it. ⚑ Progress → Reset that sequence: you
+  play your own character again. A *Leaves* step while you play it swaps you back first.
 - [ ] **Riding moving parts.** Stand on a part a mechanism moves (a lift that slides up, a drawbridge as it lowers, a log
   that slides sideways): she is carried with it — across and up / down — without walking, and can walk and jump off it.
 - [ ] **Old puzzles as rules (stage 6b).** *Fallen Tree*: carry, stack, climb over, walk on — the puzzle completes just past

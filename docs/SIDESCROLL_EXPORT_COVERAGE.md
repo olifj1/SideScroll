@@ -1,5 +1,9 @@
 # SideScroll — Export and Recovery Coverage
 
+## 10 December 2026 — Taking turns
+- No new storage key: story progress (`sidescroll.player.story-progress.v2`, progress scope) gains `swap {companion, home,
+  playing}` and a component's `character` override; events may hold `companion` steps (content, as before).
+
 ## 10 December 2026 — Old puzzle systems converted (logic stage 6)
 - No new storage key. A puzzle's logic record may hold curve moves (`move.kind 'path'`) and the actions `place` / swap
   `state`; its runtime progress `reward` gains `byRule` / `height`. Old `entry-exit`, `socket-completion`, `completion-reward`

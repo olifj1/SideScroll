@@ -16649,3 +16649,8 @@ body[data-game-id="game-16"] .pzl-counter-head input{flex:1;min-width:0;}
 .pzl-graph .pzl-node.kind-counter{background:#2c2614;border-color:rgba(240,200,110,.55);border-radius:calc(20px * var(--z,1));}
 .ss-flow-node.kind-flag.kind-counter{background:#2c2614;border-color:rgba(240,200,110,.6);}
 .pzl-graph .pzl-node.kind-barrier{background:#2d1d1b;border-color:rgba(255,150,130,.55);}
+
+/* Taking turns (character-swap.js, 10 Dec): the ⇄ button while a companion is with the player. */
+.sidescroll-turns{position:fixed;left:calc(env(safe-area-inset-left,0px) + 14px);bottom:calc(env(safe-area-inset-bottom,0px) + 118px);z-index:1010;min-height:40px;padding:0 16px;border:1px solid rgba(255,236,190,.55);border-radius:20px;background:rgba(28,38,44,.82);color:#fff4d6;font:800 13px/1 -apple-system,BlinkMacSystemFont,sans-serif;letter-spacing:.02em;box-shadow:0 4px 14px rgba(0,0,0,.28);touch-action:manipulation;}
+.sidescroll-turns:active{background:rgba(60,80,90,.92);}
+.sidescroll-turns[hidden]{display:none;}
