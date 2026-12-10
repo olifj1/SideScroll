@@ -8496,7 +8496,7 @@ document.addEventListener('keydown',event=>{
     rebuildPuzzleWorldModifierDressing(instance);
     sortSceneCollections();
     settleGameplayCrates();
-    if (instance.solved) ensurePuzzleCompletionReward(instance, marker.x);
+    if (instance.solved || (puzzleSavedState?.[marker.id]?.reward?.byRule && !puzzleSavedState[marker.id].reward.collected)) ensurePuzzleCompletionReward(instance, marker.x);
     return instance;
   }
 
@@ -8678,6 +8678,9 @@ document.addEventListener('keydown',event=>{
 
   function completionRewardFor(instance) {
     if(!instance?.marker)return null;
+    // An item a rule put on the ground (Put an item on the ground, stage 6) is the puzzle's reward from then on.
+    const placed=puzzleSavedState?.[instance.id]?.reward;
+    if(placed?.byRule&&placed.itemId)return {type:'spawn-collectible',itemId:placed.itemId,asset:placed.asset||placed.itemId,height:Number.isFinite(placed.height)?placed.height:0.62,offsetX:1.20};
     const logic=puzzleLogicRecord(instance.marker,'completion-reward');
     if(!logic)return null;
     return {
@@ -8700,23 +8703,27 @@ document.addEventListener('keydown',event=>{
     instance.rewardObject = null;
   }
 
-  function ensurePuzzleCompletionReward(instance, playerX = null) {
+  // `given` (a rule's Put an item on the ground): {itemId, asset, height, dx?} — placed afresh (dx m from the marker,
+  // else just ahead of the player), replacing a reward already picked up. Without it: the puzzle's reward as saved.
+  function ensurePuzzleCompletionReward(instance, playerX = null, given = null) {
     if (!instance || instance.rewardObject) return instance?.rewardObject || null;
-    const reward = completionRewardFor(instance);
+    const reward = given || completionRewardFor(instance);
     if (!reward) return null;
     const state = savedPuzzleFor(instance.id);
-    if (state.reward?.collected) return null;
+    if (state.reward?.collected && !given) return null;
+    const saved = given ? null : state.reward;
 
     const bounds = currentPuzzleBoundsRelative(instance.marker);
     const facing = character?.lastFacing >= 0 ? 1 : -1;
-    const fallbackX = Number.isFinite(playerX) ? playerX + facing * (reward.offsetX ?? 1.20) : instance.marker.x;
+    const fallbackX = Number.isFinite(reward.dx) ? instance.marker.x + reward.dx
+      : (Number.isFinite(playerX) ? playerX + facing * (reward.offsetX ?? 1.20) : instance.marker.x);
     const minX = instance.marker.x + bounds.minX + 0.45;
     const maxX = instance.marker.x + bounds.maxX - 0.45;
-    const x = Number.isFinite(state.reward?.x) ? Number(state.reward.x) : Rig.clamp(fallbackX, minX, maxX);
-    const z = Number.isFinite(state.reward?.z) ? Number(state.reward.z) : pathZ + 0.03;
+    const x = Number.isFinite(saved?.x) ? Number(saved.x) : (Number.isFinite(reward.dx) ? fallbackX : Rig.clamp(fallbackX, minX, maxX));
+    const z = Number.isFinite(saved?.z) ? Number(saved.z) : pathZ + 0.03;
     const config = collectibleConfig(reward.itemId);
     const height = (Number.isFinite(reward.height) ? reward.height : 0.62) * Math.max(0.5, Number(config.scale) || 1);
-    const y = Number.isFinite(state.reward?.y) ? Number(state.reward.y) : playSurfaceYAt(x) + 0.035;
+    const y = Number.isFinite(saved?.y) ? Number(saved.y) : playSurfaceYAt(x) + 0.035;
     const asset = reward.asset || INVENTORY_ITEM_DEFS[reward.itemId]?.asset || reward.itemId;
 
     const obj = addObject(frontOccluders, asset, x, z, null, height, {
@@ -8731,7 +8738,8 @@ document.addEventListener('keydown',event=>{
     obj.collectibleSpawnTime = performance.now();
     obj.collectibleSpin = !!config.spin;
     instance.rewardObject = obj;
-    state.reward = { itemId:reward.itemId, asset, x, y, z, spawned:true, collected:false };
+    state.reward = { itemId:reward.itemId, asset, x, y, z, spawned:true, collected:false,
+      ...(given || state.reward?.byRule ? { byRule:true, height:Number.isFinite(reward.height) ? reward.height : 0.62 } : {}) };
     savePuzzleState();
     sortSceneCollections();
     return obj;
@@ -8768,6 +8776,14 @@ document.addEventListener('keydown',event=>{
     }
   }
 
+  // Every socket on the puzzle's socket hosts holds its own piece (none = false). Rules: When → Every socket is filled.
+  function puzzleSocketsAllFilled(instance) {
+    const sockets = [];
+    for (const host of socketHostsForInstance(instance)) for (const socket of socketsForHost(host)) sockets.push({ host, socket });
+    return sockets.length > 0 && sockets.every(({ host, socket }) => instance.objects.some(obj => !obj.deleted && socketMatchesPiece(socket, obj)
+      && obj.socketedTo?.hostObjectId === host.id && obj.socketedTo?.socketId === socket.id));
+  }
+
   function checkPuzzleCompletion(playerX) {
     for (const instance of activePuzzleInstances.values()) {
       if (instance.solved) continue;
@@ -8777,12 +8793,7 @@ document.addEventListener('keydown',event=>{
       const socketLogic=puzzleLogicRecord(instance.marker,'socket-completion');
       const entryExitLogic=puzzleLogicRecord(instance.marker,'entry-exit');
       if(socketLogic){
-        const sockets = [];
-        for (const host of socketHostsForInstance(instance)) {
-          for (const socket of socketsForHost(host)) sockets.push({ host, socket });
-        }
-        done = sockets.length > 0 && sockets.every(({host,socket}) => instance.objects.some(obj => !obj.deleted && socketMatchesPiece(socket,obj)
-          && obj.socketedTo?.hostObjectId === host.id && obj.socketedTo?.socketId === socket.id));
+        done = puzzleSocketsAllFilled(instance);
       }else if(entryExitLogic){
         const points=puzzleEntryExitPoints(instance,entryExitLogic);
         if(points){
@@ -8882,7 +8893,7 @@ document.addEventListener('keydown',event=>{
   // stacked like a crate), not being carried.
   function puzzleSpotBlocks(instance) {
     return (instance?.objects || []).filter(obj => obj && !obj.deleted && !obj.carried && obj !== carriedObject
-      && (objectHasBehaviour(obj, 'carryable') || isGameplayCrate(obj)));
+      && (objectHasBehaviour(obj, 'carryable') || isGameplayCrate(obj) || objectHasBehaviour(obj, 'pushable'))); // pushed things too (stage 6: the cart)
   }
   const puzzleSpotAccepts = (spot, obj) => !!LogicAreas?.accepts(spot, { asset: obj.assetName, objectId: obj.puzzleObjectId });
   // A block as logic-areas.js reads it (its x near another place, its top, whether it is at the bottom of its stack).
@@ -8953,7 +8964,7 @@ document.addEventListener('keydown',event=>{
     if (now - looseThingsCache.at < 30) return looseThingsCache.list; // read by several lines a frame: once a frame is enough
     const seen = new Set(), out = [];
     const take = obj => { if (!obj || seen.has(obj) || obj.deleted || obj.carried || obj === carriedObject) return; seen.add(obj);
-      if (objectHasBehaviour(obj, 'carryable') || isGameplayCrate(obj)) out.push({ x: obj.x, z: Number(obj.z ?? pathZ), asset: obj.assetName, obj }); };
+      if (objectHasBehaviour(obj, 'carryable') || isGameplayCrate(obj) || objectHasBehaviour(obj, 'pushable')) out.push({ x: obj.x, z: Number(obj.z ?? pathZ), asset: obj.assetName, obj }); };
     for (const obj of allSceneObjects()) take(obj);
     for (const instance of activePuzzleInstances.values()) for (const obj of instance.objects || []) take(obj);
     for (const d of collectedState.dropped || []) out.push({ x: d.x, z: Number(d.z ?? pathZ), asset: d.asset });
@@ -9054,9 +9065,20 @@ document.addEventListener('keydown',event=>{
         const obj = puzzleObjectByRef(instance, a.object); if (!obj) continue;
         if (obj === carriedObject) { carriedObject = null; interactionState = null; obj.carried = false; }
         if (a.type === 'hide') { obj.deleted = true; recordObjectEdit(obj); }
-        else if (a.asset && textures[a.asset]) swapObjectAsset(obj, a.asset, null);
+        else if (a.asset && textures[a.asset]) swapObjectAsset(obj, a.asset, a.state || null);
       } else if (a.type === 'give') {
         if (a.item && inventoryDef(a.item)) addInventoryItem(a.item, 1, instance.id);
+      } else if (a.type === 'place' && a.item && inventoryDef(a.item)) {
+        // Put an item on the ground (stage 6, was Completion Reward): it lies there until picked up; one at a time.
+        // ⚑ Progress → Complete puts it straight in the bag.
+        const asset = INVENTORY_ITEM_DEFS[a.item]?.asset || a.item;
+        if (instant) {
+          if (!(state.reward?.collected && state.reward.itemId === a.item) && addInventoryItem(a.item, 1, instance.id))
+            state.reward = { itemId: a.item, asset, byRule: true, collected: true, collectedAt: Date.now() };
+        } else if (!instance.rewardObject && textures[asset]) {
+          ensurePuzzleCompletionReward(instance, character.x, { type: 'spawn-collectible', itemId: a.item, asset,
+            height: INVENTORY_ITEM_DEFS[a.item] ? 0.62 : propHeightOf(asset), offsetX: 1.20, ...(Number.isFinite(a.dx) ? { dx: a.dx } : {}) });
+        }
       } else if (a.type === 'mech' && a.mech) {
         setMechanismTarget(instance, a.mech, a.to, null, a.n);
       } else if (a.type === 'count' && a.counter) {
@@ -9111,6 +9133,7 @@ document.addEventListener('keydown',event=>{
       atObject: ref => playerAtPuzzleObject(instance, ref),
       inPiece: () => { const b = puzzleBounds(instance); return character.x >= b.minX && character.x <= b.maxX; },
       filled: ids => { fill ||= puzzleSpotFill(instance, record); return ids.every(id => fill.has(id)); },
+      socketsFilled: () => puzzleSocketsAllFilled(instance),
       run: rule => { firePuzzleRule(instance, rule); return 'done'; }
     };
   }
@@ -9244,10 +9267,11 @@ document.addEventListener('keydown',event=>{
   function mechTotalAngle(m) { return (m?.angle || 0) + (m?.chain || []).reduce((a, c) => a + c.angle, 0); }
   // Where a part is drawn: {angle (rad, about the hinge), hingeU, hingeV, dx, dy} or null.
   // A part's own move (set up in the scene, 5 Dec) wins over Asset Lab's: t 0 = closed (from), 1 = open (to).
-  function setPartMotion(obj, t, part) {
+  function setPartMotion(obj, t, part, instance = null) {
     const own = part?.move;
     if (own) {
       const k = Rig.clamp(t, 0, 1);
+      if (own.kind === 'path') { setPathMotion(obj, k, own, instance); return; }
       if (own.kind === 'turn') {
         const deg = (Number(own.from) || 0) + ((Number(own.to) || 0) - (Number(own.from) || 0)) * k;
         obj.mech = Math.abs(deg) < 0.01 ? null : { angle: -deg * Math.PI / 180, px: Number(own.px) || 0, py: Number(own.py) || 0, dx: 0, dy: 0 };
@@ -9264,6 +9288,20 @@ document.addEventListener('keydown',event=>{
     obj.mech = motion.kind === 'turn'
       ? { angle: (flip ? -1 : 1) * motion.angle * Math.PI / 180 * t, hingeU: flip ? 1 - motion.hingeU : motion.hingeU, hingeV: motion.hingeV, dx: 0, dy: 0 }
       : { angle: 0, hingeU: 0.5, hingeV: 0, dx: (flip ? -1 : 1) * motion.slideX * t, dy: motion.slideY * t };
+  }
+  // Follow a curve (mechanism-paths.js, stage 6): the curve is in metres from the puzzle's marker / above the
+  // floor at the marker; the part's base goes there (and turns by its spin about its base), wherever it was pushed to.
+  function pathMoveFloorY(instance) { return playSurfaceYAt(instance.marker.x); }
+  function setPathMotion(obj, k, move, instance) {
+    const P = window.SideScrollMechPaths;
+    if (!P || !instance?.marker || k <= 0.0005) { if (obj.mech) obj.mech = null; return; }
+    const ox = objectXNear(obj, instance.marker.x), oy = objectYAtDrawX(obj, ox), floor = pathMoveFloorY(instance);
+    const p = P.at(move, k, { x: ox - instance.marker.x, y: oy - floor });
+    const was = obj.mech ? obj.mech.dx : 0;
+    obj.mech = { angle: -p.spin * Math.PI / 180, px: 0, py: 0, dx: instance.marker.x + p.x - ox, dy: floor + p.y - oy };
+    // A cart's wheels turn as it rolls along.
+    if (obj.assetName === 'handcart') obj.wheelRotation = (Number(obj.wheelRotation) || 0) - (obj.mech.dx - was) / Math.max(0.12, obj.sy * (87 / 255));
+    if (pushingObject === obj) stopPush(true); // it is on its way: no longer pushed
   }
   // A point of a part moved by its mechanism (world metres; ox / oy = its drawn origin).
   function mechMovePoint(obj, x, y, ox, oy) {
@@ -9388,7 +9426,7 @@ document.addEventListener('keydown',event=>{
         for (const part of m.parts) {
           const obj = puzzleObjectByRef(instance, part.object); if (!obj) continue;
           if (v === null) { if (obj.mech) obj.mech = null; continue; }
-          setPartMotion(obj, part.move ? v : (part.start === 'moved' ? 1 - v : v), part);
+          setPartMotion(obj, part.move ? v : (part.start === 'moved' ? 1 - v : v), part, instance);
           moved.add(obj);
         }
         // Riding parts: each takes its parent's steps (parents first; a parent's own chain included).
@@ -15629,8 +15667,9 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     if (MOVE_PAD_MECH_MODES.includes(mode)) {
       const mv = mechPadPart()?.part.move;
       if (!mv) return 'drag to give it a turn';
-      if (mode === 'pivot') return mv.kind === 'turn' ? `pivot ${f(mv.px)}, ${f(mv.py)} m` : 'slides have no pivot';
+      if (mode === 'pivot') return mv.kind === 'turn' ? `pivot ${f(mv.px)}, ${f(mv.py)} m` : `${mv.kind === 'path' ? 'curves' : 'slides'} have no pivot`;
       if (mv.kind === 'turn') return `${mode} ${(Number(mode === 'closed' ? mv.from : mv.to) || 0).toFixed(1)}°`;
+      if (mv.kind === 'path') return `${mode === 'closed' ? 'start' : 'end'} ${f(mode === 'closed' ? mv.x0 : mv.x3)}, ${f(mode === 'closed' ? mv.y0 : mv.y3)} m`;
       return `${mode} ${f(mode === 'closed' ? mv.fromX : mv.toX)}, ${f(mode === 'closed' ? mv.fromY : mv.toY)} m`;
     }
     if (movePadPrefs.mode === 'turn') return `turn ${objectTurnDeg(t.object).toFixed(1)}°`;
@@ -15700,6 +15739,9 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       } else if (mv.kind === 'turn') {
         const key = padMode === 'closed' ? 'from' : 'to';
         mv[key] = Math.round(Rig.clamp((Number(mv[key]) || 0) + dx * deg, -360, 360) * 10) / 10;
+      } else if (mv.kind === 'path') { // a curve: CLOSED moves its start, OPEN its end
+        const X = padMode === 'closed' ? 'x0' : 'x3', Y = padMode === 'closed' ? 'y0' : 'y3', c2 = v => Rig.clamp(v, -200, 200);
+        mv[X] = r2(c2((Number(mv[X]) || 0) + dx * k)); mv[Y] = r2(c2((Number(mv[Y]) || 0) - dy * k));
       } else {
         const X = padMode === 'closed' ? 'fromX' : 'toX', Y = padMode === 'closed' ? 'fromY' : 'toY';
         mv[X] = r2(cl((Number(mv[X]) || 0) + dx * k)); mv[Y] = r2(cl((Number(mv[Y]) || 0) - dy * k));
@@ -15800,6 +15842,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       runEditorTransaction('Mechanism move', () => {
         if (!mp.part.move) mp.part.move = { kind:'turn', px:0, py:0, from:0, to:90 };
         const mv = mp.part.move;
+        if (mv.kind === 'path') return; // a curve has no "nothing" to go back to
         if (padMode === 'pivot') { mv.px = 0; mv.py = 0; }
         else if (mv.kind === 'turn') mv[padMode === 'closed' ? 'from' : 'to'] = 0;
         else if (padMode === 'closed') { mv.fromX = 0; mv.fromY = 0; } else { mv.toX = 0; mv.toY = 0; }
@@ -17184,6 +17227,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     for (const part of m.parts) {
       const mv = part.move; if (!mv) continue;
       const obj = puzzleObjectByRef(instance, part.object); if (!obj) continue;
+      if (mv.kind === 'path') { drawMechPathGuide(ctx, instance, part, obj, mv, label); continue; }
       const o = mechPartOrigin(obj), z = o.z, hw = obj.sx / 2, h = obj.sy;
       const box = [[-hw, 0], [hw, 0], [hw, h], [-hw, h]];
       const placeAt = k => {
@@ -17220,6 +17264,39 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       }
     }
     ctx.restore();
+  }
+  // A part that follows a curve: the curve, its two bends (hollow rings) and the part's outline at the start
+  // (amber) and the end (green), at the part's own depth.
+  function drawMechPathGuide(ctx, instance, part, obj, mv, label) {
+    const P = window.SideScrollMechPaths; if (!P) return;
+    const mx = instance.marker.x, floor = pathMoveFloorY(instance), z = obj.z ?? pathZ, hw = obj.sx / 2, h = obj.sy;
+    const pt = (x, y) => projectWorldPoint(mx + x, floor + y, z);
+    ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 2; ctx.beginPath();
+    P.sample(mv, 32).forEach((q, i) => { const p = pt(q.x, q.y); if (p) (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); });
+    ctx.stroke();
+    // The bends pull the curve: thin lines from the ends to them.
+    ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 1; ctx.setLineDash([3, 4]);
+    for (const [a, b] of [[[mv.x0, mv.y0], [mv.x1, mv.y1]], [[mv.x3, mv.y3], [mv.x2, mv.y2]]]) {
+      const p = pt(...a), q = pt(...b); if (!p || !q) continue;
+      ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    const tapping = mechPivotTap?.object === part.object ? mechPivotTap.which : '';
+    for (const [key, x, y] of [['1', mv.x1, mv.y1], ['2', mv.x2, mv.y2]]) {
+      const p = pt(x, y); if (!p) continue;
+      ctx.beginPath(); ctx.arc(p.x, p.y, tapping === key ? 9 : 6, 0, Math.PI * 2); ctx.strokeStyle = tapping === key ? '#ffe08a' : '#ffffff'; ctx.lineWidth = 2; ctx.stroke();
+      label({ x: p.x, y: p.y - 6 }, tapping === key ? `BEND ${key} · TAP` : `BEND ${key}`, tapping === key ? '#ffe08a' : '#ffffff');
+    }
+    const box = (k, colour, text, key) => {
+      const q = P.at(mv, k), r = -q.spin * Math.PI / 180, c = Math.cos(r), sn = Math.sin(r);
+      const corners = [[-hw, 0], [hw, 0], [hw, h], [-hw, h]].map(([x, y]) => pt(q.x + x * c - y * sn, q.y + x * sn + y * c));
+      if (corners.some(p => !p)) return;
+      ctx.strokeStyle = colour; ctx.lineWidth = tapping === key ? 3 : 2; ctx.setLineDash([6, 5]);
+      ctx.beginPath(); corners.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); ctx.closePath(); ctx.stroke(); ctx.setLineDash([]);
+      const top = pt(q.x, q.y + h); if (top) label(top, tapping === key ? `${text} · TAP TO SET` : text, tapping === key ? '#ffe08a' : colour);
+    };
+    box(0, 'rgba(255,209,110,.95)', 'START', '0');
+    box(1, 'rgba(150,236,165,.98)', 'END', '3');
   }
   let puzzleMarkerTap = false; // Puzzle Management → Move by tap: the next tap moves the selected puzzle
   function drawPuzzleSpotsGuide(ctx,instance){
@@ -18459,7 +18536,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   }
 
   function isPushableObject(obj) {
-    return !!obj && !obj.deleted && !obj.carried && !obj.cartRailAnimating && !obj.cartRailLocked && obj.category === 'gameplay' && objectHasBehaviour(obj, 'pushable');
+    return !!obj && !obj.deleted && !obj.carried && !obj.cartRailAnimating && !obj.cartRailLocked && !obj.mech && obj.category === 'gameplay' && objectHasBehaviour(obj, 'pushable');
   }
 
   function isCarryableObject(obj) {
@@ -19255,7 +19332,8 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     if(surfaceBlend?.texture2)gl.uniform1f(loc.surfaceBlendEnabled,0);
     gl.activeTexture(gl.TEXTURE0);
 
-    if (!extra?.force && (obj.assetName === 'handcart' || obj.assetName === 'handcart-broken')) drawHandcartWheels(obj, view, drawX, drawY, visualRotation, visualFlip);
+    if (!extra?.force && (obj.assetName === 'handcart' || obj.assetName === 'handcart-broken'))
+      drawHandcartWheels(obj, view, obj.mech ? modelX : drawX, drawY, obj.mech ? visualRotation + mechTotalAngle(obj.mech) : visualRotation, visualFlip);
   }
 
   function drawHandcartWheels(obj, view, drawX, drawY = obj.y, bodyRotation = 0, bodyFlip = false) {
@@ -23327,6 +23405,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
           movePushedObject(pushedCart, allowed);
           character.lastFacing = pushingSide;
           hideTransientHint();
+          if (pushedCart.puzzleInstanceId) markPuzzleRulesDirty(pushedCart.puzzleInstanceId); // its areas may fill
           maybeStartCartRail(pushedCart, previousCartX);
         }
       } else {
@@ -24398,6 +24477,24 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       } };
     },
     pivotTapping: () => mechPivotTap?.object || null,
+    // The next tap sets one point of a part's curve (which: '0' start, '1' / '2' bends, '3' end): done({x, y}) in m
+    // from the puzzle's marker / above the floor there.
+    pointByTap: (objectRef, which, done) => {
+      if (!objectRef) { mechPivotTap = null; return; }
+      const instance = puzzleLogicInstance(); if (!instance) return;
+      mechPivotTap = { object: objectRef, which: String(which), done: point => {
+        done?.({ x: Math.round((point.x - instance.marker.x) * 100) / 100, y: Math.round((point.y - pathMoveFloorY(instance)) * 100) / 100 });
+      } };
+    },
+    // Where a puzzle object's base is, in m from the marker / above the floor there (a new curve starts there).
+    partPoint: ref => {
+      const instance = puzzleLogicInstance(), obj = instance && puzzleObjectByRef(instance, ref); if (!obj) return null;
+      const x = objectXNear(obj, instance.marker.x);
+      return { x: Math.round((x - instance.marker.x) * 100) / 100, y: Math.round((objectYAtDrawX(obj, x) - pathMoveFloorY(instance)) * 100) / 100 };
+    },
+    pointTapping: () => (mechPivotTap?.which ? { object: mechPivotTap.object, which: mechPivotTap.which } : null),
+    // An asset's states (Asset Lab → States) besides its base: [names].
+    assetStates: name => Object.keys(assetStateProfiles?.[canonicalStateAssetName(name)]?.states || {}).filter(k => k !== 'base'),
     // Select a mechanism's object in the scene (keeps the mechanism page open; the pad gets PIVOT / CLOSED / OPEN).
     selectPart: ref => {
       const instance = puzzleLogicInstance(), obj = instance && puzzleObjectByRef(instance, ref);

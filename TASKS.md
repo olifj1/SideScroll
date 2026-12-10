@@ -128,6 +128,13 @@ mesh parts and skin are the character's own; abilities come from a shared list.
 ---
 
 ## Needs iPhone testing
+- [ ] **Stage 6a pieces.** A puzzle with a pushable cart: Logic → **+ Mechanism**, add the cart, **Curve**; *Set start by tap*
+  where it should start, *Set end by tap* over the gap, the two bends between (the curve is drawn in the scene); *Try it*
+  shows it moving along. **+ Rules** behaviour (Opens in 1.5 s). An area where the cart is pushed to, accepting that cart; a
+  rule *When that area is filled → Move a mechanism → Open*; another *When the mechanism is at least 100 → the cart changes
+  to Handcart, Look: landed · Put an item on the ground (Forest Key) · the puzzle is solved*. ▶ Play: push the cart into the
+  area; it rolls along the curve (wheels turning), lands, the key appears; walk over it to pick it up. A wall puzzle: a rule
+  *When every socket is filled → solved*.
 - [ ] **Timers and Inspect.** A rule or line *After some time → 10 s*: open an Inspect view for a while before it runs; the
   timer waits while it is open (it runs 10 s of play after the start, not counting the reading time).
 - [ ] **Barriers in puzzles.** Puzzle → Logic → **+ Barrier**, *Move by tap* onto the path, *Blocks → While flag is not set*

@@ -237,7 +237,7 @@
 
   // ---- Pages -----------------------------------------------------------------------------
   function open(page, id = null) {
-    if (view.page === 'mech' && (page !== 'mech' || id !== view.id)) { host.previewMechanism(null); host.selectMech?.(null); host.pivotByTap?.(null); tryValue = 0; }
+    if (view.page === 'mech' && (page !== 'mech' || id !== view.id)) { host.previewMechanism(null); host.selectMech?.(null); host.pivotByTap?.(null); host.pointByTap?.(null); tryValue = 0; }
     view.page = page; view.id = id;
     host.selectSpot(page === 'spot' || page === 'barrier' ? id : null);
     if (page !== 'spot') host.placeByTap(null);
@@ -380,14 +380,41 @@
       const mv = p.move;
       const setMove = (label, fn) => set(label, x => { const part = x.parts[i]; if (!part?.move) return false; return fn(part.move); });
       const num = (v, lo, hi, step, apply) => numberField(v, lo, hi, step, apply, !editing);
-      const how = segmented([['turn', 'Turn'], ['slide', 'Slide'], ['asset', 'Asset Lab']], mv ? mv.kind : 'asset', v => set('Change part move', x => {
+      const how = segmented([['turn', 'Turn'], ['slide', 'Slide'], ['path', 'Curve'], ['asset', 'Asset Lab']], mv ? mv.kind : 'asset', v => set('Change part move', x => {
         const part = x.parts[i]; if (!part) return false;
         if (v === 'asset') { if (!part.move) return false; delete part.move; return; }
         if (part.move?.kind === v) return false;
-        part.move = v === 'turn' ? { kind: 'turn', px: 0, py: 0, from: 0, to: 90 } : { kind: 'slide', fromX: 0, fromY: 0, toX: 0, toY: 2 };
+        if (v === 'path') { const at = host.partPoint?.(p.object) || { x: 0, y: 0 }; part.move = window.SideScrollMechPaths.starter(at.x, at.y); }
+        else part.move = v === 'turn' ? { kind: 'turn', px: 0, py: 0, from: 0, to: 90 } : { kind: 'slide', fromX: 0, fromY: 0, toX: 0, toY: 2 };
         if (tryValue < 0.5) showAt(1); // show the open end straight away
       }), !editing);
       if (!mv) return [how, segmented([['placed', 'Closed = as placed'], ['moved', 'Closed = moved']], p.start, v => set('Change mechanism', x => { x.parts[i].start = v; }), !editing)];
+      if (mv.kind === 'path') {
+        const tapPoint = host.pointTapping?.();
+        // One point of the curve: across / up numbers and Set by tap (start 0, bends 1 and 2, end 3).
+        const point = (key, title, helpId) => {
+          const X = `x${key}`, Y = `y${key}`, on = tapPoint?.object === p.object && tapPoint.which === key;
+          return el('div', { class: 'pzl-path-point' },
+            el('div', { class: 'pzl-grid' },
+              field(`${title} across (m)`, helpId, num(mv[X], -200, 200, 0.1, v => setMove('Change curve', o => { o[X] = v; }))),
+              field(`${title} up (m)`, null, num(mv[Y], -200, 200, 0.1, v => setMove('Change curve', o => { o[Y] = v; })))),
+            editing ? row(btn(on ? 'Cancel' : `Set ${title.toLowerCase()} by tap`, () => {
+              if (on) { host.pointByTap(null); render({ force: true }); return; }
+              host.pointByTap(p.object, key, pt => { setMove('Change curve', o => { o[X] = pt.x; o[Y] = pt.y; }); host.hint(`${title} set`); });
+              host.hint(`Tap where the ${title.toLowerCase()} goes`);
+              render({ force: true });
+            }, on ? 'active' : '')) : null);
+        };
+        const speeds = Array.isArray(mv.speeds) ? mv.speeds : [1, 1, 1];
+        return [how,
+          help('It follows the curve from the start to the end; it starts wherever it stands (pushed there, say). Across is from the puzzle’s marker, up from the floor there.'),
+          point('0', 'Start', 'pzl.pathPoints'), point('1', 'Bend 1', null), point('2', 'Bend 2', null), point('3', 'End', null),
+          el('div', { class: 'pzl-grid' },
+            field('Turns by the end (°)', null, num(mv.spin, -360, 360, 1, v => setMove('Change curve', o => { o.spin = v; })))),
+          field('Speed along it', 'pzl.pathSpeeds', el('div', { class: 'pzl-grid pzl-grid-3' },
+            ...['At the start', 'In the middle', 'At the end'].map((t, k) => field(t, null, num(speeds[k] ?? 1, 0.2, 3, 0.1,
+              v => setMove('Change curve', o => { o.speeds = [0, 1, 2].map(j => (j === k ? v : (Number(o.speeds?.[j]) || 1))); }))))))];
+      }
       if (mv.kind === 'turn') return [how,
         el('div', { class: 'pzl-grid' },
           field('Pivot across (m)', null, num(mv.px, -40, 40, 0.05, v => setMove('Move pivot', o => { o.px = v; }))),
@@ -425,7 +452,7 @@
       field('Objects it moves', 'pzl.mechParts',
         m.parts.length ? el('div', { class: 'sidescroll-story-list pzl-list' }, m.parts.map((p, i) => {
           const o = objects.find(x => x.id === p.object);
-          const how = p.move ? (p.move.kind === 'turn' ? `turns ${Math.round(p.move.from)}° → ${Math.round(p.move.to)}°` : 'slides')
+          const how = p.move ? (p.move.kind === 'turn' ? `turns ${Math.round(p.move.from)}° → ${Math.round(p.move.to)}°` : p.move.kind === 'path' ? 'follows a curve' : 'slides')
             : (o ? motionText(o.asset) : null);
           return el('div', { class: 'pzl-part' },
             el('div', { class: 'pzl-part-head' },
@@ -549,7 +576,8 @@
       counters: rec.counters || [],
       characters: host.characters?.() || [],
       chooseAsset: (key, title, onPick) => chooseAsset(title, onPick),
-      assetName: name => host.assetName(name)
+      assetName: name => host.assetName(name),
+      assetStates: name => host.assetStates?.(name) || []
     };
   }
   function rulePage(rec, editing) {

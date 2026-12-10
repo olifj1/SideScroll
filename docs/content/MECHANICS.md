@@ -18,7 +18,7 @@ plan docs named here.
 | Carry, put down, stack | Built | Asset Lab behaviour *Stackable*, collision box (stack height = its top) | P01, P04 |
 | Push | Built | Asset Lab behaviour *Pushable* | P03 (cart) |
 | Support (stand on it) | Built | Asset Lab behaviour, collision shapes | P01, P03 |
-| Sockets | Old | Asset Lab sockets on a host + Puzzle Logic *Socket Completion* | P02 |
+| Sockets | Built | Asset Lab sockets on a host; a rule *When every socket is filled* (10 Dec; was Socket Completion) | P02 |
 | Spots and rules | Built (30 Nov) | Puzzle → Logic → Spots / Rules (`docs/PUZZLE_LOGIC_PLAN.md`) | — (P05 lift, planned) |
 | Start / Solved state | Built | Puzzle → Set Start / Solved State | all puzzles |
 | Entry / Exit completion | Old | Puzzle Logic system | P01 |
@@ -28,6 +28,8 @@ plan docs named here.
 | Terrain detail (sculpted dips and rises) | Built (3 Dec) | Editor → Terrain → Detail | P05 (moat, planned) |
 | Water surface (flat water effect) | Built (3 Dec) | Asset Lab → + Add → New water | P05 (moat, planned) |
 | Thought nodes | Built | Editor → World objects → Thought | P01, P03 |
+| Put an item on the ground (reward to pick up) | Built (10 Dec) | A rule's *Put an item on the ground* | P02 (to be converted) |
+| Mechanism part follows a curve | Built (10 Dec) | Puzzle → Logic → a mechanism → a part → **Curve** | P03 (to be converted) |
 
 ## Items
 | Mechanic | Status | How it is authored | Used by |

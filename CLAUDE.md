@@ -744,6 +744,15 @@ E key down), `nearestWinch()` (puzzle winch object in reach, same height), `perf
 `window.SideScrollPuzzleHost` (`current`, `save` = one editor transaction, `live`, `placeByTap`, `pick`, …; `puzzleLogicInstance()` = the open
 puzzle, also in ▶ Play, or the one under test). ⓘ ids `pzl.*`.
 
+**Stage 6a (10 Dec): pieces for the old puzzles.** Trigger `sockets` (puzzle: `puzzleSocketsAllFilled`, `world.socketsFilled`);
+action `place` {item, dx?} → `ensurePuzzleCompletionReward(instance, x, given)` (the puzzle's progress `reward` gets `byRule`;
+`completionRewardFor` reads it first; one item at a time); `swap` {…, state}. Mechanism part move `{kind 'path', x0, y0, x1, y1, x2,
+y2, x3, y3 (m from the marker / above the floor at the marker, `pathMoveFloorY`), spin (°), speeds [3]}`: `mechanism-paths.js`
+(`window.SideScrollMechPaths`, pure, play only) → `setPathMotion` (eases on from where the part stands; stops a push; turns a
+handcart's wheels). Editor: Curve, *Set … by tap* (`host.pointByTap(ref, which, done)`, `pointTapping`, `partPoint`),
+`drawMechPathGuide`; kit swap *Look* (`ctx.assetStates` → `host.assetStates`), place fields. Pushable things count in areas
+(`puzzleSpotBlocks`, `looseThings`); pushing marks the puzzle's rules dirty; a part moved by a mechanism isn't pushable.
+
 **Terrain detail** (3 Dec): `terrainSectionDetail` (Map section → `{steps 2|4|5|10, offsets[steps−1] m, layers {path, near,
 farA, farB}}`, `cleanTerrainDetail`), saved as `detail` in `sidescroll.terrain-sections.v1` and in the terrain editor snapshot.
 Section **edges** are shared points: `terrainDetailEdges` (boundary i = between sections i and i + 1 → offset m), saved as

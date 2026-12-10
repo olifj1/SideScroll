@@ -261,7 +261,17 @@
       fields.push(objectSelect());
       if (a.type === 'swap') fields.push(el('div', { class: 'sidescroll-seq-item' },
         el('div', { class: `sidescroll-seq-current${a.asset ? '' : ' missing'}`, text: a.asset ? `→ ${ctx.assetName?.(a.asset) || a.asset}` : '→ choose what it changes to' }),
-        editing ? btn(a.asset ? 'Change…' : 'Choose…', () => ctx.chooseAsset(`line-do-${index}`, 'Changes to which asset?', name => set(act => { act.asset = name; }))) : null));
+        editing ? btn(a.asset ? 'Change…' : 'Choose…', () => ctx.chooseAsset(`line-do-${index}`, 'Changes to which asset?', name => set(act => { act.asset = name; delete act.state; }))) : null));
+      // Its look (Asset Lab → States): a repaired cart that has landed, say.
+      const states = a.asset && ctx.assetStates ? ctx.assetStates(a.asset) : [];
+      if (states.length || a.state) fields.push(select_([['', 'Its usual look'], ...[...new Set([...states, ...(a.state ? [a.state] : [])])].map(st => [st, `Look: ${st}`])], a.state || '',
+        v => set(act => { if (v) act.state = v; else delete act.state; }), !editing));
+    } else if (a.type === 'place') {
+      const items = ctx.items || [];
+      fields.push(items.length ? select_([['', 'Choose an item…'], ...items.map(i => [i.id, i.label])], a.item, v => set(act => { if (v) act.item = v; else delete act.item; }), !editing)
+        : help('No items yet (Asset Lab → Interactions → Into the bag).'),
+        segmented([['player', 'Ahead of the player'], ['here', 'At a place']], Number.isFinite(a.dx) ? 'here' : 'player', v => set(act => { if (v === 'here') act.dx = act.dx ?? 0; else delete act.dx; }), !editing),
+        Number.isFinite(a.dx) ? numberField(a.dx, n => set(act => { act.dx = n; }), { min: -200, max: 200, step: 0.1, disabled: !editing, label: 'From the marker', unit: 'm' }) : null);
     } else if (a.type === 'give') {
       const items = ctx.items || [];
       fields.push(items.length ? select_([['', 'Choose an item…'], ...items.map(i => [i.id, i.label])], a.item, v => set(act => { if (v) act.item = v; else delete act.item; }), !editing)

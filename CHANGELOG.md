@@ -4,6 +4,13 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 `docs/patch-notes/`; history before that is in `docs/archive/SIDESCROLL_TASKS.md`.
 
 ## Unreleased
+- **One logic system, stage 6a: the pieces the old puzzles are rebuilt from.** Puzzle rules gain the trigger **Every socket
+  is filled** (each shaped hollow holds its piece) and the action **Put an item on the ground** (ahead of the player, or at a
+  place measured from the marker; the player picks it up; one at a time) — what Socket Completion and Completion Reward did.
+  *An object changes to…* can also choose the new asset's **look** (Asset Lab → States, e.g. the cart *landed*). Mechanism parts
+  can **follow a curve** (Turn · Slide · **Curve**): start, two bends and end, set by number or by tap, a turn by the end and
+  how fast it goes along it — what the Cart Path did; a cart's wheels turn as it rolls. Pushed things (the cart) now count in
+  areas, so *When an area is filled* can start the roll.
 - **Timers wait while an Inspect view is open.** Logic timers (*After some time*) count game time, which now also stops while
   the player reads an Inspect view, as well as while the game is paused.
 - **Barriers in puzzles.** A puzzle's Logic tab has **Barriers** like a sequence's: an invisible wall across the path that

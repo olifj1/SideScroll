@@ -16,7 +16,8 @@
  *   Asset Lab → Moves; a part with start 'moved' is moved at 0 and as placed at 1.
  *   (5 Dec) A part may carry its own move, set up in the scene from the mechanism page, which wins over
  *   Asset Lab's: move {kind 'turn', px, py (pivot, m from the part's base centre as placed), from, to
- *   (degrees, + clockwise, at closed / open)} or {kind 'slide', fromX, fromY, toX, toY (m, at closed / open)}.
+ *   (degrees, + clockwise, at closed / open)} or {kind 'slide', fromX, fromY, toX, toY (m, at closed / open)}
+ *   or (stage 6) {kind 'path', x0…y3 (a curve: m from the marker / above the floor there), spin, speeds} — mechanism-paths.js.
  *   (6 Dec, moving parts) The mechanism is the value; how it moves is its list of behaviours,
  *   `controls: [{id ct-…, kind, at, object?, open, back, close, slot, label, condition?}]` (any number):
  *   kind 'hold' (hold Action: opens over `open` s; let go: back to closed over `back` s, 0 = stays) |
@@ -108,6 +109,13 @@
     const m = v => round(clamp(v, -40, 40, 0)), a = (v, d) => round(clamp(v, -360, 360, d));
     if (raw.kind === 'turn') return { move: { kind: 'turn', px: m(raw.px), py: m(raw.py), from: a(raw.from, 0), to: a(raw.to, 90) } };
     if (raw.kind === 'slide') return { move: { kind: 'slide', fromX: m(raw.fromX), fromY: m(raw.fromY), toX: m(raw.toX), toY: round(clamp(raw.toY, -40, 40, 2)) } };
+    // Follow a curve (stage 6, mechanism-paths.js): x m from the marker, y m above the floor there.
+    if (raw.kind === 'path') {
+      const w = v => round(clamp(v, -200, 200, 0));
+      const sp = Array.isArray(raw.speeds) ? raw.speeds : [];
+      return { move: { kind: 'path', x0: w(raw.x0), y0: w(raw.y0), x1: w(raw.x1), y1: w(raw.y1), x2: w(raw.x2), y2: w(raw.y2), x3: w(raw.x3), y3: w(raw.y3),
+        spin: a(raw.spin, 0), speeds: [0, 1, 2].map(i => round(clamp(sp[i], 0.2, 3, 1))) } };
+    }
     return {};
   }
   function cleanMechanism(raw, index, taken) {
