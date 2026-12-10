@@ -8280,7 +8280,18 @@ document.addEventListener('keydown',event=>{
   // stands in the area.
   const DEFAULT_THING_KG = 10, DEFAULT_PLAYER_KG = 50;
   function assetWeightKg(name) { const w = Number(assetLayoutDefaults?.[name]?.weight); return Number.isFinite(w) ? Math.max(0, w) : DEFAULT_THING_KG; }
-  function playerWeightKg() { const w = window.SideScrollCharacters?.weight?.(currentCharacterVariant); return Number.isFinite(w) ? w : DEFAULT_PLAYER_KG; }
+  function characterWeightKg(id) { const w = window.SideScrollCharacters?.weight?.(id); return Number.isFinite(w) ? w : DEFAULT_PLAYER_KG; }
+  function playerWeightKg() { return characterWeightKg(currentCharacterVariant); }
+  // Sequence characters standing in a box weigh it down too (taking turns: the fox left in the lift).
+  function standingCharactersKg(box) {
+    let kg = 0;
+    for (const f of (worldCharacterFrames || [])) {
+      if (f.hidden) continue;
+      const x = Number(f.x), z = Number(f.z) || 0;
+      if (x >= box.minX && x <= box.maxX && z >= box.minZ - 0.6 && z <= box.maxZ + 0.6) kg += characterWeightKg(f.id);
+    }
+    return kg;
+  }
   // Blocks (anything that can be carried or stacked, not being carried) and things the player put down, anywhere.
   let looseThingsCache = { at: -1, list: [] };
   function looseThings() {
@@ -8300,7 +8311,7 @@ document.addEventListener('keydown',event=>{
   function areaContents(box, playerIn, accept = null) {
     if (!LogicAreas) return { count: 0, weight: 0 };
     const things = looseThings().map(t => ({ ...t, kg: assetWeightKg(t.asset), ...(t.obj ? { xNear: x => objectXNear(t.obj, x) } : {}) }));
-    return LogicAreas.contents(box, things, { playerKg: playerIn ? playerWeightKg() : 0, accept });
+    return LogicAreas.contents(box, things, { playerKg: (playerIn ? playerWeightKg() : 0) + standingCharactersKg(box), accept });
   }
   // A puzzle area: a floor area counts every accepted block inside its box (stacked or not) and anything put down
   // there; a stacked area counts 0 or 1 (the block filling it) and weighs that block.
@@ -8754,7 +8765,9 @@ document.addEventListener('keydown',event=>{
           const by = target !== null ? (mechTargetBy.get(key) || controls.find(c => c.kind === 'tap' || c.kind === 'rules') || controls[0]) : null;
           const lastHold = mechLastHold.get(key) || controls.find(c => c.kind === 'hold');
           const secs = (c, k, d) => Math.max(0.2, Number(c?.[k]) || d);
+          const heldByStandIn = standInHold && standInHold.instanceId === instance.id && standInHold.mechId === m.id;
           if (winding) v = before + dt / secs(winding, 'open', 6);
+          else if (heldByStandIn && target === null) v = before; // the one left at the winch keeps holding it
           else if (target !== null) v = target > before ? Math.min(target, before + dt / secs(by, 'open', 6)) : Math.max(target, before - dt / secs(by, 'close', secs(by, 'open', 6)));
           else if (lastHold && Number(lastHold.back) > 0) v = before - dt / Number(lastHold.back);
           else v = before;
@@ -18736,7 +18749,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     const saved = seqProgress.components[compKey(p.id, c.id)] || null;
     return { x: saved?.x ?? (p.x + c.dx), depth: saved?.depth ?? c.depth, facing: saved?.facing ?? c.facing,
       animation: saved?.animation ?? c.animation, hidden: saved?.hidden ?? !!c.startHidden, holding: saved?.holding ?? c.holding ?? [],
-      asset: saved?.asset ?? c.asset };
+      asset: saved?.asset ?? c.asset, character: saved?.character || c.character };
   }
   const seqZoneSpan = (p, c) => ({ x0: p.x + c.dx - c.width / 2, x1: p.x + c.dx + c.width / 2 });
   // A placed sequence's extent along the journey (anchor and every component).
@@ -18778,8 +18791,11 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     const now = storyNow(), frames = [];
     for (const { p, body } of seqResolved) {
       for (const c of body.components) {
-        if (c.kind !== 'character' || !storyCharacterKnown(c.character)) continue;
+        if (c.kind !== 'character') continue;
         const key = compKey(p.id, c.id), place = seqComponentPlace(p, c);
+        // Taking turns (character-swap.js): the character the player left behind stands in for it.
+        const who = storyCharacterKnown(place.character) ? place.character : c.character;
+        if (!storyCharacterKnown(who)) continue;
         // A hidden character still moves (a Move it was making carries on), so an
         // effect attached to it keeps travelling; it just isn't drawn or blocking.
         let state = { x: place.x, depth: place.depth, facing: place.facing, animation: place.animation, moving: false, distance: 0 };
@@ -18802,12 +18818,12 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
         }
         if (!state.moving && !Number.isFinite(state.phaseStart) && live?.loopFrom?.animation === state.animation && now >= live.loopFrom.start)
           state = { ...state, phaseStart: live.loopFrom.start };
-        const scale = BASE_CHARACTER_SCALE * characterScaleMultiplier(c.character) * c.scale;
+        const scale = BASE_CHARACTER_SCALE * characterScaleMultiplier(who) * c.scale;
         const blocks = c.blocks === 'always' || (c.blocks === 'auto' && Math.abs(state.depth) <= 1.0);
-        frames.push({ key, placed: p.id, component: c.id, name: c.name, id: c.character, hidden: !!place.hidden, holding: place.holding,
-          wc: { speed: 1, offset: 0, scale: c.scale, character: c.character }, state, now, scale,
+        frames.push({ key, placed: p.id, component: c.id, name: who === c.character ? c.name : (characterVariantInfo(who)?.label || c.name), id: who, hidden: !!place.hidden, holding: place.holding,
+          wc: { speed: 1, offset: 0, scale: c.scale, character: who }, state, now, scale,
           x: state.x, z: state.depth, facing: state.facing, blocks,
-          radius: storyCollider(c.character).radius * scale, height: storyCollider(c.character).height * scale });
+          radius: storyCollider(who).radius * scale, height: storyCollider(who).height * scale });
       }
     }
     worldCharacterFrames = frames;
@@ -19143,6 +19159,10 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
         return now;
       case 'show':
         if (actor) { seqSavedFor(key).hidden = !step.visible; saveStoryProgress(); }
+        return now;
+      case 'companion':
+        // Taking turns (character-swap.js): it joins the player (the ⇄ button appears) or leaves.
+        if (actor?.kind === 'character') { if (step.action === 'leave') characterTurns()?.leave(key); else characterTurns()?.join(key); }
         return now;
       case 'object':
         // An object component appears, disappears or changes to another asset (shown).
@@ -19579,6 +19599,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   // given back.
   function seqResetSequence(placedId) {
     const r = seqResolved.find(x => x.p.id === placedId);
+    characterTurns()?.reset(`${placedId}:`); // a companion of this sequence goes; the player plays herself again
     seqStopSequence(placedId);
     const prefix = `${placedId}:`;
     for (const key of Object.keys(seqProgress.components)) if (key.startsWith(prefix)) delete seqProgress.components[key];
@@ -19608,6 +19629,41 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     const r = seqResolved.find(x => x.p.id === placedId);
     const once = r ? r.body.logic.filter(l => l.once && l.event) : [];
     return { played: once.filter(l => seqProgress.fired[seqLineKey(r.p, l)]).length, total: once.length };
+  }
+
+  // ---- Taking turns (character-swap.js, logic stage 7): a sequence character as the player's companion --------
+  // The module keeps the swap in story progress; this is what it asks of the game.
+  let characterTurnsApi = null;
+  let standInHold = null; // {instanceId, mechId}: the character left at a winch keeps holding it (no falling back)
+  function characterTurns() {
+    if (characterTurnsApi || !window.SideScrollSwap || !Seq) return characterTurnsApi;
+    const component = key => { for (const { p, body } of seqResolved) for (const c of body.components) if (compKey(p.id, c.id) === key) return c; return null; };
+    characterTurnsApi = window.SideScrollSwap.create({
+      progress: () => seqProgress,
+      save: () => saveStoryProgress(),
+      frame: key => { const f = worldCharacterFrames.find(x => x.key === key); return f ? { x: f.x, z: f.z, facing: f.facing, id: f.id, hidden: f.hidden } : null; },
+      defaultCharacter: key => component(key)?.character || null,
+      playerId: () => currentCharacterVariant,
+      player: () => ({ x: character.x, facing: character.lastFacing >= 0 ? 1 : -1 }),
+      setPlayer: (id, at) => {
+        if (id !== currentCharacterVariant && !applyCharacterVariant(id, false, false)) return false;
+        if (at) { placePlayerAt(at.x); character.lastFacing = at.facing; character.facing = at.facing; savePlayerPosition(true); }
+        return true;
+      },
+      setComponent: (key, patch) => {
+        const saved = seqSavedFor(key);
+        if ('character' in patch) { if (patch.character) saved.character = patch.character; else delete saved.character; }
+        for (const k of ['x', 'depth', 'facing']) if (Number.isFinite(patch[k])) saved[k] = patch[k];
+      },
+      canSwap: () => !editLocked() && !storyControlLocked() && !jumping && !climbState && !carriedObject && !interactionState && !pushingObject,
+      nameOf: id => characterVariantInfo(id)?.label || id,
+      onSwap: playingCompanion => {
+        if (playingCompanion && windState) { standInHold = { instanceId: windState.instanceId, mechId: windState.mechId }; stopWinding(); }
+        else if (!playingCompanion) standInHold = null;
+      },
+      host: document.body
+    });
+    return characterTurnsApi;
   }
 
   function resetStoryProgress() {
@@ -21911,6 +21967,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     }
 
     updateWorldCharacters();
+    characterTurns()?.update(now); // the ⇄ companion button (taking turns)
     updateStoryTriggers();
     if (climbState) updateClimbState(dt);
 

@@ -766,6 +766,15 @@ player's feet on `standingOnObject` as placed (`mechRideStart`: `SideScrollMechP
 `resolveObstacleMove`, `previousCameraX` shifted so she doesn't walk, `jumpOffset` for height). `mechMovePoint` = `moveSteps`. The counterweight plank asset still draws (and its old
 bridge socket stays suppressed) but has no physics; `obj.counterweightVisualAngle` is only a handcart wheel's turn.
 
+**Taking turns (10 Dec, stage 7):** `character-swap.js` (`window.SideScrollSwap.create(api)`, play only, before sidescroll.js) —
+event step `companion` {actor, action 'join'|'leave'} (a character row) → `characterTurns().join/leave(key)`; story progress
+`swap {companion 'sq:c', home (character id), playing}` (kept by `Seq.loadProgress` / `saveProgress`); a swap exchanges places and
+characters: the player `applyCharacterVariant(id, false, false)` + `placePlayerAt`, the component's progress `character` override
+(`seqComponentPlace().character`, drawn by `updateWorldCharacters`, named by the character). Button `#sidescroll-turns` (`update`
+each frame after `updateWorldCharacters`, writes only on change; `canSwap`: playing, not locked / jumping / climbing / carrying /
+pushing). Swapping while winding keeps that mechanism held (`standInHold`, no falling back) until swapping back.
+`seqResetSequence` → `reset(prefix)`. Areas' weight adds standing sequence characters (`standingCharactersKg`, `characterWeightKg`).
+
 **Terrain detail** (3 Dec): `terrainSectionDetail` (Map section → `{steps 2|4|5|10, offsets[steps−1] m, layers {path, near,
 farA, farB}}`, `cleanTerrainDetail`), saved as `detail` in `sidescroll.terrain-sections.v1` and in the terrain editor snapshot.
 Section **edges** are shared points: `terrainDetailEdges` (boundary i = between sections i and i + 1 → offset m), saved as

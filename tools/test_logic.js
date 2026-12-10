@@ -407,6 +407,20 @@ check('locked value', [L.cleanValue({ type: 'locked', locked: 'mc-gate' }), text
   check('built-in old logic seen', n > 0 || !st, true);
 }
 
+// ---- Stage 7: taking turns --------------------------------------------------------------------------------
+{
+  const ev = Seq.normaliseEvents({ events: [{ id: 'ev-turns1', name: 'T', roles: [{ id: 'r-fox001', name: 'Fox', kind: 'character' }],
+    steps: [{ type: 'companion', actor: 'r-fox001', action: 'leave' }, { type: 'companion', actor: 'r-fox001', action: 'weird' }] }] });
+  check('companion step: join / leave', ev[0].steps.map(st => [st.type, st.actor, st.action]), [['companion', 'r-fox001', 'leave'], ['companion', 'r-fox001', 'join']]);
+  localStorage.setItem(Seq.PROGRESS_KEY, JSON.stringify({ swap: { companion: 'sq-abc123:c-def456', home: 'char-1', playing: 1 },
+    components: { 'sq-abc123:c-def456': { x: 3, character: 'char-1' } } }));
+  const pr = Seq.loadProgress();
+  check('progress keeps the swap and the stand-in', [pr.swap, pr.components['sq-abc123:c-def456'].character], [{ companion: 'sq-abc123:c-def456', home: 'char-1', playing: true }, 'char-1']);
+  Seq.saveProgress(pr);
+  check('and saves them', Seq.loadProgress().swap?.playing, true);
+  localStorage.removeItem(Seq.PROGRESS_KEY);
+}
+
 // ---- Built-in content cleans up the same twice over ---------------------------------------------------
 require(path.join(root, 'project-defaults-data.js'));
 const builtIn = window.SIDESCROLL_PROJECT_DEFAULTS?.storage || {};

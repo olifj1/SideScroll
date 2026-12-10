@@ -98,14 +98,17 @@ Each stage is usable on its own and testable on the phone with placeholder art.
   ride on each other (the chain on the bridge). Pivot / closed / open are set with the transform pad.
 - Saved in the puzzle's progress, reset by Reset, shown live in the graph.
 
-### Stage 2 — The fox as a second playable character
+### Stage 2 — The fox as a second playable character (built 10 Dec as *taking turns*)
 - A sequence step brings a **companion** into the world (any character), stood at a mark.
 - A **swap** button (while a companion is present) switches who the player controls; the camera
   follows; the one left behind stays and keeps doing what it was (still winding, still in the lift).
-- A *Control* step option: make the player control a given character (back to Aureli at the end).
+- A *Control* step option: make the player control a given character (back to Aureli at the end). *(Not yet: the ⇄
+  button and the Companion step's Leaves cover it for now.)*
+- **Built:** event step **Companion** (Joins / Leaves), the ⇄ button, the one left behind keeps a winch held and weighs
+  down an area, saved in story progress and undone by the sequence's Reset (`character-swap.js`).
 - Progress remembers both positions and who is in control; safe recovery if closed halfway.
 
-### Stage 3 — Hook, lever and weight
+### Stage 3 — Hook, lever and weight (all buildable as content since 8–10 Dec)
 - **Lock:** a mechanism can be held where it is by an interaction (the fox at the hook) or a flag.
 - **Lever:** an object the player switches; drives a mechanism to open / closed.
 - **Weight:** characters (a weight each, set in Character Lab) and stones (Asset Lab) standing

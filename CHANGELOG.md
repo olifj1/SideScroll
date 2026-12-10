@@ -4,6 +4,11 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 `docs/patch-notes/`; history before that is in `docs/archive/SIDESCROLL_TASKS.md`.
 
 ## Unreleased
+- **Taking turns (logic stage 7, the fox swap).** New event step **Companion** (a character row → *Join / leave as a
+  companion*): while a character is your companion a **⇄** button lets you swap — play it where it stands while the
+  character you were stays where you left her (still holding a winch, still weighing down a lift area). Swap again to swap
+  back. Kept when the game is closed; the sequence's Reset puts everyone back. Areas' *weight* now counts sequence characters
+  standing in them. New file `character-swap.js`.
 - **Riding moving parts (logic stage 5).** The player standing on something a mechanism moves is carried with it — slid
   across, lifted, lowered or swung round as a drawbridge turns — without her legs walking.
 - **One logic system, stage 6b: the old puzzles are rules.** Fallen Tree, Stone Wall and Broken Bridge's coded systems are

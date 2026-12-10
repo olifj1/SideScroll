@@ -67,6 +67,7 @@
 
     // ---- Steps (timeline side sheet) ----
     'step.move': { title: 'Using', text: 'An action slot: each character plays its own animation for it.' },
+    'step.companion': { title: 'Companion', text: 'Joins: while this character is with the player, a ⇄ button lets the player swap — play this character where it stands, while the one she was playing stays behind where she left it (still holding a winch she was winding). Swap again to swap back; one character at a time. Leaves: the player swaps back first if she is playing it. The swap is kept if the game is closed, and the sequence’s Reset (or Reset story) puts everyone back. Rules and lines can check who is played with Only → Played as.' },
     'step.control': { title: 'Control', text: 'Control always comes back to the player when the event ends.' },
     'step.camera.shot': { title: 'Camera shot', text: 'The camera holds the shot until the next Camera step; it goes back to the player when the event ends.' },
     'step.camera.keep': { title: 'Camera shot (kept)', text: 'The shot stays when the event ends: bring it back with a Camera “Back to the player” step, e.g. on a line When the player leaves a zone.' },

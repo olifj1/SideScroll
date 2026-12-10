@@ -46,10 +46,12 @@
     look:    { label: 'Look', help: 'changes the world\u2019s look (fog and colour) to a saved look, or back to the base look', roles: {} },
     object:  { label: 'Object', help: 'an object appears, disappears or changes to another asset (the note picked up, the food eaten)', roles: { actor: 'object' } },
     wear:    { label: 'Wear', help: 'the player puts on or takes off something worn (the bag; Asset Lab → Wear)', roles: {} },
+    companion: { label: 'Companion', help: 'a character joins the player as a companion (a ⇄ button lets the player swap and play it, taking turns), or leaves', roles: { actor: 'character' } },
     ask:     { label: 'Ask for an item', help: 'a character waits for the player to offer an item from the bag; the right one is accepted, anything else gets “no”', roles: { actor: 'character' } }
   });
   const OBJECT_ACTIONS = Object.freeze({ show: 'Appears', hide: 'Disappears', swap: 'Changes to…' });
-  const PLAYER = 'player'; // Say: the player speaks (the character being played)
+  const PLAYER = 'player';
+  const CHAR_ID = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,79}$/; // a character id // Say: the player speaks (the character being played)
   const PROP_ACTIONS = Object.freeze({ give: 'Hold it', take: 'Put it away', drop: 'Drop it', release: 'Let go' });
   // An asset name (built-in or imported): what a character holds.
   const PROP_NAME = /^[a-z0-9][a-z0-9-]{0,63}$/;
@@ -135,6 +137,9 @@
         break;
       case 'show':
         out.visible = raw.visible !== false;
+        break;
+      case 'companion':
+        out.action = raw.action === 'leave' ? 'leave' : 'join';
         break;
       case 'object':
         out.action = OBJECT_ACTIONS[raw.action] ? raw.action : 'hide';
@@ -361,6 +366,9 @@
       if (Object.keys(items).length) out.taken[k] = items;
     }
     for (const [k, v] of Object.entries(raw?.flags || {})) if (v && flagName(k) === k) out.flags[k] = true;
+    // Taking turns (character-swap.js): who is the player's companion, who she was, whether she plays it now.
+    if (raw?.swap && /^sq-[a-z0-9]+:c-[a-z0-9]+$/.test(raw.swap.companion || '') && CHAR_ID.test(raw.swap.home || ''))
+      out.swap = { companion: raw.swap.companion, home: raw.swap.home, playing: !!raw.swap.playing };
     for (const [k, v] of Object.entries(raw?.fired || {})) if (v && /^sq-[a-z0-9]+:l-[a-z0-9]+$/.test(k)) out.fired[k] = true;
     for (const [k, v] of Object.entries(raw?.running || {})) if (v && /^sq-[a-z0-9]+:l-[a-z0-9]+$/.test(k)) (out.running ||= {})[k] = true;
     for (const [k, v] of Object.entries(raw?.components || {})) {
@@ -371,6 +379,8 @@
       if (v.facing !== undefined) c.facing = facing(v.facing);
       const a = animationKey(v.animation, null); if (a) c.animation = a;
       if (v.hidden !== undefined) c.hidden = !!v.hidden;
+      // Taking turns (character-swap.js): the character the player left behind, standing in for it.
+      if (typeof v.character === 'string' && CHAR_ID.test(v.character)) c.character = v.character;
       if (Number.isFinite(Number(v.value))) c.value = round(clamp(v.value, -9999, 9999, 0), 100); // a counter component's number
       // Props: what it holds now (a Prop step changed it) and what it dropped.
       if (Array.isArray(v.holding)) c.holding = [...new Set(v.holding.map(propName).filter(Boolean))].slice(0, MAX_HELD);
@@ -391,10 +401,10 @@
   }
   function saveProgress(p) {
     const empty = !Object.keys(p?.flags || {}).length && !Object.keys(p?.fired || {}).length && !Object.keys(p?.components || {}).length
-      && !Object.keys(p?.taken || {}).length && !p?.look && !Object.keys(p?.running || {}).length && !Object.keys(p?.numbers || {}).length;
+      && !Object.keys(p?.taken || {}).length && !p?.look && !p?.swap && !Object.keys(p?.running || {}).length && !Object.keys(p?.numbers || {}).length;
     if (empty) localStorage.removeItem(PROGRESS_KEY);
     else localStorage.setItem(PROGRESS_KEY, JSON.stringify({ schema: PROGRESS_KEY, flags: p.flags, fired: p.fired, components: p.components, taken: p.taken || {},
-      ...(p.look ? { look: p.look } : {}), ...(Object.keys(p.running || {}).length ? { running: p.running } : {}),
+      ...(p.look ? { look: p.look } : {}), ...(p.swap ? { swap: p.swap } : {}), ...(Object.keys(p.running || {}).length ? { running: p.running } : {}),
       ...(Object.keys(p.numbers || {}).length ? { numbers: p.numbers } : {}) }));
   }
 
