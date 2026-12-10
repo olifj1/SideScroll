@@ -4,6 +4,8 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 `docs/patch-notes/`; history before that is in `docs/archive/SIDESCROLL_TASKS.md`.
 
 ## Unreleased
+- **Riding moving parts (logic stage 5).** The player standing on something a mechanism moves is carried with it — slid
+  across, lifted, lowered or swung round as a drawbridge turns — without her legs walking.
 - **One logic system, stage 6b: the old puzzles are rules.** Fallen Tree, Stone Wall and Broken Bridge's coded systems are
   turned into areas, rules and a mechanism each time they load (`puzzle-legacy.js`, tested in node): Entry / Exit → an
   **Exit** area and *Reach the exit → solved*; Socket Completion → *Every socket is filled → solved*; Completion Reward → *The

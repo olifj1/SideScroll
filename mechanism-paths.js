@@ -83,5 +83,31 @@
     return { kind: 'path', x0: x, y0: y, x1: x + 1, y1: y + 0.2, x2: x + 2.5, y2: y + 0.2, x3: x + 3.5, y3: y - 1.5, spin: 0, speeds: [1, 1, 1] };
   }
 
-  window.SideScrollMechPaths = Object.freeze({ at, timed, sample, starter, speedAt, EASE_IN });
+  // A moved part's steps (the game's mechStepsOf: each {angle (rad, about hx, hy from the origin ox, oy), dx, dy}, in
+  // order) applied to a point, and undone (the point on the part as placed) — so whoever stands on a part can be carried
+  // with it (logic stage 5: the player rides a drawbridge or a lift).
+  function moveSteps(steps, x, y, ox, oy) {
+    let px = x, py = y;
+    for (const st of steps || []) {
+      if (st.angle) {
+        const hx = ox + st.hx, hy = oy + st.hy, c = Math.cos(st.angle), s = Math.sin(st.angle), dx = px - hx, dy = py - hy;
+        px = hx + dx * c - dy * s; py = hy + dx * s + dy * c;
+      }
+      px += st.dx || 0; py += st.dy || 0;
+    }
+    return { x: px, y: py };
+  }
+  function unmoveSteps(steps, x, y, ox, oy) {
+    let px = x, py = y;
+    for (const st of [...(steps || [])].reverse()) {
+      px -= st.dx || 0; py -= st.dy || 0;
+      if (st.angle) {
+        const hx = ox + st.hx, hy = oy + st.hy, c = Math.cos(-st.angle), s = Math.sin(-st.angle), dx = px - hx, dy = py - hy;
+        px = hx + dx * c - dy * s; py = hy + dx * s + dy * c;
+      }
+    }
+    return { x: px, y: py };
+  }
+
+  window.SideScrollMechPaths = Object.freeze({ at, timed, sample, starter, speedAt, EASE_IN, moveSteps, unmoveSteps });
 })();
