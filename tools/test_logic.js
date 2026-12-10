@@ -17,6 +17,7 @@ require(path.join(root, 'story-flow.js'));
 require(path.join(root, 'logic-runtime.js'));
 require(path.join(root, 'logic-areas.js'));
 require(path.join(root, 'mechanism-paths.js'));
+require(path.join(root, 'puzzle-legacy.js'));
 const L = window.SideScrollLogic, Seq = window.SideScrollSequences, PL = window.SideScrollPuzzleLogic;
 
 let failed = 0, passed = 0;
@@ -34,7 +35,7 @@ check('sequence WHEN list', Seq.WHEN, {
   load: 'The sequence starts', enter: 'The player walks into an area', leave: 'The player leaves an area',
   action: 'The player presses Action in an area', finish: 'Another line has finished', flag: 'A story flag is set or cleared',
   value: 'A value reaches a number', timer: 'After some time' });
-check('puzzle triggers', Object.keys(L.triggersFor('puzzle')), ['load', 'enter', 'leave', 'action', 'use', 'spots', 'sockets', 'finish', 'flag', 'value', 'timer']);
+check('puzzle triggers', Object.keys(L.triggersFor('puzzle')), ['load', 'enter', 'leave', 'action', 'use', 'spots', 'sockets', 'solved', 'finish', 'flag', 'value', 'timer']);
 ok('puzzle ACTIONS are the core ACTIONS', PL.ACTIONS === L.ACTIONS);
 ok('sequence conditions are the core ones', Seq.normaliseCondition === L.normaliseCondition && Seq.conditionMet === L.conditionMet);
 ok('puzzle conditionText is the core one', PL.conditionText === L.conditionText);
@@ -363,6 +364,44 @@ check('locked value', [L.cleanValue({ type: 'locked', locked: 'mc-gate' }), text
   const half = MP.timed(mv, 0.5), even = MP.timed({ ...mv, speeds: [1, 1, 1] }, 0.5);
   check('curve: slow start, fast end — half the time covers less than half the way', half.along < even.along, true);
   check('curve: spins by the end', MP.at({ ...mv, spin: -8 }, 1).spin, -8);
+}
+
+// ---- Stage 6b: the old coded systems become rules ------------------------------------------------------
+{
+  const LG = window.SideScrollPuzzleLegacy;
+  check('solved trigger', [L.cleanWhen({ type: 'solved' }, 'puzzle'), L.whenParts({ type: 'solved' }, 'puzzle').map(p => p.text).join('')], [{ type: 'solved' }, 'When the puzzle is solved']);
+  const same = [{ type: PL.TYPE, id: PL.RECORD_ID, spots: [], rules: [] }];
+  check('nothing old: unchanged', LG.convert(same).logic, same);
+  // The fallen tree: Entry / Exit, exit line 5.18 m from the marker, going right.
+  const tree = LG.convert([{ type: 'entry-exit', entryMode: 'bounds', entryEdge: 'min', exitMode: 'manual', exitEdge: 'max', exitX: 5.18 }], { bounds: { minX: -7, maxX: 11 } });
+  const tr = tree.logic.find(r => r.type === PL.TYPE);
+  check('exit: an area just past the line', tr.spots.map(sp => [sp.id, sp.dx, sp.width]), [['sp-legexit', 6.68, 3]]);
+  check('exit: walking into it solves', tr.rules.map(r => [r.id, r.when.type, r.when.spot, r.do.map(a => a.type)]), [['pr-legexit', 'enter', 'sp-legexit', ['solve']]]);
+  check('exit: only the rules record is left', tree.logic.length, 1);
+  // The stone wall: sockets + the Forest Key, beside an existing rules record (kept).
+  const wall = LG.convert([{ type: 'socket-completion' }, { type: 'completion-reward', itemId: 'forest-key' }, { type: PL.TYPE, id: PL.RECORD_ID, rules: [{ id: 'pr-mine01', when: { type: 'load' }, do: [{ type: 'think', text: 'hi' }] }] }]);
+  const wr = wall.logic.find(r => r.type === PL.TYPE);
+  check('sockets + reward: rules added after the author\'s own', wr.rules.map(r => [r.id, r.when.type, r.do.map(a => a.type).join()]), [['pr-mine01', 'load', 'think'], ['pr-legsock', 'sockets', 'solve'], ['pr-legrewd', 'solved', 'place']]);
+  check('converted ids reported', wall.converted, ['pr-legsock', 'pr-legrewd']);
+  check('sockets win over entry / exit (as before)', LG.convert([{ type: 'socket-completion' }, { type: 'entry-exit' }]).logic[0].spots, []);
+  // The broken bridge: the cart path (world y → above the floor at the marker).
+  const cp = { enabled: true, duration: 1.25, speedStart: 0.7, speedMid: 2.5, speedEnd: 3, finalRotationDeg: 0,
+    start: { x: -2.4, y: -4.57, z: 0 }, c1: { x: -0.49, y: -4.43, z: 0 }, c2: { x: 1.42, y: -4.24, z: 0 }, land: { x: 1.17, y: -6.23, z: 0 } };
+  const bridge = LG.convert([{ type: 'cart-path', targetObjectId: 'cart-1' }], { cartPath: cp, cartObject: 'cart-1', floorY: -4.5 });
+  const br = bridge.logic[0];
+  check('cart: an area at the start that takes only the cart', br.spots.map(sp => [sp.id, sp.dx, sp.accepts]), [['sp-legcart', -1.9, { kind: 'object', object: 'cart-1' }]]);
+  check('cart: the path as a curve mechanism', br.mechanisms[0].parts[0].move, { kind: 'path', x0: -2.4, y0: -0.07, x1: -0.49, y1: 0.07, x2: 1.42, y2: 0.26, x3: 1.17, y3: -1.73, spin: 0, speeds: [0.7, 2.5, 3] });
+  check('cart: its Rules behaviour takes the duration', [br.mechanisms[0].controls[0].kind, br.mechanisms[0].controls[0].open], ['rules', 1.25]);
+  check('cart: two rules (rolls, lands → landed cart, solved)', br.rules.map(r => [r.id, r.when.type, r.do.map(a => a.type).join()]), [['pr-legcart', 'spots', 'mech,think'], ['pr-legland', 'value', 'swap,think,solve']]);
+  check('cart: a path that was never switched on stays off', LG.convert([{ type: 'cart-path' }], { cartPath: { ...cp, enabled: false }, cartObject: 'cart-1' }).logic[0].mechanisms, []);
+  check('converting twice gives the same', LG.convert(bridge.logic, { cartPath: cp, cartObject: 'cart-1', floorY: -4.5 }).logic, bridge.logic);
+  check('converted records clean up stable', PL.normalise(JSON.parse(JSON.stringify(br))), br);
+  // Built-in content: every puzzle state's old logic converts.
+  require(path.join(root, 'project-defaults-data.js'));
+  const st = (() => { try { return JSON.parse(window.SIDESCROLL_PROJECT_DEFAULTS?.storage?.['sidescroll.puzzle-groups.state.v1'] || 'null'); } catch (_) { return null; } })();
+  let n = 0;
+  for (const v of Object.values(st || {})) if (Array.isArray(v?.logicDraft) && v.logicDraft.some(LG.isLegacy)) { n++; LG.convert(v.logicDraft, { bounds: { minX: -5, maxX: 5 }, cartPath: v.cartPathDraft, cartObject: 'x' }); }
+  check('built-in old logic seen', n > 0 || !st, true);
 }
 
 // ---- Built-in content cleans up the same twice over ---------------------------------------------------

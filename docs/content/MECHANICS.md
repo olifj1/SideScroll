@@ -21,15 +21,15 @@ plan docs named here.
 | Sockets | Built | Asset Lab sockets on a host; a rule *When every socket is filled* (10 Dec; was Socket Completion) | P02 |
 | Spots and rules | Built (30 Nov) | Puzzle → Logic → Spots / Rules (`docs/PUZZLE_LOGIC_PLAN.md`) | — (P05 lift, planned) |
 | Start / Solved state | Built | Puzzle → Set Start / Solved State | all puzzles |
-| Entry / Exit completion | Old | Puzzle Logic system | P01 |
-| Completion reward | Old | Puzzle Logic system | P02 |
-| Cart path (roll into the river) | Old | Puzzle Logic system | P03 |
+| Entry / Exit completion | Built (10 Dec, converted) | An area + *walks into an area → solved* | P01 |
+| Completion reward | Built (10 Dec, converted) | *The puzzle is solved → put an item on the ground* | P02, P03 |
+| Cart path (roll into the river) | Built (10 Dec, converted) | A mechanism part following a curve + rules | P03 |
 | River / world modifier | Old | Puzzle-owned `worldModifiers` | P03 |
 | Terrain detail (sculpted dips and rises) | Built (3 Dec) | Editor → Terrain → Detail | P05 (moat, planned) |
 | Water surface (flat water effect) | Built (3 Dec) | Asset Lab → + Add → New water | P05 (moat, planned) |
 | Thought nodes | Built | Editor → World objects → Thought | P01, P03 |
-| Put an item on the ground (reward to pick up) | Built (10 Dec) | A rule's *Put an item on the ground* | P02 (to be converted) |
-| Mechanism part follows a curve | Built (10 Dec) | Puzzle → Logic → a mechanism → a part → **Curve** | P03 (to be converted) |
+| Put an item on the ground (reward to pick up) | Built (10 Dec) | A rule's *Put an item on the ground* | P02, P03 |
+| Mechanism part follows a curve | Built (10 Dec) | Puzzle → Logic → a mechanism → a part → **Curve** | P03 |
 
 ## Items
 | Mechanic | Status | How it is authored | Used by |

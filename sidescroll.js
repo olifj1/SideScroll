@@ -656,7 +656,6 @@
   const puzzleWorkspaceSourceEl = document.getElementById('sidescroll-puzzle-workspace-source');
   const puzzleWorkspaceInfoEl = document.getElementById('sidescroll-puzzle-workspace-info');
   const puzzleWorkspaceRespawnEl = document.getElementById('sidescroll-puzzle-workspace-respawn-info');
-  const puzzleWorkspaceCartEl = document.getElementById('sidescroll-puzzle-workspace-cart-info');
   const puzzleWorkspaceOverrideStatusEl = document.getElementById('sidescroll-puzzle-workspace-override-status');
   const puzzleWorkspaceRevertTemplateBtn = document.getElementById('sidescroll-puzzle-workspace-revert-template');
   const puzzleWorkspaceTemplateWarningEl = document.getElementById('sidescroll-puzzle-workspace-template-warning');
@@ -725,54 +724,6 @@
   const puzzleRespawnTriggerRowEl = document.getElementById('sidescroll-puzzle-respawn-trigger-row');
   const puzzleRespawnTriggerInput = document.getElementById('sidescroll-puzzle-respawn-trigger');
   const puzzleRespawnTriggerValue = document.getElementById('sidescroll-puzzle-respawn-trigger-value');
-  const puzzleLogicCountEl = document.getElementById('sidescroll-puzzle-logic-count');
-  const puzzleLogicAddBtn = document.getElementById('sidescroll-puzzle-logic-add');
-  const puzzleLogicListEl = document.getElementById('sidescroll-puzzle-logic-list');
-  const puzzleLogicEmptyEl = document.getElementById('sidescroll-puzzle-logic-empty');
-  const puzzleLogicInspectorEl = document.getElementById('sidescroll-puzzle-logic-inspector');
-  const puzzleLogicNameEl = document.getElementById('sidescroll-puzzle-logic-name');
-  const puzzleLogicTypeEl = document.getElementById('sidescroll-puzzle-logic-type');
-  const puzzleLogicDescriptionEl = document.getElementById('sidescroll-puzzle-logic-description');
-  const puzzleLogicCartEl = document.getElementById('sidescroll-puzzle-logic-cart');
-  const puzzleLogicSocketsEl = document.getElementById('sidescroll-puzzle-logic-sockets');
-  const puzzleLogicSocketStatusEl = document.getElementById('sidescroll-puzzle-logic-socket-status');
-  const puzzleLogicRewardEl = document.getElementById('sidescroll-puzzle-logic-reward');
-  const puzzleLogicRewardItemEl = document.getElementById('sidescroll-puzzle-logic-reward-item');
-  const puzzleLogicRewardStatusEl = document.getElementById('sidescroll-puzzle-logic-reward-status');
-  const puzzleLogicEntryExitEl = document.getElementById('sidescroll-puzzle-logic-entry-exit');
-  const puzzleLogicEntryExitStatusEl = document.getElementById('sidescroll-puzzle-logic-entry-exit-status');
-  const puzzleLogicEntryValueEl = document.getElementById('sidescroll-puzzle-logic-entry-value');
-  const puzzleLogicExitValueEl = document.getElementById('sidescroll-puzzle-logic-exit-value');
-  const puzzleLogicEntryMoveBtn = document.getElementById('sidescroll-puzzle-logic-entry-move');
-  const puzzleLogicExitMoveBtn = document.getElementById('sidescroll-puzzle-logic-exit-move');
-  const puzzleLogicEntryAutoBtn = document.getElementById('sidescroll-puzzle-logic-entry-auto');
-  const puzzleLogicExitAutoBtn = document.getElementById('sidescroll-puzzle-logic-exit-auto');
-  const puzzleLogicEntryExitAutoBtn = document.getElementById('sidescroll-puzzle-logic-entry-exit-auto');
-  const puzzleLogicRemoveBtn = document.getElementById('sidescroll-puzzle-logic-remove');
-  const puzzleCartPathEditBtn = document.getElementById('sidescroll-puzzle-cart-path-edit');
-  const puzzleCartPathTools = document.getElementById('sidescroll-puzzle-cart-path-tools');
-  const puzzleCartPathToggleBtn = document.getElementById('sidescroll-puzzle-cart-path-toggle');
-  const puzzleCartPathStartCartBtn = document.getElementById('sidescroll-puzzle-cart-path-start-cart');
-  const puzzleCartPathDurationDownBtn = document.getElementById('sidescroll-puzzle-cart-path-duration-down');
-  const puzzleCartPathDurationUpBtn = document.getElementById('sidescroll-puzzle-cart-path-duration-up');
-  const puzzleCartPathDurationValue = document.getElementById('sidescroll-puzzle-cart-path-duration-value');
-  const puzzleCartPathAngleDownBtn = document.getElementById('sidescroll-puzzle-cart-path-angle-down');
-  const puzzleCartPathAngleZeroBtn = document.getElementById('sidescroll-puzzle-cart-path-angle-zero');
-  const puzzleCartPathAngleUpBtn = document.getElementById('sidescroll-puzzle-cart-path-angle-up');
-  const puzzleCartPathMatchPushBtn = document.getElementById('sidescroll-puzzle-cart-path-match-push');
-  const puzzleCartPathAngleValue = document.getElementById('sidescroll-puzzle-cart-path-angle-value');
-  const puzzleCartPathPreviewBtn = document.getElementById('sidescroll-puzzle-cart-path-preview');
-  const puzzleCartPathScrub = document.getElementById('sidescroll-puzzle-cart-path-scrub');
-  const puzzleCartPathPreviewTime = document.getElementById('sidescroll-puzzle-cart-path-preview-time');
-  const puzzleCartPathSpeedStartDownBtn = document.getElementById('sidescroll-puzzle-cart-path-speed-start-down');
-  const puzzleCartPathSpeedStartUpBtn = document.getElementById('sidescroll-puzzle-cart-path-speed-start-up');
-  const puzzleCartPathSpeedStartValue = document.getElementById('sidescroll-puzzle-cart-path-speed-start-value');
-  const puzzleCartPathSpeedMidDownBtn = document.getElementById('sidescroll-puzzle-cart-path-speed-mid-down');
-  const puzzleCartPathSpeedMidUpBtn = document.getElementById('sidescroll-puzzle-cart-path-speed-mid-up');
-  const puzzleCartPathSpeedMidValue = document.getElementById('sidescroll-puzzle-cart-path-speed-mid-value');
-  const puzzleCartPathSpeedEndDownBtn = document.getElementById('sidescroll-puzzle-cart-path-speed-end-down');
-  const puzzleCartPathSpeedEndUpBtn = document.getElementById('sidescroll-puzzle-cart-path-speed-end-up');
-  const puzzleCartPathSpeedEndValue = document.getElementById('sidescroll-puzzle-cart-path-speed-end-value');
   const puzzleEditLayerSwitch = document.getElementById('sidescroll-puzzle-edit-layer-switch');
   const puzzlePiecesLayerBtn = document.getElementById('sidescroll-puzzle-layer-pieces');
   const puzzleDressingLayerBtn = document.getElementById('sidescroll-puzzle-layer-dressing');
@@ -4662,8 +4613,8 @@ document.addEventListener('keydown',event=>{
     const managedPieces = new Set(managed.map(entry => entry?.pieceAsset).filter(Boolean));
 
     // Asset Lab entries override scene-authored sockets one linked piece at a time.
-    // Old counterweight-plank scene sockets are always suppressed so a mistaken
-    // in-game socket from earlier builds cannot keep affecting the bridge.
+    // Old counterweight-plank scene sockets are always suppressed (the plank's
+    // counterweight bridge was retired; its code went in logic stage 6).
     const result = legacy.filter(socket =>
       socket?.pieceAsset !== 'counterweight-plank' &&
       !managedPieces.has(socket?.pieceAsset)
@@ -4692,280 +4643,7 @@ document.addEventListener('keydown',event=>{
     );
   }
 
-  const DEFAULT_COUNTERWEIGHT_MECHANISM = Object.freeze({
-    type:'counterweightPlank',
-    // The pivot is intentionally close to one end. This is both the bridge
-    // socket point and the pickup point, so a player can approach it from the
-    // end of a loose plank rather than needing to stand on the middle.
-    pivotX:0.23,pivotY:0.50,
-    // The counterweight zone lives entirely behind the pivot.
-    zoneStart:0.00,zoneEnd:0.23,zoneY:0.60,zoneDepth:1.20,
-    minimumOverlap:0.50,
-    logWeight:1.30,playerWeight:1.00,
-    maxTipDeg:32,fallAngleDeg:12
-  });
-
-  function assetMechanism(assetName) {
-    if (assetName !== 'counterweight-plank') return assetMechanismDefaults?.[assetName] || null;
-    return {...DEFAULT_COUNTERWEIGHT_MECHANISM,...(assetMechanismDefaults?.[assetName]||{})};
-  }
-
-  function isCounterweightPlank(obj) {
-    return !!obj && assetMechanism(obj.assetName)?.type === 'counterweightPlank';
-  }
-
-  function counterweightMechanism(obj) {
-    return isCounterweightPlank(obj) ? assetMechanism(obj.assetName) : null;
-  }
-
-  function mechanismVisualU(obj, u) {
-    return obj?.flip ? 1 - u : u;
-  }
-
-  function counterweightPivotBaseWorld(obj) {
-    const mech = counterweightMechanism(obj);
-    if (!mech) return null;
-    const u = mechanismVisualU(obj, Rig.clamp(Number(mech.pivotX) || 0.23, 0, 1));
-    return {
-      x: obj.x + (u - 0.5) * obj.sx,
-      y: obj.y + Rig.clamp(Number(mech.pivotY) || 0.5, 0, 1) * obj.sy,
-      z: obj.z
-    };
-  }
-
-  function counterweightAngleFor(obj) {
-    return isCounterweightPlank(obj) && obj.socketedTo ? (Number(obj.counterweightAngle) || 0) : 0;
-  }
-
-  function rotateAround(pointX, pointY, pivotX, pivotY, angle) {
-    const c = Math.cos(angle), s = Math.sin(angle);
-    const dx = pointX - pivotX, dy = pointY - pivotY;
-    return {
-      x: pivotX + dx * c - dy * s,
-      y: pivotY + dx * s + dy * c
-    };
-  }
-
-  function counterweightObjectOrigin(obj, angle = counterweightAngleFor(obj), aroundX = obj.x) {
-    const mech = counterweightMechanism(obj);
-    if (!mech || !angle) return { x:aroundX, y:obj.y };
-    const u = mechanismVisualU(obj, Rig.clamp(Number(mech.pivotX) || 0.23, 0, 1));
-    const localPivotX = (u - 0.5) * obj.sx;
-    const localPivotY = Rig.clamp(Number(mech.pivotY) || 0.5, 0, 1) * obj.sy;
-    const pivotX = aroundX + localPivotX;
-    const pivotY = obj.y + localPivotY;
-    const c = Math.cos(angle), s = Math.sin(angle);
-    return {
-      x: pivotX - (localPivotX * c - localPivotY * s),
-      y: pivotY - (localPivotX * s + localPivotY * c)
-    };
-  }
-
-  function counterweightWorldToRest(obj, worldX, worldY) {
-    const pivot = counterweightPivotBaseWorld(obj);
-    if (!pivot) return { x:worldX, y:worldY };
-    const angle = counterweightAngleFor(obj);
-    if (!angle) return { x:worldX, y:worldY };
-    return rotateAround(worldX, worldY, pivot.x, pivot.y, -angle);
-  }
-
-  function counterweightZoneRestBounds(obj) {
-    const mech = counterweightMechanism(obj);
-    if (!mech) return null;
-    let a = mechanismVisualU(obj, Rig.clamp(Number(mech.zoneStart) || 0.00, 0, 1));
-    let b = mechanismVisualU(obj, Rig.clamp(Number(mech.zoneEnd) || 0.23, 0, 1));
-    if (a > b) [a,b] = [b,a];
-    return {
-      minX: obj.x + (a - 0.5) * obj.sx,
-      maxX: obj.x + (b - 0.5) * obj.sx,
-      minZ: obj.z - Math.max(0.15, Number(mech.zoneDepth) || 1.2) * 0.5,
-      maxZ: obj.z + Math.max(0.15, Number(mech.zoneDepth) || 1.2) * 0.5
-    };
-  }
-
-  function counterweightZoneLineWorld(obj) {
-    const mech = counterweightMechanism(obj);
-    const bounds = counterweightZoneRestBounds(obj);
-    const pivot = counterweightPivotBaseWorld(obj);
-    if (!mech || !bounds || !pivot) return null;
-    const y = obj.y + Rig.clamp(Number(mech.zoneY) || 0.60, 0, 1) * obj.sy;
-    const angle = counterweightAngleFor(obj);
-    const a = rotateAround(bounds.minX, y, pivot.x, pivot.y, angle);
-    const b = rotateAround(bounds.maxX, y, pivot.x, pivot.y, angle);
-    return { a:{...a,z:obj.z}, b:{...b,z:obj.z} };
-  }
-
-  function counterweightZoneOverlapFraction(plank, item, worldX = item?.x, worldZ = item?.z) {
-    const zone = counterweightZoneRestBounds(plank);
-    if (!zone || !item || !Number.isFinite(worldX) || !Number.isFinite(worldZ)) return 0;
-    const rest = counterweightWorldToRest(plank, worldX, item.y ?? plank.y);
-    const halfW = Math.max(0.08, item.collision?.halfWidth ?? crateHalfWidth(item));
-    const halfD = Math.max(0.08, (item.collision?.depth ?? 0.56) * 0.5);
-    const minX = rest.x - halfW, maxX = rest.x + halfW;
-    const minZ = worldZ - halfD, maxZ = worldZ + halfD;
-    const overlapX = Math.max(0, Math.min(maxX,zone.maxX) - Math.max(minX,zone.minX));
-    const overlapZ = Math.max(0, Math.min(maxZ,zone.maxZ) - Math.max(minZ,zone.minZ));
-
-    // Path-locked puzzle logs cannot be meaningfully aimed in depth while being
-    // carried, and the player is shown a 1D blue line. For those logs, make the
-    // acceptance test the visible horizontal overlap. Free-depth objects still
-    // use the full 2D footprint.
-    if (item.gameplayLayerLocked !== false) {
-      return overlapX / Math.max(0.0001, maxX-minX);
-    }
-    return (overlapX * overlapZ) / Math.max(0.0001, (maxX-minX) * (maxZ-minZ));
-  }
-
-  function counterweightPlankById(id) {
-    if (!id) return null;
-    return allSceneObjects().find(obj => !obj.deleted && obj.id === id && isCounterweightPlank(obj)) || null;
-  }
-
-  function boundCounterweightLogs(plank) {
-    if (!plank) return [];
-    return allSceneObjects().filter(obj => !obj.deleted && obj.counterweightBoundTo?.plankId === plank.id);
-  }
-
-  function unbindCounterweightLog(obj) {
-    if (!obj?.counterweightBoundTo) return false;
-    obj.counterweightBoundTo = null;
-    obj.counterweightVisualAngle = 0;
-    return true;
-  }
-
-  function bindCounterweightLog(plank, obj) {
-    if (!plank || !obj || obj.carried || obj.counterweightBoundTo) return false;
-    const mech = counterweightMechanism(plank);
-    if (!mech || !plank.socketedTo || !objectHasBehaviour(obj,'stackable')) return false;
-    if (plank.puzzleInstanceId && obj.puzzleInstanceId !== plank.puzzleInstanceId) return false;
-    const threshold = Number(mech.minimumOverlap) || 0.50;
-    if (counterweightZoneOverlapFraction(plank,obj) <= threshold + 0.0001) return false;
-
-    const top = collisionTopHeightAtX(plank,obj.x);
-    const directlyOnPlank = Number.isFinite(top) && Math.abs(obj.y - top) <= 0.22;
-    const supportedByBoundLog = boundCounterweightLogs(plank).some(other => {
-      if (other === obj) return false;
-      const otherX = objectXNear(other,obj.x);
-      if (Math.abs(otherX - obj.x) > STACK_COLUMN_ALIGN_TOLERANCE + 0.08) return false;
-      return Math.abs((other.y + stackHeightOf(other)) - obj.y) <= 0.18;
-    });
-    if (!directlyOnPlank && !supportedByBoundLog) return false;
-
-    const pivot = counterweightPivotBaseWorld(plank);
-    const angle = counterweightAngleFor(plank);
-    const c = Math.cos(-angle), s = Math.sin(-angle);
-    const dx = obj.x - pivot.x, dy = obj.y - pivot.y;
-    obj.counterweightBoundTo = {
-      plankId: plank.id,
-      localX: dx * c - dy * s,
-      localY: dx * s + dy * c,
-      localZ: obj.z - plank.z
-    };
-    obj.counterweightVisualAngle = angle;
-    return true;
-  }
-
-  function updateBoundCounterweightLog(plank,obj) {
-    const bind = obj?.counterweightBoundTo;
-    const pivot = counterweightPivotBaseWorld(plank);
-    if (!bind || !pivot) return;
-    const angle = counterweightAngleFor(plank);
-    const c = Math.cos(angle), s = Math.sin(angle);
-    obj.x = pivot.x + bind.localX * c - bind.localY * s;
-    obj.y = pivot.y + bind.localX * s + bind.localY * c;
-    obj.z = plank.z + bind.localZ;
-    obj.counterweightVisualAngle = angle;
-  }
-
-  function refreshCounterweightBindings() {
-    const objects = allSceneObjects();
-    for (const obj of objects) {
-      if (!obj.counterweightBoundTo) continue;
-      const plank = counterweightPlankById(obj.counterweightBoundTo.plankId);
-      if (!plank || !plank.socketedTo || obj.carried) unbindCounterweightLog(obj);
-    }
-    for (const plank of objects) {
-      if (!isCounterweightPlank(plank) || plank.deleted || plank.carried || !plank.socketedTo) continue;
-      for (const obj of objects) {
-        if (obj === plank || obj.deleted || obj.carried || obj.counterweightBoundTo) continue;
-        if (!objectHasBehaviour(obj,'stackable')) continue;
-        bindCounterweightLog(plank,obj);
-      }
-    }
-  }
-
-  function counterweightPlayerLocalX(plank) {
-    if (!plank || standingOnObject !== plank || jumping) return 0;
-    const pivot = counterweightPivotBaseWorld(plank);
-    if (!pivot) return 0;
-    const feetY = character.y;
-    const rest = counterweightWorldToRest(plank,character.x,feetY);
-    return rest.x - pivot.x;
-  }
-
-  function updateCounterweightMechanisms(dt) {
-    refreshCounterweightBindings();
-    for (const plank of allSceneObjects()) {
-      if (!isCounterweightPlank(plank) || plank.deleted || plank.carried) continue;
-      if (plank.socketedTo && !socketLinkIsValid(plank)) {
-        plank.socketedTo = null;
-        plank.counterweightAngle = 0;
-        plank.counterweightAngularVelocity = 0;
-      }
-      plank.counterweightAngle ||= 0;
-      plank.counterweightAngularVelocity ||= 0;
-      const mech = counterweightMechanism(plank);
-      let targetAngle = 0;
-
-      if (!editMode && plank.socketedTo) {
-        const playerLocalX = counterweightPlayerLocalX(plank);
-        const playerTorque = playerLocalX > 0 ? (Number(mech.playerWeight) || 1) * playerLocalX : 0;
-        let counterTorque = 0;
-        for (const log of boundCounterweightLogs(plank)) {
-          const localX = Number(log.counterweightBoundTo?.localX) || 0;
-          if (localX < 0) counterTorque += (Number(mech.logWeight) || 1.3) * (-localX);
-        }
-        const deficit = Math.max(0, playerTorque - counterTorque);
-
-        // v1.0.27: the old balance curve let the player get too far out before
-        // the plank developed enough angle to fail. A smaller torque scale and
-        // slightly front-loaded curve make the first unsupported steps matter,
-        // while counterweights still subtract their real leverage normally.
-        const torqueScale = Math.max(0.42, (Number(mech.playerWeight) || 1) * 0.82);
-        const rawTip = Rig.clamp(deficit / torqueScale, 0, 1);
-        const tip01 = Math.pow(rawTip, 0.72);
-        targetAngle = -((Number(mech.maxTipDeg) || 32) * Math.PI / 180) * tip01;
-      }
-
-      // Faster but still damped/constrained response: this is intentionally not
-      // a free rigid-body simulation.
-      const spring = 34;
-      const damping = 6.0;
-      plank.counterweightAngularVelocity += (targetAngle - plank.counterweightAngle) * spring * dt;
-      plank.counterweightAngularVelocity *= Math.exp(-damping * dt);
-      plank.counterweightAngle += plank.counterweightAngularVelocity * dt;
-
-      const maxAngle = (Number(mech.maxTipDeg) || 28) * Math.PI / 180;
-      plank.counterweightAngle = Rig.clamp(plank.counterweightAngle,-maxAngle,maxAngle);
-      if (Math.abs(targetAngle) < 0.0001 && Math.abs(plank.counterweightAngle) < 0.0004 && Math.abs(plank.counterweightAngularVelocity) < 0.002) {
-        plank.counterweightAngle = 0;
-        plank.counterweightAngularVelocity = 0;
-      }
-
-      for (const log of boundCounterweightLogs(plank)) updateBoundCounterweightLog(plank,log);
-    }
-  }
-
-  function counterweightPlankWalkable(obj) {
-    const mech = counterweightMechanism(obj);
-    if (!mech || !obj.socketedTo) return true;
-    const fallAngle = (Number(mech.fallAngleDeg) || 12) * Math.PI / 180;
-    return Math.abs(Number(obj.counterweightAngle) || 0) < fallAngle;
-  }
-
-  function counterweightPickupPoint(obj) {
-    return isCounterweightPlank(obj) ? counterweightPivotBaseWorld(obj) : null;
-  }
+  function assetMechanism(assetName) { return assetMechanismDefaults?.[assetName] || null; }
 
   let assetBehaviourOverrides = (() => {
     try {
@@ -5505,10 +5183,7 @@ document.addEventListener('keydown',event=>{
       puzzleObjectId: opts.puzzleObjectId || null,
       sockets: Array.isArray(opts.sockets) ? opts.sockets.map(socket => ({ ...socket })) : [],
       socketedTo: opts.socketedTo ? { ...opts.socketedTo } : null,
-      counterweightBoundTo: null,
       counterweightVisualAngle: 0,
-      counterweightAngle: 0,
-      counterweightAngularVelocity: 0,
       wheelRotation: Number(opts.wheelRotation) || 0,
       runtimeRotation: Number(opts.runtimeRotation) || 0,
       cartRailAnimating: !!opts.cartRailAnimating,
@@ -6423,14 +6098,7 @@ document.addEventListener('keydown',event=>{
   let puzzleZoneSpawnMoveMode = false;
   const puzzleLogicDraft = Object.create(null);
   let selectedPuzzleLogicId = null;
-  let puzzleLogicListSignature = '';
-  let puzzleLogicAddSignature = '';
-  let puzzleEntryExitMoveHandle = null;
   const puzzleCartPathDraft = Object.create(null);
-  let puzzleCartPathEditMode = false;
-  let puzzleCartPathHandle = null;
-  let puzzleCartPathPreviewT = 1;
-  let puzzleCartPathPreviewPlaying = false;
   let lastPuzzleRespawnAt = 0;
   // Legacy puzzle exclusions lived in their own localStorage dictionary. Keep
   // this reader only as a migration source. New authoring is stored in zones[].
@@ -6686,29 +6354,6 @@ document.addEventListener('keydown',event=>{
     if(puzzleEditSession?.markerId===marker.id&&!editorTransaction)recordImplicitEditorMutation('Edit puzzle zone');
   }
 
-  const PUZZLE_LOGIC_REGISTRY = Object.freeze({
-    'cart-path': {
-      label:'Cart Path',
-      short:'Motion path',
-      description:'Move the puzzle cart along an authored spline when it reaches the path start.'
-    },
-    'socket-completion': {
-      label:'Socket Completion',
-      short:'Completion rule',
-      description:'Complete the puzzle when every authored socket contains its matching piece.'
-    },
-    'completion-reward': {
-      label:'Completion Reward',
-      short:'Completion event',
-      description:'Spawn a collectible when the puzzle reaches its completion state.'
-    },
-    'entry-exit': {
-      label:'Puzzle Entry / Exit',
-      short:'Completion rule',
-      description:'Mark the puzzle as started at Entry and complete it at Exit. Markers can follow the puzzle bounds automatically or be positioned manually.'
-    }
-  });
-
   function firstCartObjectForInstance(instance) {
     if (!instance) return null;
     return instance.objects.find(obj => obj && !obj.deleted && (obj.assetName === 'handcart' || obj.assetName === 'handcart-broken')) || null;
@@ -6727,101 +6372,62 @@ document.addEventListener('keydown',event=>{
     return prop?.id||null;
   }
 
-  // Spots and rules (puzzle-logic.js, docs/PUZZLE_LOGIC_PLAN.md): one record in the same
-  // logic array, so Start State, Save, Undo and templates carry it like the systems above.
+  // Spots and rules (puzzle-logic.js, docs/PUZZLE_LOGIC_PLAN.md): one record in the puzzle's logic array, so Start
+  // State, Save, Undo and templates carry it. The coded systems that used to sit beside it (Entry / Exit, Socket
+  // Completion, Completion Reward, Cart Path) are gone (stage 6): puzzle-legacy.js turns their saved records into
+  // areas, rules and a mechanism in that record each time a puzzle's logic is read.
   // (Function declarations, so code that runs before this point at start-up can use them.)
   function puzzleLogicLib(){ return window.SideScrollPuzzleLogic || null; }
-  function isPuzzleLogicType(type){ return !!PUZZLE_LOGIC_REGISTRY[type] || (type === 'puzzle-rules' && !!puzzleLogicLib()); }
+  function isPuzzleLogicType(type){ return type === 'puzzle-rules' && !!puzzleLogicLib(); }
 
-  function cleanPuzzleLogicRecord(marker,raw,type,index=0) {
-    if(type==='puzzle-rules')return puzzleLogicLib()?puzzleLogicLib().normalise(raw):null;
-    if(!PUZZLE_LOGIC_REGISTRY[type])return null;
-    const id=typeof raw?.id==='string'&&raw.id.trim()?raw.id.trim():`logic-${type}`;
-    if(type==='cart-path'){
-      return {
-        id,type,
-        targetObjectId:typeof raw?.targetObjectId==='string'&&raw.targetObjectId?raw.targetObjectId:(puzzleCartTargetObjectId(marker)||null),
-        activation:raw?.activation&&typeof raw.activation==='object'?deepCopy(raw.activation):{type:'reach-path-start'}
-      };
-    }
-    if(type==='entry-exit'){
-      const entryMode=raw?.entryMode==='manual'?'manual':'bounds';
-      const exitMode=raw?.exitMode==='manual'?'manual':'bounds';
-      const entryEdge=raw?.entryEdge==='max'?'max':'min';
-      const exitEdge=raw?.exitEdge==='min'?'min':'max';
-      return {
-        id,type,
-        entryMode,entryEdge,
-        exitMode,exitEdge,
-        entryX:Number.isFinite(Number(raw?.entryX))?Number(raw.entryX):null,
-        exitX:Number.isFinite(Number(raw?.exitX))?Number(raw.exitX):null
-      };
-    }
-    if(type==='completion-reward'){
-      const itemId=typeof raw?.itemId==='string'&&INVENTORY_ITEM_DEFS[raw.itemId]?raw.itemId:'forest-key';
-      return {
-        id,type,itemId,
-        asset:typeof raw?.asset==='string'&&raw.asset?raw.asset:(INVENTORY_ITEM_DEFS[itemId]?.asset||itemId),
-        height:Number.isFinite(Number(raw?.height))?Number(raw.height):0.62,
-        offsetX:Number.isFinite(Number(raw?.offsetX))?Number(raw.offsetX):1.20
-      };
-    }
-    return {id,type};
-  }
-
-  function puzzleCartPathHasAuthoredSignal(marker,raw){
-    if(!marker||!raw||typeof raw!=='object')return false;
-    if(raw.enabled===true)return true;
-    const clean=normalisePuzzleCartPath(marker,raw),fallback=normalisePuzzleCartPath(marker,null);
-    for(const key of ['duration','speedStart','speedMid','speedEnd','finalRotationDeg']){
-      if(Math.abs(Number(clean[key])-Number(fallback[key]))>0.0001)return true;
-    }
-    for(const pointKey of ['start','c1','c2','land']){
-      for(const axis of ['x','y','z'])if(Math.abs(Number(clean[pointKey]?.[axis])-Number(fallback[pointKey]?.[axis]))>0.0001)return true;
-    }
-    return false;
-  }
-
-  function legacyPuzzleLogic(marker,{startOverride=null,cartPathOverride=undefined,allowRuntimeCartPath=true}={}) {
+  // The coded systems a very old puzzle definition implied before it had a logic array at all.
+  function legacyPuzzleLogic(marker){
     if(!marker)return [];
     const result=[];
     const def=markerDefinition(marker)||{};
     const completion=def.completion;
-    if(completion?.type==='sockets')result.push(cleanPuzzleLogicRecord(marker,null,'socket-completion',result.length));
+    if(completion?.type==='sockets')result.push({type:'socket-completion'});
     if(completion?.type==='cross-x'){
       const direction=(completion.direction??1)>=0?1:-1;
-      result.push(cleanPuzzleLogicRecord(marker,{
-        entryMode:'bounds',entryEdge:direction>=0?'min':'max',
-        exitMode:'manual',exitEdge:direction>=0?'max':'min',
-        exitX:Number.isFinite(Number(completion.x))?Number(completion.x):null
-      },'entry-exit',result.length));
+      result.push({type:'entry-exit',entryMode:'bounds',entryEdge:direction>=0?'min':'max',exitMode:'manual',exitEdge:direction>=0?'max':'min',
+        exitX:Number.isFinite(Number(completion.x))?Number(completion.x):null});
     }
-
     const explicitReward=def.completionEvent?.type==='spawn-collectible'?def.completionEvent:null;
-    if(explicitReward){
-      result.push(cleanPuzzleLogicRecord(marker,{
-        itemId:explicitReward.itemId,asset:explicitReward.asset,height:explicitReward.height,offsetX:explicitReward.offsetX
-      },'completion-reward',result.length));
-    }else if(completion?.type==='sockets'){
-      // Preserve the pre-v1.0.133 prototype rule during migration: socket
-      // completion awarded the Forest Key even when no explicit event existed.
-      result.push(cleanPuzzleLogicRecord(marker,null,'completion-reward',result.length));
-    }
+    if(explicitReward)result.push({type:'completion-reward',itemId:explicitReward.itemId});
+    else if(completion?.type==='sockets')result.push({type:'completion-reward'}); // socket completion always gave the Forest Key
+    if(puzzleCartTargetObjectId(marker))result.push({type:'cart-path'}); // converted only if its saved path was switched on
+    return result;
+  }
 
-    const start=startOverride&&typeof startOverride==='object'?startOverride:puzzleStartFor(marker);
-    const authoredPath=cartPathOverride!==undefined
-      ? cartPathOverride
-      : ((allowRuntimeCartPath?puzzleSavedState?.[marker.id]?.cartPathDraft:null) || start?.cartPath || null);
-    const targetObjectId=puzzleCartTargetObjectId(marker);
-    if(targetObjectId&&puzzleCartPathHasAuthoredSignal(marker,authoredPath)){
-      result.push(cleanPuzzleLogicRecord(marker,{targetObjectId},'cart-path',result.length));
+  // The saved cart path of an old Cart Path puzzle (x from the marker, world y), as last saved: kept only to convert.
+  function legacyCartPathFor(marker,override){
+    if(override&&typeof override==='object')return override;
+    if(puzzleCartPathDraft[marker.id])return puzzleCartPathDraft[marker.id];
+    return puzzleSavedState?.[marker.id]?.cartPathDraft||puzzleStartFor(marker)?.cartPath||null;
+  }
+  // Old records → rules (puzzle-legacy.js), then, for a puzzle already solved, the made rules count as having run so
+  // they don't run again (its reward was already given, its cart already rolled).
+  function convertLegacyPuzzleLogic(marker,source,cartPathOverride){
+    const Legacy=window.SideScrollPuzzleLegacy;
+    if(!Legacy||!source.some(Legacy.isLegacy))return source;
+    const cartRecord=source.find(r=>r?.type==='cart-path');
+    const out=Legacy.convert(source,{
+      bounds:currentPuzzleBoundsRelative(marker),
+      floorY:playSurfaceYAt(marker.x),
+      cartPath:legacyCartPathFor(marker,cartPathOverride),
+      cartObject:(typeof cartRecord?.targetObjectId==='string'&&cartRecord.targetObjectId)||puzzleCartTargetObjectId(marker)
+    });
+    const state=puzzleSavedState?.[marker.id];
+    if(state?.solved&&out.converted.length){
+      state.rules||={};state.rules.fired||={};
+      for(const id of out.converted)state.rules.fired[id]=true;
     }
-    return result.filter(Boolean);
+    return out.logic;
   }
 
   function normalisePuzzleLogic(marker,rawLogic,{schemaVersion=0,legacyOptions=null}={}) {
     if(!marker)return [];
-    const source=Array.isArray(rawLogic)?rawLogic.map(item=>deepCopy(item)):legacyPuzzleLogic(marker,legacyOptions||{});
+    const source=Array.isArray(rawLogic)?rawLogic.map(item=>deepCopy(item)):legacyPuzzleLogic(marker);
     // v1.0.134 migration: v1.0.133 could persist an explicit logic[] before
     // Entry / Exit existed, so an empty array must not erase an older cross-x
     // completion rule. Once schema v2 is saved, explicit logic[] is fully
@@ -6837,18 +6443,9 @@ document.addEventListener('keydown',event=>{
         exitX:Number.isFinite(Number(legacyCompletion.x))?Number(legacyCompletion.x):null
       });
     }
-    const result=[];
-    const usedTypes=new Set();
-    const usedIds=new Set();
-    source.forEach((raw,index)=>{
-      const type=raw?.type;
-      if(!isPuzzleLogicType(type)||usedTypes.has(type))return;
-      const clean=cleanPuzzleLogicRecord(marker,raw,type,index);
-      if(!clean)return;
-      while(usedIds.has(clean.id))clean.id=`${clean.id}-${index+1}`;
-      usedTypes.add(type);usedIds.add(clean.id);result.push(clean);
-    });
-    return result;
+    const converted=convertLegacyPuzzleLogic(marker,source,legacyOptions?.cartPathOverride);
+    const record=converted.find(raw=>isPuzzleLogicType(raw?.type));
+    return record?[puzzleLogicLib().normalise(record)]:[];
   }
 
   function currentPuzzleLogic(marker) {
@@ -6864,22 +6461,7 @@ document.addEventListener('keydown',event=>{
     return puzzleLogicDraft[marker.id];
   }
 
-  function puzzleLogicRecord(marker,type) {
-    return currentPuzzleLogic(marker).find(record=>record?.type===type)||null;
-  }
 
-  function puzzleEntryExitPoints(instance,record=puzzleLogicRecord(instance?.marker,'entry-exit')){
-    if(!instance||!record)return null;
-    const bounds=currentPuzzleBoundsRelative(instance.marker);
-    const resolve=(mode,edge,manual)=>{
-      if(mode==='manual'&&Number.isFinite(Number(manual)))return Number(manual);
-      return edge==='max'?Number(bounds.maxX):Number(bounds.minX);
-    };
-    const entryRelX=resolve(record.entryMode,record.entryEdge,record.entryX);
-    const exitRelX=resolve(record.exitMode,record.exitEdge,record.exitX);
-    const entryX=instance.marker.x+entryRelX,exitX=instance.marker.x+exitRelX;
-    return {entryRelX,exitRelX,entryX,exitX,direction:exitX>=entryX?1:-1};
-  }
 
   function savePuzzleLogicDraft(marker) {
     if(!marker)return;
@@ -6892,203 +6474,17 @@ document.addEventListener('keydown',event=>{
     if(puzzleEditSession?.markerId===marker.id&&!editorTransaction)recordImplicitEditorMutation('Edit puzzle logic');
   }
 
-  function cartObjectForInstance(instance) {
-    if (!instance) return null;
-    const logicInitialised=Array.isArray(puzzleLogicDraft[instance.id]);
-    const record=logicInitialised?puzzleLogicDraft[instance.id].find(item=>item?.type==='cart-path'):null;
-    if(record?.targetObjectId){
-      // Once an applied Cart Path has an explicit target, a missing/deleted
-      // target is an authoring problem rather than permission to silently jump
-      // to a different cart. This also leaves a clean seam for the later
-      // general Animation Path system where target assignment is first-class.
-      return instance.objects.find(obj=>obj&&!obj.deleted&&obj.puzzleObjectId===record.targetObjectId&&(obj.assetName==='handcart'||obj.assetName==='handcart-broken'))||null;
-    }
-    return firstCartObjectForInstance(instance);
-  }
 
-  function defaultPuzzleCartPath(marker) {
-    const instance = marker ? activePuzzleInstances.get(marker.id) : null;
-    const cart = cartObjectForInstance(instance);
-    const cartX = cart?.x ?? marker?.x ?? 0;
-    const cartSy = cart?.sy ?? 1.75;
-    const cartGroundLine = cart ? objectGroundLine(cart) : assetGroundLineDefault('handcart');
-    const startY = playSurfaceYAt(cartX) - cartGroundLine * cartSy;
-    const direction = 1;
-    const startRelX = cartX - (marker?.x ?? 0) + direction * 1.25;
-    const landRelX = startRelX + direction * 3.6;
-    const landWorldX = (marker?.x ?? 0) + landRelX;
-    const landY = playSurfaceYAt(landWorldX) - cartGroundLine * cartSy - 0.35;
-    return {
-      enabled:false,
-      duration:2.75,
-      timingVersion:3,
-      speedProfileVersion:1,
-      speedStart:0.70,
-      speedMid:1.40,
-      speedEnd:0.55,
-      finalRotationDeg:-8,
-      start:{ x:startRelX, y:startY, z:pathZ },
-      c1:{ x:startRelX + direction * 1.05, y:startY + 0.04, z:pathZ },
-      c2:{ x:landRelX - direction * 0.85, y:landY + 0.55, z:pathZ },
-      land:{ x:landRelX, y:landY, z:pathZ }
-    };
-  }
 
-  function normalisePuzzleCartPath(marker, raw = null) {
-    const fallback = defaultPuzzleCartPath(marker);
-    const source = raw && typeof raw === 'object' ? raw : {};
-    const cleanPoint = (point, fallbackPoint) => ({
-      x:Number.isFinite(Number(point?.x)) ? Number(point.x) : fallbackPoint.x,
-      y:Number.isFinite(Number(point?.y)) ? Number(point.y) : fallbackPoint.y,
-      z:Number.isFinite(Number(point?.z)) ? Number(point.z) : fallbackPoint.z
-    });
-    const sourceDuration = Number.isFinite(Number(source.duration)) ? Number(source.duration) : fallback.duration;
-    // v1.0.46 migration: the first rail prototype defaulted to 1.05 s, which
-    // made a cart pushed at ~0.9 m/s suddenly shoot through a multi-metre rail.
-    // There was no duration UI in those builds, so an untouched legacy default
-    // can safely migrate to the calmer authored default.
-    const migratedDuration = !Number.isFinite(Number(source.timingVersion)) && Math.abs(sourceDuration - 1.05) < 0.08
-      ? fallback.duration
-      : sourceDuration;
-    return {
-      enabled:source.enabled === true,
-      duration:Rig.clamp(migratedDuration, 0.75, 8.0),
-      timingVersion:3,
-      speedProfileVersion:1,
-      speedStart:Rig.clamp(Number.isFinite(Number(source.speedStart)) ? Number(source.speedStart) : fallback.speedStart, 0.20, 3.00),
-      speedMid:Rig.clamp(Number.isFinite(Number(source.speedMid)) ? Number(source.speedMid) : fallback.speedMid, 0.20, 3.00),
-      speedEnd:Rig.clamp(Number.isFinite(Number(source.speedEnd)) ? Number(source.speedEnd) : fallback.speedEnd, 0.20, 3.00),
-      finalRotationDeg:Rig.clamp(Number.isFinite(Number(source.finalRotationDeg)) ? Number(source.finalRotationDeg) : fallback.finalRotationDeg, -85, 85),
-      start:cleanPoint(source.start, fallback.start),
-      c1:cleanPoint(source.c1, fallback.c1),
-      c2:cleanPoint(source.c2, fallback.c2),
-      land:cleanPoint(source.land, fallback.land)
-    };
-  }
 
-  function currentPuzzleCartPath(marker) {
-    if (!marker) return null;
-    if (!puzzleCartPathDraft[marker.id]) {
-      const runtimeDraft = puzzleSavedState?.[marker.id]?.cartPathDraft || null;
-      const start = puzzleStartFor(marker);
-      puzzleCartPathDraft[marker.id] = normalisePuzzleCartPath(marker, runtimeDraft || start?.cartPath || null);
-    }
-    return puzzleCartPathDraft[marker.id];
-  }
 
-  function savePuzzleCartPathDraft(marker) {
-    if (!marker) return;
-    const cfg = currentPuzzleCartPath(marker);
-    const runtime = savedPuzzleFor(marker.id);
-    runtime.cartPathDraft = deepCopy(cfg);
-    if (typeof editMode !== 'undefined' && editMode && !puzzleTestMode) puzzleStartDirty.add(marker.id);
-    savePuzzleState();
-    if(puzzleEditSession?.markerId===marker.id&&!editorTransaction)recordImplicitEditorMutation('Edit cart path');
-  }
 
-  function puzzleCartPathWorld(marker) {
-    const cfg = currentPuzzleCartPath(marker);
-    if (!marker || !cfg) return null;
-    const toWorld = p => ({ x:marker.x + p.x, y:p.y, z:p.z });
-    return { ...cfg, start:toWorld(cfg.start), c1:toWorld(cfg.c1), c2:toWorld(cfg.c2), land:toWorld(cfg.land) };
-  }
 
-  function cubicBezierPoint(a,b,c,d,t) {
-    const u=1-t, u2=u*u, t2=t*t;
-    return {
-      x:u2*u*a.x + 3*u2*t*b.x + 3*u*t2*c.x + t2*t*d.x,
-      y:u2*u*a.y + 3*u2*t*b.y + 3*u*t2*c.y + t2*t*d.y,
-      z:u2*u*a.z + 3*u2*t*b.z + 3*u*t2*c.z + t2*t*d.z
-    };
-  }
 
-  function approximateCubicBezierLength(a,b,c,d,steps=40) {
-    let total=0;
-    let prev=a;
-    for(let i=1;i<=steps;i++){
-      const point=cubicBezierPoint(a,b,c,d,i/steps);
-      total += Math.hypot(point.x-prev.x, point.y-prev.y, point.z-prev.z);
-      prev=point;
-    }
-    return total;
-  }
 
-  function approximateCubicBezierTravel(a,b,c,d,t,steps=32) {
-    const endT=Rig.clamp(Number(t)||0,0,1);
-    if(endT<=0)return 0;
-    let total=0;
-    let prev=a;
-    const count=Math.max(2,Math.ceil(steps*endT));
-    for(let i=1;i<=count;i++){
-      const point=cubicBezierPoint(a,b,c,d,endT*(i/count));
-      total += Math.hypot(point.x-prev.x, point.y-prev.y, point.z-prev.z);
-      prev=point;
-    }
-    return total;
-  }
 
-  function cartPathSpeedMultiplier(path, distanceFraction) {
-    const s=Rig.clamp(Number(distanceFraction)||0,0,1);
-    const a=Rig.clamp(Number(path?.speedStart)||1,0.20,3.00);
-    const b=Rig.clamp(Number(path?.speedMid)||1,0.20,3.00);
-    const c=Rig.clamp(Number(path?.speedEnd)||1,0.20,3.00);
-    if(s<=0.5){
-      const q=smooth01(s*2);
-      return Rig.lerp(a,b,q);
-    }
-    const q=smooth01((s-0.5)*2);
-    return Rig.lerp(b,c,q);
-  }
 
-  // Convert elapsed-time progress into spline progress using an authored
-  // velocity profile along physical path length.  The total authored duration
-  // is preserved; START/MID/END only redistribute that time along the rail.
-  function cartPathTimedState(path, rawTimeT, steps=56) {
-    const raw=Rig.clamp(Number(rawTimeT)||0,0,1);
-    const count=Math.max(16,steps|0);
-    const samples=[{t:0,point:path.start,dist:0,timeWeight:0}];
-    let prev=path.start,totalLength=0;
-    for(let i=1;i<=count;i++){
-      const t=i/count;
-      const point=cubicBezierPoint(path.start,path.c1,path.c2,path.land,t);
-      totalLength += Math.hypot(point.x-prev.x,point.y-prev.y,point.z-prev.z);
-      samples.push({t,point,dist:totalLength,timeWeight:0});
-      prev=point;
-    }
-    if(totalLength<0.0001)return {t:raw,distanceFraction:raw,speedMultiplier:1,totalLength:0};
-    let totalWeight=0;
-    for(let i=1;i<samples.length;i++){
-      const p0=samples[i-1],p1=samples[i];
-      const ds=p1.dist-p0.dist;
-      const distanceFraction=((p0.dist+p1.dist)*0.5)/totalLength;
-      const speed=Math.max(0.05,cartPathSpeedMultiplier(path,distanceFraction));
-      totalWeight += ds/speed;
-      p1.timeWeight=totalWeight;
-    }
-    const target=raw*totalWeight;
-    let hi=1;
-    while(hi<samples.length && samples[hi].timeWeight<target)hi++;
-    if(hi>=samples.length)hi=samples.length-1;
-    const lo=Math.max(0,hi-1);
-    const a=samples[lo],b=samples[hi];
-    const span=Math.max(0.000001,b.timeWeight-a.timeWeight);
-    const q=Rig.clamp((target-a.timeWeight)/span,0,1);
-    const t=Rig.lerp(a.t,b.t,q);
-    const dist=Rig.lerp(a.dist,b.dist,q);
-    const distanceFraction=Rig.clamp(dist/totalLength,0,1);
-    return {t,distanceFraction,speedMultiplier:cartPathSpeedMultiplier(path,distanceFraction),totalLength};
-  }
 
-  function updateCartPathPreview(dt) {
-    if(!puzzleCartPathPreviewPlaying)return;
-    if(!editMode || editorScope!=='puzzle' || !puzzleCartPathEditMode){puzzleCartPathPreviewPlaying=false;return;}
-    const instance=selectedPuzzleInstance();
-    if(!instance){puzzleCartPathPreviewPlaying=false;return;}
-    const path=currentPuzzleCartPath(instance.marker);
-    const duration=Math.max(0.75,Number(path?.duration)||2.75);
-    puzzleCartPathPreviewT += dt/duration;
-    if(puzzleCartPathPreviewT>=1){puzzleCartPathPreviewT=1;puzzleCartPathPreviewPlaying=false;}
-  }
 
   function pathPlanePointFromClient(clientX, clientY, z = pathZ) {
     const ray = cameraRayFromClient(clientX, clientY);
@@ -8042,7 +7438,7 @@ document.addEventListener('keydown',event=>{
         cameraNodeCurveStart:cameraNodeCurveSetting(obj.cameraNodeCurveStart), cameraNodeCurveEnd:cameraNodeCurveSetting(obj.cameraNodeCurveEnd)
       };
     }
-    const snapshot = { source:'authored', savedAt:Date.now(), bounds:{ ...currentPuzzleBoundsRelative(instance.marker) }, objects, zones:deepCopy(currentPuzzleZones(instance.marker)), logic:deepCopy(currentPuzzleLogic(instance.marker)), logicSchemaVersion:2, cartPath:deepCopy(currentPuzzleCartPath(instance.marker)), worldModifiers:deepCopy(rawPuzzleWorldModifiersForMarker(instance.marker)) };
+    const snapshot = { source:'authored', savedAt:Date.now(), bounds:{ ...currentPuzzleBoundsRelative(instance.marker) }, objects, zones:deepCopy(currentPuzzleZones(instance.marker)), logic:deepCopy(currentPuzzleLogic(instance.marker)), logicSchemaVersion:2, worldModifiers:deepCopy(rawPuzzleWorldModifiersForMarker(instance.marker)) };
     puzzleStartState[instance.id] = snapshot;
     puzzleStartDirty.delete(instance.id);
     savePuzzleStarts();
@@ -8062,11 +7458,10 @@ document.addEventListener('keydown',event=>{
         legacyRespawn:result.respawn||def.respawn||null
       });
     }
-    if(!result.cartPath||typeof result.cartPath!=='object')result.cartPath=normalisePuzzleCartPath(marker,null);
     if(!Array.isArray(result.logic)){
       result.logic=normalisePuzzleLogic(marker,null,{
         schemaVersion:0,
-        legacyOptions:{startOverride:result,cartPathOverride:result.cartPath,allowRuntimeCartPath:false}
+        legacyOptions:{cartPathOverride:result.cartPath}
       });
     }
     result.logicSchemaVersion=2;
@@ -8129,7 +7524,7 @@ document.addEventListener('keydown',event=>{
     // saved editor checkpoint/runtime draft in that case so Reset cannot erase
     // systems merely because the old snapshot had no schema field for them.
     const cartPathSource=(snapshot.cartPath&&typeof snapshot.cartPath==='object')?snapshot.cartPath:legacySnapshotCartPathFallback(instance);
-    puzzleCartPathDraft[instance.id] = normalisePuzzleCartPath(instance.marker, cartPathSource || null);
+    if (cartPathSource && typeof cartPathSource === 'object') puzzleCartPathDraft[instance.id] = deepCopy(cartPathSource); else delete puzzleCartPathDraft[instance.id];
     const compatibilityLogic=Array.isArray(snapshot.logic)?null:legacySnapshotLogicFallback(instance);
     const logicSource=Array.isArray(snapshot.logic)?snapshot.logic:compatibilityLogic.logic;
     const logicSchemaVersion=Array.isArray(snapshot.logic)?Number(snapshot.logicSchemaVersion||0):Number(compatibilityLogic.schemaVersion||0);
@@ -8221,10 +7616,7 @@ document.addEventListener('keydown',event=>{
       obj.shadow = state.shadow || prop?.shadow || obj.shadow || null;
       obj.sockets = Array.isArray(state.sockets ?? prop?.sockets) ? (state.sockets ?? prop?.sockets).map(socket => ({ ...socket })) : [];
       obj.socketedTo = (state.socketedTo ?? prop?.socketedTo) ? { ...(state.socketedTo ?? prop?.socketedTo) } : null;
-      obj.counterweightBoundTo = null;
       obj.counterweightVisualAngle = 0;
-      obj.counterweightAngle = 0;
-      obj.counterweightAngularVelocity = 0;
       obj.wheelRotation = Number(state.wheelRotation) || 0;
       obj.thoughtText = typeof state.thoughtText === 'string' ? state.thoughtText : (typeof prop?.thoughtText === 'string' ? prop.thoughtText : obj.thoughtText || '');
       obj.thoughtRadius = Rig.clamp(Number(state.thoughtRadius ?? prop?.thoughtRadius ?? obj.thoughtRadius) || 1.4,0.25,8);
@@ -8275,7 +7667,6 @@ document.addEventListener('keydown',event=>{
     delete runtime.respawnDraft;
     runtime.logicDraft = deepCopy(currentPuzzleLogic(instance.marker));
     runtime.logicSchemaVersion = 2;
-    runtime.cartPathDraft = deepCopy(currentPuzzleCartPath(instance.marker));
     runtime.objects = {};
     for (const obj of instance.objects) {
       runtime.objects[obj.puzzleObjectId] = {
@@ -8411,7 +7802,6 @@ document.addEventListener('keydown',event=>{
       legacyExclusion:Object.prototype.hasOwnProperty.call(puzzleExclusionState,marker.id)?puzzleExclusionState[marker.id]:(def?.exclusion?defaultPuzzleExclusion(marker):null),
       legacyRespawn:saved.respawnDraft || authored?.respawn || def?.respawn || null
     });
-    if (!puzzleCartPathDraft[marker.id]) puzzleCartPathDraft[marker.id] = normalisePuzzleCartPath(marker, saved.cartPathDraft || authored?.cartPath || null);
     const instance = { id:marker.id, marker, def, objects:[], modifierObjects:[], solved:!!saved.solved, started:!!saved.started, logicLastPlayerX:null };
     const baseById = new Map((def.props || []).map(prop => [prop.id, prop]));
     const ids = new Set([...baseById.keys(), ...Object.keys(authored?.objects || {}), ...Object.keys(saved.objects || {})]);
@@ -8496,7 +7886,7 @@ document.addEventListener('keydown',event=>{
     rebuildPuzzleWorldModifierDressing(instance);
     sortSceneCollections();
     settleGameplayCrates();
-    if (instance.solved || (puzzleSavedState?.[marker.id]?.reward?.byRule && !puzzleSavedState[marker.id].reward.collected)) ensurePuzzleCompletionReward(instance, marker.x);
+    if (puzzleSavedState?.[marker.id]?.reward?.itemId && !puzzleSavedState[marker.id].reward.collected) ensurePuzzleCompletionReward(instance, marker.x);
     return instance;
   }
 
@@ -8676,20 +8066,13 @@ document.addEventListener('keydown',event=>{
 
   const COLLECTIBLE_PICKUP_RADIUS = 0.72;
 
+  // The item a rule put on the ground (Put an item on the ground, stage 6) is the puzzle's reward: picked up, put back by
+  // Reset, put in the bag by ⚑ Progress → Complete.
   function completionRewardFor(instance) {
     if(!instance?.marker)return null;
-    // An item a rule put on the ground (Put an item on the ground, stage 6) is the puzzle's reward from then on.
     const placed=puzzleSavedState?.[instance.id]?.reward;
-    if(placed?.byRule&&placed.itemId)return {type:'spawn-collectible',itemId:placed.itemId,asset:placed.asset||placed.itemId,height:Number.isFinite(placed.height)?placed.height:0.62,offsetX:1.20};
-    const logic=puzzleLogicRecord(instance.marker,'completion-reward');
-    if(!logic)return null;
-    return {
-      type:'spawn-collectible',
-      itemId:logic.itemId||'forest-key',
-      asset:logic.asset||INVENTORY_ITEM_DEFS[logic.itemId]?.asset||logic.itemId||'forest-key',
-      height:Number.isFinite(Number(logic.height))?Number(logic.height):0.62,
-      offsetX:Number.isFinite(Number(logic.offsetX))?Number(logic.offsetX):1.20
-    };
+    if(!placed?.itemId)return null;
+    return {type:'spawn-collectible',itemId:placed.itemId,asset:placed.asset||placed.itemId,height:Number.isFinite(placed.height)?placed.height:0.62,offsetX:1.20};
   }
 
   function removePuzzleRewardObject(instance) {
@@ -8739,7 +8122,7 @@ document.addEventListener('keydown',event=>{
     obj.collectibleSpin = !!config.spin;
     instance.rewardObject = obj;
     state.reward = { itemId:reward.itemId, asset, x, y, z, spawned:true, collected:false,
-      ...(given || state.reward?.byRule ? { byRule:true, height:Number.isFinite(reward.height) ? reward.height : 0.62 } : {}) };
+      byRule:true, height:Number.isFinite(reward.height) ? reward.height : 0.62 };
     savePuzzleState();
     sortSceneCollections();
     return obj;
@@ -8784,65 +8167,6 @@ document.addEventListener('keydown',event=>{
       && obj.socketedTo?.hostObjectId === host.id && obj.socketedTo?.socketId === socket.id));
   }
 
-  function checkPuzzleCompletion(playerX) {
-    for (const instance of activePuzzleInstances.values()) {
-      if (instance.solved) continue;
-      let done = false;
-      const hadPreviousX=Number.isFinite(instance.logicLastPlayerX);
-      const previousX=hadPreviousX?instance.logicLastPlayerX:playerX;
-      const socketLogic=puzzleLogicRecord(instance.marker,'socket-completion');
-      const entryExitLogic=puzzleLogicRecord(instance.marker,'entry-exit');
-      if(socketLogic){
-        done = puzzleSocketsAllFilled(instance);
-      }else if(entryExitLogic){
-        const points=puzzleEntryExitPoints(instance,entryExitLogic);
-        if(points){
-          const direction=points.direction;
-          const crossedEntry=direction>=0
-            ? previousX<points.entryX&&playerX>=points.entryX
-            : previousX>points.entryX&&playerX<=points.entryX;
-          const insideSpan=direction>=0
-            ? playerX>=points.entryX&&playerX<points.exitX
-            : playerX<=points.entryX&&playerX>points.exitX;
-          if(!instance.started&&(crossedEntry||(!hadPreviousX&&insideSpan))){
-            instance.started=true;
-            const state=savedPuzzleFor(instance.id);state.started=true;savePuzzleState();
-            hintEl.textContent=`${instance.def.label||'Puzzle'} started`;hintEl.classList.remove('hidden');
-          }
-          if(instance.started){
-            const crossedExit=direction>=0
-              ? previousX<points.exitX&&playerX>=points.exitX
-              : previousX>points.exitX&&playerX<=points.exitX;
-            const beyondExit=direction>=0?playerX>=points.exitX:playerX<=points.exitX;
-            done=crossedExit||beyondExit;
-          }
-        }
-      }else{
-        // Safety fallback for very old/custom definitions that have not yet
-        // been normalised into explicit Entry / Exit Logic. Schema v2 makes
-        // logic[] authoritative, so an intentionally removed Entry / Exit must
-        // not silently re-enable the old cross-x rule.
-        const runtime=puzzleSavedState?.[instance.id]||null;
-        const start=puzzleStartFor(instance.marker);
-        const useRuntime=Array.isArray(runtime?.logicDraft);
-        const schemaVersion=useRuntime?Number(runtime?.logicSchemaVersion||0):Number(start?.logicSchemaVersion||0);
-        const legacyRule=instance.def?.completion;
-        if(schemaVersion<2&&legacyRule?.type==='cross-x'){
-          const target=instance.marker.x+legacyRule.x;
-          done=(legacyRule.direction??1)>=0?playerX>=target:playerX<=target;
-        }
-      }
-      instance.logicLastPlayerX=playerX;
-      if (!done) continue;
-      instance.solved = true;
-      const state=savedPuzzleFor(instance.id);state.solved=true;state.started=true;savePuzzleState();
-      const spawned = ensurePuzzleCompletionReward(instance, playerX);
-      hintEl.textContent = spawned
-        ? `${instance.def.label || 'Puzzle'} complete · something appeared`
-        : `${instance.def.label || 'Puzzle'} complete`;
-      hintEl.classList.remove('hidden');
-    }
-  }
 
   // ---- Spots and rules (puzzle-logic.js; docs/PUZZLE_LOGIC_PLAN.md) -------------------------
   // A spot is a place in the puzzle where a block has to end up; a rule fires when its spots are
@@ -9086,11 +8410,7 @@ document.addEventListener('keydown',event=>{
       } else if (a.type === 'solve' && !instance.solved) {
         instance.solved = true; instance.started = true;
         state.solved = true; state.started = true;
-        const spawned = instant ? null : ensurePuzzleCompletionReward(instance, character.x);
-        if (!instant) {
-          hintEl.textContent = spawned ? `${instance.def.label || 'Puzzle'} complete · something appeared` : `${instance.def.label || 'Puzzle'} complete`;
-          hintEl.classList.remove('hidden');
-        }
+        if (!instant) { hintEl.textContent = `${instance.def.label || 'Puzzle'} complete`; hintEl.classList.remove('hidden'); }
       }
     }
     if (typeof settleGameplayCrates === 'function') settleGameplayCrates();
@@ -9134,6 +8454,7 @@ document.addEventListener('keydown',event=>{
       inPiece: () => { const b = puzzleBounds(instance); return character.x >= b.minX && character.x <= b.maxX; },
       filled: ids => { fill ||= puzzleSpotFill(instance, record); return ids.every(id => fill.has(id)); },
       socketsFilled: () => puzzleSocketsAllFilled(instance),
+      solved: () => !!instance.solved,
       run: rule => { firePuzzleRule(instance, rule); return 'done'; }
     };
   }
@@ -11326,7 +10647,6 @@ document.addEventListener('keydown',event=>{
     editorPalette.hidden=false;
     document.body.classList.add('sidescroll-assets-open');
     if(mode==='zone'&&puzzleZoneAddBtn){puzzleZoneAddBtn.setAttribute('aria-expanded','true');puzzleZoneAddBtn.classList.add('active');}
-    if(mode==='logic'&&puzzleLogicAddBtn){puzzleLogicAddBtn.setAttribute('aria-expanded','true');puzzleLogicAddBtn.classList.add('active');}
     if(mode==='puzzle-template'&&puzzlePlaceTemplateBtn){puzzlePlaceTemplateBtn.setAttribute('aria-expanded','true');puzzlePlaceTemplateBtn.classList.add('active');}
     if(mode==='group-template'&&worldGroupPlaceTemplateBtn){worldGroupPlaceTemplateBtn.setAttribute('aria-expanded','true');worldGroupPlaceTemplateBtn.classList.add('active');}
     if(editorPaletteTitle)editorPaletteTitle.textContent=title;
@@ -11360,21 +10680,6 @@ document.addEventListener('keydown',event=>{
     });
   }
 
-  function openPuzzleLogicPicker(){
-    if(editorPalettePickerMode==='logic'&&!editorPalette?.hidden){setAssetPaletteOpen(false);renderPuzzleWorkspaceV2({force:true});return false;}
-    const instance=selectedPuzzleInstance();
-    if(!instance||!puzzleEditSession||puzzleTestMode)return false;
-    const available=puzzleLogicAvailableTypes(instance);
-    if(!available.length)return false;
-    return openEditorChoicePicker({
-      mode:'logic',title:'Add Logic',subtitle:'Choose a compatible system to apply to this puzzle',groupLabel:'Logic Systems',
-      choices:available.map(type=>({
-        label:PUZZLE_LOGIC_REGISTRY[type].label,thumb:type==='cart-path'?'⌁':(type==='socket-completion'?'◇':(type==='completion-reward'?'◆':'⇥')),
-        description:PUZZLE_LOGIC_REGISTRY[type].description,
-        onSelect:()=>addSelectedPuzzleLogic(type)
-      }))
-    });
-  }
 
   function showAssetBrowser() {
     editorPalettePickerMode = null;
@@ -11865,8 +11170,8 @@ document.addEventListener('keydown',event=>{
     selectedPuzzleZoneId=zones.some(zone=>zone.id===snapshot.selectedPuzzleZoneId)?snapshot.selectedPuzzleZoneId:(zones[0]?.id||null);
     const logic=currentPuzzleLogic(marker);
     selectedPuzzleLogicId=logic.some(record=>record.id===snapshot.selectedPuzzleLogicId)?snapshot.selectedPuzzleLogicId:(logic[0]?.id||null);
-    puzzleZoneMoveMode=false;puzzleZoneSpawnMoveMode=false;puzzleEntryExitMoveHandle=null;
-    puzzleWorkspaceListSignature='';puzzleZoneListSignature='';puzzleLogicListSignature='';puzzleLogicAddSignature='';
+    puzzleZoneMoveMode=false;puzzleZoneSpawnMoveMode=false; 
+    puzzleWorkspaceListSignature='';puzzleZoneListSignature='';  
     if(puzzleWorldModifiersReady)invalidatePuzzleWorldModifierMeshes();
     setPuzzleWorkspaceTab(puzzleWorkspaceTab);
     renderScenePuzzleList({force:true});
@@ -12053,8 +11358,8 @@ document.addEventListener('keydown',event=>{
   function closePuzzleEditShell(){
     puzzleWorkspaceActive=false;
     puzzleZoneMoveMode=false;puzzleZoneSpawnMoveMode=false;selectedPuzzleZoneId=null;
-    selectedPuzzleLogicId=null;puzzleLogicListSignature='';puzzleLogicAddSignature='';puzzleEntryExitMoveHandle=null;
-    puzzleCartPathEditMode=false;puzzleCartPathHandle=null;puzzleCartPathPreviewPlaying=false;
+    selectedPuzzleLogicId=null;   
+       
     puzzleNodeInspectorOpen=false;
     if(editorPalettePickerMode)setAssetPaletteOpen(false);
     if(addAssetType)exitPlacementMode();
@@ -12071,7 +11376,7 @@ document.addEventListener('keydown',event=>{
     selectedPuzzleZoneId=initialZones[0]?.id||null;
     const initialLogic=currentPuzzleLogic(marker);
     selectedPuzzleLogicId=initialLogic[0]?.id||null;
-    puzzleZoneMoveMode=false;puzzleZoneSpawnMoveMode=false;puzzleEntryExitMoveHandle=null;
+    puzzleZoneMoveMode=false;puzzleZoneSpawnMoveMode=false; 
     if(markerLinkMode(marker)!=='copy'&&puzzleSavedState?.[marker.id]?.authoringOverride===true)puzzleStartDirty.add(marker.id);
     const checkpoint=capturePuzzleEditorSnapshot(marker.id);if(!checkpoint)return false;
     clearEditorHistory();
@@ -12415,11 +11720,10 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       delete runtime.respawnDraft;
       runtime.logicDraft=deepCopy(currentPuzzleLogic(marker));
       runtime.logicSchemaVersion=2;
-      runtime.cartPathDraft=deepCopy(currentPuzzleCartPath(marker));
       runtime.authoringOverride=false;
       savePuzzleState();
     });
-    puzzleWorkspaceListSignature='';puzzleZoneListSignature='';puzzleLogicListSignature='';puzzleLogicAddSignature='';
+    puzzleWorkspaceListSignature='';puzzleZoneListSignature='';  
     renderPuzzleWorkspaceV2({force:true});
     updatePuzzlePanel();
     hintEl.textContent=`Reloaded ${sourceTemplate.label||'Puzzle Template'} · Undo is available until you Save`; 
@@ -12438,8 +11742,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       if(selectedObject?.puzzleInstanceId===editorPuzzleMarkerId)selectObject(null);
     }
     if(tab!=='zones'){puzzleZoneMoveMode=false;puzzleZoneSpawnMoveMode=false;if(editorPalettePickerMode==='zone')setAssetPaletteOpen(false);}
-    if(tab!=='logic'){puzzleEntryExitMoveHandle=null;if(editorPalettePickerMode==='logic')setAssetPaletteOpen(false);}
-    if(tab!=='logic'&&puzzleCartPathEditMode)puzzleCartPathEditBtn?.click();
+    if(tab!=='logic'){ if(editorPalettePickerMode==='logic')setAssetPaletteOpen(false);}
     puzzleWorkspaceTab=tab;
     for(const [name,{button,panel}] of puzzleWorkspaceTabControls){
       button?.classList.toggle('active',name===tab);
@@ -12536,208 +11839,18 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     if(puzzleZoneMoveSpawnBtn){puzzleZoneMoveSpawnBtn.textContent=puzzleZoneSpawnMoveMode?'Finish Spawn Move':'Move Spawn';puzzleZoneMoveSpawnBtn.classList.toggle('active',puzzleZoneSpawnMoveMode);}
   }
 
-  function puzzleSocketCompletionStats(instance){
-    if(!instance)return {total:0,filled:0};
-    let total=0,filled=0;
-    for(const host of socketHostsForInstance(instance)){
-      for(const socket of socketsForHost(host)){
-        total+=1;
-        if(instance.objects.some(obj=>!obj.deleted&&socketMatchesPiece(socket,obj)
-          &&obj.socketedTo?.hostObjectId===host.id&&obj.socketedTo?.socketId===socket.id))filled+=1;
-      }
-    }
-    return {total,filled};
-  }
 
-  function puzzleLogicStatus(instance,record){
-    if(!instance||!record)return'';
-    if(record.type==='cart-path'){
-      const cart=cartObjectForInstance(instance);
-      const cfg=currentPuzzleCartPath(instance.marker);
-      const target=cart?(editorAssetInfo.get(cart.assetName)?.label||cart.assetName||'Cart'):'Target missing';
-      return `${target} · ${cfg?.enabled?'ON':'OFF'} · ${Number(cfg?.duration||0).toFixed(2)} s`;
-    }
-    if(record.type==='socket-completion'){
-      const stats=puzzleSocketCompletionStats(instance);
-      return `${stats.filled}/${stats.total} sockets filled`;
-    }
-    if(record.type==='entry-exit'){
-      const points=puzzleEntryExitPoints(instance,record);
-      if(!points)return 'Entry / Exit';
-      const entryMode=record.entryMode==='manual'?'MANUAL':'AUTO';
-      const exitMode=record.exitMode==='manual'?'MANUAL':'AUTO';
-      return `Entry ${points.entryRelX.toFixed(1)}m ${entryMode} · Exit ${points.exitRelX.toFixed(1)}m ${exitMode}`;
-    }
-    if(record.type==='completion-reward'){
-      const cfg=collectibleConfig(record.itemId||'forest-key');
-      return `${cfg.label||INVENTORY_ITEM_DEFS[record.itemId]?.label||record.itemId||'Collectible'} · on completion`;
-    }
-    return PUZZLE_LOGIC_REGISTRY[record.type]?.short||'Applied system';
-  }
 
-  function puzzleLogicCompatible(instance,type){
-    if(!instance||!PUZZLE_LOGIC_REGISTRY[type])return false;
-    if(type==='cart-path')return !!firstCartObjectForInstance(instance);
-    if(type==='socket-completion')return !puzzleLogicRecord(instance.marker,'entry-exit')&&instance.objects.some(obj=>obj&&!obj.deleted&&(objectHasBehaviour(obj,'socketHost')||objectHasBehaviour(obj,'socketPiece')));
-    if(type==='entry-exit')return !puzzleLogicRecord(instance.marker,'socket-completion');
-    return true;
-  }
 
-  function puzzleLogicAvailableTypes(instance){
-    if(!instance)return [];
-    const applied=new Set(currentPuzzleLogic(instance.marker).map(record=>record.type));
-    return Object.keys(PUZZLE_LOGIC_REGISTRY).filter(type=>!applied.has(type)&&puzzleLogicCompatible(instance,type));
-  }
 
-  function updatePuzzleLogicAddOptions(instance,{force=false}={}){
-    if(!puzzleLogicAddBtn||!instance)return;
-    const available=puzzleLogicAvailableTypes(instance);
-    const signature=`${instance.id}:${available.join('|')}`;
-    if(force||signature!==puzzleLogicAddSignature)puzzleLogicAddSignature=signature;
-    puzzleLogicAddBtn.disabled=!available.length;
-    puzzleLogicAddBtn.setAttribute('aria-expanded',String(editorPalettePickerMode==='logic'&&!editorPalette?.hidden));
-    puzzleLogicAddBtn.classList.toggle('active',editorPalettePickerMode==='logic'&&!editorPalette?.hidden);
-    if(!available.length&&editorPalettePickerMode==='logic')setAssetPaletteOpen(false);
-  }
 
-  function selectPuzzleLogicById(id){
-    const marker=selectedPuzzleMarker();if(!marker)return false;
-    const record=currentPuzzleLogic(marker).find(item=>item.id===id);if(!record||!PUZZLE_LOGIC_REGISTRY[record.type])return false;
-    if(record.type!=='cart-path'&&puzzleCartPathEditMode){puzzleCartPathEditMode=false;puzzleCartPathPreviewPlaying=false;puzzleCartPathHandle=null;}
-    if(record.type!=='entry-exit')puzzleEntryExitMoveHandle=null;
-    if(editorPalettePickerMode==='logic')setAssetPaletteOpen(false);
-    selectedPuzzleLogicId=record.id;
-    renderPuzzleWorkspaceV2({force:true});
-    return true;
-  }
 
-  function addSelectedPuzzleLogic(type){
-    const instance=selectedPuzzleInstance();
-    if(!instance||!puzzleEditSession||puzzleTestMode)return false;
-    if(!type||!PUZZLE_LOGIC_REGISTRY[type]||!puzzleLogicCompatible(instance,type))return false;
-    if(puzzleLogicRecord(instance.marker,type))return false;
-    const raw=type==='cart-path'?{targetObjectId:firstCartObjectForInstance(instance)?.puzzleObjectId||null}:null;
-    const record=cleanPuzzleLogicRecord(instance.marker,raw,type,currentPuzzleLogic(instance.marker).length);
-    if(!record)return false;
-    runEditorTransaction(`Add ${PUZZLE_LOGIC_REGISTRY[type].label}`,()=>{
-      currentPuzzleLogic(instance.marker).push(record);
-      selectedPuzzleLogicId=record.id;
-      if(type==='cart-path'){
-        const cfg=currentPuzzleCartPath(instance.marker);
-        cfg.enabled=false;
-        savePuzzleCartPathDraft(instance.marker);
-      }
-      savePuzzleLogicDraft(instance.marker);
-    });
-    puzzleLogicListSignature='';puzzleLogicAddSignature='';
-    renderPuzzleWorkspaceV2({force:true});
-    hintEl.textContent=`${PUZZLE_LOGIC_REGISTRY[type].label} added to this puzzle`;hintEl.classList.remove('hidden');
-    return true;
-  }
 
-  function removeSelectedPuzzleLogic(){
-    const instance=selectedPuzzleInstance();
-    if(!instance||!puzzleEditSession||puzzleTestMode)return false;
-    const logic=currentPuzzleLogic(instance.marker);
-    const index=logic.findIndex(record=>record.id===selectedPuzzleLogicId);
-    if(index<0)return false;
-    const record=logic[index],label=PUZZLE_LOGIC_REGISTRY[record.type]?.label||'Logic';
-    if(!window.confirm(`Remove ${label} from this puzzle? The underlying assets and authored path data are kept.`))return false;
-    runEditorTransaction(`Remove ${label}`,()=>{
-      if(record.type==='cart-path'){
-        puzzleCartPathEditMode=false;puzzleCartPathPreviewPlaying=false;puzzleCartPathHandle=null;
-        const cfg=currentPuzzleCartPath(instance.marker);cfg.enabled=false;savePuzzleCartPathDraft(instance.marker);
-      }
-      if(record.type==='entry-exit')puzzleEntryExitMoveHandle=null;
-      logic.splice(index,1);
-      selectedPuzzleLogicId=logic[Math.min(index,logic.length-1)]?.id||null;
-      savePuzzleLogicDraft(instance.marker);
-    });
-    puzzleLogicListSignature='';puzzleLogicAddSignature='';
-    renderPuzzleWorkspaceV2({force:true});
-    hintEl.textContent=`${label} removed · physical puzzle assets were not changed`;hintEl.classList.remove('hidden');
-    return true;
-  }
 
   function renderPuzzleLogicWorkspace(instance,{force=false}={}){
-    const marker=instance?.marker||null;
-    // Spots and rules have their own list (puzzle-logic-editor.js); this list is the older systems.
+    // Areas, rules, mechanisms, barriers and counters (puzzle-logic-editor.js). The older coded systems are gone
+    // (stage 6: puzzle-legacy.js turns their saved records into rules on load).
     window.SideScrollPuzzleLogicEditor?.render({force});
-    const logic=marker?currentPuzzleLogic(marker).filter(record=>PUZZLE_LOGIC_REGISTRY[record.type]):[];
-    if(selectedPuzzleLogicId&&!logic.some(record=>record.id===selectedPuzzleLogicId))selectedPuzzleLogicId=null;
-    if(!selectedPuzzleLogicId&&logic.length)selectedPuzzleLogicId=logic[0].id;
-    const selected=logic.find(record=>record.id===selectedPuzzleLogicId)||null;
-    if(puzzleLogicCountEl)puzzleLogicCountEl.textContent=`${logic.length} ${logic.length===1?'system':'systems'}`;
-    if(puzzleLogicEmptyEl)puzzleLogicEmptyEl.hidden=logic.length>0;
-    if(instance)updatePuzzleLogicAddOptions(instance,{force});
-
-    if(puzzleLogicListEl){
-      const signature=`${marker?.id||''}:${selectedPuzzleLogicId||''}:${logic.map(record=>`${record.id}:${record.type}:${puzzleLogicStatus(instance,record)}`).join('|')}`;
-      if(force||signature!==puzzleLogicListSignature){
-        puzzleLogicListSignature=signature;
-        puzzleLogicListEl.replaceChildren();
-        for(const record of logic){
-          const row=document.createElement('button');row.type='button';row.className='sidescroll-world-group-list-row';row.classList.toggle('active',record.id===selectedPuzzleLogicId);row.setAttribute('role','option');row.setAttribute('aria-selected',String(record.id===selectedPuzzleLogicId));
-          const text=document.createElement('span'),strong=document.createElement('strong'),small=document.createElement('small');
-          strong.textContent=PUZZLE_LOGIC_REGISTRY[record.type]?.label||record.type;small.textContent=puzzleLogicStatus(instance,record);text.append(strong,small);
-          const state=document.createElement('b');state.textContent='APPLIED';row.append(text,state);
-          bindEditorPress(row,()=>selectPuzzleLogicById(record.id));
-          puzzleLogicListEl.append(row);
-        }
-      }
-    }
-
-    if(puzzleLogicInspectorEl)puzzleLogicInspectorEl.hidden=!selected;
-    if(puzzleLogicCartEl)puzzleLogicCartEl.hidden=selected?.type!=='cart-path';
-    if(puzzleLogicSocketsEl)puzzleLogicSocketsEl.hidden=selected?.type!=='socket-completion';
-    if(puzzleLogicRewardEl)puzzleLogicRewardEl.hidden=selected?.type!=='completion-reward';
-    if(puzzleLogicEntryExitEl)puzzleLogicEntryExitEl.hidden=selected?.type!=='entry-exit';
-    if(!selected)return;
-
-    const meta=PUZZLE_LOGIC_REGISTRY[selected.type]||{};
-    if(puzzleLogicNameEl)puzzleLogicNameEl.textContent=meta.label||selected.type;
-    if(puzzleLogicTypeEl)puzzleLogicTypeEl.textContent=meta.short||'Applied system';
-    if(puzzleLogicDescriptionEl)puzzleLogicDescriptionEl.textContent=meta.description||'';
-    if(puzzleLogicRemoveBtn)puzzleLogicRemoveBtn.textContent=`Remove ${meta.label||'Logic'}`;
-
-    if(selected.type==='cart-path'){
-      const cart=cartObjectForInstance(instance);
-      const cfg=cart?currentPuzzleCartPath(marker):null;
-      if(puzzleWorkspaceCartEl)puzzleWorkspaceCartEl.textContent=cart&&cfg
-        ? `${editorAssetInfo.get(cart.assetName)?.label||'Cart'} assigned · path ${cfg.enabled?'ON':'OFF'} · ${Number(cfg.duration||0).toFixed(2)} s`
-        : 'The assigned cart is missing. Restore or add the cart in Contents before editing this path.';
-    }else if(puzzleCartPathEditMode){
-      puzzleCartPathEditMode=false;puzzleCartPathPreviewPlaying=false;puzzleCartPathHandle=null;
-    }
-
-    if(selected.type==='socket-completion'&&puzzleLogicSocketStatusEl){
-      const stats=puzzleSocketCompletionStats(instance);
-      puzzleLogicSocketStatusEl.textContent=`${stats.filled}/${stats.total} filled`;
-    }
-
-    if(selected.type==='entry-exit'){
-      const points=puzzleEntryExitPoints(instance,selected);
-      if(points){
-        if(puzzleLogicEntryValueEl)puzzleLogicEntryValueEl.textContent=`x ${points.entryRelX.toFixed(2)} · ${selected.entryMode==='manual'?'MANUAL':'AUTO'}`;
-        if(puzzleLogicExitValueEl)puzzleLogicExitValueEl.textContent=`x ${points.exitRelX.toFixed(2)} · ${selected.exitMode==='manual'?'MANUAL':'AUTO'}`;
-        if(puzzleLogicEntryExitStatusEl)puzzleLogicEntryExitStatusEl.textContent=instance.solved?'Complete':(instance.started?'Started · waiting for Exit':'Waiting for Entry');
-      }
-      if(puzzleLogicEntryMoveBtn){puzzleLogicEntryMoveBtn.textContent=puzzleEntryExitMoveHandle==='entry'?'Finish Entry Move':'Move Entry';puzzleLogicEntryMoveBtn.classList.toggle('active',puzzleEntryExitMoveHandle==='entry');}
-      if(puzzleLogicExitMoveBtn){puzzleLogicExitMoveBtn.textContent=puzzleEntryExitMoveHandle==='exit'?'Finish Exit Move':'Move Exit';puzzleLogicExitMoveBtn.classList.toggle('active',puzzleEntryExitMoveHandle==='exit');}
-      if(puzzleLogicEntryAutoBtn)puzzleLogicEntryAutoBtn.disabled=selected.entryMode!=='manual';
-      if(puzzleLogicExitAutoBtn)puzzleLogicExitAutoBtn.disabled=selected.exitMode!=='manual';
-    }else if(puzzleEntryExitMoveHandle){puzzleEntryExitMoveHandle=null;}
-
-    if(selected.type==='completion-reward'&&puzzleLogicRewardItemEl){
-      if(!puzzleLogicRewardItemEl.options.length){
-        for(const def of Object.values(INVENTORY_ITEM_DEFS)){
-          const option=document.createElement('option');option.value=def.id;option.textContent=collectibleConfig(def.id).label||def.label||def.id;puzzleLogicRewardItemEl.append(option);
-        }
-      }
-      if(document.activeElement!==puzzleLogicRewardItemEl)puzzleLogicRewardItemEl.value=selected.itemId||'forest-key';
-      const cfg=collectibleConfig(selected.itemId||'forest-key');
-      if(puzzleLogicRewardStatusEl)puzzleLogicRewardStatusEl.textContent=`Spawn ${cfg.label||'this collectible'} when the puzzle completes. Collectible appearance remains configured in the existing Collectables setup.`;
-    }
   }
 
   function renderPuzzleWorkspaceV2({force=false}={}){
@@ -12775,23 +11888,18 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       : `Template Instance · committing changes can affect every instance of “${template?.label||'this Template'}”. The editor will confirm before doing that.`;
     renderPuzzleZonesWorkspace(instance?.marker||null,{force});
     renderPuzzleLogicWorkspace(instance,{force});
-    const cart=instance?cartObjectForInstance(instance):null;
-    const selectedLogic=instance?currentPuzzleLogic(instance.marker).find(record=>record.id===selectedPuzzleLogicId)||null:null;
     // Proxy buttons never copy puzzle logic. Sync with the original action's
     // disabled state and label, and invoke its existing, tested click handler.
     for(const button of puzzleWorkspaceLegacyButtons){
       const legacy=document.getElementById(button.dataset.puzzleLegacy||'');
-      button.disabled=!instance||!legacy?.isConnected||!!legacy.disabled||(button.dataset.puzzleLegacy.startsWith('sidescroll-puzzle-cart-path')&&(!cart||selectedLogic?.type!=='cart-path'));
+      button.disabled=!instance||!legacy?.isConnected||!!legacy.disabled;
       button.classList.toggle('active',!!legacy?.classList.contains('active'));
       if(legacy&&button.dataset.puzzleLegacy!=='sidescroll-open-assets')button.textContent=legacy.textContent.trim();
-      if(button.dataset.puzzleLegacy==='sidescroll-puzzle-cart-path-edit')button.textContent=puzzleCartPathEditMode?'Finish Path':'Edit Path';
       if(button.dataset.puzzleLegacy==='sidescroll-open-assets')button.textContent=puzzleEnvironmentPlacementMode?'＋ Add Dressing':'＋ Add Puzzle Piece';
       if(button.dataset.puzzleLegacy==='sidescroll-puzzle-save-unique')button.textContent='Make Standalone';
       if(button.dataset.puzzleLegacy==='sidescroll-puzzle-set-start')button.textContent='Set Start State';
       if(button.dataset.puzzleLegacy==='sidescroll-puzzle-reset')button.textContent='Reset to Start State';
-      const extraCart=['sidescroll-puzzle-cart-path-toggle','sidescroll-puzzle-cart-path-start-cart','sidescroll-puzzle-cart-path-duration-down','sidescroll-puzzle-cart-path-duration-up','sidescroll-puzzle-cart-path-preview'];
-      button.hidden=(extraCart.includes(button.dataset.puzzleLegacy)&&!puzzleCartPathEditMode)
-        ||(button.dataset.puzzleLegacy==='sidescroll-puzzle-save-unique'&&isStandalone);
+      button.hidden=(button.dataset.puzzleLegacy==='sidescroll-puzzle-save-unique'&&isStandalone);
     }
     const child=selectedPuzzleWorkspaceChild();
     if(puzzleChildInspectorEl)puzzleChildInspectorEl.hidden=!child;
@@ -14738,7 +13846,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     while (userPuzzleLibrary.groups[groupId] || puzzleConfig.groups?.[groupId]) groupId = `USER_${puzzleSlug(label).replace(/-/g,'_').toUpperCase()}_${suffix++}`;
     const def={ label, width:8, assetPacks:['woodland-puzzle-atlas-v1'], entryX:-3.5, exitX:3.5, props:[] };
     userPuzzleLibrary.groups[groupId] = def;
-    const start={ source:'authored', savedAt:Date.now(), bounds:{minX:-4,maxX:4}, objects:{}, zones:[], logic:[], logicSchemaVersion:2, cartPath:normalisePuzzleCartPath({id:'new',group:groupId,x:0},null), worldModifiers:[] };
+    const start={ source:'authored', savedAt:Date.now(), bounds:{minX:-4,maxX:4}, objects:{}, zones:[], logic:[], logicSchemaVersion:2, worldModifiers:[] };
     const marker=addLocalMarker(groupId,puzzleSpawnX(),{relationship:'standalone',startSnapshot:start});
     puzzleBrowserMode='scene';
     editorPuzzleMarkerId=marker.id;
@@ -14993,7 +14101,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
         cameraNodeCurveStart:cameraNodeCurveSetting(obj.cameraNodeCurveStart), cameraNodeCurveEnd:cameraNodeCurveSetting(obj.cameraNodeCurveEnd)
       };
     }
-    return { bounds:{...currentPuzzleBoundsRelative(instance.marker)}, objects, zones:deepCopy(currentPuzzleZones(instance.marker)), logic:deepCopy(currentPuzzleLogic(instance.marker)), logicSchemaVersion:2, cartPath:deepCopy(currentPuzzleCartPath(instance.marker)), worldModifiers:deepCopy(rawPuzzleWorldModifiersForMarker(instance.marker)) };
+    return { bounds:{...currentPuzzleBoundsRelative(instance.marker)}, objects, zones:deepCopy(currentPuzzleZones(instance.marker)), logic:deepCopy(currentPuzzleLogic(instance.marker)), logicSchemaVersion:2, worldModifiers:deepCopy(rawPuzzleWorldModifiersForMarker(instance.marker)) };
   }
 
   function puzzleExportPayload(instance) {
@@ -16300,7 +15408,6 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
         : (selectedMarker
             ? 'Puzzle Management · move, reset, edit or explicitly change this puzzle’s Template relationship.'
             : 'Choose a puzzle from the Scene list, create a new Standalone puzzle, or place an explicit Puzzle Template.');
-      if (!testing && instance && puzzleCartPathEditMode) puzzleHelpEl.textContent = 'Cart Path · drag MOVE PATH/the spline to move the route, or drag START / CURVE / LAND. Bottom-edge handles lift above the iPhone gesture strip. The translucent cart previews the final pose.';
     }
 
     const selectionAvailable = !!selectedMarker;
@@ -16326,30 +15433,6 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       puzzleSetStartBtn.hidden = testing || libraryMode;
       puzzleSetStartBtn.disabled = !instance;
       puzzleSetStartBtn.textContent = 'Set Start State';
-    }
-    const hasCart = !!cartObjectForInstance(instance);
-    const hasCartPathLogic = !!(instance && puzzleLogicRecord(instance.marker,'cart-path'));
-    if (puzzleCartPathEditBtn) {
-      puzzleCartPathEditBtn.hidden = testing || libraryMode;
-      puzzleCartPathEditBtn.disabled = !instance || !hasCart || !hasCartPathLogic;
-      puzzleCartPathEditBtn.classList.toggle('active', !!(instance && puzzleCartPathEditMode));
-      puzzleCartPathEditBtn.textContent = puzzleCartPathEditMode ? 'Finish Cart Path' : 'Cart Path';
-    }
-    if (puzzleCartPathTools) puzzleCartPathTools.hidden = testing || libraryMode || !instance || !puzzleCartPathEditMode;
-    if (instance && puzzleCartPathEditMode) {
-      const cartPath = currentPuzzleCartPath(instance.marker);
-      if (puzzleCartPathToggleBtn) { puzzleCartPathToggleBtn.textContent = cartPath.enabled ? 'Path ON' : 'Path OFF'; puzzleCartPathToggleBtn.classList.toggle('active', cartPath.enabled); }
-      if (puzzleCartPathDurationValue) puzzleCartPathDurationValue.textContent = `${Number(cartPath.duration).toFixed(2)} s`;
-      if (puzzleCartPathAngleValue) puzzleCartPathAngleValue.textContent = `${Math.round(cartPath.finalRotationDeg)}°`;
-      if (puzzleCartPathSpeedStartValue) puzzleCartPathSpeedStartValue.textContent = `${Number(cartPath.speedStart).toFixed(2)}×`;
-      if (puzzleCartPathSpeedMidValue) puzzleCartPathSpeedMidValue.textContent = `${Number(cartPath.speedMid).toFixed(2)}×`;
-      if (puzzleCartPathSpeedEndValue) puzzleCartPathSpeedEndValue.textContent = `${Number(cartPath.speedEnd).toFixed(2)}×`;
-      if (puzzleCartPathScrub && document.activeElement !== puzzleCartPathScrub) puzzleCartPathScrub.value = String(Math.round(Rig.clamp(puzzleCartPathPreviewT,0,1)*1000));
-      if (puzzleCartPathPreviewTime) puzzleCartPathPreviewTime.textContent = `${(Rig.clamp(puzzleCartPathPreviewT,0,1)*Number(cartPath.duration)).toFixed(2)} / ${Number(cartPath.duration).toFixed(2)} s`;
-      if (puzzleCartPathPreviewBtn) {
-        puzzleCartPathPreviewBtn.textContent = puzzleCartPathPreviewPlaying ? 'Pause Ghost' : (puzzleCartPathPreviewT >= 0.999 ? 'Replay Ghost' : 'Play Ghost');
-        puzzleCartPathPreviewBtn.classList.toggle('active', puzzleCartPathPreviewPlaying);
-      }
     }
     if (puzzleSaveUniqueBtn) {
       puzzleSaveUniqueBtn.hidden = testing || libraryMode || !instance || puzzleMarkerRelationship(selectedMarker)==='standalone';
@@ -16385,10 +15468,8 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
 
   function authoredSnapshotFromInstance(instance) {
     const setup = currentPuzzleSetupSnapshot(instance);
-    // Cart path and zones are authored puzzle data just like bounds. Omitting cartPath
-    // meant Set Start saved every other setup field but Reset rebuilt the rail
-    // from defaults, which looked like the whole path had jumped several metres.
-    return { source:'authored', savedAt:Date.now(), bounds:{...setup.bounds}, objects:deepCopy(setup.objects), zones:deepCopy(setup.zones || []), logic:deepCopy(setup.logic || []), logicSchemaVersion:2, cartPath:deepCopy(setup.cartPath), worldModifiers:deepCopy(setup.worldModifiers || []) };
+    // Zones and logic are authored puzzle data just like bounds.
+    return { source:'authored', savedAt:Date.now(), bounds:{...setup.bounds}, objects:deepCopy(setup.objects), zones:deepCopy(setup.zones || []), logic:deepCopy(setup.logic || []), logicSchemaVersion:2, worldModifiers:deepCopy(setup.worldModifiers || []) };
   }
 
   function savePuzzleTemplateFromCurrent({confirmImpact=true,silentHint=false,commitKind='start'}={}) {
@@ -16653,7 +15734,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     }
     if (on && carriedObject) dropCarriedImmediate();
     if(!on&&!puzzleTestMode)puzzleWorkspaceActive=false;
-    if (!on) { collisionEditMode = false; collisionHandleIndex = -1; groundLineEditMode = false; transformEditMode = false; socketPlacementPiece = null; puzzleCartPathEditMode=false; puzzleCartPathHandle=null; puzzleCartPathPreviewPlaying=false; puzzleTemplatePlaceMode=false; worldGroupEditMode=false; worldGroupMoveMode=false; worldGroupMemberMoveMode=false; worldGroupExclusionEditMode=false; worldGroupTemplatePlaceMode=false; document.body.classList.remove('sidescroll-terrain-editing'); setQuickNavOpen(false); }
+    if (!on) { collisionEditMode = false; collisionHandleIndex = -1; groundLineEditMode = false; transformEditMode = false; socketPlacementPiece = null;       puzzleTemplatePlaceMode=false; worldGroupEditMode=false; worldGroupMoveMode=false; worldGroupMemberMoveMode=false; worldGroupExclusionEditMode=false; worldGroupTemplatePlaceMode=false; document.body.classList.remove('sidescroll-terrain-editing'); setQuickNavOpen(false); }
     if (!on && editorPlayTest) setEditorPlayTest(false);
     // The drawer opens at its top (scope buttons in view): reset while it is
     // still shown on the way out, and again once it is shown on the way in (a
@@ -17028,7 +16109,6 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       if (collectibleSetupEl) collectibleSetupEl.hidden = true;
       if (editorAssetsEl) editorAssetsEl.hidden = false;
       if(closingPickerMode==='zone'&&puzzleZoneAddBtn){puzzleZoneAddBtn.setAttribute('aria-expanded','false');puzzleZoneAddBtn.classList.remove('active');}
-      if(closingPickerMode==='logic'&&puzzleLogicAddBtn){puzzleLogicAddBtn.setAttribute('aria-expanded','false');puzzleLogicAddBtn.classList.remove('active');}
       if(closingPickerMode==='puzzle-template'&&puzzlePlaceTemplateBtn){puzzlePlaceTemplateBtn.setAttribute('aria-expanded','false');puzzlePlaceTemplateBtn.classList.remove('active');}
       if(closingPickerMode==='group-template'&&worldGroupPlaceTemplateBtn){worldGroupPlaceTemplateBtn.setAttribute('aria-expanded','false');worldGroupPlaceTemplateBtn.classList.remove('active');}
       return;
@@ -17354,159 +16434,9 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     }
     ctx.restore();
   }
-  function drawPuzzleEntryExitGuide(ctx,instance){
-    if(!instance||!puzzleWorkspaceVisible()||puzzleWorkspaceTab!=='logic')return;
-    const record=currentPuzzleLogic(instance.marker).find(item=>item.id===selectedPuzzleLogicId&&item.type==='entry-exit');
-    if(!record)return;
-    const points=puzzleEntryExitPoints(instance,record);if(!points)return;
-    const specs=[
-      {kind:'entry',x:points.entryX,label:'ENTRY',mode:record.entryMode,fill:'#bfe7ff',stroke:'#28536a'},
-      {kind:'exit',x:points.exitX,label:'EXIT',mode:record.exitMode,fill:'#c9f4ca',stroke:'#335b3c'}
-    ];
-    ctx.save();
-    for(const spec of specs){
-      const groundY=playSurfaceYAt(spec.x)+.05;
-      const ground=projectWorldPoint(spec.x,groundY,pathZ);
-      const top=projectWorldPoint(spec.x,groundY+1.35,pathZ);
-      if(!ground||!top)continue;
-      const moving=puzzleEntryExitMoveHandle===spec.kind;
-      ctx.strokeStyle=moving?'rgba(255,224,133,.98)':spec.fill;ctx.lineWidth=moving?3:2;ctx.setLineDash([6,5]);
-      ctx.beginPath();ctx.moveTo(ground.x,ground.y);ctx.lineTo(top.x,top.y);ctx.stroke();ctx.setLineDash([]);
-      ctx.beginPath();ctx.arc(ground.x,ground.y,moving?10:8,0,Math.PI*2);ctx.fillStyle=moving?'#ffe08a':spec.fill;ctx.fill();ctx.strokeStyle=spec.stroke;ctx.lineWidth=2;ctx.stroke();
-      const label=`${spec.label}${moving?' · MOVE':''} · ${spec.mode==='manual'?'MANUAL':'AUTO'}`;
-      ctx.font='900 9px -apple-system,BlinkMacSystemFont,sans-serif';const tw=ctx.measureText(label).width+14;
-      const lx=Math.max(5,Math.min(ctx.canvas.clientWidth-tw-5,top.x-tw*.5));const ly=Math.max(48,top.y-23);
-      ctx.fillStyle='rgba(20,31,38,.92)';ctx.fillRect(lx,ly,tw,18);ctx.fillStyle=moving?'#fff2b9':spec.fill;ctx.fillText(label,lx+7,ly+13);
-    }
-    ctx.restore();
-  }
 
-  function puzzleCartPathHandlePositions(instance) {
-    if (!instance || !puzzleCartPathEditMode) return [];
-    const path = puzzleCartPathWorld(instance.marker);
-    if (!path) return [];
-    const rect=canvas.getBoundingClientRect();
-    // iOS reserves the bottom edge for the Home/app-switch gesture. A canvas
-    // can request touch-action:none but it cannot reliably own that system
-    // gesture. Keep the authored point where it really is, but lift its grab
-    // control into a safe screen-space band and draw a leader back to it.
-    const bottomSafeY=Math.max(68, rect.height - 96);
-    const safeHandle=(kind,p)=>{
-      const screen=projectWorldPoint(p.x,p.y,p.z);
-      if(!screen)return null;
-      const grabX=Rig.clamp(screen.x,28,Math.max(28,rect.width-28));
-      const grabY=Math.min(screen.y,bottomSafeY);
-      return {kind,...screen,grabX,grabY,lifted:Math.abs(grabY-screen.y)>1,world:p};
-    };
-    const specs = [
-      ['start',path.start],['c1',path.c1],['c2',path.c2],['land',path.land]
-    ];
-    const handles = specs.map(([kind,p]) => safeHandle(kind,p)).filter(Boolean);
-    const mid = cubicBezierPoint(path.start,path.c1,path.c2,path.land,0.5);
-    const moveHandle=safeHandle('move',mid);
-    if(moveHandle) handles.push(moveHandle);
-    return handles;
-  }
 
-  function puzzleCartPathHandleAt(clientX, clientY) {
-    if (!editMode || editorScope !== 'puzzle' || !puzzleCartPathEditMode) return null;
-    const instance=selectedPuzzleInstance(); if(!instance) return null;
-    const rect=canvas.getBoundingClientRect();
-    const x=clientX-rect.left,y=clientY-rect.top;
-    const handles=puzzleCartPathHandlePositions(instance);
 
-    // v1.0.46: use the safe grab position, not necessarily the authored
-    // anchor position. Bottom-edge handles are visually lifted above iOS's
-    // system gesture strip, while still editing the original world point.
-    const candidates=[];
-    for(const h of handles){
-      const hx=Number.isFinite(h.grabX)?h.grabX:h.x;
-      const hy=Number.isFinite(h.grabY)?h.grabY:h.y;
-      const dist=Math.hypot(hx-x,hy-y);
-      const radius=h.kind==='move'?66:(h.kind==='start'||h.kind==='land'?62:58);
-      const halfLabel=h.kind==='move'?66:(h.kind==='start'||h.kind==='land'?58:62);
-      const inLabel=x>=hx-halfLabel&&x<=hx+halfLabel&&y>=hy-54&&y<=hy-6;
-      if(dist<=radius||inLabel){
-        const score=dist+(inLabel&&!(dist<=radius)?14:0);
-        candidates.push({h,score});
-      }
-    }
-    if(candidates.length){
-      candidates.sort((a,b)=>a.score-b.score);
-      return candidates[0].h;
-    }
-
-    // The spline itself is also a MOVE PATH grab area.  This gives a large,
-    // continuous target if the user misses the blue centre handle.
-    const path=puzzleCartPathWorld(instance.marker);
-    if(!path)return null;
-    let best=null;
-    let prevWorld=path.start;
-    let prevScreen=projectWorldPoint(prevWorld.x,prevWorld.y,prevWorld.z);
-    for(let i=1;i<=48;i++){
-      const t=i/48;
-      const world=cubicBezierPoint(path.start,path.c1,path.c2,path.land,t);
-      const screen=projectWorldPoint(world.x,world.y,world.z);
-      if(prevScreen&&screen){
-        const vx=screen.x-prevScreen.x,vy=screen.y-prevScreen.y;
-        const len2=vx*vx+vy*vy;
-        const u=len2>0?Rig.clamp(((x-prevScreen.x)*vx+(y-prevScreen.y)*vy)/len2,0,1):0;
-        const px=prevScreen.x+vx*u,py=prevScreen.y+vy*u;
-        const dist=Math.hypot(x-px,y-py);
-        if(!best||dist<best.dist){
-          best={dist,world:{
-            x:prevWorld.x+(world.x-prevWorld.x)*u,
-            y:prevWorld.y+(world.y-prevWorld.y)*u,
-            z:prevWorld.z+(world.z-prevWorld.z)*u
-          }};
-        }
-      }
-      prevWorld=world;prevScreen=screen;
-    }
-    return best&&best.dist<=34?{kind:'move',x,y,world:best.world,pathHit:true}:null;
-  }
-
-  function drawPuzzleCartPathGuide(ctx, instance) {
-    if (!instance || !puzzleCartPathEditMode) return;
-    const path=puzzleCartPathWorld(instance.marker);if(!path)return;
-    const samples=[];
-    for(let i=0;i<=32;i++){
-      const p=cubicBezierPoint(path.start,path.c1,path.c2,path.land,i/32);
-      const s=projectWorldPoint(p.x,p.y,p.z);if(s)samples.push(s);
-    }
-    if(samples.length<2)return;
-    const handles=puzzleCartPathHandlePositions(instance);
-    const byKind=new Map(handles.map(h=>[h.kind,h]));
-    ctx.save();
-    ctx.strokeStyle=path.enabled?'rgba(255,214,112,.98)':'rgba(160,166,170,.72)';
-    ctx.lineWidth=4;ctx.setLineDash([]);ctx.beginPath();ctx.moveTo(samples[0].x,samples[0].y);
-    for(let i=1;i<samples.length;i++)ctx.lineTo(samples[i].x,samples[i].y);ctx.stroke();
-    const start=byKind.get('start'),c1=byKind.get('c1'),c2=byKind.get('c2'),land=byKind.get('land');
-    if(start&&c1){ctx.strokeStyle='rgba(255,214,112,.45)';ctx.lineWidth=1.5;ctx.setLineDash([5,4]);ctx.beginPath();ctx.moveTo(start.x,start.y);ctx.lineTo(c1.x,c1.y);ctx.stroke();}
-    if(c2&&land){ctx.beginPath();ctx.moveTo(c2.x,c2.y);ctx.lineTo(land.x,land.y);ctx.stroke();}
-    ctx.setLineDash([]);
-    const style={start:['#ffd972','#5c4a1e','START'],c1:['#ffe9ac','#685b34','CURVE 1'],c2:['#ffe9ac','#685b34','CURVE 2'],land:['#a9efc4','#2e6043','LAND'],move:['#8fd7ff','#264d66','MOVE PATH']};
-    for(const h of handles){
-      const [fill,stroke,label]=style[h.kind];
-      const hx=Number.isFinite(h.grabX)?h.grabX:h.x;
-      const hy=Number.isFinite(h.grabY)?h.grabY:h.y;
-      const dotRadius=h.kind==='move'?16:(h.kind==='start'||h.kind==='land'?15:13);
-      if(h.lifted){
-        ctx.strokeStyle='rgba(210,231,235,.62)';ctx.lineWidth=1.5;ctx.setLineDash([4,4]);
-        ctx.beginPath();ctx.moveTo(h.x,h.y);ctx.lineTo(hx,hy);ctx.stroke();ctx.setLineDash([]);
-        ctx.beginPath();ctx.arc(h.x,h.y,5,0,Math.PI*2);ctx.fillStyle=fill;ctx.fill();
-      }
-      // Faint outer halo communicates the generous phone-sized grab area.
-      ctx.beginPath();ctx.arc(hx,hy,h.kind==='move'?31:28,0,Math.PI*2);ctx.fillStyle=h.kind==='move'?'rgba(143,215,255,.16)':'rgba(255,233,172,.14)';ctx.fill();
-      ctx.beginPath();ctx.arc(hx,hy,dotRadius,0,Math.PI*2);ctx.fillStyle=fill;ctx.fill();ctx.strokeStyle=stroke;ctx.lineWidth=2.5;ctx.stroke();
-      ctx.font='900 10px -apple-system,BlinkMacSystemFont,sans-serif';const tw=ctx.measureText(label).width+16;ctx.fillStyle='rgba(20,31,34,.92)';ctx.fillRect(hx-tw*.5,hy-37,tw,21);ctx.fillStyle=fill;ctx.fillText(label,hx-tw*.5+8,hy-22);
-    }
-    if(land){
-      const angle=(Number(path.finalRotationDeg)||0)*Math.PI/180;
-      const len=42;ctx.strokeStyle='rgba(169,239,196,.92)';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(land.x,land.y);ctx.lineTo(land.x+Math.cos(angle)*len,land.y-Math.sin(angle)*len);ctx.stroke();
-    }
-    ctx.restore();
-  }
 
   function puzzleBoundHandlePositions(instance) {
     if (!instance) return [];
@@ -17546,8 +16476,6 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     drawPuzzleZonesGuide(ctx, instance);
     drawPuzzleSpotsGuide(ctx, instance);
     drawMechanismGuide(ctx, instance);
-    drawPuzzleEntryExitGuide(ctx, instance);
-    drawPuzzleCartPathGuide(ctx, instance);
     const b = puzzleBounds(instance);
     const left = projectWorldPoint(b.minX, playSurfaceYAt(b.minX)+0.04, pathZ);
     const right = projectWorldPoint(b.maxX, playSurfaceYAt(b.maxX)+0.04, pathZ);
@@ -17794,31 +16722,6 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     ctx.restore();
   }
 
-  function drawSelectedCounterweightMechanism(ctx) {
-    if (!editMode || !selectedObject || !isCounterweightPlank(selectedObject)) return;
-    const plank = selectedObject;
-    const pivot = counterweightPivotBaseWorld(plank);
-    const line = counterweightZoneLineWorld(plank);
-    if (!pivot || !line) return;
-    const p = projectWorldPoint(pivot.x,pivot.y,pivot.z);
-    const a = projectWorldPoint(line.a.x,line.a.y,line.a.z);
-    const b = projectWorldPoint(line.b.x,line.b.y,line.b.z);
-    if (!p || !a || !b) return;
-    ctx.save();
-    ctx.strokeStyle='rgba(103,183,255,.96)';
-    ctx.lineWidth=4;
-    ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
-    ctx.beginPath();ctx.arc(p.x,p.y,8,0,Math.PI*2);
-    ctx.fillStyle='rgba(121,239,133,.96)';
-    ctx.fill();
-    ctx.strokeStyle='rgba(28,68,38,.98)';
-    ctx.lineWidth=2;
-    ctx.stroke();
-    ctx.font='800 8px -apple-system,BlinkMacSystemFont,sans-serif';
-    ctx.fillStyle='rgba(20,31,34,.82)';ctx.fillRect(p.x+11,p.y-18,74,16);
-    ctx.fillStyle='#d8ffe0';ctx.fillText('PIVOT / PICKUP',p.x+15,p.y-7);
-    ctx.restore();
-  }
 
   function drawAuthoredSockets(ctx) {
     if (!editMode || editorScope !== 'puzzle') return;
@@ -17886,11 +16789,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     if (!carriedObject && !interactionState) {
       const near = nearestActionCrate();
       if (near && near !== contextHintObject) {
-        const pivot = counterweightPickupPoint(near);
-        const ox = pivot ? pivot.x : objectXNear(near, rootX);
-        const oy = pivot ? pivot.y : near.y + Math.max(0.18, near.sy * 0.28);
-        const oz = pivot ? pivot.z : near.z;
-        dot(projectWorldPoint(ox,oy,oz), true);
+        dot(projectWorldPoint(objectXNear(near, rootX), near.y + Math.max(0.18, near.sy * 0.28), near.z), true);
       }
     }
 
@@ -17898,24 +16797,6 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       const facing = character.lastFacing >= 0 ? 1 : -1;
       const rect = carriedCollisionRectAtRoot(rootX, jumpOffset, facing, carriedObject);
       if (rect) dot(projectWorldPoint((rect.minX+rect.maxX)*0.5, (rect.minY+rect.maxY)*0.5, carriedObject.gameplayLayerLocked === false ? carriedObject.z : pathZ));
-      if (objectHasBehaviour(carriedObject,'stackable')) {
-        const facing = character.lastFacing >= 0 ? 1 : -1;
-        const zoneTarget = counterweightDropTargetNear(rootX,facing);
-        if (zoneTarget?.counterweightPlank) {
-          const line = counterweightZoneLineWorld(zoneTarget.counterweightPlank);
-          if (line) {
-            const a = projectWorldPoint(line.a.x,line.a.y,line.a.z);
-            const b = projectWorldPoint(line.b.x,line.b.y,line.b.z);
-            if (a && b) {
-              const accepted = !!zoneTarget.counterweightAccepted;
-              ctx.strokeStyle = accepted ? 'rgba(113,237,147,.98)' : 'rgba(103,183,255,.92)';
-              ctx.lineWidth = accepted ? 5 : 3.5;
-              ctx.setLineDash([]);
-              ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
-            }
-          }
-        }
-      }
       const target = dropTargetForCarried(rootX);
       if (target && target.valid && (target.stack || target.socket)) {
         const targetY = target.socket ? target.y + carriedObject.sy * 0.5 : target.y + 0.06;
@@ -18113,7 +16994,6 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     drawWorldGroupGuides(ctx);
     drawPuzzleEditorGuides(ctx);
     drawAuthoredSockets(ctx);
-    drawSelectedCounterweightMechanism(ctx);
 
     // Thought Nodes can be world-owned or puzzle-owned. They are invisible in
     // play, so authoring shows their activation radius and label in screen space.
@@ -18348,15 +17228,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       };
     });
     if (obj.mech) return points.map(point => mechMovePoint(obj, point.x, point.y, pivotX, pivotY));
-    const angle = counterweightAngleFor(obj);
-    if (!angle) return points;
-    const mech = counterweightMechanism(obj);
-    const u = mechanismVisualU(obj,Rig.clamp(Number(mech?.pivotX)||0.23,0,1));
-    const pivot = {
-      x: aroundX + (u - 0.5) * obj.sx,
-      y: obj.y + Rig.clamp(Number(mech?.pivotY)||0.5,0,1) * obj.sy
-    };
-    return points.map(point => rotateAround(point.x,point.y,pivot.x,pivot.y,angle));
+    return points;
   }
 
   function collisionWorldShapes(obj, aroundX = obj.x) {
@@ -18523,14 +17395,11 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   function collisionObjects() {
     return allSceneObjects().filter(obj => {
       if (obj === pushingObject) return false;
-      if (obj.deleted || obj.carried || obj.cartRailAnimating || obj.counterweightBoundTo || !obj.collision) return false;
+      if (obj.deleted || obj.carried || obj.cartRailAnimating || !obj.collision) return false;
       // Collision geometry can still exist on non-solid props so carrying,
       // placement and editor tooling know their shape. Only Solid objects
       // should physically block the player or other moving gameplay objects.
       if (!objectHasBehaviour(obj, 'solid')) return false;
-      // Keep a loose plank non-blocking so its end pickup point remains easy to
-      // reach, and so simply dropping it across a gap cannot bypass the puzzle.
-      if (isCounterweightPlank(obj) && !obj.socketedTo) return false;
       return true;
     });
   }
@@ -18663,10 +17532,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   }
 
   function isSupportSurfaceObject(obj) {
-    if (!obj || obj.deleted || obj.carried || obj.counterweightBoundTo || !obj.collision) return false;
-    // A loose counterweight plank is an interactable prop, not a bridge.
-    // It only becomes a walk/support surface after being attached to its pivot.
-    if (isCounterweightPlank(obj) && !obj.socketedTo) return false;
+    if (!obj || obj.deleted || obj.carried || !obj.collision) return false;
     return objectHasBehaviour(obj, 'supportSurface') || !!obj.collision.platform;
   }
 
@@ -18733,10 +17599,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   function carriedCollisionRectAtRoot(rootX, clearanceHeight = jumpOffset, facing = character.lastFacing >= 0 ? 1 : -1, obj = carriedObject) {
     if (!obj) return null;
     const floorY = playSurfaceYAt(rootX) + Math.max(0, clearanceHeight);
-    const mechanismCarry = isCounterweightPlank(obj);
-    const halfWidth = mechanismCarry
-      ? 0.34
-      : (obj.collision?.halfWidth ?? crateHalfWidth(obj)) + CARRIED_COLLISION_SKIN;
+    const halfWidth = (obj.collision?.halfWidth ?? crateHalfWidth(obj)) + CARRIED_COLLISION_SKIN;
     const height = mechanismCarry
       ? 0.52
       : Math.max(0.16, obj.collision?.height ?? crateHeight(obj));
@@ -18861,91 +17724,9 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     obj.wheelRotation = (Number(obj.wheelRotation) || 0) - delta / wheelRadius;
   }
 
-  function cartPathForObject(obj) {
-    if (!obj?.puzzleInstanceId || obj.assetName !== 'handcart') return null;
-    const instance = activePuzzleInstances.get(obj.puzzleInstanceId);
-    if (!instance) return null;
-    const logic=puzzleLogicRecord(instance.marker,'cart-path');
-    if(!logic)return null;
-    if(logic.targetObjectId&&obj.puzzleObjectId!==logic.targetObjectId)return null;
-    const path = puzzleCartPathWorld(instance.marker);
-    return path?.enabled ? { instance, path, logic } : null;
-  }
 
-  function cartBridgeCollision(obj) {
-    const landedProfile=assetStateProfile('handcart','landed');
-    const authored=collisionFromAssetDefault('handcart',obj.sx,obj.sy,'landed');
-    if(landedProfile && Object.prototype.hasOwnProperty.call(landedProfile,'collision')) {
-      return authored ? {...authored,platform:!!assetBehaviours('handcart','landed').supportSurface,cartBridge:true,assetState:'landed'} : null;
-    }
-    if(authored) return {...authored,platform:true,cartBridge:true,assetState:'landed'};
-    const points = [{x:-1.00,y:0.59},{x:1.00,y:0.59},{x:1.00,y:0.72},{x:-1.00,y:0.72}];
-    return {halfWidth:Math.max(0.4,obj.sx*0.49),height:Math.max(0.4,obj.sy),depth:Math.max(0.70,obj.sx*0.18),platform:true,points:points.map(p=>({...p})),shapes:[{points:points.map(p=>({...p}))}],behaviourGenerated:false,cartBridge:true,assetState:'landed'};
-  }
 
-  function maybeStartCartRail(obj, previousX = null) {
-    if (!obj || obj.cartRailAnimating || obj.cartRailLocked || obj.assetName !== 'handcart' || (obj.assetState && obj.assetState !== 'repaired')) return false;
-    const setup = cartPathForObject(obj);
-    if (!setup) return false;
-    const { path } = setup;
-    const direction = Math.sign(path.land.x - path.start.x) || 1;
-    const movedDirection = Math.sign(obj.x - (Number.isFinite(previousX) ? previousX : obj.x));
-    if (movedDirection && movedDirection !== direction) return false;
-    const reached = direction > 0 ? obj.x >= path.start.x : obj.x <= path.start.x;
-    if (!reached) return false;
-    if (Math.abs((obj.z ?? pathZ) - path.start.z) > 0.9) return false;
-    if (pushingObject === obj) stopPush(true);
-    obj.cartRailAnimating = true;
-    obj.cartRailLocked = false;
-    obj.cartRailElapsed = 0;
-    obj.runtimeRotation = 0;
-    obj.freePlacement = true;
-    obj.gameplayLayerLocked = false;
-    obj.x = path.start.x;
-    obj.y = path.start.y;
-    obj.z = path.start.z;
-    showPuzzleThought('There it goes…', 1800);
-    return true;
-  }
 
-  function updateCartRailAnimations(dt) {
-    for (const obj of allSceneObjects()) {
-      if (!obj?.cartRailAnimating || obj.deleted || obj.assetName !== 'handcart') continue;
-      const setup = cartPathForObject(obj);
-      if (!setup) { obj.cartRailAnimating=false; continue; }
-      const { path } = setup;
-      const duration = Math.max(0.75, Number(path.duration) || 2.75);
-      const previous = {x:obj.x,y:obj.y,z:obj.z};
-      obj.cartRailElapsed = (Number(obj.cartRailElapsed)||0) + dt;
-      const rawT = Rig.clamp(obj.cartRailElapsed / duration, 0, 1);
-      const timed=cartPathTimedState(path,rawT);
-      const point = cubicBezierPoint(path.start,path.c1,path.c2,path.land,timed.t);
-      obj.x=point.x;obj.y=point.y;obj.z=point.z;
-      const travel=Math.hypot(obj.x-previous.x,obj.y-previous.y,obj.z-previous.z);
-      const horizontalSign=Math.sign(obj.x-previous.x)||1;
-      const wheelRadius=Math.max(0.12,obj.sy*(87/255));
-      obj.wheelRotation=(Number(obj.wheelRotation)||0)-horizontalSign*travel/wheelRadius;
-      obj.runtimeRotation=(Number(path.finalRotationDeg)||0)*Math.PI/180*smooth01(Rig.clamp((timed.distanceFraction-0.10)/0.90,0,1));
-      if(rawT>=1){
-        obj.cartRailAnimating=false;
-        obj.cartRailLocked=true;
-        obj.cartRailElapsed=duration;
-        obj.x=path.land.x;obj.y=path.land.y;obj.z=path.land.z;
-        obj.runtimeRotation=(Number(path.finalRotationDeg)||0)*Math.PI/180;
-        obj.assetState='landed';
-        obj.groundLine=assetGroundLineDefault('handcart','landed');
-        obj.gameplayType='bridge-cart';
-        obj.freePlacement=true;
-        obj.gameplayLayerLocked=false;
-        obj.collision=cartBridgeCollision(obj);
-        obj.collisionOverride=false;
-        moveObjectToCorrectCollection(obj);
-        sortSceneCollections();
-        recordObjectEdit(obj);
-        showPuzzleThought('That should hold. I can get across now.', 3600);
-      }
-    }
-  }
 
   function dropTargetIsClear(obj, target, ignoredObjects = null) {
     if (!obj || !target) return false;
@@ -19011,12 +17792,6 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     const crates = allSceneObjects().filter(isGameplayCrate).sort((a,b) => a.y - b.y || a.x - b.x);
     const settled = [];
     for (const crate of crates) {
-      if (crate.counterweightBoundTo) {
-        const plank = counterweightPlankById(crate.counterweightBoundTo.plankId);
-        if (plank) updateBoundCounterweightLog(plank,crate);
-        settled.push(crate);
-        continue;
-      }
       if (crate.gameplayLayerLocked) crate.z = pathZ;
       if (crate.collision && (crate.collision.behaviourGenerated || crate.gameplayType === 'crate' || objectHasBehaviour(crate, 'stackable'))) {
         crate.collision.halfWidth = Math.max(0.12, crate.sx * CRATE_HALF_WIDTH_FACTOR);
@@ -19030,7 +17805,6 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
 
   function supportSurfaceTopAt(obj, sampleX, sampleZ = pathZ) {
     if (!isSupportSurfaceObject(obj)) return -Infinity;
-    if (isCounterweightPlank(obj) && !counterweightPlankWalkable(obj)) return -Infinity;
     const depth = obj.collision?.depth ?? 0.82;
     if (Math.abs((Number(obj.z)||pathZ) - (Number(sampleZ)||0)) > depth) return -Infinity;
     return collisionTopHeightAtX(obj, sampleX);
@@ -19276,7 +18050,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       gl.uniform1f(loc.surfaceBlendStart,Number(surfaceBlend.startX)||0);
       gl.uniform1f(loc.surfaceBlendEnd,Number(surfaceBlend.endX)||((Number(surfaceBlend.startX)||0)+.001));
     }else gl.uniform1f(loc.surfaceBlendEnabled,0);
-    const mechanismRotation = isCounterweightPlank(obj) ? counterweightAngleFor(obj) : (Number(obj.counterweightVisualAngle) || 0);
+    const mechanismRotation = Number(obj.counterweightVisualAngle) || 0; // a handcart wheel's turn (drawHandcartWheels)
     const followSurfaceRotation = !extra?.force && !objectUsesFreePlacement(obj) && assetBehaviours(obj.assetName,obj.assetState).followSurfaceNormal
       ? (objectUsesAuthoredPlacementSurface(obj)
           ? (()=>{
@@ -19299,11 +18073,6 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     const drawSx = extra?.sx ?? obj.sx;
     const drawSy = flatEffect ? 1 : (extra?.sy ?? obj.sy);
     const drawSz = flatEffect ? obj.sy : (extra?.sz ?? obj.sz);
-    if (!extra?.force && isCounterweightPlank(obj) && objectRotation) {
-      const origin = counterweightObjectOrigin(obj,objectRotation,drawX);
-      modelX = origin.x;
-      drawY = origin.y;
-    }
     if (obj.mech && !extra?.force) { // a mechanism's part: turned about its hinge / slid (the origin moves with it)
       const moved = mechMovePoint(obj, modelX, drawY, modelX, drawY);
       modelX = moved.x; drawY = moved.y; objectRotation += mechTotalAngle(obj.mech);
@@ -19367,31 +18136,6 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     }
   }
 
-  function drawPuzzleCartPathGhost(view) {
-    if (!editMode || editorScope !== 'puzzle' || !puzzleCartPathEditMode) return;
-    const instance=selectedPuzzleInstance();if(!instance)return;
-    const path=puzzleCartPathWorld(instance.marker);if(!path)return;
-    const source=cartObjectForInstance(instance);
-    const sy=source?.sy||1.75;
-    const sx=sy*(assetAspect.handcart||(620/255));
-    const rawT=Rig.clamp(Number(puzzleCartPathPreviewT)||0,0,1);
-    const timed=cartPathTimedState(path,rawT);
-    const splineT=timed.t;
-    const point=cubicBezierPoint(path.start,path.c1,path.c2,path.land,splineT);
-    const rotation=(Number(path.finalRotationDeg)||0)*Math.PI/180*smooth01(Rig.clamp((timed.distanceFraction-0.10)/0.90,0,1));
-    const travel=timed.totalLength*timed.distanceFraction;
-    const direction=Math.sign(path.land.x-path.start.x)||1;
-    const wheelRadius=Math.max(0.12,sy*(87/255));
-    const ghostState=rawT>=0.999?'landed':'repaired';
-    const ghost={
-      id:'cart-path-ghost',mesh:billboardMesh,texture:textures.handcart,uvScale:assetUv.handcart?.scale||[1,1],uvOffset:assetUv.handcart?.offset||[0,0],
-      x:point.x,y:point.y,z:point.z-0.0005,sx,sy,sz:1,baseSx:sx,baseSy:sy,flip:source?.flip||false,shade:1,opacity:puzzleCartPathPreviewPlaying?0.58:0.44,noFog:true,tint:[0.86,1.0,0.91],
-      asset:true,assetName:'handcart',assetState:ghostState,groundLine:assetGroundLineDefault('handcart',ghostState),category:'gameplay',gameplayType:'bridge-cart-ghost',gameplayLayerLocked:false,freePlacement:true,layer:'foreground',wrap:false,
-      collision:null,collisionOverride:true,shadow:null,deleted:false,carried:false,userAdded:false,puzzleInstanceId:null,puzzleObjectId:null,sockets:[],socketedTo:null,counterweightBoundTo:null,counterweightVisualAngle:0,counterweightAngle:0,counterweightAngularVelocity:0,
-      wheelRotation:(Number(source?.wheelRotation)||0)-direction*travel/wheelRadius,runtimeRotation:rotation,cartRailAnimating:false,cartRailLocked:true,cartRailElapsed:0
-    };
-    drawObject(ghost,view);
-  }
 
   function currentCharacterPhase(isWalking) {
     return isWalking ? locomotionPhase : 0;
@@ -19592,14 +18336,6 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       y = characterRenderY() + handY - sy * 0.52;
     }
 
-    if (obj && isCounterweightPlank(obj)) {
-      const mech = counterweightMechanism(obj);
-      const u = mechanismVisualU(obj,Rig.clamp(Number(mech?.pivotX)||0.23,0,1));
-      const desiredPivotX = x;
-      const desiredPivotY = y + sy * 0.52;
-      x = desiredPivotX - (u - 0.5) * sx;
-      y = desiredPivotY - Rig.clamp(Number(mech?.pivotY)||0.5,0,1) * sy;
-    }
     return { x, y, z: meshCarryZ ?? (character.z + CHARACTER_GAMEPLAY_Z_BIAS - 0.0004), sx, sy };
   }
 
@@ -21671,13 +20407,10 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       if (standingOnObject === obj) continue;
       const depth = obj.collision?.depth ?? 0.9;
       if (Math.abs(obj.z - pathZ) > Math.max(1.35, depth)) continue;
-      const pickupPoint = counterweightPickupPoint(obj);
-      const ox = pickupPoint ? pickupPoint.x : objectXNear(obj, characterXNow);
+      const ox = objectXNear(obj, characterXNow);
       const centreDistance = Math.abs(ox - characterXNow);
       const characterReach = colliderWorld().radius * 0.72;
-      const edgeDistance = pickupPoint
-        ? Math.max(0, centreDistance - characterReach)
-        : Math.max(0, centreDistance - crateHalfWidth(obj) - characterReach);
+      const edgeDistance = Math.max(0, centreDistance - crateHalfWidth(obj) - characterReach);
       // Reach is measured to the exposed top object's edge. Lower members of a
       // stack are deliberately not action targets until the objects above them
       // have been removed.
@@ -21773,11 +20506,6 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
 
   function startPickup(obj) {
     if (!obj || carriedObject || interactionState || jumping) return;
-    if (isCounterweightPlank(obj) && boundCounterweightLogs(obj).length) {
-      hintEl.textContent = 'Remove the counterweights first';
-      hintEl.classList.remove('hidden');
-      return;
-    }
     const characterXNow = camera.x + character.screenOffsetX;
 
     // Freeze the exact visible transform before changing any gameplay state.
@@ -21791,11 +20519,6 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       z: obj.z
     };
 
-    if (obj.counterweightBoundTo) unbindCounterweightLog(obj);
-    if (isCounterweightPlank(obj)) {
-      obj.counterweightAngle = 0;
-      obj.counterweightAngularVelocity = 0;
-    }
     obj.carried = true;
     obj.socketedTo = null;
     interactionState = {
@@ -21975,12 +20698,6 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
           bestForward = forward;
           let targetX = point.x;
           let targetY = point.y - carriedObject.sy * 0.5;
-          const mech = counterweightMechanism(carriedObject);
-          if (mech) {
-            const u = mechanismVisualU(carriedObject,Rig.clamp(Number(mech.pivotX)||0.23,0,1));
-            targetX = point.x - (u - 0.5) * carriedObject.sx;
-            targetY = point.y - Rig.clamp(Number(mech.pivotY)||0.5,0,1) * carriedObject.sy;
-          }
           best = {
             host,
             socket,
@@ -22031,88 +20748,6 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     return best;
   }
 
-  function counterweightDropTargetNear(rootX, facing) {
-    if (!carriedObject || !objectHasBehaviour(carriedObject,'stackable')) return null;
-
-    // Use the same horizontal centre as the carried-object collision / pickup
-    // cue. The previous 0.92m ground-drop point sat ~0.44m ahead of the log the
-    // player could actually see, so the overlap percentage could say 43% while
-    // the artwork appeared centred over the blue line.
-    const x = rootX + facing * carryHold().forward;
-    const z = carriedObject.gameplayLayerLocked === false ? carriedObject.z : pathZ;
-    let best = null;
-    let bestOverlap = 0;
-
-    for (const plank of allSceneObjects()) {
-      if (!isCounterweightPlank(plank) || plank.deleted || plank.carried || !plank.socketedTo) continue;
-      if (plank.puzzleInstanceId && carriedObject.puzzleInstanceId !== plank.puzzleInstanceId) continue;
-
-      const overlap = counterweightZoneOverlapFraction(plank, carriedObject, x, z);
-      const zone = counterweightZoneRestBounds(plank);
-      if (!zone) continue;
-
-      // Treat a small overlap as placement intent so pressing Put Down near the
-      // blue line never triggers the old automatic "back up and drop beside it"
-      // behaviour.
-      if (overlap <= 0.06) continue;
-
-      if (overlap > bestOverlap) {
-        const threshold = Number(counterweightMechanism(plank)?.minimumOverlap) || 0.50;
-
-        // If this plank already has counterweights, look for the nearest bound
-        // stack column close to the visibly carried log. That preserves the
-        // existing free-placement feel for the first log, while subsequent logs
-        // can naturally stack on the pile.
-        let stack = null;
-        let stackDistance = Infinity;
-        const seenAnchors = new Set();
-        for (const member of boundCounterweightLogs(plank)) {
-          const anchor = stackBottomFor(member,x);
-          if (!anchor || anchor.counterweightBoundTo?.plankId !== plank.id) continue;
-          const column = stackColumnFor(anchor,x);
-          if (!column?.members?.length) continue;
-          if (!column.members.every(item => item.counterweightBoundTo?.plankId === plank.id)) continue;
-          const key = `${anchor.id || anchor.assetName}:${column.x.toFixed(3)}`;
-          if (seenAnchors.has(key)) continue;
-          seenAnchors.add(key);
-          const d = Math.abs(column.x - x);
-          if (d <= Math.max(0.46, STACK_COLUMN_ALIGN_TOLERANCE + 0.22) && d < stackDistance) {
-            stack = column;
-            stackDistance = d;
-          }
-        }
-
-        const targetX = stack ? stack.x : x;
-        const targetOverlap = counterweightZoneOverlapFraction(plank,carriedObject,targetX,z);
-        const accepted = targetOverlap > threshold + 0.0001;
-        const topY = stack ? stack.topY : collisionTopHeightAtX(plank,targetX);
-        if (!Number.isFinite(topY)) continue;
-
-        const temp = { ...carriedObject, x:targetX, z, y:topY, carried:false };
-        if (temp.collision && isGameplayCrate(temp)) {
-          temp.collision = { ...temp.collision, height:STACK_ITEM_HEIGHT };
-        }
-
-        // The plank is intended support, and bound counterweight members are
-        // object-stack supports rather than player obstacles. Ignore this stack
-        // for the overlap check so the carried log can occupy the next layer.
-        const ignored = new Set([plank, ...(stack?.members || [])]);
-        const target = {
-          x:targetX, z, y:topY,
-          stack,
-          socket:null,
-          counterweightPlank:plank,
-          counterweightOverlap:targetOverlap,
-          counterweightAccepted:accepted
-        };
-        target.valid = accepted && dropTargetIsClear(temp,target,ignored);
-        best = target;
-        bestOverlap = Math.max(overlap,targetOverlap);
-      }
-    }
-
-    return best;
-  }
 
   function dropTargetForCarried(rootX = character.x) {
     const facing = character.lastFacing >= 0 ? 1 : -1;
@@ -22123,16 +20758,12 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     // targets deliberately ignore the normal gameplay-layer lock so a carried
     // piece can move from the path into a wall/side-of-road host.
     const socket = socketTargetNear(rootX, facing);
-    const counterweight = socket ? null : counterweightDropTargetNear(rootX,facing);
     // A puzzle spot set to Snap (puzzle-logic.js) puts the block exactly on it.
-    const spot = (socket || counterweight) ? null : puzzleSpotSnapTarget(rootX, facing);
-    const stack = (socket || counterweight || spot) ? null : stackTargetNear(rootX, facing);
+    const spot = socket ? null : puzzleSpotSnapTarget(rootX, facing);
+    const stack = (socket || spot) ? null : stackTargetNear(rootX, facing);
     if (socket) { x = socket.x; z = socket.z; }
-    else if (counterweight) { x = counterweight.x; z = counterweight.z; }
     else if (spot) { x = spot.x; z = spot.z; }
     else if (stack) x = stack.x;
-
-    if (counterweight) return counterweight;
 
     const temp = carriedObject ? { ...carriedObject, x, z, carried: false } : null;
     if (temp?.collision && isGameplayCrate(temp)) temp.collision = { ...temp.collision, height: STACK_ITEM_HEIGHT };
@@ -22298,27 +20929,6 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       beginDropAtTarget(target);
       return;
     }
-    if (target.counterweightPlank) {
-      if (!target.counterweightAccepted) {
-        hintEl.textContent = `Move the log farther over the blue line · ${Math.round((target.counterweightOverlap || 0) * 100)}% inside`;
-        hintEl.classList.remove('hidden');
-        return;
-      }
-      if (!target.valid) {
-        hintEl.textContent = 'That counterweight position is blocked';
-        hintEl.classList.remove('hidden');
-        return;
-      }
-      hintEl.textContent = target.stack ? 'Stacking counterweight…' : 'Placing counterweight…';
-      hintEl.classList.remove('hidden');
-      if (target.stack) {
-        const facing = character.lastFacing >= 0 ? 1 : -1;
-        const forwardGap = (target.x - rootX) * facing;
-        if (forwardGap > STACK_ASSIST_ROOT_GAP + 0.05 && startAutoDropStackAssist(target)) return;
-      }
-      beginDropAtTarget(target);
-      return;
-    }
     if (target.stack) {
       if (!target.valid) {
         // A recognised stack is an explicit placement intent. Never turn a
@@ -22351,19 +20961,13 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     obj.carried = false;
     obj.y = interactionState.targetY;
     obj.socketedTo = interactionState.socketMeta ? { ...interactionState.socketMeta } : null;
-    if (isCounterweightPlank(obj)) {
-      obj.counterweightAngle = 0;
-      obj.counterweightAngularVelocity = 0;
-    }
     carriedObject = null;
     interactionState = null;
     moveObjectToCorrectCollection(obj);
     sortSceneCollections();
     settleGameplayCrates();
-    refreshCounterweightBindings();
-    const becameCounterweight = !!obj.counterweightBoundTo;
     recordObjectEdit(obj);
-    hintEl.textContent = becameCounterweight ? 'Counterweight added' : 'Item placed';
+    hintEl.textContent = 'Item placed';
     hintEl.classList.remove('hidden');
   }
 
@@ -22388,16 +20992,11 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     obj.carried = false;
     obj.y = target.y;
     obj.socketedTo = target.socket ? { hostObjectId:target.socket.host.id, socketId:target.socket.socket.id } : null;
-    if (isCounterweightPlank(obj)) {
-      obj.counterweightAngle = 0;
-      obj.counterweightAngularVelocity = 0;
-    }
     carriedObject = null;
     interactionState = null;
     moveObjectToCorrectCollection(obj);
     sortSceneCollections();
     settleGameplayCrates();
-    refreshCounterweightBindings();
     recordObjectEdit(obj);
   }
 
@@ -23292,11 +21891,8 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       }
     }
 
-    updateCounterweightMechanisms(dt);
     updateWorldCharacters();
     updateStoryTriggers();
-    updateCartRailAnimations(dt);
-    updateCartPathPreview(dt);
     if (climbState) updateClimbState(dt);
 
     const keyDir = (keyRight ? 1 : 0) - (keyLeft ? 1 : 0);
@@ -23406,7 +22002,6 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
           character.lastFacing = pushingSide;
           hideTransientHint();
           if (pushedCart.puzzleInstanceId) markPuzzleRulesDirty(pushedCart.puzzleInstanceId); // its areas may fill
-          maybeStartCartRail(pushedCart, previousCartX);
         }
       } else {
         const proposedX = camera.x + moveDir * analogSpeed * dt;
@@ -23548,7 +22143,6 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     savePlayerPosition(false);
     updatePuzzleStreaming(character.x);
     updateBiomeDatasetStreaming(character.x);
-    checkPuzzleCompletion(character.x);
     updatePuzzleRules(now);
     updatePuzzleMechanisms(dt, now);
     updatePuzzleRewards(now);
@@ -23595,7 +22189,6 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     drawSeqEffects(view);
 
     for (const obj of frontOccluders) drawObject(obj, view);
-    drawPuzzleCartPathGhost(view);
 
     presentSceneWithPost();
     drawEditorOverlay();
@@ -25011,61 +23604,6 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     renderPuzzleWorkspaceV2({force:true});
   });
 
-  bindEditorPress(puzzleLogicAddBtn,openPuzzleLogicPicker);
-  bindEditorPress(puzzleLogicRemoveBtn,removeSelectedPuzzleLogic);
-  const selectedEntryExitLogic=()=>{
-    const instance=selectedPuzzleInstance();if(!instance)return {instance:null,record:null};
-    const record=currentPuzzleLogic(instance.marker).find(item=>item.id===selectedPuzzleLogicId&&item.type==='entry-exit')||null;
-    return {instance,record};
-  };
-  const toggleEntryExitMove=handle=>{
-    const {instance,record}=selectedEntryExitLogic();if(!instance||!record||!puzzleEditSession||puzzleTestMode)return;
-    puzzleEntryExitMoveHandle=puzzleEntryExitMoveHandle===handle?null:handle;
-    if(puzzleEntryExitMoveHandle){
-      puzzleZoneMoveMode=false;puzzleZoneSpawnMoveMode=false;puzzleCartPathEditMode=false;puzzleCartPathPreviewPlaying=false;puzzleCartPathHandle=null;
-      addAssetType=null;setAssetPaletteOpen(false);selectObject(null);
-    }
-    renderPuzzleWorkspaceV2({force:true});
-    hintEl.textContent=puzzleEntryExitMoveHandle
-      ? `Move ${handle==='entry'?'Entry':'Exit'} · drag anywhere · lift and touch again to continue`
-      : `${handle==='entry'?'Entry':'Exit'} move finished`;
-    hintEl.classList.remove('hidden');
-  };
-  bindEditorPress(puzzleLogicEntryMoveBtn,()=>toggleEntryExitMove('entry'));
-  bindEditorPress(puzzleLogicExitMoveBtn,()=>toggleEntryExitMove('exit'));
-  bindEditorPress(puzzleLogicEntryAutoBtn,()=>{
-    const {instance,record}=selectedEntryExitLogic();if(!instance||!record||!puzzleEditSession||record.entryMode!=='manual')return;
-    runEditorTransaction('Set puzzle Entry to bounds',()=>{record.entryMode='bounds';record.entryX=null;savePuzzleLogicDraft(instance.marker);});
-    puzzleEntryExitMoveHandle=null;puzzleLogicListSignature='';renderPuzzleWorkspaceV2({force:true});
-  });
-  bindEditorPress(puzzleLogicExitAutoBtn,()=>{
-    const {instance,record}=selectedEntryExitLogic();if(!instance||!record||!puzzleEditSession||record.exitMode!=='manual')return;
-    runEditorTransaction('Set puzzle Exit to bounds',()=>{record.exitMode='bounds';record.exitX=null;savePuzzleLogicDraft(instance.marker);});
-    puzzleEntryExitMoveHandle=null;puzzleLogicListSignature='';renderPuzzleWorkspaceV2({force:true});
-  });
-  bindEditorPress(puzzleLogicEntryExitAutoBtn,()=>{
-    const {instance,record}=selectedEntryExitLogic();if(!instance||!record||!puzzleEditSession)return;
-    const points=puzzleEntryExitPoints(instance,record);const reverse=points?.direction<0;
-    runEditorTransaction('Set puzzle Entry / Exit to bounds',()=>{
-      record.entryMode='bounds';record.exitMode='bounds';record.entryX=null;record.exitX=null;
-      record.entryEdge=reverse?'max':'min';record.exitEdge=reverse?'min':'max';savePuzzleLogicDraft(instance.marker);
-    });
-    puzzleEntryExitMoveHandle=null;puzzleLogicListSignature='';renderPuzzleWorkspaceV2({force:true});
-  });
-  if(puzzleLogicRewardItemEl){
-    puzzleLogicRewardItemEl.addEventListener('pointerdown',event=>event.stopPropagation(),{passive:true});
-    puzzleLogicRewardItemEl.addEventListener('change',()=>{
-      const instance=selectedPuzzleInstance();if(!instance||!puzzleEditSession||puzzleTestMode)return;
-      const record=currentPuzzleLogic(instance.marker).find(item=>item.id===selectedPuzzleLogicId&&item.type==='completion-reward');
-      const itemId=puzzleLogicRewardItemEl.value;
-      if(!record||!INVENTORY_ITEM_DEFS[itemId]||record.itemId===itemId)return;
-      runEditorTransaction('Change completion reward',()=>{
-        record.itemId=itemId;record.asset=INVENTORY_ITEM_DEFS[itemId].asset||itemId;savePuzzleLogicDraft(instance.marker);
-      });
-      puzzleLogicListSignature='';renderPuzzleWorkspaceV2({force:true});
-    });
-  }
-
   for(const proxy of puzzleWorkspaceLegacyButtons){
     bindEditorPress(proxy,()=>{
       if(!puzzleWorkspaceVisible())return;
@@ -25073,11 +23611,6 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       const source=document.getElementById(id);
       if(source&&!source.disabled){
         const labels={
-          'sidescroll-puzzle-cart-path-edit':'Edit cart path',
-          'sidescroll-puzzle-cart-path-toggle':'Toggle cart path',
-          'sidescroll-puzzle-cart-path-start-cart':'Move cart path start',
-          'sidescroll-puzzle-cart-path-duration-down':'Adjust cart path',
-          'sidescroll-puzzle-cart-path-duration-up':'Adjust cart path',
           'sidescroll-puzzle-reset':'Reset puzzle to Start State'
         };
         const label=labels[id];
@@ -25289,7 +23822,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   bindEditorPress(puzzleZoneMoveBtn,()=>{
     const instance=selectedPuzzleInstance(),zone=currentPuzzleZone(instance?.marker);if(!instance||!zone||!puzzleEditSession)return;
     puzzleZoneMoveMode=!puzzleZoneMoveMode;
-    if(puzzleZoneMoveMode){puzzleZoneSpawnMoveMode=false;puzzleEntryExitMoveHandle=null;puzzleCartPathEditMode=false;puzzleCartPathHandle=null;addAssetType=null;setAssetPaletteOpen(false);selectObject(null);}
+    if(puzzleZoneMoveMode){puzzleZoneSpawnMoveMode=false;   addAssetType=null;setAssetPaletteOpen(false);selectObject(null);}
     renderPuzzleWorkspaceV2({force:true});
     hintEl.textContent=puzzleZoneMoveMode
       ? `Move ${puzzleZoneTypeLabel(zone.type)} · drag anywhere · lift and touch again to continue from the current position`
@@ -25299,7 +23832,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   bindEditorPress(puzzleZoneMoveSpawnBtn,()=>{
     const instance=selectedPuzzleInstance(),zone=currentPuzzleZone(instance?.marker);if(!instance||zone?.type!=='respawn-trigger'||!puzzleEditSession)return;
     puzzleZoneSpawnMoveMode=!puzzleZoneSpawnMoveMode;
-    if(puzzleZoneSpawnMoveMode){puzzleZoneMoveMode=false;puzzleEntryExitMoveHandle=null;puzzleCartPathEditMode=false;puzzleCartPathHandle=null;addAssetType=null;setAssetPaletteOpen(false);selectObject(null);}
+    if(puzzleZoneSpawnMoveMode){puzzleZoneMoveMode=false;   addAssetType=null;setAssetPaletteOpen(false);selectObject(null);}
     renderPuzzleWorkspaceV2({force:true});
     hintEl.textContent=puzzleZoneSpawnMoveMode
       ? 'Move Respawn Spawn Point · drag anywhere · lift and touch again to continue from the current position'
@@ -25355,9 +23888,9 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     puzzleEnvironmentPlacementMode = layer === 'dressing';
     puzzleZoneMoveMode = false;
     puzzleZoneSpawnMoveMode = false;
-    puzzleEntryExitMoveHandle = null;
-    puzzleCartPathEditMode = false;
-    puzzleCartPathHandle = null;
+     
+     
+     
     addAssetType = null;
     selectObject(null);
     setAssetPaletteOpen(false);
@@ -25373,51 +23906,6 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   }
   bindEditorPress(puzzlePiecesLayerBtn, () => setPuzzleEditLayer('pieces'));
   bindEditorPress(puzzleDressingLayerBtn, () => setPuzzleEditLayer('dressing'));
-  bindEditorPress(puzzleCartPathEditBtn,()=>{
-    const instance=selectedPuzzleInstance();if(!instance||puzzleTestMode||!cartObjectForInstance(instance)||!puzzleLogicRecord(instance.marker,'cart-path'))return;
-    puzzleCartPathEditMode=!puzzleCartPathEditMode;
-    puzzleZoneMoveMode=false;puzzleZoneSpawnMoveMode=false;puzzleEntryExitMoveHandle=null;addAssetType=null;setAssetPaletteOpen(false);selectObject(null);
-    if(puzzleCartPathEditMode){
-      const cfg=currentPuzzleCartPath(instance.marker);if(!cfg.enabled){cfg.enabled=true;savePuzzleCartPathDraft(instance.marker);}
-      puzzleCartPathPreviewT=1;puzzleCartPathPreviewPlaying=false;
-      hintEl.textContent='Cart path · drag handles to shape it · Replay Ghost or scrub the slider to preview the exact fall';
-    } else {puzzleCartPathPreviewPlaying=false;hintEl.textContent='Cart path setup finished';}
-    hintEl.classList.remove('hidden');updatePuzzlePanel();
-  });
-  bindEditorPress(puzzleCartPathToggleBtn,()=>{const instance=selectedPuzzleInstance();if(!instance||puzzleTestMode)return;const cfg=currentPuzzleCartPath(instance.marker);cfg.enabled=!cfg.enabled;savePuzzleCartPathDraft(instance.marker);updatePuzzlePanel();});
-  bindEditorPress(puzzleCartPathStartCartBtn,()=>{const instance=selectedPuzzleInstance();const cart=cartObjectForInstance(instance);if(!instance||!cart||puzzleTestMode)return;const cfg=currentPuzzleCartPath(instance.marker);const startY=playSurfaceYAt(cart.x)-assetGroundLineDefault('handcart')*cart.sy;const nextStart={x:cart.x-instance.marker.x,y:startY,z:pathZ};const dx=nextStart.x-cfg.start.x;const dy=nextStart.y-cfg.start.y;for(const key of ['start','c1','c2','land']){cfg[key]={x:cfg[key].x+dx,y:cfg[key].y+dy,z:cfg[key].z};}cfg.enabled=true;savePuzzleCartPathDraft(instance.marker);updatePuzzlePanel();hintEl.textContent='Whole cart path moved so START sits on the cart';hintEl.classList.remove('hidden');});
-  const nudgeCartPathDuration=delta=>{const instance=selectedPuzzleInstance();if(!instance||puzzleTestMode)return;const cfg=currentPuzzleCartPath(instance.marker);cfg.duration=Rig.clamp(Math.round((cfg.duration+delta)*100)/100,0.75,8);cfg.timingVersion=3;cfg.enabled=true;savePuzzleCartPathDraft(instance.marker);updatePuzzlePanel();};
-  bindEditorPress(puzzleCartPathDurationDownBtn,()=>nudgeCartPathDuration(-0.25));
-  bindEditorPress(puzzleCartPathDurationUpBtn,()=>nudgeCartPathDuration(0.25));
-  bindEditorPress(puzzleCartPathMatchPushBtn,()=>{const instance=selectedPuzzleInstance();if(!instance||puzzleTestMode)return;const cfg=currentPuzzleCartPath(instance.marker);const world=puzzleCartPathWorld(instance.marker);const length=approximateCubicBezierLength(world.start,world.c1,world.c2,world.land);cfg.duration=Rig.clamp(Math.round((length/Math.max(0.1,PUSH_SPEED*1.18))*100)/100,0.75,8);cfg.timingVersion=3;cfg.enabled=true;savePuzzleCartPathDraft(instance.marker);updatePuzzlePanel();hintEl.textContent=`Cart path time matched to the push speed · ${cfg.duration.toFixed(2)} s`;hintEl.classList.remove('hidden');});
-  const nudgeCartPathSpeed=(key,delta)=>{const instance=selectedPuzzleInstance();if(!instance||puzzleTestMode)return;const cfg=currentPuzzleCartPath(instance.marker);cfg[key]=Rig.clamp(Math.round(((Number(cfg[key])||1)+delta)*100)/100,0.20,3.00);cfg.speedProfileVersion=1;cfg.timingVersion=3;cfg.enabled=true;savePuzzleCartPathDraft(instance.marker);updatePuzzlePanel();};
-  bindEditorPress(puzzleCartPathSpeedStartDownBtn,()=>nudgeCartPathSpeed('speedStart',-0.10));
-  bindEditorPress(puzzleCartPathSpeedStartUpBtn,()=>nudgeCartPathSpeed('speedStart',0.10));
-  bindEditorPress(puzzleCartPathSpeedMidDownBtn,()=>nudgeCartPathSpeed('speedMid',-0.10));
-  bindEditorPress(puzzleCartPathSpeedMidUpBtn,()=>nudgeCartPathSpeed('speedMid',0.10));
-  bindEditorPress(puzzleCartPathSpeedEndDownBtn,()=>nudgeCartPathSpeed('speedEnd',-0.10));
-  bindEditorPress(puzzleCartPathSpeedEndUpBtn,()=>nudgeCartPathSpeed('speedEnd',0.10));
-  const nudgeCartPathAngle=delta=>{const instance=selectedPuzzleInstance();if(!instance||puzzleTestMode)return;const cfg=currentPuzzleCartPath(instance.marker);cfg.finalRotationDeg=Rig.clamp(cfg.finalRotationDeg+delta,-85,85);cfg.enabled=true;savePuzzleCartPathDraft(instance.marker);updatePuzzlePanel();};
-  bindEditorPress(puzzleCartPathAngleDownBtn,()=>nudgeCartPathAngle(-1));
-  bindEditorPress(puzzleCartPathAngleZeroBtn,()=>{const instance=selectedPuzzleInstance();if(!instance||puzzleTestMode)return;const cfg=currentPuzzleCartPath(instance.marker);cfg.finalRotationDeg=0;cfg.enabled=true;savePuzzleCartPathDraft(instance.marker);updatePuzzlePanel();});
-  bindEditorPress(puzzleCartPathAngleUpBtn,()=>nudgeCartPathAngle(1));
-  bindEditorPress(puzzleCartPathPreviewBtn,()=>{
-    const instance=selectedPuzzleInstance();if(!instance||puzzleTestMode||!puzzleCartPathEditMode)return;
-    if(puzzleCartPathPreviewPlaying){puzzleCartPathPreviewPlaying=false;}
-    else {if(puzzleCartPathPreviewT>=0.999)puzzleCartPathPreviewT=0;puzzleCartPathPreviewPlaying=true;}
-    updatePuzzlePanel();
-  });
-  if(puzzleCartPathScrub){
-    const scrubCartPathPreview=()=>{
-      if(!puzzleCartPathEditMode||puzzleTestMode)return;
-      puzzleCartPathPreviewPlaying=false;
-      puzzleCartPathPreviewT=Rig.clamp((Number(puzzleCartPathScrub.value)||0)/1000,0,1);
-      updatePuzzlePanel();
-    };
-    puzzleCartPathScrub.addEventListener('input',scrubCartPathPreview,{passive:true});
-    puzzleCartPathScrub.addEventListener('change',scrubCartPathPreview,{passive:true});
-  }
-
   bindEditorPress(puzzleSetStartBtn, savePuzzleTemplateFromCurrent);
   bindEditorPress(puzzleSaveUniqueBtn, savePuzzleUniqueFromCurrent);
   bindEditorPress(puzzleTestBtn, beginPuzzleTest);
@@ -26086,49 +24574,6 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
         }
       }
 
-      if(puzzleEntryExitMoveHandle&&editorScope==='puzzle'&&puzzleEditSession&&puzzleWorkspaceTab==='logic'){
-        const instance=selectedPuzzleInstance();
-        const record=instance?currentPuzzleLogic(instance.marker).find(item=>item.id===selectedPuzzleLogicId&&item.type==='entry-exit'):null;
-        const points=record?puzzleEntryExitPoints(instance,record):null;
-        if(instance&&record&&points){
-          const handle=puzzleEntryExitMoveHandle;
-          const worldX=handle==='entry'?points.entryX:points.exitX;
-          const worldY=playSurfaceYAt(worldX)+.06;
-          editorGesture.kind='puzzle-entry-exit';
-          editorGesture.entryExitMarker=instance.marker;
-          editorGesture.entryExitLogicId=record.id;
-          editorGesture.entryExitHandle=handle;
-          editorGesture.entryExitStartWorldX=worldX;
-          editorGesture.entryExitStartScreen=projectWorldPoint(worldX,worldY,pathZ);
-          beginEditorTransaction(`Move puzzle ${handle}`);
-          hintEl.textContent=`Move ${handle==='entry'?'Entry':'Exit'} · drag anywhere · lift and touch again to continue`;
-          hintEl.classList.remove('hidden');
-          return;
-        }
-      }
-
-      const cartPathHandleHit = puzzleCartPathHandleAt(e.clientX, e.clientY);
-      if (cartPathHandleHit) {
-        const instance=selectedPuzzleInstance();
-        editorGesture.kind='puzzle-cart-path';
-        editorGesture.cartPathHandle=cartPathHandleHit.kind;
-        editorGesture.cartPathMarker=instance.marker;
-        editorGesture.cartPathStart=deepCopy(currentPuzzleCartPath(instance.marker));
-        editorGesture.cartPathPointerStart=pathPlanePointFromClient(e.clientX,e.clientY,cartPathHandleHit.world?.z ?? pathZ);
-        puzzleCartPathHandle=cartPathHandleHit.kind;
-        if(puzzleEditSession?.markerId===instance?.id)beginEditorTransaction('Edit cart path');
-        hintEl.textContent=cartPathHandleHit.kind==='move'
-          ? 'Drag MOVE PATH or the spline itself to reposition the whole cart route'
-          : `Drag ${cartPathHandleHit.kind==='c1'?'CURVE 1':cartPathHandleHit.kind==='c2'?'CURVE 2':cartPathHandleHit.kind.toUpperCase()} to shape the cart route`;
-        hintEl.classList.remove('hidden');
-        return;
-      }
-
-      if (puzzleCartPathEditMode) {
-        editorGesture.kind = 'cart-path-pan';
-        return;
-      }
-
       const markerHandle = puzzleMarkerHandleAt(e.clientX, e.clientY);
       if (markerHandle) {
         const marker = selectedPuzzleMarker();
@@ -26357,43 +24802,6 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
           }):{x:editorGesture.zoneStartWorldX+dx*.0065,z:editorGesture.zoneStartWorldZ};
           zone.centerX=solved.x-marker.x;zone.centerZ=solved.z;
         }
-      } else if (editorGesture.kind === 'puzzle-entry-exit' && editorGesture.entryExitMarker) {
-        const marker=editorGesture.entryExitMarker;
-        const record=currentPuzzleLogic(marker).find(item=>item.id===editorGesture.entryExitLogicId&&item.type==='entry-exit');
-        const startScreen=editorGesture.entryExitStartScreen;
-        if(record&&startScreen){
-          const solved=solveEditorScreenDragXZ({
-            startX:editorGesture.entryExitStartWorldX,startZ:pathZ,
-            startScreenX:startScreen.x,startScreenY:startScreen.y,
-            targetScreenX:startScreen.x+dx,targetScreenY:startScreen.y+dy,
-            yAt:(x)=>playSurfaceYAt(x)+.06
-          });
-          const handle=editorGesture.entryExitHandle;
-          if(handle==='entry'){record.entryMode='manual';record.entryX=solved.x-marker.x;}
-          else if(handle==='exit'){record.exitMode='manual';record.exitX=solved.x-marker.x;}
-        }
-      } else if (editorGesture.kind === 'puzzle-cart-path' && editorGesture.cartPathMarker) {
-        const marker=editorGesture.cartPathMarker;
-        const cfg=currentPuzzleCartPath(marker);
-        const startCfg=editorGesture.cartPathStart || deepCopy(cfg);
-        const handle=editorGesture.cartPathHandle;
-        const z=handle==='move' ? (startCfg.start?.z ?? pathZ) : (startCfg[handle]?.z ?? pathZ);
-        const point=pathPlanePointFromClient(e.clientX,e.clientY,z);
-        const startPoint=editorGesture.cartPathPointerStart;
-        if(point&&startPoint){
-          const dxWorld=point.x-startPoint.x;
-          const dyWorld=point.y-startPoint.y;
-          if(handle==='move'){
-            for(const key of ['start','c1','c2','land']){
-              const p=startCfg[key];
-              cfg[key]={x:p.x+dxWorld,y:p.y+dyWorld,z:p.z};
-            }
-          }else{
-            const p=startCfg[handle];
-            cfg[handle]={x:p.x+dxWorld,y:p.y+dyWorld,z:p.z};
-          }
-          cfg.enabled=true;
-        }
       } else if (editorGesture.kind === 'puzzle-marker' && editorGesture.marker) {
         const nextX = editorGesture.markerStartX + dx * 0.0065;
         movePuzzleMarkerTo(editorGesture.marker, nextX);
@@ -26452,10 +24860,6 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
             else recordObjectEdit(gesture.object);
           }
           else if (gesture.kind==='collision-handle' && selectedObject) recordObjectEdit(selectedObject);
-          else if (gesture.kind==='puzzle-entry-exit' && gesture.entryExitMarker) {
-            savePuzzleLogicDraft(gesture.entryExitMarker);puzzleLogicListSignature='';updatePuzzlePanel();renderPuzzleWorkspaceV2({force:true});
-          }
-          else if (gesture.kind==='puzzle-cart-path' && gesture.cartPathMarker) { savePuzzleCartPathDraft(gesture.cartPathMarker); updatePuzzlePanel(); }
           else if (gesture.kind==='puzzle-marker' && gesture.marker) {
             persistPuzzleMarkerPosition(gesture.marker);
             settleGameplayCrates();
@@ -26596,7 +25000,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
         }
         if(editorTransaction)commitEditorTransaction();
       }
-      editorGesture=null;editorPointer=null;editorDragKind=null;editorTapState=null;collisionHandleIndex=-1;puzzleBoundSide=null;puzzleCartPathHandle=null;
+      editorGesture=null;editorPointer=null;editorDragKind=null;editorTapState=null;collisionHandleIndex=-1;puzzleBoundSide=null; 
       return;
     }
     if (e.pointerId === activePointer) activePointer = null;

@@ -26,5 +26,5 @@ Logs' positions are saved per placed puzzle; Reset puts them back to the Start S
 once the exit is crossed.
 
 ## Still to do
-- Rebuild on spots and rules: the stack spot could replace the exit line, or stay as is — the
-  exit line suits a "get over it" puzzle (TASKS → *Rebuild the old puzzles*).
+- Since 10 Dec its Entry / Exit is converted on load into an **Exit** area just past the old line and a rule *Reach the
+  exit → solved* (logic stage 6). Open it in the editor and Save to keep the rules; then publish.

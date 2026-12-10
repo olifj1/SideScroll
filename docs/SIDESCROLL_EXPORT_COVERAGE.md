@@ -1,5 +1,11 @@
 # SideScroll — Export and Recovery Coverage
 
+## 10 December 2026 — Old puzzle systems converted (logic stage 6)
+- No new storage key. A puzzle's logic record may hold curve moves (`move.kind 'path'`) and the actions `place` / swap
+  `state`; its runtime progress `reward` gains `byRule` / `height`. Old `entry-exit`, `socket-completion`, `completion-reward`
+  and `cart-path` records in saved logic arrays are converted into rules on load and dropped at the next Save; the old
+  `cartPath` / `cartPathDraft` fields are only read (for that conversion) and are no longer written by new snapshots.
+
 ## 8 December 2026 — Puzzle barriers
 - No new storage key: a puzzle's logic record (Start State / template, like its areas and rules) gains `barriers`.
 
