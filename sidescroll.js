@@ -17631,9 +17631,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     if (!obj) return null;
     const floorY = playSurfaceYAt(rootX) + Math.max(0, clearanceHeight);
     const halfWidth = (obj.collision?.halfWidth ?? crateHalfWidth(obj)) + CARRIED_COLLISION_SKIN;
-    const height = mechanismCarry
-      ? 0.52
-      : Math.max(0.16, obj.collision?.height ?? crateHeight(obj));
+    const height = Math.max(0.16, obj.collision?.height ?? crateHeight(obj));
     // Match the non-pose carry transform closely enough for gameplay collision;
     // animation bob is intentionally ignored so the collision stays stable.
     const hold = carryHold(obj);

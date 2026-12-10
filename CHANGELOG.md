@@ -4,6 +4,8 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 `docs/patch-notes/`; history before that is in `docs/archive/SIDESCROLL_TASKS.md`.
 
 ## Unreleased
+- **Fix: picking anything up froze the game** (since logic stage 6b): a leftover counterweight check in the carried
+  box's collision threw an error every frame.
 - **Taking turns (logic stage 7, the fox swap).** New event step **Companion** (a character row → *Join / leave as a
   companion*): while a character is your companion a **⇄** button lets you swap — play it where it stands while the
   character you were stays where you left her (still holding a winch, still weighing down a lift area). Swap again to swap
