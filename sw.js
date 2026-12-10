@@ -57,6 +57,7 @@ const CORE_SHELL = [
   "./puzzle-logic.js",
   "./logic-runtime.js",
   "./logic-areas.js",
+  "./mechanism-paths.js",
   "./puzzle-logic-editor.js",
   "./editor-layout.js",
   "./colour-picker.js",

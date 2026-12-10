@@ -303,6 +303,7 @@
       else if (w.type === 'timer') edge(add(`t:timer:${r.id}`, { kind: 'trigger', when: 'timer', title: `${w.repeat ? 'Every' : 'After'} ${w.seconds} s`, sub: 'from the puzzle starting', icon: '⏱', order: -1e8 }).id, me, 'run');
       else if (w.type === 'value' && w.value?.type === 'item') edge(add(`t:value:${r.id}`, { kind: 'trigger', when: 'value', title: 'Item count', sub: 'the player’s items', icon: '🎒', order: 1e5 }).id, me, 'run');
       else if (w.type === 'load') edge(add('t:load', { kind: 'trigger', when: 'load', title: 'Puzzle starts', sub: 'when it loads', icon: '▶', order: -1e9 }).id, me, 'run');
+      else if (w.type === 'sockets') edge(add('t:sockets', { kind: 'trigger', when: 'sockets', title: 'Every socket filled', sub: 'its pieces fitted', icon: '◇', order: -1e7 }).id, me, 'run');
       else if (w.type === 'use') {
         const obj = w.object ? names.object?.(w.object) || '' : '';
         const id = `t:use:${w.object || '-'}:${w.label || 'Use'}`;

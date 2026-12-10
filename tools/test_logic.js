@@ -16,6 +16,7 @@ require(path.join(root, 'puzzle-logic.js'));
 require(path.join(root, 'story-flow.js'));
 require(path.join(root, 'logic-runtime.js'));
 require(path.join(root, 'logic-areas.js'));
+require(path.join(root, 'mechanism-paths.js'));
 const L = window.SideScrollLogic, Seq = window.SideScrollSequences, PL = window.SideScrollPuzzleLogic;
 
 let failed = 0, passed = 0;
@@ -33,7 +34,7 @@ check('sequence WHEN list', Seq.WHEN, {
   load: 'The sequence starts', enter: 'The player walks into an area', leave: 'The player leaves an area',
   action: 'The player presses Action in an area', finish: 'Another line has finished', flag: 'A story flag is set or cleared',
   value: 'A value reaches a number', timer: 'After some time' });
-check('puzzle triggers', Object.keys(L.triggersFor('puzzle')), ['load', 'enter', 'leave', 'action', 'use', 'spots', 'finish', 'flag', 'value', 'timer']);
+check('puzzle triggers', Object.keys(L.triggersFor('puzzle')), ['load', 'enter', 'leave', 'action', 'use', 'spots', 'sockets', 'finish', 'flag', 'value', 'timer']);
 ok('puzzle ACTIONS are the core ACTIONS', PL.ACTIONS === L.ACTIONS);
 ok('sequence conditions are the core ones', Seq.normaliseCondition === L.normaliseCondition && Seq.conditionMet === L.conditionMet);
 ok('puzzle conditionText is the core one', PL.conditionText === L.conditionText);
@@ -323,6 +324,45 @@ check('locked value', [L.cleanValue({ type: 'locked', locked: 'mc-gate' }), text
     R.step(t.lines, t.state, t.world);
     check('played as', t.ran, ['p2']);
   }
+}
+
+// ---- Stage 6: the pieces the old coded puzzles are rebuilt from -----------------------------------------
+{
+  const PZ = 'puzzle', R = window.SideScrollLogicRuntime;
+  check('sockets trigger offered to puzzles only', [!!L.triggersFor(PZ).sockets, !!L.triggersFor('sequence').sockets], [true, false]);
+  check('sockets trigger cleans to itself', L.cleanWhen({ type: 'sockets', junk: 1 }, PZ), { type: 'sockets' });
+  check('sockets trigger sentence', L.whenParts({ type: 'sockets' }, PZ).map(p => p.text).join(''), 'When every socket is filled');
+  check('place action', L.cleanAction({ type: 'place', item: 'forest-key', dx: '2.5' }), { type: 'place', item: 'forest-key', dx: 2.5 });
+  check('place action: no dx = ahead of the player', L.cleanAction({ type: 'place', item: 'forest-key', dx: null }), { type: 'place', item: 'forest-key' });
+  check('place is a puzzle action', L.cleanAction({ type: 'place', item: 'x' }, 'sequence'), null);
+  check('place needs its item', L.actionMissing({ type: 'place' }), 'the item');
+  check('place sentence', L.actionParts({ type: 'place', item: 'forest-key' }, { item: () => 'Forest Key' }).map(p => p.text).join(''), 'put Forest Key on the ground ahead of the player');
+  check('swap keeps a look (state)', L.cleanAction({ type: 'swap', object: 'o1', asset: 'handcart', state: 'landed' }), { type: 'swap', object: 'o1', asset: 'handcart', state: 'landed' });
+  check('swap drops the base look', L.cleanAction({ type: 'swap', object: 'o1', asset: 'handcart', state: 'base' }), { type: 'swap', object: 'o1', asset: 'handcart' });
+  // The runtime: Every socket is filled, once and every time.
+  const ran = [];
+  let socketsOn = false;
+  const lines = [{ id: 'k1', when: { type: 'sockets' }, do: [{ type: 'solve' }] }, { id: 'k2', when: { type: 'sockets' }, do: [{ type: 'solve' }], once: false }];
+  const fired = new Set();
+  const world = { now: 0, flags: {}, ctx: { read: () => NaN }, hasWork: () => true, fired: l => fired.has(l.id), inArea: () => false, atObject: () => false,
+    filled: () => false, socketsFilled: () => socketsOn, run: l => { ran.push(l.id); if (l.once !== false) fired.add(l.id); return 'done'; } };
+  const st = R.newState();
+  R.step(lines, st, world, { spots: true });
+  socketsOn = true; R.step(lines, st, world, { spots: true });
+  R.step(lines, st, world, { spots: true });
+  socketsOn = false; R.step(lines, st, world, { spots: true });
+  socketsOn = true; R.step(lines, st, world, { spots: true });
+  check('every socket filled: once, and every time it becomes so', ran, ['k1', 'k2', 'k2']);
+  // Curves (mechanism-paths.js).
+  const MP = window.SideScrollMechPaths;
+  const mv = PL.normalise({ mechanisms: [{ id: 'mc-curve1', parts: [{ object: 'cart', move: { kind: 'path', x0: -2.4, y0: 0, x1: -0.5, y1: 0.15, x2: 1.4, y2: 0.33, x3: 1.17, y3: -1.66, spin: 0, speeds: [0.7, 2.5, 9] } }] }] }).mechanisms[0].parts[0].move;
+  check('a curve move cleans (speeds kept in range)', mv, { kind: 'path', x0: -2.4, y0: 0, x1: -0.5, y1: 0.15, x2: 1.4, y2: 0.33, x3: 1.17, y3: -1.66, spin: 0, speeds: [0.7, 2.5, 3] });
+  const near = (a, b) => Math.abs(a - b) < 1e-6;
+  check('curve: 0 is the start, 1 the end', [near(MP.at(mv, 0).x, -2.4), near(MP.at(mv, 1).x, 1.17), near(MP.at(mv, 1).y, -1.66)], [true, true, true]);
+  check('curve: eases on from where it stands', Math.abs(MP.at(mv, 0.0001, { x: -3, y: 0 }).x + 3) < 1e-3, true);
+  const half = MP.timed(mv, 0.5), even = MP.timed({ ...mv, speeds: [1, 1, 1] }, 0.5);
+  check('curve: slow start, fast end — half the time covers less than half the way', half.along < even.along, true);
+  check('curve: spins by the end', MP.at({ ...mv, spin: -8 }, 1).spin, -8);
 }
 
 // ---- Built-in content cleans up the same twice over ---------------------------------------------------

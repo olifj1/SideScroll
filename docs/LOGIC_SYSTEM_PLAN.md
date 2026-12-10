@@ -242,6 +242,13 @@ If it can't be expressed as one of those, the model is missing a word — discus
   `barriersNear(x)` gathers sequence and puzzle barriers for `resolveSequenceBarriers`; editor `barrierPage`; graph kind
   `barrier`; overlay `drawPuzzleBarriersGuide`.
 - **Stage 4b — next:** every component kind in both pieces; thought nodes as areas.
+- **Stage 6a — done (10 Dec): pieces for the old puzzles.** Trigger `sockets` (puzzle; runtime asks `world.socketsFilled()`,
+  checked with spots); action `place` {item, dx?} (one item on the ground per puzzle at a time: the puzzle's `reward` in its
+  progress, `byRule`, the same pick-up / Reset / Complete paths as the old reward); `swap` gains `state`. Mechanism part
+  move `{kind 'path', x0…y3, spin, speeds}` — `mechanism-paths.js` (`window.SideScrollMechPaths`, pure: `at`, `timed`,
+  `sample`, `starter`); x from the marker, y above the floor there; the part starts where it stands and eases on. Editor:
+  Curve with *Set … by tap* (`host.pointByTap`), drawn by `drawMechPathGuide`; pad CLOSED / OPEN move start / end. Pushed
+  things count in areas. Tests: 174.
 
 ## 9. Breaking up `sidescroll.js` (agreed 8 Dec)
 `sidescroll.js` is one function of about 26,600 lines: every system can reach every other's variables, each session has

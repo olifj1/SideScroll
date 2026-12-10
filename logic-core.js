@@ -123,6 +123,8 @@
     action: { labels: { sequence: 'The player presses Action in an area', puzzle: 'The player presses Action in an area' } },
     use:    { labels: { puzzle: 'The player presses Action at an object' } },
     spots:  { labels: { puzzle: 'Areas are filled' } },
+    // Every socket on the puzzle's socket hosts holds its own piece (stage 6: was Socket Completion).
+    sockets: { labels: { puzzle: 'Every socket is filled' } },
     finish: { labels: { sequence: 'Another line has finished', puzzle: 'Another rule has run' } },
     flag:   { labels: { sequence: 'A story flag is set or cleared', puzzle: 'A story flag is set or cleared' } },
     value:  { labels: { sequence: 'A value reaches a number', puzzle: 'A value reaches a number' } },
@@ -173,7 +175,7 @@
   function whenMissing(w, piece) {
     const field = AREA_FIELD[piece];
     if ((w.type === 'enter' || w.type === 'leave' || w.type === 'action') && !w[field]) return piece === 'sequence' ? 'the zone' : 'the spot';
-    if (w.type === 'spots' && !(w.spots || []).length) return 'the spots';
+    if (w.type === 'spots' && !(w.spots || []).length) return 'the areas';
     if (w.type === 'finish' && !w.line) return piece === 'sequence' ? 'the line' : 'the rule';
     if (w.type === 'flag' && !w.flag) return 'the flag';
     if (w.type === 'value') return valueMissing(w.value);
@@ -196,6 +198,7 @@
         return list.length ? [{ text: 'When ' }, { text: call(names.spots, list) || `${list.length} spots`, strong: true }, { text: list.length === 1 ? ' is filled' : ' are all filled' }]
           : [{ text: 'When ' }, { text: 'spots', missing: true }, { text: ' are filled' }];
       }
+      case 'sockets': return [{ text: 'When every socket is filled' }];
       case 'finish': return [{ text: 'After ' }, n(call(names.line, w.line), piece === 'sequence' ? 'another line' : 'another rule')];
       case 'flag': return [{ text: 'When ' }, n(w.flag, 'a flag'), { text: w.value === false ? ' is cleared' : ' is set' }];
       case 'value': return [{ text: 'When ' }, ...valueParts(w.value, names), { text: ` ${OPS[w.op]?.[1] || 'is at least'} ${w.n ?? 0}` }];
@@ -219,6 +222,9 @@
     hide:  { label: 'An object disappears', icon: '⊘', step: 'object', pieces: BOTH },
     swap:  { label: 'An object changes to…', icon: '⇄', step: 'object', pieces: BOTH },
     give:  { label: 'Give an item', icon: '🎒', step: 'item', pieces: BOTH },
+    // Stage 6 (was Completion Reward): the item lies on the ground for the player to pick up — `dx` m from the
+    // puzzle's marker, or (no dx) just ahead of the player. One per puzzle at a time.
+    place: { label: 'Put an item on the ground', icon: '✦', step: '', pieces: ['puzzle'] },
     count: { label: 'Change a counter', icon: '#', step: 'count', pieces: BOTH },
     mech:  { label: 'Move a mechanism', icon: '⟳', step: '', pieces: ['puzzle'] },
     solve: { label: 'The puzzle is solved', icon: '★', step: '', pieces: ['puzzle'] }
@@ -228,6 +234,7 @@
   const NAME = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$/; // asset names, object / component ids, items
   const nameOr = v => (NAME.test(String(v || '')) ? String(v) : '');
   const MECH_ID = /^mc-[a-z0-9]{4,12}$/;
+  const STATE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$/; // an asset state (Asset Lab → States)
   // One action, cleaned (null = not an action this piece has).
   function cleanAction(raw, piece = 'puzzle') {
     if (!raw || typeof raw !== 'object' || !ACTIONS[raw.type] || !ACTIONS[raw.type].pieces.includes(piece)) return null;
@@ -235,8 +242,11 @@
       case 'think': return { type: 'think', text: typeof raw.text === 'string' ? raw.text.replace(/[\u0000-\u0009\u000b-\u001f]/g, ' ').slice(0, 200) : '' };
       case 'flag': { const flag = flagName(raw.flag); return { type: 'flag', ...(flag ? { flag } : {}), value: raw.value !== false }; }
       case 'show': case 'hide': return { type: raw.type, ...(nameOr(raw.object) ? { object: raw.object } : {}) };
-      case 'swap': return { type: 'swap', ...(nameOr(raw.object) ? { object: raw.object } : {}), ...(nameOr(raw.asset) ? { asset: raw.asset } : {}) };
+      case 'swap': return { type: 'swap', ...(nameOr(raw.object) ? { object: raw.object } : {}), ...(nameOr(raw.asset) ? { asset: raw.asset } : {}),
+        ...(STATE.test(String(raw.state || '')) && raw.state !== 'base' ? { state: raw.state } : {}) };
       case 'give': return { type: 'give', ...(nameOr(raw.item) ? { item: raw.item } : {}) };
+      case 'place': return { type: 'place', ...(nameOr(raw.item) ? { item: raw.item } : {}),
+        ...(raw.dx !== undefined && raw.dx !== null && Number.isFinite(Number(raw.dx)) ? { dx: cleanNumber(raw.dx, -200, 200) } : {}) };
       case 'mech': {
         const to = MECH_TO[raw.to] ? raw.to : 'open';
         return { type: 'mech', ...(typeof raw.mech === 'string' && MECH_ID.test(raw.mech) ? { mech: raw.mech } : {}), to, ...(to === 'set' ? { n: cleanNumber(raw.n, 0, 100) } : {}) };
@@ -251,7 +261,7 @@
     if (a.type === 'flag' && !a.flag) return 'the flag';
     if ((a.type === 'hide' || a.type === 'show' || a.type === 'swap') && !a.object) return 'the object';
     if (a.type === 'swap' && !a.asset) return 'what it changes to';
-    if (a.type === 'give' && !a.item) return 'the item';
+    if ((a.type === 'give' || a.type === 'place') && !a.item) return 'the item';
     if (a.type === 'mech' && !a.mech) return 'the mechanism';
     if (a.type === 'count' && !a.counter) return 'the counter';
     return '';
@@ -277,8 +287,11 @@
       case 'flag': return [{ text: a.value === false ? 'clear ' : 'set ' }, n(a.flag, 'a flag')];
       case 'show': return [n(call(names.object, a.object), 'an object'), { text: ' appears' }];
       case 'hide': return [n(call(names.object, a.object), 'an object'), { text: ' disappears' }];
-      case 'swap': return [n(call(names.object, a.object), 'an object'), { text: ' changes to ' }, n(call(names.asset, a.asset), 'something')];
+      case 'swap': return [n(call(names.object, a.object), 'an object'), { text: ' changes to ' }, n(call(names.asset, a.asset), 'something'),
+        ...(a.state ? [{ text: ` (${a.state})` }] : [])];
       case 'give': return [{ text: 'give ' }, n(call(names.item, a.item), 'an item')];
+      case 'place': return [{ text: 'put ' }, n(call(names.item, a.item), 'an item'),
+        { text: Number.isFinite(a.dx) ? ` on the ground (${a.dx} m from the marker)` : ' on the ground ahead of the player' }];
       case 'mech': return [n(call(names.mech, a.mech), 'a mechanism'), { text: ` ${MECH_TO[a.to] || 'opens'}${a.to === 'set' ? ` ${a.n ?? 0} %` : ''}` }];
       case 'count': {
         const c = n(call(names.counter, a.counter), 'a counter');

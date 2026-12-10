@@ -28,6 +28,7 @@
  *   atObject(id)              the player is in reach of this object (When → Action at an object); null = anywhere
  *                             in the piece (inPiece())
  *   filled(spotIds)           every one of these spots is filled (puzzles)
+ *   socketsFilled()           every socket on the puzzle's socket hosts holds its piece (puzzles; none = false)
  *   run(line)                 do the line: 'done' when it is over at once (a rule: its actions), 'running' when
  *                             it plays on (a sequence's event: the game reports it in opts.finished), false = no
  * }
@@ -108,11 +109,12 @@
       else if (w?.type === 'value') latch(lines, state, world, l, !!w.value && L.compareOp(Number(world.ctx?.read(w.value)), w.op, w.n));
       else if (w?.type === 'timer') timer(lines, state, world, l);
     }
-    // Spots filled: once = whenever they all are and it hasn't run; every time = each time they become so.
+    // Spots (or every socket) filled: once = whenever they all are and it hasn't run; every time = each time they
+    // become so.
     if (opts.spots) for (const l of lines) {
       const w = l.when;
-      if (w?.type !== 'spots' || !w.spots?.length) continue;
-      const all = !!world.filled(w.spots), was = !!state.filledWas.get(l.id);
+      if (w?.type === 'sockets' ? !world.socketsFilled : (w?.type !== 'spots' || !w.spots?.length)) continue;
+      const all = w.type === 'sockets' ? !!world.socketsFilled() : !!world.filled(w.spots), was = !!state.filledWas.get(l.id);
       state.filledWas.set(l.id, all);
       if (!all || (l.once === false && was)) continue;
       fire(lines, state, world, l);
