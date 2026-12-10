@@ -4,6 +4,14 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 `docs/patch-notes/`; history before that is in `docs/archive/SIDESCROLL_TASKS.md`.
 
 ## Unreleased
+- **One logic system, stage 6b: the old puzzles are rules.** Fallen Tree, Stone Wall and Broken Bridge's coded systems are
+  turned into areas, rules and a mechanism each time they load (`puzzle-legacy.js`, tested in node): Entry / Exit → an
+  **Exit** area and *Reach the exit → solved*; Socket Completion → *Every socket is filled → solved*; Completion Reward → *The
+  puzzle is solved → put the Forest Key on the ground* (new trigger **The puzzle is solved**); Cart Path → a **Cart start**
+  area, a **Cart roll** mechanism following the old path as a curve, *cart in the area → it rolls* and *fully rolled → the
+  landed cart, solved*. The Broken Bridge can now be solved in play. Puzzles already solved keep their state. Save a puzzle
+  in the editor and only its rules are kept. Their code is gone from `sidescroll.js` — the four coded systems, their Logic tab
+  section, the Cart Path editor and ghost, and the retired counterweight plank's physics (about 1,400 lines).
 - **One logic system, stage 6a: the pieces the old puzzles are rebuilt from.** Puzzle rules gain the trigger **Every socket
   is filled** (each shaped hollow holds its piece) and the action **Put an item on the ground** (ahead of the player, or at a
   place measured from the marker; the player picks it up; one at a time) — what Socket Completion and Completion Reward did.

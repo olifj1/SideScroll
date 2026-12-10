@@ -7,7 +7,8 @@ from either.
 
 **Scope, agreed with the author:** build the system on a *new* puzzle, starting simple and
 building up. The published puzzles (Fallen Tree, Broken Bridge, Stone Wall) and their four old
-Logic systems (Entry / Exit, Socket Completion, Completion Reward, Cart Path) are left alone.
+Logic systems (Entry / Exit, Socket Completion, Completion Reward, Cart Path) were left alone at first; since 10 Dec
+(logic stage 6) they are converted into rules on load and their code is gone.
 Once the system can express them, list every element of the old puzzles and rebuild them with
 it (a later step).
 

@@ -125,6 +125,8 @@
     spots:  { labels: { puzzle: 'Areas are filled' } },
     // Every socket on the puzzle's socket hosts holds its own piece (stage 6: was Socket Completion).
     sockets: { labels: { puzzle: 'Every socket is filled' } },
+    // The puzzle has been solved (a rule's "The puzzle is solved", or ⚑ Progress → Complete): its reward, say.
+    solved: { labels: { puzzle: 'The puzzle is solved' } },
     finish: { labels: { sequence: 'Another line has finished', puzzle: 'Another rule has run' } },
     flag:   { labels: { sequence: 'A story flag is set or cleared', puzzle: 'A story flag is set or cleared' } },
     value:  { labels: { sequence: 'A value reaches a number', puzzle: 'A value reaches a number' } },
@@ -199,6 +201,7 @@
           : [{ text: 'When ' }, { text: 'spots', missing: true }, { text: ' are filled' }];
       }
       case 'sockets': return [{ text: 'When every socket is filled' }];
+      case 'solved': return [{ text: 'When the puzzle is solved' }];
       case 'finish': return [{ text: 'After ' }, n(call(names.line, w.line), piece === 'sequence' ? 'another line' : 'another rule')];
       case 'flag': return [{ text: 'When ' }, n(w.flag, 'a flag'), { text: w.value === false ? ' is cleared' : ' is set' }];
       case 'value': return [{ text: 'When ' }, ...valueParts(w.value, names), { text: ` ${OPS[w.op]?.[1] || 'is at least'} ${w.n ?? 0}` }];

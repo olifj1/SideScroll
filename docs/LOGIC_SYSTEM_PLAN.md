@@ -249,6 +249,12 @@ If it can't be expressed as one of those, the model is missing a word — discus
   `sample`, `starter`); x from the marker, y above the floor there; the part starts where it stands and eases on. Editor:
   Curve with *Set … by tap* (`host.pointByTap`), drawn by `drawMechPathGuide`; pad CLOSED / OPEN move start / end. Pushed
   things count in areas. Tests: 174.
+- **Stage 6b — done (10 Dec): the old puzzles converted, the coded systems deleted.** `puzzle-legacy.js` (pure) converts
+  saved Entry / Exit, Socket Completion, Completion Reward and Cart Path records into rules on load (fixed ids; already
+  solved puzzles get them marked fired); new trigger `solved`. Deleted from `sidescroll.js`: the four systems' runtime and
+  Logic-tab UI, the Cart Path editor / preview / rail, Entry / Exit handles, `checkPuzzleCompletion`, and the counterweight
+  plank's physics (~1,400 lines). Nothing puzzle-specific is hard-coded any more except the handcart's wheels drawing.
+  Tests: 191.
 
 ## 9. Breaking up `sidescroll.js` (agreed 8 Dec)
 `sidescroll.js` is one function of about 26,600 lines: every system can reach every other's variables, each session has

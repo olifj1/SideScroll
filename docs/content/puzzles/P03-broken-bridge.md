@@ -31,10 +31,10 @@ Reset brings back the pin, the loose wheel and the broken cart, and takes the pi
 bag. The river is part of the puzzle (moves with it).
 
 ## Still to do
-- **Bug:** its completion is Socket Completion but its only socket was deleted, so it is never
-  marked solved in play (⚑ Progress → Complete still marks it) and its Forest Key never appears.
+- Since 10 Dec its Cart Path is converted on load into a **Cart start** area, a **Cart roll** mechanism (a curve) and the
+  rules *cart in the area → it rolls* and *fully rolled → the landed cart, solved* — so it **can now be solved in play** and its
+  Forest Key appears (its old Socket Completion, with no socket left, never fires). Save and publish to keep the rules.
 - Polish (design doc): the landed cart's collision, reliable reset and save, push and roll
   speeds that feel continuous.
-- Rebuild on rules: *cart landed → solved*.
 - Retired earlier: the counterweight plank bridge (weight physics too flaky) — its ideas come
   back in a controlled form as P05's weighted lift.

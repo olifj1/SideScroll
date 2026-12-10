@@ -380,7 +380,7 @@ Character Lab both use it (Character Lab: `core.setHeldItemDrawer`, the Skin mod
 the parts in two passes around it). `window.AnimLabQuickPlay.state()` is a read-only test hook.
 **Stack height** (1 Dec): stacking reads `stackHeightOf(obj)` (= the collision's `height` × the highest point of its shapes; a
 stackable's frame stays `STACK_ITEM_HEIGHT` 0.68 and its points may go above 1) in `crateHeight`, `restYForGameplayObject`,
-`stackColumnFor` and the counterweight check, so unchanged boxes stack at 0.68. Asset Lab → Collision → *Stack height*
+`stackColumnFor`, so unchanged boxes stack at 0.68. Asset Lab → Collision → *Stack height*
 (`stackTopOf` / `setStackTop`: scales every point's height from the floor line; *Match the picture's height*). **Box size / copy** (same section,
 `#assetlab-box-size`): `setBoxSize('x'|'y', m)` on the selected shape (`shapeBounds`; width about its middle, height from its
 bottom), the ⤡ handle (`scaleHandleScreen`, `state.draggingScale`) scales evenly about the bottom middle; `copyCollision` stores
@@ -709,10 +709,10 @@ tested in `tools/test_logic.js` against its fake world. **Breaking up sidescroll
 sidescroll.js.
 **Puzzle logic: spots and rules** (30 Nov, `docs/PUZZLE_LOGIC_PLAN.md`; `puzzle-logic.js` = `window.SideScrollPuzzleLogic`, pure:
 `normalise`, `ruleSentence`, `stackBase`; `puzzle-logic-editor.js` = the list in `#sidescroll-puzzle-rules` (Logic tab, rendered from
-`renderPuzzleLogicWorkspace`, throttled; class `pzl-page-open` on the Logic panel hides the coded systems while a spot / rule page is open) and the
+`renderPuzzleLogicWorkspace`, throttled) and the
 ⤢ Graph layer `.pzl-graph` (sizes bar / half / full, sessionStorage `sidescroll.puzzle.graph-view`; shrinks to bar while playing; its own rAF loop
 follows `host.graphable()` and polls `host.live()`, writing classes only on change)). Data: one record `{id 'logic-puzzle-rules', type 'puzzle-rules',
-spots, rules}` in the puzzle's `logic` array (`isPuzzleLogicType` lets it through `normalisePuzzleLogic`; the coded-systems list filters it out);
+spots, rules}` — the only record in the puzzle's `logic` array (`isPuzzleLogicType`, `normalisePuzzleLogic`);
 Standalone Save also writes it into the Start State (`puzzleRulesIntoStart`), `keepPuzzleRules` keeps it when a Solved State is applied. Game
 (`sidescroll.js`, after `checkPuzzleCompletion`): `puzzleSpotWorld`, `puzzleSpotFill` (floor spots: a block inside the box at the bottom of its
 stack; stacked: on the block filling `on`), Snap in `dropTargetForCarried` (`puzzleSpotSnapTarget`), `updatePuzzleRules` (each frame; only
@@ -752,6 +752,16 @@ y2, x3, y3 (m from the marker / above the floor at the marker, `pathMoveFloorY`)
 handcart's wheels). Editor: Curve, *Set … by tap* (`host.pointByTap(ref, which, done)`, `pointTapping`, `partPoint`),
 `drawMechPathGuide`; kit swap *Look* (`ctx.assetStates` → `host.assetStates`), place fields. Pushable things count in areas
 (`puzzleSpotBlocks`, `looseThings`); pushing marks the puzzle's rules dirty; a part moved by a mechanism isn't pushable.
+
+**Stage 6b (10 Dec): the old coded puzzle systems are gone.** Saved logic arrays may still hold `entry-exit`,
+`socket-completion`, `completion-reward` and `cart-path` records (start states, templates, built-in content, old exports):
+`normalisePuzzleLogic` → `convertLegacyPuzzleLogic` → `puzzle-legacy.js` (`window.SideScrollPuzzleLegacy.convert(records, {bounds,
+floorY, cartPath, cartObject})`, pure, play only, after puzzle-logic.js) turns them into rules with fixed ids (`sp-legexit`,
+`pr-legexit`, `pr-legsock`, `pr-legrewd`, `sp-legcart`, `mc-legcart`, `pr-legcart`, `pr-legland`) on every load; a puzzle already
+solved gets them marked fired. The old cart path is read only for that (`legacyCartPathFor`: `puzzleCartPathDraft` raw /
+runtime `cartPathDraft` / start `cartPath`); new snapshots don't write `cartPath`. Trigger `solved` (puzzle; `world.solved()`).
+`completionRewardFor` reads only the puzzle's progress `reward`. The counterweight plank asset still draws (and its old
+bridge socket stays suppressed) but has no physics; `obj.counterweightVisualAngle` is only a handcart wheel's turn.
 
 **Terrain detail** (3 Dec): `terrainSectionDetail` (Map section → `{steps 2|4|5|10, offsets[steps−1] m, layers {path, near,
 farA, farB}}`, `cleanTerrainDetail`), saved as `detail` in `sidescroll.terrain-sections.v1` and in the terrain editor snapshot.

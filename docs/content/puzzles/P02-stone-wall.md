@@ -25,5 +25,5 @@ Socketed pieces are saved with the puzzle; Reset takes them out.
 
 ## Still to do / open
 - **Open (design):** what the wall and the Forest Key actually lead to.
-- Rebuild on spots and rules — a *set back* spot (planned for P05's tiles too) replaces the
-  socket; *all filled → give the key*.
+- Since 10 Dec converted on load into rules: *Every socket is filled → solved* and *The puzzle is solved → put the Forest
+  Key on the ground* (logic stage 6). Save and publish to keep them.

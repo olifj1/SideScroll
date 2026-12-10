@@ -24,7 +24,7 @@ work (C1c, skin workflow, C4–C6). Clean-up items are small and slot in between
 - [ ] Stage 5 rest: the player carried on moving parts.
 - [ ] **Break up `sidescroll.js`** one area per pull request, no behaviour change (`docs/LOGIC_SYSTEM_PLAN.md` §9): areas done
   (8 Dec); next items, sequence playback, the editor, rendering and lights.
-- [ ] Stage 6: rebuild the old puzzles as content, delete the coded systems.
+- [x] Stage 6: the old puzzles rebuilt as rules (converted on load), the coded systems deleted (10 Dec).
 
 ### Castle gate and playing as the fox (agreed 2 Dec — `docs/content/puzzles/P05-castle-gate.md`)
 - [ ] **Stage 1 follow-ups:** a player standing on a moving part isn't carried with it; Character Lab still calls a slot
@@ -48,10 +48,8 @@ can rebuild them. *(Stages 1–2 built 30 Nov: spots, rules, list, graph with ed
 - [ ] **More triggers and actions:** Use / Chop on an object (the axe's Hand button has nothing to hit yet), sockets,
   zones, objects appearing (needs a *starts hidden* puzzle object), run an event; rules waiting on *any* spot / a count.
 - [ ] **Undo when broken** (a rule option): moving a block off its spot undoes what the rule did.
-- [ ] **Rebuild the old puzzles** with it: list every element of Fallen Tree, Stone Wall and Broken Bridge, add the
-  logic pieces they need, then replace the coded systems (Entry / Exit, Socket Completion, Completion Reward, Cart Path).
-  Note: the published Broken Bridge can never be solved in play — its completion is Socket Completion but its only
-  socket is deleted, so its Forest Key never appears (⚑ Progress → Complete still marks it).
+- [ ] **Publish the converted puzzles:** open Fallen Tree, Stone Wall and Broken Bridge in the editor, check their converted
+  rules, Save, and publish them, so the built-in content holds rules and the old records are gone from it too.
 
 ### Story editor and interactions UX (27 Nov — all six stages built, awaiting the user's review)
 Plan: `docs/STORY_EDITOR_UX_PLAN.md`. Stages 1–6 are built (1–2 merged; 3–6 in one PR for a single review).
@@ -128,6 +126,13 @@ mesh parts and skin are the character's own; abilities come from a shared list.
 ---
 
 ## Needs iPhone testing
+- [ ] **Old puzzles as rules (stage 6b).** *Fallen Tree*: carry, stack, climb over, walk on — the puzzle completes just past
+  the old exit line (Logic tab: area **Exit** and rule *Reach the exit*). *Stone Wall*: fit the three stones — complete, the
+  Forest Key appears ahead of you; pick it up. *Broken Bridge*: pin → wheel → cart, push the cart to the bank — it rolls along
+  its old path (Logic tab: mechanism **Cart roll**, a curve), lands and stays walkable, "That should hold…", and now the puzzle
+  is **solved** and the Forest Key appears (before, it never was). A puzzle you had already solved stays solved and doesn't
+  give its key again. ⚑ Progress → Reset / Complete on each. The Logic tab no longer has *Coded systems*; the Contents tab no
+  longer has *Cart Path*.
 - [ ] **Stage 6a pieces.** A puzzle with a pushable cart: Logic → **+ Mechanism**, add the cart, **Curve**; *Set start by tap*
   where it should start, *Set end by tap* over the gap, the two bends between (the curve is drawn in the scene); *Try it*
   shows it moving along. **+ Rules** behaviour (Opens in 1.5 s). An area where the cart is pushed to, accepting that cart; a
@@ -259,7 +264,7 @@ app and make a Project Backup.
   exactly on the spot (Loose: only counts where it lands); stack the second on it. The spots turn green, the rule fires
   (the thought, the wall goes, Solved), the chips light up. ⚑ Progress → Reset: the wall is back, the flag cleared;
   Complete: fires the rule without the blocks.
-- [ ] An older puzzle (Stone Wall) still works as before and its Logic tab still lists its coded system.
+- [ ] An older puzzle (Stone Wall) still works as before; its Logic tab now shows its converted rules.
 
 **0dg. Less per-frame page work (30 Nov)**
 - [ ] Play through (walk, collect, hold the lantern / axe, run the events): it stays smooth, and doesn't get stuttery the further you get. If it still does, say roughly where it starts.
@@ -926,7 +931,6 @@ app and make a Project Backup.
 ## Later
 - **Custom bones (design first — see `docs/CHARACTER_SYSTEM_DESIGN.md` §6):** step 1 *extra bone chains* hung from any joint (skirt, cloak, ponytail, tail), each posed by an angle in Animate; step 2 *fully custom skeletons* (the author lays out, names and parents every bone) on a general rotate-every-bone animation model with foot/hand IK helpers, replacing the biped/quadruped special cases. Do when the fixed rigs plus free binding stop being enough.
 - **Rigid pieces as a supported drawing option (after the skinned Mesh path):** a character can be drawn as rigid cut-outs, each following one bone (how the heroes are drawn today), as well as a skinned, deforming Mesh. Today the heroes' 13 sprite-sheet squares (upper/lower leg, foot, arms, torso, dress, head), each with two pin points, are hard-coded in `biped-rig.js` (`partsForPose`, `atlasRect`), so Parts lists nothing for bipeds (`ART_LAYOUT_DESIGNER.parts` is empty). Upgrade: describe them as data like the quadruped's original parts (atlas area, bone, pins, group) so Parts lists and edits them, any rig can use rigid pieces, and they can seed a Mesh from the heroes' existing art. The game must draw the heroes identically until the author changes something. Consider clearer UI names: *Pieces (rigid)* vs *Mesh (skinned)*.
-- **Environment Animation Path:** generalise the cart path into a reusable path that can move any object, with explicit trigger and settle state.
 - **Terrain Features (Stage 4–5):** turn puzzle `worldModifier` into reusable Terrain Features; then retire/migrate legacy Test Hill/River modes.
 - **Editor shell:** one editor context/state model; reusable drawer with route stack, fixed header/footer; scene outliner; context-sensitive inspector; asset default vs instance override.
 - **Undo everywhere:** shared transaction history for World Lab (plus Redo) and Asset Lab.

@@ -18,8 +18,8 @@ start from [`TEMPLATE.md`](TEMPLATE.md). Mechanics have their own list:
 | # | Puzzle | Place | Status | Main mechanics |
 |---|---|---|---|---|
 | P01 | [The fallen tree](puzzles/P01-fallen-tree.md) | 02 Deep forest | In the game | carry, stack, climb over, entry / exit |
-| P02 | [The stone wall](puzzles/P02-stone-wall.md) | 02 Deep forest | Partly | sockets, completion reward |
-| P03 | [The broken bridge](puzzles/P03-broken-bridge.md) | 02 Deep forest | Partly (can't be finished in play) | inspect, bag, use, combine, push, cart path, river |
+| P02 | [The stone wall](puzzles/P02-stone-wall.md) | 02 Deep forest | Partly (rules, 10 Dec) | sockets, completion reward |
+| P03 | [The broken bridge](puzzles/P03-broken-bridge.md) | 02 Deep forest | In the game (rules, 10 Dec) | inspect, bag, use, combine, push, cart path, river |
 | P04 | [Stone tile picture](puzzles/P04-stone-tiles.md) | not placed | Test layout | carry, stack height, start / solved state |
 | P05 | [The castle gate](puzzles/P05-castle-gate.md) | 03 Settlement → keep | Planned | climb, wind, mechanisms, the fox (taking turns), hook, lever, weighted lift |
 
