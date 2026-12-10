@@ -131,6 +131,8 @@ mesh parts and skin are the character's own; abilities come from a shared list.
 ---
 
 ## Needs iPhone testing
+- [ ] **Fitted stones stay fitted.** Stone Wall: fit all three stones, walk well away (out of sight) and back, and close /
+  reopen the game — each stone is still in its hollow in the wall.
 - [ ] **Taking turns (companion swap).** Story → an event with a character placeholder → its row → **Join / leave as a
   companion** (Joins). Play it: a **⇄ <name>** button appears (bottom left). Tap it: you play that character where it stood,
   and the one you were stands where you left her; ⇄ again swaps back. Close and reopen the game while swapped: still
