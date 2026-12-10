@@ -21,13 +21,13 @@ work (C1c, skin workflow, C4–C6). Clean-up items are small and slot in between
 - [ ] Stage 4b rest: mechanisms / objects in sequences, characters in puzzles; thought nodes as areas with a *think* line; then decide the full merge into one piece.
 - [x] Stage 5a: `logic-runtime.js` — the runtime out of `sidescroll.js` (8 Dec, moved ahead of stage 4).
 - [x] Stage 5: mechanism locks (8 Dec).
-- [ ] Stage 5 rest: the player carried on moving parts.
+- [x] Stage 5 rest: the player carried on moving parts (10 Dec).
 - [ ] **Break up `sidescroll.js`** one area per pull request, no behaviour change (`docs/LOGIC_SYSTEM_PLAN.md` §9): areas done
   (8 Dec); next items, sequence playback, the editor, rendering and lights.
 - [x] Stage 6: the old puzzles rebuilt as rules (converted on load), the coded systems deleted (10 Dec).
 
 ### Castle gate and playing as the fox (agreed 2 Dec — `docs/content/puzzles/P05-castle-gate.md`)
-- [ ] **Stage 1 follow-ups:** a player standing on a moving part isn't carried with it; Character Lab still calls a slot
+- [ ] **Stage 1 follow-ups:** Character Lab still calls a slot
   used only for winding "not hooked up yet"; a part's editor outline / selection shows it as placed.
 - [ ] **Stage 2 — The fox as a second playable character:** companion step, swap button, Control step chooses who the
   player is, the one left behind keeps holding; saved and recovered safely.
@@ -126,6 +126,8 @@ mesh parts and skin are the character's own; abilities come from a shared list.
 ---
 
 ## Needs iPhone testing
+- [ ] **Riding moving parts.** Stand on a part a mechanism moves (a lift that slides up, a drawbridge as it lowers, a log
+  that slides sideways): she is carried with it — across and up / down — without walking, and can walk and jump off it.
 - [ ] **Old puzzles as rules (stage 6b).** *Fallen Tree*: carry, stack, climb over, walk on — the puzzle completes just past
   the old exit line (Logic tab: area **Exit** and rule *Reach the exit*). *Stone Wall*: fit the three stones — complete, the
   Forest Key appears ahead of you; pick it up. *Broken Bridge*: pin → wheel → cart, push the cart to the bank — it rolls along

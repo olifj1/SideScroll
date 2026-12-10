@@ -8626,18 +8626,34 @@ document.addEventListener('keydown',event=>{
   }
   // A point of a part moved by its mechanism (world metres; ox / oy = its drawn origin).
   function mechMovePoint(obj, x, y, ox, oy) {
-    const m = obj.mech;
-    if (!m) return { x, y };
-    let px = x, py = y;
-    for (const st of mechStepsOf(obj)) {
-      if (st.angle) {
-        const hx = ox + st.hx, hy = oy + st.hy;
-        const c = Math.cos(st.angle), sn = Math.sin(st.angle), ddx = px - hx, ddy = py - hy;
-        px = hx + ddx * c - ddy * sn; py = hy + ddx * sn + ddy * c;
-      }
-      px += st.dx; py += st.dy;
+    return obj.mech ? window.SideScrollMechPaths.moveSteps(mechStepsOf(obj), x, y, ox, oy) : { x, y };
+  }
+  // Riding a moving part (logic stage 5): where the player's feet are on the part she stands on, as placed, before the
+  // mechanisms move this frame; afterwards the same point on the moved part says how far she is carried.
+  function mechRideOrigin(obj, nearX) {
+    const visual = assetVisualTransform(obj.assetName, obj.assetState);
+    return { x: objectXNear(obj, nearX) + (Number(visual.offsetX) || 0), y: obj.y + (Number(visual.offsetY) || 0) };
+  }
+  function mechRideStart(editing) {
+    const obj = standingOnObject;
+    if (editing || !obj || obj.deleted || jumping || climbState || !character || !window.SideScrollMechPaths) return null;
+    const x = camera.x + character.screenOffsetX, y = playSurfaceYAt(x) + jumpOffset, o = mechRideOrigin(obj, x);
+    const local = obj.mech ? window.SideScrollMechPaths.unmoveSteps(mechStepsOf(obj), x, y, o.x, o.y) : { x, y };
+    return { obj, x, y, local, o };
+  }
+  function mechRideApply(ride) {
+    if (!ride || standingOnObject !== ride.obj || jumping || climbState) return;
+    const p = ride.obj.mech ? window.SideScrollMechPaths.moveSteps(mechStepsOf(ride.obj), ride.local.x, ride.local.y, ride.o.x, ride.o.y) : ride.local;
+    const dx = p.x - ride.x, dy = p.y - ride.y;
+    if (Math.abs(dx) < 1e-5 && Math.abs(dy) < 1e-5) return;
+    if (Math.abs(dx) > 1e-5) {
+      const before = camera.x;
+      camera.x = resolveObstacleMove(camera.x, camera.x + dx, jumpOffset, false);
+      if (typeof previousCameraX === 'number') previousCameraX += camera.x - before; // carried, not walking: no steps
     }
-    return { x: px, y: py };
+    // Up and down: kept on the surface as it moves (the floor under her is re-read with the support next frame).
+    const nx = camera.x + character.screenOffsetX;
+    jumpOffset = ride.y + dy - playSurfaceYAt(nx);
   }
   function nearestWinch() {
     if ((editLocked() && !puzzleTestMode) || !puzzleLogicLib() || !character) return null;
@@ -8702,6 +8718,7 @@ document.addEventListener('keydown',event=>{
     if (!puzzleLogicLib()) return;
     const editing = editLocked() && !puzzleTestMode;
     const moved = new Set();
+    const ride = mechRideStart(editing);
     if (windState && (!actionHeld || editing || storyControlLocked() || jumping || climbState || carriedObject || !activePuzzleInstances.has(windState.instanceId))) stopWinding();
     for (const instance of activePuzzleInstances.values()) {
       const mechs = puzzleRulesRecord(instance.marker)?.mechanisms;
@@ -8757,6 +8774,7 @@ document.addEventListener('keydown',event=>{
     // An object taken out of a mechanism (or a mechanism removed) goes straight back to where it was placed.
     for (const obj of mechMovedObjects) if (!moved.has(obj) && obj.mech) obj.mech = null;
     mechMovedObjects = moved;
+    if (ride && moved.has(ride.obj)) mechRideApply(ride); // carried by the part she stands on
     if (mechanismSavePending && now - mechanismSaveAt > 1000) { mechanismSavePending = false; mechanismSaveAt = now; savePuzzleState(); }
   }
   // The winding pose: her animation for the driver's action slot, looping, blended in.
@@ -20223,6 +20241,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     active: () => !!(editMode && editorScope === 'story'),
     viewX: () => camera.x,
     playerX: () => character.x,
+    playerY: () => character.y,
     groundPointAt: (clientX, clientY) => groundPointFromClient(clientX, clientY),
     itemAt: storyItemAt,
     bounds: placedId => { const r = seqResolved.find(x => x.p.id === placedId); return r ? seqBounds(r.p, r.body) : null; },

@@ -237,7 +237,8 @@ If it can't be expressed as one of those, the model is missing a word — discus
 - **Flags & values page — done (8 Dec):** `story-flow.js` `counterIndex`, Story → Flags & values → *Every counter*.
 - **Stage 5 — mechanism locks done (8 Dec):** action mech `to: 'lock' | 'unlock'`, value `locked` {locked: mech id} (1 / 0);
   progress `mechLocks {id: true}`; a locked mechanism keeps its value (`updatePuzzleMechanisms`) and `nearestWinch` skips it.
-  Still to come in stage 5: carrying the player on moving parts.
+  Carrying the player on moving parts done (10 Dec): `mechRideStart` / `mechRideApply` with `moveSteps` / `unmoveSteps`
+  (mechanism-paths.js).
 - **Stage 4b — barriers in puzzles done (8 Dec):** record `barriers: [{id br-…, name, dx, active?, say?}]`; runtime
   `barriersNear(x)` gathers sequence and puzzle barriers for `resolveSequenceBarriers`; editor `barrierPage`; graph kind
   `barrier`; overlay `drawPuzzleBarriersGuide`.

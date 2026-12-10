@@ -364,6 +364,9 @@ check('locked value', [L.cleanValue({ type: 'locked', locked: 'mc-gate' }), text
   const half = MP.timed(mv, 0.5), even = MP.timed({ ...mv, speeds: [1, 1, 1] }, 0.5);
   check('curve: slow start, fast end — half the time covers less than half the way', half.along < even.along, true);
   check('curve: spins by the end', MP.at({ ...mv, spin: -8 }, 1).spin, -8);
+  const steps = [{ angle: 0.6, hx: 1, hy: 0, dx: 0.5, dy: -0.2 }, { angle: -0.3, hx: -2, hy: 1, dx: 0, dy: 0 }];
+  const moved = MP.moveSteps(steps, 3, 2, 10, 5), back = MP.unmoveSteps(steps, moved.x, moved.y, 10, 5);
+  check('riding: a point moved with a part and back again', [Math.abs(back.x - 3) < 1e-9, Math.abs(back.y - 2) < 1e-9], [true, true]);
 }
 
 // ---- Stage 6b: the old coded systems become rules ------------------------------------------------------

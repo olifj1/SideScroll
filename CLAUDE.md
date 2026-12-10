@@ -760,7 +760,10 @@ floorY, cartPath, cartObject})`, pure, play only, after puzzle-logic.js) turns t
 `pr-legexit`, `pr-legsock`, `pr-legrewd`, `sp-legcart`, `mc-legcart`, `pr-legcart`, `pr-legland`) on every load; a puzzle already
 solved gets them marked fired. The old cart path is read only for that (`legacyCartPathFor`: `puzzleCartPathDraft` raw /
 runtime `cartPathDraft` / start `cartPath`); new snapshots don't write `cartPath`. Trigger `solved` (puzzle; `world.solved()`).
-`completionRewardFor` reads only the puzzle's progress `reward`. The counterweight plank asset still draws (and its old
+`completionRewardFor` reads only the puzzle's progress `reward`. **Riding (stage 5):** `updatePuzzleMechanisms` notes the
+player's feet on `standingOnObject` as placed (`mechRideStart`: `SideScrollMechPaths.unmoveSteps` of `mechStepsOf`, origin
+`mechRideOrigin`) and, if that part moved, carries her to the same point (`mechRideApply`: `camera.x` through
+`resolveObstacleMove`, `previousCameraX` shifted so she doesn't walk, `jumpOffset` for height). `mechMovePoint` = `moveSteps`. The counterweight plank asset still draws (and its old
 bridge socket stays suppressed) but has no physics; `obj.counterweightVisualAngle` is only a handcart wheel's turn.
 
 **Terrain detail** (3 Dec): `terrainSectionDetail` (Map section → `{steps 2|4|5|10, offsets[steps−1] m, layers {path, near,
