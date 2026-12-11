@@ -9,6 +9,7 @@ Last reviewed: 24 November 2026 (intro sequence is the current focus; objects, I
 ---
 
 ## Now
+- **Projects and 3D characters (discussion):** `docs/PROJECTS_PLAN.md` — talk through §5 before any building.
 Current focus: the **intro sequence** (its stages below, in order). Then the character
 work (C1c, skin workflow, C4–C6). Clean-up items are small and slot in between.
 
