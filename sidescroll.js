@@ -7653,6 +7653,7 @@ document.addEventListener('keydown',event=>{
     instance.started = false;
     instance.logicLastPlayerX = null;
     if (clearDirty) puzzleStartDirty.delete(instance.id);
+    seatSocketedPieces(instance);
     sortSceneCollections();
     settleGameplayCrates();
 
@@ -7883,6 +7884,7 @@ document.addEventListener('keydown',event=>{
     currentPuzzleBoundsRelative(marker);
     activePuzzleInstances.set(marker.id, instance);
     repairUniformPuzzleMarkerDrift(instance);
+    seatSocketedPieces(instance);
     rebuildPuzzleWorldModifierDressing(instance);
     sortSceneCollections();
     settleGameplayCrates();
@@ -14437,6 +14439,20 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       y: host.y + v * host.sy,
       z: host.z + SOCKET_DEPTH_BIAS
     };
+  }
+
+  // A piece fitted into a socket sits exactly where it was fitted (the socket's point, its depth), not where a
+  // gameplay object would be put back on the path: re-seat every fitted piece whenever its puzzle is built again
+  // (streaming back in, Reset / Complete), or it came back out on the gameplay layer.
+  function seatSocketedPieces(instance) {
+    for (const piece of instance?.objects || []) {
+      if (piece.deleted || piece.carried || !piece.socketedTo) continue;
+      const host = (instance.objects || []).find(obj => !obj.deleted && obj.id === piece.socketedTo.hostObjectId);
+      const socket = host && socketsForHost(host).find(item => item?.id === piece.socketedTo.socketId);
+      const point = socket && socketWorldPosition(host, socket);
+      if (!point) continue;
+      piece.x = point.x; piece.y = point.y - piece.sy * 0.5; piece.z = point.z;
+    }
   }
 
   function socketHostsForInstance(instance) {

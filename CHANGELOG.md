@@ -4,6 +4,9 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 `docs/patch-notes/`; history before that is in `docs/archive/SIDESCROLL_TASKS.md`.
 
 ## Unreleased
+- **Fix: fitted stones came back out of the wall.** A piece fitted into a socket was put back on the path (the gameplay
+  layer) when its puzzle streamed back in or reloaded; every fitted piece is now re-seated in its socket then
+  (`seatSocketedPieces`).
 - **Fix: picking anything up froze the game** (since logic stage 6b): a leftover counterweight check in the carried
   box's collision threw an error every frame.
 - **Taking turns (logic stage 7, the fox swap).** New event step **Companion** (a character row → *Join / leave as a
