@@ -121,6 +121,7 @@
     "sidescroll.animlab.atlas-view.v1":                  { "area": "Settings", "scope": "local", "lab": "Character Lab", "what": "Atlas background preference" },
     "sidescroll.animlab.atlas-wires.v1":                 { "area": "Settings", "scope": "local", "lab": "Character Lab", "what": "Atlas wireframe preference" },
     "sidescroll.animlab.editor.selection.v1":            { "area": "Settings", "scope": "local", "lab": "Character Lab", "what": "Current selection (session storage)" },
+    "sidescroll.project-style.v1":                       { "area": "World", "scope": "content", "lab": "Projects", "what": "A project's style {schema, woodlandArt} (project-style.js): woodlandArt false = the libraries don't offer Woodland's built-in art. Absent (Woodland) = today's behaviour. Made by a new project" },
     "sidescroll.projects.v1":                            { "area": "Settings", "scope": "local", "lab": "Start screen", "what": "This device's list of projects other than Woodland {schema, projects:[{id, name, created}]} (projects.js). Shared by every project; written only when a project is made, renamed or deleted" },
     "sidescroll.editor.recent-colours":                  { "area": "Settings", "scope": "local", "lab": "Game editor", "what": "The last 8 colours picked in the in-panel colour picker (this device)" },
     "sidescroll.editor.move-pad":                        { "area": "Settings", "scope": "local", "lab": "Game editor", "what": "Move pad mode (X·Y or X·Depth) and Fine (session storage)" },

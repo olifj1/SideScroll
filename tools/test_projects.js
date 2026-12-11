@@ -109,6 +109,13 @@ const PAGES = ['index.html', 'play.html?mode=player', 'play.html', 'walk-lab.htm
     await page.waitForTimeout(p.startsWith('play') ? 6000 : 3000);
     ok(`${p}: badge`, await page.evaluate(() => !!document.querySelector('.ss-project-badge')));
     ok(`${p}: page ran`, await page.evaluate(() => !document.getElementById('ss-project-hold') && !document.querySelector('.ss-project-notice')));
+    if (p === 'play.html') {
+      await page.evaluate(() => document.getElementById('sidescroll-edit')?.click());
+      await page.waitForTimeout(1200);
+      const groups = await page.evaluate(() => [...document.querySelectorAll('.sidescroll-editor-asset-group')].map(e => e.textContent));
+      ok('editor library offers no Woodland art', groups.length === 1 && groups[0] === 'WORLD OBJECTS', groups.join(', '));
+    }
+    if (p === 'asset-lab.html') ok('Asset Lab: no assets yet', await page.evaluate(() => document.body.classList.contains('assetlab-none') && !document.querySelector('.assetlab-asset-row')));
     if (p.startsWith('play')) {
       const woodlandArt = requests.filter(r => /assets\/char-user-/.test(r.url));
       ok(`${p}: no Woodland character file loaded`, !woodlandArt.length, woodlandArt.map(r => r.url).join(', '));
@@ -136,6 +143,7 @@ const PAGES = ['index.html', 'play.html?mode=player', 'play.html', 'walk-lab.htm
   const J = key => { try { return JSON.parse(store.keys[key] || 'null'); } catch (_) { return null; } };
   ok('white plain ground', J('sidescroll.terrain-surfaces.v1')?.defs?.plain?.plain === true && J('sidescroll.terrain-surfaces.v1')?.defaultSurface === 'plain');
   ok('no woodland biome', J('sidescroll.biomes.v1')?.defaultBiome === 'plain');
+  ok('style: no Woodland art', J('sidescroll.project-style.v1')?.woodlandArt === false);
   const registry = J('sidescroll.characters.registry.v1');
   const player = registry?.roles?.find(r => r.id === 'default-player')?.character;
   ok('copied character is Default player', /^user-/.test(player || ''), JSON.stringify(registry));
@@ -164,6 +172,23 @@ const PAGES = ['index.html', 'play.html?mode=player', 'play.html', 'walk-lab.htm
   const changed = Object.keys({ ...before.local, ...after.local }).filter(k => before.local[k] !== after.local[k]);
   ok('Woodland localStorage byte-identical', !changed.length, changed.join(', '));
   ok('Woodland artwork database unchanged', JSON.stringify(before.art) === JSON.stringify(after.art), `${before.art} → ${after.art}`);
+
+  // Copy it: the copy has the same data.
+  current = 'copy';
+  await page.goto(`${base}/index.html`);
+  await page.waitForTimeout(800);
+  await page.click('#ss-splash-menu-button');
+  await page.click('#ss-projects-open');
+  await page.click('.ss-projects-row >> nth=1 >> text=Copy');
+  await page.waitForTimeout(1500);
+  const copyId = await page.evaluate(() => window.SideScrollProject.list()[2]?.id);
+  ok('copy listed', !!copyId);
+  await page.goto(`${base}/index.html?project=${copyId}`);
+  await page.waitForTimeout(800);
+  ok('copy has the project’s data', await page.evaluate(() => JSON.parse(localStorage.getItem('sidescroll.world.player-start.v1') || 'null')?.x === 7));
+  await page.goto(`${base}/index.html`);
+  await page.waitForTimeout(500);
+  await page.evaluate(async id => { await new Promise(r => { const s = document.createElement('script'); s.src = 'project-store.js'; s.onload = r; document.head.appendChild(s); }); await window.SideScrollProjectStore.forget(id); window.SideScrollProject.remove(id); }, copyId);
 
   // Delete it again.
   current = 'delete';

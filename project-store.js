@@ -123,6 +123,8 @@
   }
 
   const plainGround = () => ({
+    // No Woodland art in the libraries (§5.3; project-style.js).
+    'sidescroll.project-style.v1': { schema: 'sidescroll.project-style.v1', woodlandArt: false },
     'sidescroll.biomes.v1': {
       version: 3, defs: { plain: { id: 'plain', label: 'Plain', colour: '#ffffff' } }, defaultBiome: 'plain', defaultProfile: 'default',
       maxActiveBiomes: 2, stream: { preload: 12, unload: 12 }, transitions: [], assetOwners: {},
@@ -212,6 +214,18 @@
     }
     return { character: chosen };
   }
+  // A copy of a project (not Woodland) under a new id: both databases, record for record.
+  async function duplicate(fromId, toId) {
+    if (!fromId || fromId === P.MAIN || !toId || toId === P.MAIN) throw Error('Only projects other than Woodland can be duplicated.');
+    if (fromId === P.id && !P.isMain) await api.flush();
+    for (const [name, store] of [[dbName, KEYS], [artDbName, ART_STORE]]) {
+      const from = await openDb(name(fromId), store);
+      let records;
+      try { records = await readAll(from, store); } finally { from.close(); }
+      const to = await openDb(name(toId), store);
+      try { await write(to, store, records); } finally { to.close(); }
+    }
+  }
   async function forget(id) {
     if (!id || id === P.MAIN) throw Error('Woodland can’t be deleted.');
     await deleteDb(dbName(id));
@@ -223,7 +237,7 @@
     artDbName: () => artDbName(P.id),
     dbName: () => dbName(P.id),
     isProjectKey, SHARED, PER_PROJECT_LOCAL,
-    setUp, forget, starterCharacters, defaultStarter,
+    setUp, duplicate, forget, starterCharacters, defaultStarter,
     ready: Promise.resolve(),
     flush: async () => {},
     // Which script a held page should load instead of `src` (null = skip it).

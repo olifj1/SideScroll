@@ -1,5 +1,10 @@
 # SideScroll — Export and Recovery Coverage
 
+## 11 December 2026 — Project style (projects, stage 3)
+- New content key `sidescroll.project-style.v1` (World area; published, backed up and restored like other content):
+  `{schema, woodlandArt}`. Absent in Woodland. A new project is made with `woodlandArt: false`.
+- **Copy** (Menu → Projects) copies a project's two databases record for record.
+
 ## 11 December 2026 — Project storage (projects, stage 2)
 - A project other than Woodland keeps every `sidescroll…` / `gamehub…` key except the shared editor settings in IndexedDB
   `sidescroll-project-<id>` (store `keys`), and its artwork in `sidescroll-project-<id>-art` (store `atlas-images`, same

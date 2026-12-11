@@ -14,8 +14,10 @@ Last reviewed: 24 November 2026 (intro sequence is the current focus; objects, I
   - [x] Stage 1: the project list, the picker on the start screen, `?project=` carried between pages, the project badge (11 Dec).
   - [x] Stage 2: the project store (IndexedDB `sidescroll-project-<id>`, loaded before the scripts), its own artwork
     database, a new project made empty (white flat ground, a copy of one biped as Default player), backup per project (11 Dec).
-  - [ ] Later: **Duplicate** a project; Design Lab in a new project still starts from Woodland's bundled document.
-  - [ ] Stage 3: artwork per project — no Woodland art in a new project's libraries; Project Backup / Restore per project.
+  - [ ] Later: in a new project, World Lab / the terrain editor still offer Woodland's built-in terrain surfaces and the
+    woodland / mountain biomes, and Design Lab starts from Woodland's bundled document; a *Borrow Woodland art* switch
+    (`woodlandArt`) when wanted (§5.3).
+  - [x] Stage 3: artwork per project — no Woodland art in a new project's libraries (`sidescroll.project-style.v1`); Copy (11 Dec).
   - [ ] Stage 4: publishing per project (`projects/<id>/defaults-data.js`, `projects/<id>/assets/`).
 Current focus: the **intro sequence** (its stages below, in order). Then the character
 work (C1c, skin workflow, C4–C6). Clean-up items are small and slot in between.
@@ -141,6 +143,11 @@ mesh parts and skin are the character's own; abilities come from a shared list.
 ## Needs iPhone testing
 - [ ] **Before the projects pull requests are merged:** Start screen → Menu → **Project Backup** → *Create backup* and keep
   the file in Files / iCloud. Nothing should touch Woodland, but this is the one way back if something does.
+- [ ] **No Woodland art in a new project (stage 3).** In a new project: Edit / Test → the asset library lists only *World
+  objects* (Thought, Light, Camera); Asset Lab says *This project has no assets yet* — **+ ADD → Import asset** a picture, it
+  appears and can be placed in the game editor. Character Lab → Props and scene objects list only imported assets. Woodland's
+  editor and Asset Lab still list all of Woodland's art. Menu → Projects → **Copy** the project: the copy opens with the same
+  edits.
 - [ ] **A new project (stage 2).** Start screen → Menu → **Projects** → **New project** → a name → choose a character (Aureli
   by default) → **Make project**. The start screen opens with the blue **Project · name** badge. **PLAY**: flat white ground,
   no trees, the chosen character walks and jumps. **← Home** comes back to the project's start screen (badge still there).

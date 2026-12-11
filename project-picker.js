@@ -1,7 +1,7 @@
 /* SideScroll start screen → Menu → Projects (docs/PROJECTS_PLAN.md stage 1).
  * The list of projects (projects.js), with Open, New project, Rename and Delete. Woodland is always
  * first and can't be renamed or deleted. Opening a project goes to the start screen with
- * ?project=<id>; every link from there carries it. Making a project's storage, copying a character
+ * ?project=<id>; every link from there carries it. Copy duplicates a project (not Woodland). Making a project's storage, copying a character
  * into it and deleting its storage are project-store.js's (SideScrollProjectStore), when loaded.
  * Nothing is written until the author makes, renames or deletes a project.
  */
@@ -110,6 +110,20 @@
     P.rename(p.id, name);
     render();
   }
+  async function duplicateProject(p) {
+    const name = prompt('Name of the copy:', `${p.name} copy`);
+    if (name === null) return;
+    const entry = P.create(name);
+    render(`Copying “${p.name}”…`);
+    try {
+      await (await loadStore()).duplicate(p.id, entry.id);
+      render(`“${entry.name}” made — a copy of “${p.name}”.`);
+    } catch (error) {
+      try { await (await loadStore()).forget(entry.id); } catch (_) {}
+      P.remove(entry.id);
+      render(`Couldn’t copy “${p.name}”: ${error.message || error}`);
+    }
+  }
   async function deleteProject(p) {
     if (!confirm(`Delete “${p.name}” and everything in it from this phone? This can’t be undone.`)) return;
     try { await (await loadStore()).forget(p.id); } catch (error) { render(`Couldn’t delete “${p.name}”: ${error.message || error}`); return; }
@@ -142,6 +156,7 @@
       row.appendChild(p.id === P.id ? button('Open here', () => { sheet.hidden = true; }) : button('Open', () => open(p.id), 'primary'));
       if (!p.main) {
         row.appendChild(button('Rename', () => renameProject(p)));
+        row.appendChild(button('Copy', () => duplicateProject(p)));
         row.appendChild(button('Delete', () => deleteProject(p), 'danger'));
       }
       card.appendChild(row);

@@ -37,7 +37,7 @@
     const imported = AssetLib ? AssetLib.list().filter(e => e.art?.kind !== 'effect') : [];
     return [
       ...imported.map(e => sized(e, !e.group || /^imported$/i.test(e.group) ? 'Imported' : `Imported · ${titleCase(e.group)}`, null)),
-      ...builtInList.map(a => sized(a, titleCase(a.group || 'Built in'), a.image))
+      ...(window.SideScrollProjectStyle?.woodlandArt() === false ? [] : builtInList).map(a => sized(a, titleCase(a.group || 'Built in'), a.image))
     ];
   }
   const titleCase = g => String(g).toLowerCase().replace(/(^|[\s·-])([a-z])/g, (m, sep, c) => sep + c.toUpperCase());

@@ -1,6 +1,6 @@
 # Projects, a second style, and 3D characters — plan (11 Dec 2026, for discussion)
 
-**Status: agreed 11 Dec (§5); stages 0–2 built (11 Dec), with stage 3's databases and backups.**
+**Status: agreed 11 Dec (§5); stages 0–3 built (11 Dec).**
 
 The aim: be able to start a **new project** — a variant of SideScroll in a different style, with its own art, world,
 puzzles, sequences and characters — on the same engine and tools, and switch between projects, **without any risk to
@@ -105,6 +105,11 @@ nothing visibly different in Woodland; stage 5 onwards is the new style.
   projects. The five places that open them go through one helper, so the name is decided in one place.
 - Project Backup / Restore work on the open project only, and the backup file records which project it came from
   (restoring into a different project asks first).
+- *Built (11 Dec):* the databases and backups with stage 2; then `project-style.js` / `sidescroll.project-style.v1`
+  (`woodlandArt: false` in a new project) hides Woodland's built-in art from the libraries (editor library and prop
+  pickers, Asset Lab, Character Lab props and scene objects) — the first of stage 5's style settings, so the engine reads
+  data, not the project id. Still offered in a new project: Woodland's built-in terrain surfaces and biomes (World Lab /
+  terrain editor). Also **Copy** a project (stage 1's Duplicate).
 
 ### Stage 4 — Publishing per project
 - Published content goes to `projects/<id>/defaults-data.js` and published art to `projects/<id>/assets/`; Woodland
