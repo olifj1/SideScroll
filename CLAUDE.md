@@ -128,7 +128,21 @@ URLs never change; any other project is chosen by `?project=<id>` and only by th
   (capture-phase click handler); **code that navigates must pass the address through `projectUrl(...)`** (each script takes a
   local `const projectUrl = window.SideScrollProject?.url || (url => url);`). A new page includes `projects.js` before its
   other scripts and goes in `tools/test_woodland.js` `PAGES`.
-- `project-picker.js` (index only): Menu → **Projects** (Open, New project, Rename, Delete).
+- `project-store.js` (`window.SideScrollProjectStore`) — only in projects other than Woodland (projects.js writes it in
+  before holding the page) and on demand on Woodland's start screen. In a project: IndexedDB `sidescroll-project-<id>` (store
+  `keys`) read into memory, then `Storage.prototype` getItem / setItem / removeItem / key / length / clear serve the project's
+  keys (`isProjectKey`: every `sidescroll…` / `gamehub…` key except `SHARED`, the catalogue's local keys less
+  `PER_PROJECT_LOCAL`; checked by `tools/test_projects.js`) from that copy, written back after 300 ms and on pagehide
+  (`flush()`), other tabs told by BroadcastChannel; sessionStorage keys become `<id>::key`; `SIDESCROLL_PROJECT_DEFAULTS` is
+  the project's own (Woodland's file can't replace it; `scriptSrc` skips loading it) and then `SideScrollProject.resume()`
+  runs the held page in order. **Artwork:** every script that opens the artwork database takes
+  `window.SideScrollProjectStore?.artDbName?.() || 'sidescroll-animlab-art-v1'` (`sidescroll-project-<id>-art` in a project).
+  `setUp(id, {character})` / `forget(id)` make and delete a project (start screen). Project Backup records `project` and
+  restore asks before crossing projects. A new local key: decide whether it is shared (add to `SHARED`) or per project.
+- `project-picker.js` (index only): Menu → **Projects** (Open, New project, Rename, Delete). New projects are made from
+  Woodland's start screen (the character list comes from Woodland's data).
+- Tests: `node tools/test_projects.js` (≈ 1½ min) makes a project on a device holding Woodland data, opens every page in it
+  and checks its storage, and that Woodland's localStorage and artwork are byte-identical afterwards.
 - Rule: an engine feature for a project is switched by that project's own data (a style record), **never by its id**.
 
 ## Saved-data migrations
@@ -900,6 +914,7 @@ Save/Revert). World Lab's `normaliseBiomeState` must keep `nearRows`.
 - Serve locally: `python3 -m http.server 8765` in the repo root, then drive pages
   with Playwright (pre-installed). Check for 404s and page errors on every page
   you touched; `serviceWorkers:'block'` avoids stale caches.
+- **Projects:** `node tools/test_projects.js` (see **Projects**).
 - **Woodland unchanged:** `node tools/test_woodland.js` (≈ 3½ min; `--pages index,play` for fewer, `--baseline <ref>` or
   `--baseline-dir DIR`, default `origin/main`) loads every page with no `?project=` from this checkout and from the baseline,
   on a fresh device and on one holding Woodland data (time frozen, `Math.random` seeded), and compares every
@@ -967,7 +982,7 @@ Save/Revert). World Lab's `normaliseBiomeState` must keep `nearRows`.
 - `SIDESCROLL_ENGINE_UX_BIBLE.md` — architecture and UX rules (authoritative).
 - `CHARACTER_SYSTEM_DESIGN.md` — **agreed target** for characters: templates (instance / unique copy), actions, abilities, action paths. Read before any Character Lab work.
 - `STORY_EDITOR_UX_PLAN.md` — staged plan (27 Nov) for the Story editor: 1 tidy page + ⓘ Info, 2 restructure, 3 the **sequence flow view** (design there), 4 Asset Lab interactions, 5 flags overview, 6 story map — all built.
-- `PROJECTS_PLAN.md` — **agreed (11 Dec), stages 0–1 built**: several projects on one engine (Woodland untouched as `main`, new projects in IndexedDB), per-project publishing and style, and 3D toon characters from Dance Monkey's engine. See **Projects** above.
+- `PROJECTS_PLAN.md` — **agreed (11 Dec), stages 0–2 built**: several projects on one engine (Woodland untouched as `main`, new projects in IndexedDB), per-project publishing and style, and 3D toon characters from Dance Monkey's engine. See **Projects** above.
 - `LOGIC_SYSTEM_PLAN.md` — **agreed (6 Dec), stage 1 built**: one logic system for puzzles and sequences (pieces, components, values, *When → only if → do* lines, one action catalogue, `logic-core.js` / `logic-runtime.js`, stages 1–7). Read before adding any trigger, action or puzzle mechanic.
 - `PUZZLE_LOGIC_PLAN.md` — puzzle logic (30 Nov, stages 1–2 built): spots, rules, list and graph; next triggers / actions, then rebuilding the old puzzles.
 - `ITEMS_PLAN.md` — items (28 Nov, built): bag and hand, the Items panel, Use with, Combine, Ask for an item; the cart as rules.

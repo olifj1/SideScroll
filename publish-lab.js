@@ -168,6 +168,11 @@
     preparedFile = null; $('share').disabled = true; $('download').hidden = true;
   }
   async function prepare() {
+    // Projects other than Woodland publish to their own folder (projects stage 4); until then, no package.
+    if (window.SideScrollProject && !window.SideScrollProject.isMain) {
+      setStatus('publish-status', 'Publishing a project other than Woodland arrives in a later update. Nothing was prepared.', 'error');
+      return;
+    }
     $('prepare').disabled = true;
     setStatus('publish-status', 'Preparing…');
     try {

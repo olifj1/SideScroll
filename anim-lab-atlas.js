@@ -24,7 +24,7 @@
     try {const v=localStorage.getItem(WIRES_KEY);return ['all','selected','off'].includes(v)?v:'all';}
     catch(_) {return 'all';}
   }
-  const DB_NAME = 'sidescroll-animlab-art-v1';
+  const DB_NAME = window.SideScrollProjectStore?.artDbName?.() || 'sidescroll-animlab-art-v1'; // a project's own (project-store.js)
   const DB_STORE = 'atlas-images';
   const clone = o => JSON.parse(JSON.stringify(o));
   const bounded = (n, a, b) => Math.min(b, Math.max(a, n));

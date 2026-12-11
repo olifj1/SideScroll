@@ -30,6 +30,7 @@ const CORE_SHELL = [
   "./manifest.json",
   "./asset-paths.js",
   "./projects.js",
+  "./project-store.js",
   "./project-picker.js",
   "./saved-data-migrations.js",
   "./project-defaults.js",

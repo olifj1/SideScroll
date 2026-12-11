@@ -25,7 +25,7 @@
 (function () {
   'use strict';
   const KEY = 'sidescroll.asset-library.v1';
-  const DB_NAME = 'sidescroll-animlab-art-v1';
+  const DB_NAME = window.SideScrollProjectStore?.artDbName?.() || 'sidescroll-animlab-art-v1'; // a project's own (project-store.js)
   const DB_STORE = 'atlas-images';
   const assetPath = window.SideScrollAssetPath || (url => url);
   const NAME_RE = /^asset-[a-z0-9]+-[a-z0-9]+$/;

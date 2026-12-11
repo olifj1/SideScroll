@@ -1,5 +1,16 @@
 # SideScroll — Export and Recovery Coverage
 
+## 11 December 2026 — Project storage (projects, stage 2)
+- A project other than Woodland keeps every `sidescroll…` / `gamehub…` key except the shared editor settings in IndexedDB
+  `sidescroll-project-<id>` (store `keys`), and its artwork in `sidescroll-project-<id>-art` (store `atlas-images`, same
+  layout as Woodland's `sidescroll-animlab-art-v1`). sessionStorage keys are stored as `<id>::<key>`. Woodland's keys and
+  databases are untouched. Deleting a project deletes both databases.
+- **Project Backup** inside a project backs up that project (its keys, the shared settings and its artwork) and records
+  `project {id, name}`; the file is named `SS-PROJECT-SNAPSHOT-<id>-….json`. A backup without `project` is Woodland's.
+  Restoring a backup into a different project asks first. Woodland's backups are unchanged, and no longer warn about
+  projects' databases (`sidescroll-project-*`).
+- Publish Lab can't prepare a package inside a project yet (per-project publishing is stage 4).
+
 ## 11 December 2026 — Projects (stage 1)
 - New key `sidescroll.projects.v1` (scope local): this device's list of projects other than Woodland
   `{schema, projects:[{id, name, created}]}`. Written only when a project is made, renamed or deleted. **Not in a Project

@@ -4,6 +4,15 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 `docs/patch-notes/`; history before that is in `docs/archive/SIDESCROLL_TASKS.md`.
 
 ## Unreleased
+- **Projects open (projects, stage 2).** A project other than Woodland now opens: **New project** on Woodland's start
+  screen asks for a name and which of Woodland's two-legged characters to start with, then makes the project — flat ground
+  in a plain white surface, no world, puzzles or sequences, and a copy of that character (with its artwork) as its Default
+  player. Everything it saves lives in its own IndexedDB databases (`sidescroll-project-<id>` and `…-art`), loaded into memory
+  before the page's scripts start (`project-store.js`); the engine's `localStorage` calls are unchanged. Editor settings
+  (dock, recent colours, folded sections, …) stay shared. Woodland's data is never read, listed or written from a project.
+  Deleting a project deletes its databases. Project Backup in a project backs up that project and records which one it is;
+  restoring into another project asks first. Publish Lab won't make a package in a project yet. New
+  `tools/test_projects.js`. Terrain surfaces may be `plain` (one flat colour).
 - **Projects list (projects, stage 1).** Start screen → Menu → **Projects**: Woodland (always there, can't be renamed or
   deleted) and any other projects, with **Open**, **New project**, **Rename** and **Delete**. A project is chosen only by
   `?project=<id>` on the address; every link and the code's own page changes carry it (`projects.js`, first script on every

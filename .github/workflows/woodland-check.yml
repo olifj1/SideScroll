@@ -34,3 +34,5 @@ jobs:
           node tools/test_migrations.js | tail -3
       - name: Woodland unchanged
         run: node tools/test_woodland.js --baseline "origin/${{ github.base_ref }}"
+      - name: Projects
+        run: node tools/test_projects.js

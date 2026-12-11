@@ -99,7 +99,7 @@
   // Character artwork imported in Character Lab lives in IndexedDB (one
   // database, one store of PNG/JPEG blobs keyed by image id). Every image is
   // exported as a data URL with its size and SHA-256, so a restore is exact.
-  const ART_DB = 'sidescroll-animlab-art-v1';
+  const ART_DB = window.SideScrollProjectStore?.artDbName?.() || 'sidescroll-animlab-art-v1'; // a project's own (project-store.js)
   const ART_STORE = 'atlas-images';
   function openArt() {
     return new Promise((resolve, reject) => {
@@ -216,7 +216,8 @@
       'Bundled game assets and offline caches are not included (they come with the game).',
       'Browser storage is origin-wide: unknown keys are listed by name but their values are excluded.'
     ];
-    const otherDBs = indexedDBInfo.databases.filter(d => d.name !== ART_DB);
+    // Projects' own databases (sidescroll-project-…) are backed up from inside each project.
+    const otherDBs = indexedDBInfo.databases.filter(d => d.name !== ART_DB && !/^sidescroll-project-/.test(d.name));
     if (otherDBs.length) warnings.push(`${otherDBs.length} other IndexedDB database(s) detected; their records were NOT exported.`);
     if (errors.length) warnings.push('One or more storage reads failed; this export is incomplete.');
     return {
@@ -226,6 +227,8 @@
       exportedAt: new Date().toISOString(),
       origin: location.origin,
       pagePath: location.pathname,
+      // Which project this is (projects other than Woodland only; a backup without it is Woodland's).
+      ...(window.SideScrollProject && !window.SideScrollProject.isMain ? { project: { id: window.SideScrollProject.id, name: window.SideScrollProject.name } } : {}),
       manifest: {
         categories: groupSummary(local.entries, session.entries),
         localStorage: { status: local.status, keysSeen: local.keysSeen, keysCaptured: local.entries.length },
@@ -300,7 +303,7 @@
         if (JSON.parse(contents).schema !== SCHEMA) {
           throw new Error('Project data failed validation.');
         }
-        const filename = `SS-PROJECT-SNAPSHOT-${snapshot.exportedAt.replace(/[:.]/g, '-')}.json`;
+        const filename = `SS-PROJECT-SNAPSHOT-${snapshot.project ? `${snapshot.project.id}-` : ''}${snapshot.exportedAt.replace(/[:.]/g, '-')}.json`;
         preparedFile = new File([contents], filename, { type: 'application/json' });
         if (!preparedFile.size || preparedFile.size < 100) {
           throw new Error('Export file is empty.');

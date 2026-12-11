@@ -2088,6 +2088,9 @@
 
   const terrainSurfaceTextureCache = new Map([['woodland-dirt',textures.pathDirt]]);
   function createPrototypeTerrainSurfaceTexture(id){
+    // A plain surface (a new project's ground, docs/PROJECTS_PLAN.md §5) is one flat colour.
+    const plainDef=terrainSurfaceDef(id);
+    if(plainDef?.plain)return createTexture((ctx,w,h)=>{ctx.fillStyle=plainDef.colour||'#ffffff';ctx.fillRect(0,0,w,h);},64,64,true);
     const palette={
       'rocky-ground':{base:'#77756f',dark:'#585a58',light:'#96938a',specks:92},
       'pale-gravel':{base:'#9a907f',dark:'#786f62',light:'#b8ad98',specks:116},
@@ -3204,7 +3207,7 @@ document.addEventListener('keydown',event=>{
     const rawDefs=src.defs&&typeof src.defs==='object'?src.defs:{};
     for(const [id,def] of Object.entries(rawDefs)){
       if(defs[id]||!def||typeof def!=='object')continue;
-      defs[id]={id,label:String(def.label||id).slice(0,60),colour:String(def.colour||'#7d8587')};
+      defs[id]={id,label:String(def.label||id).slice(0,60),colour:String(def.colour||'#7d8587'),...(def.plain===true?{plain:true}:{})};
     }
     const ids=Object.keys(defs),defaultSurface=defs[src.defaultSurface]?src.defaultSurface:'woodland-dirt';
     const out={version:1,defs,defaultSurface,transitions:[]};

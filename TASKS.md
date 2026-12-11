@@ -12,8 +12,9 @@ Last reviewed: 24 November 2026 (intro sequence is the current focus; objects, I
 - **Projects (agreed 11 Dec):** `docs/PROJECTS_PLAN.md` — stages 0–4 as PRs merged in order (decisions in §5); 3D characters after.
   - [x] Stage 0: the Woodland-unchanged check (`tools/test_woodland.js`, on every pull request) (11 Dec).
   - [x] Stage 1: the project list, the picker on the start screen, `?project=` carried between pages, the project badge (11 Dec).
-  - [ ] Stage 2: the project store (IndexedDB `sidescroll-project-<id>`, loaded before the scripts), its own artwork
-    database, and a new project made empty (white flat ground, a copy of one biped as Default player).
+  - [x] Stage 2: the project store (IndexedDB `sidescroll-project-<id>`, loaded before the scripts), its own artwork
+    database, a new project made empty (white flat ground, a copy of one biped as Default player), backup per project (11 Dec).
+  - [ ] Later: **Duplicate** a project; Design Lab in a new project still starts from Woodland's bundled document.
   - [ ] Stage 3: artwork per project — no Woodland art in a new project's libraries; Project Backup / Restore per project.
   - [ ] Stage 4: publishing per project (`projects/<id>/defaults-data.js`, `projects/<id>/assets/`).
 Current focus: the **intro sequence** (its stages below, in order). Then the character
@@ -140,7 +141,14 @@ mesh parts and skin are the character's own; abilities come from a shared list.
 ## Needs iPhone testing
 - [ ] **Before the projects pull requests are merged:** Start screen → Menu → **Project Backup** → *Create backup* and keep
   the file in Files / iCloud. Nothing should touch Woodland, but this is the one way back if something does.
-- [ ] **Projects list (stage 1).** Start screen → Menu → **Projects**: Woodland is listed with *Open here*. **New project** →
+- [ ] **A new project (stage 2).** Start screen → Menu → **Projects** → **New project** → a name → choose a character (Aureli
+  by default) → **Make project**. The start screen opens with the blue **Project · name** badge. **PLAY**: flat white ground,
+  no trees, the chosen character walks and jumps. **← Home** comes back to the project's start screen (badge still there).
+  Menu → **Edit / Test**: place something, save, close the app completely, reopen it — the app opens **Woodland**, exactly
+  as before; Menu → Projects → Open the project — your edit is still there. Character Lab, Asset Lab, World Lab and Puzzle
+  Lab open in the project (badge on each) and show only its own character / nothing of Woodland's world. Menu → Project
+  Backup inside the project → *Export* (file name has the project's id). Delete the project from Woodland's list.
+ Start screen → Menu → **Projects**: Woodland is listed with *Open here*. **New project** →
   give it a name → it appears with Open / Rename / Delete. Rename it. **Open** it: the start screen shows a dark notice
   “… can't be opened yet” with a **Project · name** badge at the top; *Back to the start screen* returns to Woodland, which is
   exactly as before (play a little, open a lab). Delete the test project.
