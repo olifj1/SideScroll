@@ -162,17 +162,19 @@ to prove the look.
 
 ---
 
-## 5. Decisions to talk through
+## 5. Decisions (agreed 11 Dec)
 
-1. **What is the variant?** Same game in a different look, or a different game (new story, maybe different mechanics)?
-   This decides how much of stage 5 matters.
-2. **Start empty or from a copy of Woodland?** A copy is the quickest way to try a restyle; empty is cleaner for a new
-   world.
-3. **Shared or separate art library?** Stage 4 lets a project use woodland art without copying it — good for
-   prototyping, but a published variant may want only its own.
-4. **Per-project or shared editor settings** (dock size, recent colours, last tabs)? Shared is simpler.
-5. **Do characters move between projects?** Character packages already export and import; that may be enough.
-6. **Is a separate app ever wanted?** If the variant became its own product, the cleanest route is a later fork of
-   the repo (engine copied at that point). This plan keeps that open: until then, one engine serves both.
-7. **Order:** projects (stages 0–4) first, or a quick 3D toon character test (stage 7 steps 1–2 in a scratch page,
-   nothing saved) first, to see the look before committing to the rest?
+1. **The variant is a different game.** Stage 5 (style settings) matters, but it comes after projects work.
+2. **A new project starts empty**, with the same engine and tools but no art: the same flat terrain with a default
+   white texture, no puzzles, sequences or world layout, and **a copy of one existing biped character** (with its art)
+   so there is something to walk around with. That copy is the project's Default player.
+3. **Art:** a new project has none of Woodland's art in its libraries. Stage 4's fallback to shared `assets/` stays
+   for engine files (UI, default textures) only; whether a project may also borrow Woodland art is left until later.
+4. **Editor settings** (dock size, recent colours, last tabs): shared across projects (simplest).
+5. **Characters between projects:** character packages (export / import) are enough for now.
+6. **A separate app:** maybe later, by forking the repo; not planned.
+7. **Order:** projects first (stages 0–4), as a series of PRs merged in order. The 3D toon character comes after.
+   Projects are worth having anyway: a clean engine that can hold test projects, not one tied to Woodland.
+
+**Unchanged rule:** Woodland's keys, databases, files and URLs never change. Opening the app with no project chosen is
+exactly today's game.
