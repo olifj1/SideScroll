@@ -1,6 +1,6 @@
 # Projects, a second style, and 3D characters — plan (11 Dec 2026, for discussion)
 
-**Status: draft to talk through. Nothing here is built yet.**
+**Status: agreed 11 Dec (§5); stage 0 built (11 Dec).**
 
 The aim: be able to start a **new project** — a variant of SideScroll in a different style, with its own art, world,
 puzzles, sequences and characters — on the same engine and tools, and switch between projects, **without any risk to
@@ -60,8 +60,9 @@ nothing visibly different in Woodland; stage 5 onwards is the new style.
 ### Stage 0 — Safety net first
 - Take a **Project Backup** of Woodland on the phone and keep it somewhere safe (Files / iCloud) before stage 1 merges.
 - A headless check added to the test tools: load every page in Woodland and confirm **no key, database or file name
-  changes** and no storage is written that wasn't before. It runs in the publish Action too, so later engine changes
-  can't quietly break Woodland.
+  changes** and no storage is written that wasn't before. *Built:* `tools/test_woodland.js` compares every key, value and
+  IndexedDB record byte for byte against `origin/main`. It runs on **every pull request** (`woodland-check.yml`) rather than
+  in the publish Action: engine changes arrive by pull request, while a publish changes the built-in content on purpose.
 
 ### Stage 1 — The project list and the switch
 - A small registry, `sidescroll.projects.v1` (localStorage, a few hundred bytes): `{current, projects:[{id, name,

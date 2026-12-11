@@ -4,6 +4,10 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 `docs/patch-notes/`; history before that is in `docs/archive/SIDESCROLL_TASKS.md`.
 
 ## Unreleased
+- **Woodland-unchanged check (projects, stage 0).** `node tools/test_woodland.js` loads every page with no project chosen,
+  with this checkout and with `origin/main`, on a fresh device and on one holding Woodland data, and fails if anything left
+  in localStorage, sessionStorage or IndexedDB differs by a byte, or if a 404 or page error is new. It runs on every pull
+  request (`.github/workflows/woodland-check.yml`, with the logic and migration tests).
 - **Fix: fitted stones came back out of the wall.** A piece fitted into a socket was put back on the path (the gameplay
   layer) when its puzzle streamed back in or reloaded; every fitted piece is now re-seated in its socket then
   (`seatSocketedPieces`).

@@ -9,7 +9,13 @@ Last reviewed: 24 November 2026 (intro sequence is the current focus; objects, I
 ---
 
 ## Now
-- **Projects (agreed 11 Dec):** `docs/PROJECTS_PLAN.md` — build stages 0–4 as PRs in order (decisions in §5); 3D characters after.
+- **Projects (agreed 11 Dec):** `docs/PROJECTS_PLAN.md` — stages 0–4 as PRs merged in order (decisions in §5); 3D characters after.
+  - [x] Stage 0: the Woodland-unchanged check (`tools/test_woodland.js`, on every pull request) (11 Dec).
+  - [ ] Stage 1: the project list, the picker on the start screen, `?project=` carried between pages, the project badge.
+  - [ ] Stage 2: the project store (IndexedDB `sidescroll-project-<id>`, loaded before the scripts), its own artwork
+    database, and a new project made empty (white flat ground, a copy of one biped as Default player).
+  - [ ] Stage 3: artwork per project — no Woodland art in a new project's libraries; Project Backup / Restore per project.
+  - [ ] Stage 4: publishing per project (`projects/<id>/defaults-data.js`, `projects/<id>/assets/`).
 Current focus: the **intro sequence** (its stages below, in order). Then the character
 work (C1c, skin workflow, C4–C6). Clean-up items are small and slot in between.
 
@@ -132,6 +138,8 @@ mesh parts and skin are the character's own; abilities come from a shared list.
 ---
 
 ## Needs iPhone testing
+- [ ] **Before the projects pull requests are merged:** Start screen → Menu → **Project Backup** → *Create backup* and keep
+  the file in Files / iCloud. Nothing should touch Woodland, but this is the one way back if something does.
 - [ ] **Fitted stones stay fitted.** Stone Wall: fit all three stones, walk well away (out of sight) and back, and close /
   reopen the game — each stone is still in its hollow in the wall.
 - [ ] **Taking turns (companion swap).** Story → an event with a character placeholder → its row → **Join / leave as a
