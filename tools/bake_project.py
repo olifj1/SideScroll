@@ -25,6 +25,13 @@ Writes:
                             gives changed art a new file name (art is cached by
                             exact URL); older files for that character are removed.
 
+Projects (docs/PROJECTS_PLAN.md stage 4): a file made inside a project other than
+Woodland records it (`project: {id, name}`). Such files are baked into that
+project's own folder instead — projects/<id>/defaults-data.js (with `project` and
+`assets`, the list of its published files) and projects/<id>/assets/ — and
+projects/published.json gets the project's version. Woodland's files are never
+touched by a project's bake, and all files in one run must be from one project.
+
 Inputs in an older saved-data format (e.g. character IDs original / alternate /
 fox, rig families human / fox) are upgraded first by saved_data_migrations.py,
 the mirror of saved-data-migrations.js, so built-in content is always current.
@@ -46,6 +53,9 @@ from saved_data_migrations import IDS, js_json, migrate_raw, upgrade_package  # 
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA_FILE = ROOT / 'project-defaults-data.js'
+ASSETS_DIR = ROOT / 'assets'
+PROJECT = None  # None = Woodland; else the project id being baked (set by main)
+PROJECT_ID = re.compile(r'^[a-z0-9][a-z0-9-]{0,39}$')
 
 SNAPSHOT_SCHEMA = 'sidescroll.project-snapshot.v1'
 PACKAGE_SCHEMA = 'sidescroll.character-package.v1'
@@ -81,6 +91,8 @@ def compact(value):
 
 
 def load_current():
+    if not DATA_FILE.exists():  # a project's first publish
+        return None, {}, []
     text = DATA_FILE.read_text(encoding='utf-8')
     data = json.loads(text[text.index('{'):text.rindex('}') + 1])
     return data.get('exportedAt'), dict(data.get('storage', {})), list(data.get('characters', []))
@@ -91,6 +103,9 @@ def write_design_doc(doc, report):
     layout (schemaVersion) than the one already published: a device that has not
     opened Design Lab since a rewrite still holds the old document."""
     doc.pop('workingUpdated', None)
+    if PROJECT:
+        report['skipped'].append((DESIGN_DOC_KEY, 'a project\'s Design Lab document is not published yet (design-doc.json is Woodland\'s)'))
+        return
     try:
         current = json.loads((ROOT / 'design-doc.json').read_text(encoding='utf-8')).get('schemaVersion', 1)
     except (OSError, ValueError):
@@ -206,8 +221,8 @@ def publish_artwork(storage, cid, artwork, report):
         sys.exit(f'{cid}: artwork is not a PNG.')
     png = base64.b64decode(b64)
     name = f'char-{cid}-{hashlib.sha256(png).hexdigest()[:10]}.png'
-    (ROOT / 'assets' / name).write_bytes(png)
-    for old in (ROOT / 'assets').glob(f'char-{cid}-*.png'):
+    (ASSETS_DIR / name).write_bytes(png)
+    for old in ASSETS_DIR.glob(f'char-{cid}-*.png'):
         if old.name != name:
             old.unlink()
             report['removed'].append(old.name)
@@ -259,7 +274,7 @@ def publish_asset_art(storage, art_map, report):
             sys.exit(f'{entry.get("label", name)}: artwork is not a PNG.')
         png = base64.b64decode(b64)
         file = f'{name}-{hashlib.sha256(png).hexdigest()[:10]}.png'
-        (ROOT / 'assets' / file).write_bytes(png)
+        (ASSETS_DIR / file).write_bytes(png)
         entry['art'] = {'kind': 'bundled', 'file': file, 'width': art.get('width'), 'height': art.get('height'),
                         'bytes': len(png), 'name': art.get('name', '')}
         report['art'].append(f'{file} ({len(png):,} bytes) · {entry.get("label", name)}')
@@ -273,7 +288,7 @@ def tidy_asset_art(storage, report):
     assets), and note imported assets whose art is still only on a phone."""
     entries = read_json(storage, ASSET_LIBRARY_KEY).get('assets') or []
     used = {(e.get('art') or {}).get('file') for e in entries}
-    for path in (ROOT / 'assets').glob('asset-*.png'):
+    for path in ASSETS_DIR.glob('asset-*.png'):
         if ASSET_FILE.match(path.name) and path.name not in used:
             path.unlink()
             report['removed'].append(path.name)
@@ -290,14 +305,37 @@ def rename_keys(storage, renamed):
             storage.setdefault(new, value)
 
 
+def project_of(data):
+    """The project a file was made in: None for Woodland (no record, or 'main')."""
+    pid = (data.get('project') or {}).get('id')
+    if pid in (None, '', 'main'):
+        return None
+    if not PROJECT_ID.match(str(pid)):
+        sys.exit(f'Invalid project id in file: {pid!r}')
+    return pid
+
+
+def use_project(pid):
+    global DATA_FILE, ASSETS_DIR, PROJECT
+    PROJECT = pid
+    if pid:
+        DATA_FILE = ROOT / 'projects' / pid / 'defaults-data.js'
+        ASSETS_DIR = ROOT / 'projects' / pid / 'assets'
+        ASSETS_DIR.mkdir(parents=True, exist_ok=True)
+
+
 def main(paths):
     catalogue_file = json.loads((ROOT / 'storage-catalogue.json').read_text(encoding='utf-8'))
     catalogue, renamed = catalogue_file['keys'], catalogue_file.get('renamed', {})
     report = {'skipped': [], 'unknown': [], 'warnings': [], 'art': [], 'removed': [], 'characters': [], 'design': False, 'areas': []}
     snapshots, packages, publishes = [], [], []
+    projects = set()
     for path in paths:
         data = json.loads(Path(path).read_text(encoding='utf-8'))
         schema = data.get('schema')
+        projects.add(project_of(data))
+        for character in data.get('characters', []) if schema == COLLECTION_SCHEMA else []:
+            projects.add(project_of(character) or project_of(data))
         if schema == SNAPSHOT_SCHEMA:
             for entry in data['storage']['localStorage']:
                 entry['key'] = renamed.get(entry['key'], entry['key'])
@@ -314,6 +352,10 @@ def main(paths):
             sys.exit(f'{path}: not a Project Backup, character export or Publish Lab package ({schema!r}).')
     if len(snapshots) > 1:
         sys.exit('Give at most one Project Backup export.')
+    if len(projects) > 1:
+        names = ', '.join(sorted(p or 'Woodland' for p in projects))
+        sys.exit(f'These files come from different projects ({names}); bake each project on its own.')
+    use_project(next(iter(projects)) if projects else None)
 
     if snapshots:
         exported_at = snapshots[0].get('exportedAt')
@@ -321,6 +363,8 @@ def main(paths):
         previous_characters = []
     else:
         exported_at, storage, previous_characters = load_current()
+    if exported_at is None:  # a project's first publish
+        exported_at = next((f.get('exportedAt') for f in publishes + packages if f.get('exportedAt')), None)
     for pkg in publishes:
         bake_publish_areas(storage, pkg, catalogue, report)
         publish_asset_art(storage, pkg.get('assetArt'), report)
@@ -339,11 +383,23 @@ def main(paths):
 
     data = {'schema': 'sidescroll.project-defaults.v1', 'exportedAt': exported_at,
             'characters': characters, 'renamedKeys': renamed, 'storage': dict(sorted(storage.items()))}
-    DATA_FILE.write_text(
-        '/* GENERATED by tools/bake_project.py from phone exports. Do not edit.\n'
-        ' * Built-in content: project-defaults.js returns these values when a device has\n'
-        ' * no saved value of its own for the key. */\n'
-        'window.SIDESCROLL_PROJECT_DEFAULTS = ' + json.dumps(data, ensure_ascii=False) + ';\n', encoding='utf-8')
+    if PROJECT:
+        data['project'] = PROJECT
+        data['assets'] = sorted(path.name for path in ASSETS_DIR.glob('*.png'))
+    text = ('/* GENERATED by tools/bake_project.py from phone exports. Do not edit.\n'
+            ' * Built-in content: project-defaults.js returns these values when a device has\n'
+            ' * no saved value of its own for the key. */\n'
+            'window.SIDESCROLL_PROJECT_DEFAULTS = ' + json.dumps(data, ensure_ascii=False) + ';\n')
+    DATA_FILE.write_text(text, encoding='utf-8')
+    if PROJECT:
+        index_file = ROOT / 'projects' / 'published.json'
+        try:
+            index = json.loads(index_file.read_text(encoding='utf-8'))
+        except (OSError, ValueError):
+            index = {}
+        index[PROJECT] = hashlib.sha256(text.encode('utf-8')).hexdigest()[:12]
+        index_file.write_text(json.dumps(dict(sorted(index.items())), indent=2) + '\n', encoding='utf-8')
+        print(f'Project {PROJECT}: projects/{PROJECT}/defaults-data.js (version {index[PROJECT]})')
 
     print(f'Built in {len(storage)} keys ({sum(len(v) for v in storage.values()):,} chars)'
           + (f' from the {exported_at} backup' if snapshots else ' (starting from the current built-in content)'))
@@ -357,9 +413,9 @@ def main(paths):
     if report['characters']:
         print('Published characters:', ', '.join(report['characters']))
     for line in report['art']:
-        print('  + assets/' + line)
+        print(f'  + {ASSETS_DIR.relative_to(ROOT)}/' + line)
     for name in report['removed']:
-        print('  - removed old assets/' + name)
+        print(f'  - removed old {ASSETS_DIR.relative_to(ROOT)}/' + name)
     for line in report['warnings']:
         print('NOTE:', line)
     if report['unknown']:

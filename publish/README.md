@@ -6,6 +6,9 @@ Upload a file here to publish it into the game:
 - a **character export** (`SS-CHARACTER-….json` / `SS-CHARACTERS-ALL-….json`), or
 - a **Project Backup** (`SS-PROJECT-SNAPSHOT-….json`, rebuilds all built-in content).
 
+A file made **inside a project** other than Woodland is published into that project only
+(`projects/<id>/`); Woodland's built-in content is not touched.
+
 On github.com: open this folder → **Add file → Upload files** → choose the file →
 **Commit changes** (to `main` or a new branch). In Safari on iPhone, use
 *Request Desktop Website* if *Add file* isn't shown; the GitHub app can't upload files.

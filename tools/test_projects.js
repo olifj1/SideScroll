@@ -44,8 +44,9 @@ const ok = (name, cond, detail = '') => { if (cond) passed++; else { failed++; c
 
 // ---- 2. A project in the browser ------------------------------------------------------------------------
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4' };
+let serveRoot = root;
 const server = http.createServer((req, res) => {
-  const file = path.join(root, decodeURIComponent(req.url.split(/[?#]/)[0]));
+  const file = path.join(serveRoot, decodeURIComponent(req.url.split(/[?#]/)[0]));
   fs.readFile(file, (error, body) => {
     if (error) { res.writeHead(404); res.end(); return; }
     res.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream' });
@@ -172,6 +173,50 @@ const PAGES = ['index.html', 'play.html?mode=player', 'play.html', 'walk-lab.htm
   const changed = Object.keys({ ...before.local, ...after.local }).filter(k => before.local[k] !== after.local[k]);
   ok('Woodland localStorage byte-identical', !changed.length, changed.join(', '));
   ok('Woodland artwork database unchanged', JSON.stringify(before.art) === JSON.stringify(after.art), `${before.art} → ${after.art}`);
+
+  // ---- 3. Publishing it: a package made inside the project bakes into projects/<id>/ only ------------------
+  current = 'publish';
+  await page.goto(`${base}/publish-lab.html?project=${id}`);
+  await page.waitForTimeout(2500);
+  const pkg = await page.evaluate(async () => {
+    const keys = ['sidescroll.world.player-start.v1', 'sidescroll.biomes.v1', 'sidescroll.terrain-surfaces.v1', 'sidescroll.project-style.v1', 'sidescroll.characters.registry.v1'];
+    const storage = Object.fromEntries(keys.map(k => [k, localStorage.getItem(k)]).filter(([, v]) => v !== null));
+    return { schema: 'sidescroll.publish-package.v1', app: 'SideScroll', exportedAt: new Date().toISOString(),
+      project: { id: window.SideScrollProject.id, name: window.SideScrollProject.name }, areas: ['World', 'CharacterRoles'], storage,
+      characters: [await window.SideScrollCharacterPackages.exportCharacter(window.SideScrollCharacters.defaultPlayer())] };
+  });
+  ok('package records the project', pkg.project?.id === id);
+  const os = require('os');
+  const copy = fs.mkdtempSync(path.join(os.tmpdir(), 'projects-bake-'));
+  const files = execFileSync('git', ['-C', root, 'ls-files', '-z', '--cached', '--others', '--exclude-standard']).toString().split('\0').filter(Boolean);
+  for (const f of files) { fs.mkdirSync(path.join(copy, path.dirname(f)), { recursive: true }); fs.copyFileSync(path.join(root, f), path.join(copy, f)); }
+  fs.writeFileSync(path.join(copy, 'pkg.json'), JSON.stringify(pkg));
+  const hashOf = f => require('crypto').createHash('sha256').update(fs.readFileSync(f)).digest('hex');
+  const woodlandFiles = ['project-defaults-data.js', 'design-doc.json'].map(f => [f, hashOf(path.join(copy, f))]);
+  const woodlandArt = fs.readdirSync(path.join(copy, 'assets')).sort().join(',');
+  const bakeOut = execFileSync('python3', [path.join(copy, 'tools', 'bake_project.py'), path.join(copy, 'pkg.json')], { cwd: copy, env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } }).toString();
+  ok('bake wrote the project folder', fs.existsSync(path.join(copy, 'projects', id, 'defaults-data.js')), bakeOut);
+  ok('bake published the art there', fs.readdirSync(path.join(copy, 'projects', id, 'assets')).some(f => /^char-user-.*\.png$/.test(f)));
+  ok('published.json lists it', !!JSON.parse(fs.readFileSync(path.join(copy, 'projects', 'published.json'), 'utf8'))[id]);
+  ok('Woodland files untouched by the bake', woodlandFiles.every(([f, h]) => hashOf(path.join(copy, f)) === h)
+    && fs.readdirSync(path.join(copy, 'assets')).sort().join(',') === woodlandArt);
+  // A device that has the project but none of its data gets the published content and art.
+  serveRoot = copy;
+  const fresh = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 844, height: 390 } });
+  const p2 = await fresh.newPage();
+  const seen = [];
+  p2.on('request', r => seen.push(r.url().replace(base, '')));
+  p2.on('pageerror', e => problems.push(`published: page error: ${e.message.split('\n')[0]}`));
+  p2.on('response', r => { if (r.status() >= 400) problems.push(`published: ${r.status()} ${r.url().replace(base, '')}`); });
+  await p2.goto(`${base}/manifest.json`);
+  await p2.evaluate(id => localStorage.setItem('sidescroll.projects.v1', JSON.stringify({ schema: 'sidescroll.projects.v1', projects: [{ id, name: 'Published', created: 1 }] })), id);
+  await p2.goto(`${base}/play.html?mode=player&project=${id}`);
+  await p2.waitForTimeout(6000);
+  ok('published content used', await p2.evaluate(() => JSON.parse(localStorage.getItem('sidescroll.world.player-start.v1') || 'null')?.x === 7));
+  ok('published art loaded from the project folder', seen.some(u => new RegExp(`^/projects/${id}/assets/char-user-`).test(u)), seen.filter(u => /char-|projects/.test(u)).join(', '));
+  await fresh.close();
+  serveRoot = root;
+  fs.rmSync(copy, { recursive: true, force: true });
 
   // Copy it: the copy has the same data.
   current = 'copy';

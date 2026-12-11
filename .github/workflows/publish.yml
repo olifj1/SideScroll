@@ -83,7 +83,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           branch="auto-publish/$(date -u +%Y%m%d-%H%M%S)"
           git checkout -q -b "$branch"
-          git add -A project-defaults-data.js design-doc.json assets
+          git add -A project-defaults-data.js design-doc.json assets projects
           git add -A publish 2>/dev/null || true
           if git diff --cached --quiet; then
             echo "The package changes nothing that isn't already published."

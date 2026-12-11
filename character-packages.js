@@ -213,6 +213,9 @@
     return artwork;
   }
 
+  // Files made in a project other than Woodland record it (tools/bake_project.py publishes them there).
+  const projectField = () => (window.SideScrollProject && !window.SideScrollProject.isMain
+    ? { project: { id: window.SideScrollProject.id, name: window.SideScrollProject.name } } : {});
   async function exportCharacter(id, copySource) {
     const character = findCharacter(id);
     if (!character) throw Error('Unknown character.');
@@ -221,6 +224,7 @@
       schema: PACKAGE_SCHEMA,
       app: 'SideScroll',
       exportedAt: new Date().toISOString(),
+      ...projectField(),
       character: { id: character.id, name: character.name, family: character.family, builtIn: character.builtIn,
         sharedWith: character.family === 'biped' && character.builtIn ? Object.keys(BUILT_IN).filter(k => k !== id && BUILT_IN[k].family === 'biped') : [] },
       slices,
@@ -232,7 +236,7 @@
   async function exportAll(copySource) {
     const characters = [];
     for (const c of listCharacters()) characters.push(await exportCharacter(c.id, copySource));
-    return { schema: COLLECTION_SCHEMA, app: 'SideScroll', exportedAt: new Date().toISOString(), characters };
+    return { schema: COLLECTION_SCHEMA, app: 'SideScroll', exportedAt: new Date().toISOString(), ...projectField(), characters };
   }
 
   // ---- Reading a file --------------------------------------------------------

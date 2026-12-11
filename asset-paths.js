@@ -11,6 +11,7 @@
  * gets its version from here, whatever query the caller passed. When you replace
  * a file's artwork, bump its version here and nowhere else. Unlisted files keep
  * the query the caller gave.
+ * Projects (docs/PROJECTS_PLAN.md stage 4): a published project's own files are in projects/<id>/assets/.
  */
 (() => {
   'use strict';
@@ -91,6 +92,10 @@
     const named = bare.split(/[?#]/)[0];
     if (named.includes('/') || named.includes(':') || !ART_FILE.test(bare)) return url;
     const file = RENAMED[named] || named;
+    // A project other than Woodland that has published art (projects/<id>/assets/, listed in its built-in
+    // content by tools/bake_project.py) loads those files from its own folder; everything else is shared.
+    const own = window.SIDESCROLL_PROJECT_DEFAULTS;
+    if (own?.project && Array.isArray(own.assets) && own.assets.includes(file)) return `projects/${own.project}/assets/${file}`;
     const version = ASSET_VERSIONS[file];
     return ASSET_DIR + (version ? `${file}?v=${version}` : file + bare.slice(named.length));
   }

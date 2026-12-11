@@ -4,6 +4,14 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 `docs/patch-notes/`; history before that is in `docs/archive/SIDESCROLL_TASKS.md`.
 
 ## Unreleased
+- **Publishing a project (projects, stage 4).** Publish Lab packages, character exports and Project Backups made inside a
+  project now record it, and `tools/bake_project.py` (so also the *Publish uploaded package* Action) bakes them into that
+  project's own folder: `projects/<id>/defaults-data.js` (its built-in content, with `project` and the list of its published
+  `assets`) and `projects/<id>/assets/` (its characters' and imported assets' art), and lists the project's version in
+  `projects/published.json`. Woodland's `project-defaults-data.js`, `design-doc.json` and `assets/` are never touched by a
+  project's bake, and files from different projects can't be baked together. In the app, a project loads its published
+  content in place of Woodland's (`project-store.js`), and `asset-paths.js` loads its published files from its folder; every
+  other file still comes from the shared `assets/`. A project's Design Lab document isn't published yet.
 - **No Woodland art in a new project (projects, stage 3).** New content key `sidescroll.project-style.v1` (`project-style.js`,
   World area): a project's own style settings, read by the engine instead of its id. Its first setting, `woodlandArt`, is
   off in a new project: the game editor's asset library and prop pickers, Asset Lab's list and Character Lab's props and

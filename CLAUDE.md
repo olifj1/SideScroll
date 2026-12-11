@@ -73,6 +73,7 @@ anything with a folder unchanged. So:
 
 ## Built-in content (project defaults)
 The authored project ships as built-in defaults so a fresh install has it:
+- (Projects other than Woodland: `projects/<id>/defaults-data.js`, see **Projects**.)
 - `project-defaults-data.js` is **generated** by `python3 tools/bake_project.py
   FILE [FILE ...]` from files the user exports on the phone: a Project Backup
   (rebuilds everything, also rewrites `design-doc.json`) and/or character exports
@@ -139,6 +140,11 @@ URLs never change; any other project is chosen by `?project=<id>` and only by th
   `window.SideScrollProjectStore?.artDbName?.() || 'sidescroll-animlab-art-v1'` (`sidescroll-project-<id>-art` in a project).
   `setUp(id, {character})` / `forget(id)` make and delete a project (start screen). Project Backup records `project` and
   restore asks before crossing projects. A new local key: decide whether it is shared (add to `SHARED`) or per project.
+- **Publishing a project:** files made in a project (Publish Lab package, character export, Project Backup) carry
+  `project {id, name}`; `tools/bake_project.py` bakes them into `projects/<id>/defaults-data.js` (with `project` and `assets`)
+  and `projects/<id>/assets/`, and versions it in `projects/published.json` (one project per run; Woodland's files untouched).
+  `project-store.js` reads `published.json` and loads that file in place of Woodland's; `asset-paths.js` loads the files in
+  its `assets` list from `projects/<id>/assets/`. `projects/README.md`.
 - `project-style.js` (`window.SideScrollProjectStyle`, play / asset-lab / walk-lab, after project-defaults.js): the
   project's style, content key `sidescroll.project-style.v1` (absent in Woodland = today's behaviour). `woodlandArt()` (false in
   a new project) / `offers(asset)`: libraries that list built-in assets skip them when it is off — the game editor's library
@@ -987,7 +993,7 @@ Save/Revert). World Lab's `normaliseBiomeState` must keep `nearRows`.
 - `SIDESCROLL_ENGINE_UX_BIBLE.md` — architecture and UX rules (authoritative).
 - `CHARACTER_SYSTEM_DESIGN.md` — **agreed target** for characters: templates (instance / unique copy), actions, abilities, action paths. Read before any Character Lab work.
 - `STORY_EDITOR_UX_PLAN.md` — staged plan (27 Nov) for the Story editor: 1 tidy page + ⓘ Info, 2 restructure, 3 the **sequence flow view** (design there), 4 Asset Lab interactions, 5 flags overview, 6 story map — all built.
-- `PROJECTS_PLAN.md` — **agreed (11 Dec), stages 0–3 built**: several projects on one engine (Woodland untouched as `main`, new projects in IndexedDB), per-project publishing and style, and 3D toon characters from Dance Monkey's engine. See **Projects** above.
+- `PROJECTS_PLAN.md` — **agreed (11 Dec), stages 0–4 built**: several projects on one engine (Woodland untouched as `main`, new projects in IndexedDB), per-project publishing and style, and 3D toon characters from Dance Monkey's engine. See **Projects** above.
 - `LOGIC_SYSTEM_PLAN.md` — **agreed (6 Dec), stage 1 built**: one logic system for puzzles and sequences (pieces, components, values, *When → only if → do* lines, one action catalogue, `logic-core.js` / `logic-runtime.js`, stages 1–7). Read before adding any trigger, action or puzzle mechanic.
 - `PUZZLE_LOGIC_PLAN.md` — puzzle logic (30 Nov, stages 1–2 built): spots, rules, list and graph; next triggers / actions, then rebuilding the old puzzles.
 - `ITEMS_PLAN.md` — items (28 Nov, built): bag and hand, the Items panel, Use with, Combine, Ask for an item; the cart as rules.

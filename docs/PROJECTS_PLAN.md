@@ -1,6 +1,6 @@
 # Projects, a second style, and 3D characters — plan (11 Dec 2026, for discussion)
 
-**Status: agreed 11 Dec (§5); stages 0–3 built (11 Dec).**
+**Status: agreed 11 Dec (§5); stages 0–4 built (11 Dec). Next: stage 5.**
 
 The aim: be able to start a **new project** — a variant of SideScroll in a different style, with its own art, world,
 puzzles, sequences and characters — on the same engine and tools, and switch between projects, **without any risk to
@@ -119,6 +119,11 @@ nothing visibly different in Woodland; stage 5 onwards is the new style.
 - Publish Lab puts the project id in the package; `tools/bake_project.py` and the *Publish uploaded package* Action
   write into that project's folder.
 - The service worker needs no new cache name: code stays network-first and new art is cached by its own URL.
+- *Built (11 Dec):* files made in a project carry `project {id, name}`; the bake tool picks the folder from it (one project
+  per run), writes `defaults-data.js` with `project` and `assets` (its published file names) and versions it in
+  `projects/published.json`, which `project-store.js` reads before the page starts so the project's file replaces Woodland's
+  `project-defaults-data.js`. `asset-paths.js` sends exactly the listed files to `projects/<id>/assets/` (no guessing, no
+  404s); the rest stay shared. A project's Design Lab document isn't published yet.
 
 ### Stage 5 — Project style settings
 Here the variant becomes *different*. A project gets a **style** record (`sidescroll.project-style.v1`, content, so

@@ -1,5 +1,11 @@
 # SideScroll — Export and Recovery Coverage
 
+## 11 December 2026 — Publishing per project (projects, stage 4)
+- Publish Lab packages (`project`), character exports and collections (`project`) and Project Backups (`project`, since
+  stage 2) made inside a project record it. `tools/bake_project.py` bakes them into `projects/<id>/defaults-data.js`
+  (`project`, `assets`) and `projects/<id>/assets/`, and lists the version in `projects/published.json`; Woodland's files are
+  untouched. A project's Design Lab document is left out (design-doc.json is Woodland's). No new storage key.
+
 ## 11 December 2026 — Project style (projects, stage 3)
 - New content key `sidescroll.project-style.v1` (World area; published, backed up and restored like other content):
   `{schema, woodlandArt}`. Absent in Woodland. A new project is made with `woodlandArt: false`.

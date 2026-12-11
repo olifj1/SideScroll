@@ -371,7 +371,21 @@
     get: () => defaults,
     set: value => { if (value && value.project === id && value.storage) defaults = value; }
   });
-  api.scriptSrc = src => (/(^|\/)project-defaults-data\.js(\?|$)/.test(String(src).split('#')[0]) ? null : src);
+  // A published project's built-in content is projects/<id>/defaults-data.js (tools/bake_project.py), listed with
+  // its version in projects/published.json; it takes the place of Woodland's file. Unpublished: no file at all.
+  let published = null;
+  api.scriptSrc = src => {
+    if (!/(^|\/)project-defaults-data\.js(\?|$)/.test(String(src).split('#')[0])) return src;
+    return published ? `projects/${id}/defaults-data.js?v=${encodeURIComponent(published)}` : null;
+  };
+  async function findPublished() {
+    try {
+      const response = await fetch('projects/published.json', { cache: 'no-cache' });
+      if (!response.ok) return;
+      const list = await response.json();
+      if (typeof list?.[id] === 'string') published = list[id];
+    } catch (_) {} // offline and never fetched: no built-in content this time
+  }
 
   channel && (channel.onmessage = event => {
     const { key, value } = event.data || {};
@@ -387,6 +401,7 @@
   api.flush = () => flush();
   api.keys = () => [...cache.keys()];
   api.ready = (async () => {
+    const publishedReady = findPublished();
     try {
       db = await openDb(dbName(id), KEYS);
       for (const [k, v] of await readAll(db, KEYS)) if (typeof k === 'string' && typeof v === 'string') cache.set(k, v);
@@ -396,6 +411,8 @@
       P.notice(`${P.name} couldn’t be opened`, `Its saved data could not be read (${error.message || error}). Nothing has been changed; try closing other tabs and opening it again.`);
       throw error;
     }
+    await publishedReady;
+    api.published = published;
     await P.resume({ scriptSrc: api.scriptSrc });
   })();
   api.ready.catch(() => {});

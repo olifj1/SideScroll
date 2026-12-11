@@ -167,12 +167,10 @@
     $('prepare').disabled = !selected.areas.size && !selected.characters.size;
     preparedFile = null; $('share').disabled = true; $('download').hidden = true;
   }
+  // A project other than Woodland: the package says which, so it is baked into projects/<id>/ (tools/bake_project.py).
+  const projectField = () => (window.SideScrollProject && !window.SideScrollProject.isMain
+    ? { project: { id: window.SideScrollProject.id, name: window.SideScrollProject.name } } : {});
   async function prepare() {
-    // Projects other than Woodland publish to their own folder (projects stage 4); until then, no package.
-    if (window.SideScrollProject && !window.SideScrollProject.isMain) {
-      setStatus('publish-status', 'Publishing a project other than Woodland arrives in a later update. Nothing was prepared.', 'error');
-      return;
-    }
     $('prepare').disabled = true;
     setStatus('publish-status', 'Preparing…');
     try {
@@ -182,7 +180,7 @@
       const chars = [];
       for (const c of characters) if (selected.characters.has(c.id)) chars.push(await Packages.exportCharacter(c.id, null));
       const pkg = { schema: PUBLISH_SCHEMA, app: 'SideScroll', exportedAt: new Date().toISOString(),
-        areas: areas.filter(a => selected.areas.has(a.id)).map(a => a.id), storage, characters: chars };
+        ...projectField(), areas: areas.filter(a => selected.areas.has(a.id)).map(a => a.id), storage, characters: chars };
       // Imported assets' art on this phone travels with the package; the bake tool
       // writes each to assets/ and points the asset at that file.
       if (storage[ASSET_LIBRARY_KEY] && AssetLib) {
