@@ -9,6 +9,7 @@ Last reviewed: 24 November 2026 (intro sequence is the current focus; objects, I
 ---
 
 ## Now
+- **Projects (agreed 11 Dec):** `docs/PROJECTS_PLAN.md` — build stages 0–4 as PRs in order (decisions in §5); 3D characters after.
 Current focus: the **intro sequence** (its stages below, in order). Then the character
 work (C1c, skin workflow, C4–C6). Clean-up items are small and slot in between.
 
