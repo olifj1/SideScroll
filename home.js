@@ -1,6 +1,7 @@
 (() => {
   const VERSION = '1.0.169';
   const assetPath = window.SideScrollAssetPath || (url => url);
+  const projectUrl = window.SideScrollProject?.url || (url => url); // projects.js: keeps ?project= on navigation
   const ART_FILE = /\.(?:png|jpe?g|webp|m4a|mp3|wav)$/i;
   const play = document.getElementById('ss-splash-play');
   const bar = document.getElementById('ss-preload-bar');
@@ -154,7 +155,7 @@
   });
 
   const enterPlayerWithoutNavigation = async () => {
-    const target = 'play.html?mode=player';
+    const target = projectUrl('play.html?mode=player');
     const response = await fetch(withVersion('play.html'), { cache: 'force-cache', credentials: 'same-origin' });
     if (!response.ok) throw new Error(`Player page load failed (${response.status})`);
 
@@ -217,7 +218,7 @@
       console.warn('SideScroll seamless launch fallback:', error);
       // Keep a conventional navigation as a safety net. Audio may then need the
       // first in-game touch, but the game itself still launches normally.
-      location.href = 'play.html?mode=player';
+      location.href = projectUrl('play.html?mode=player');
     });
   });
 

@@ -19,7 +19,10 @@
   ]);
   const SECRET_KEY = /(?:password|passwd|private.?key|api.?key|api.?token|access.?token|refresh.?token|auth.?token|credential|bearer|secret)/i;
 
+  // The device's list of projects (projects.js) isn't any one project's data: never backed up or restored.
+  const NOT_BACKED_UP = new Set(['sidescroll.projects.v1']);
   function isProjectKey(key) {
+    if (NOT_BACKED_UP.has(key)) return false;
     return /^sidescroll(?:[.\-_]|$)/i.test(key)
       || RELATED_EXACT_KEYS.has(key)
       || /^gamehub\.walklab\.anim\.v\d+$/i.test(key);

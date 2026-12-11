@@ -1,6 +1,6 @@
 # Projects, a second style, and 3D characters — plan (11 Dec 2026, for discussion)
 
-**Status: agreed 11 Dec (§5); stage 0 built (11 Dec).**
+**Status: agreed 11 Dec (§5); stages 0–1 built (11 Dec).**
 
 The aim: be able to start a **new project** — a variant of SideScroll in a different style, with its own art, world,
 puzzles, sequences and characters — on the same engine and tools, and switch between projects, **without any risk to
@@ -73,7 +73,11 @@ nothing visibly different in Woodland; stage 5 onwards is the new style.
 - How the current project is chosen: a `?project=<id>` on the URL wins (so lab links and the Home button carry it),
   else the registry's `current`. Opening a project from the list sets `current`.
 - New project starts from: **empty**, **a copy of Woodland's built-in content** (to restyle), or **a copy of a project
-  backup file**.
+  backup file**. *(§5 decided: empty only, for now.)*
+- *Built (11 Dec):* `projects.js` (first script on every page: the list, `id`, `url()`, the badge, and `hold()`, which puts the
+  rest of a project's page into an inert `<template>` until its storage is ready) and `project-picker.js` (Menu → Projects).
+  The address alone chooses the project: **no `?project=` is always Woodland** (the plan's remembered `current` was dropped,
+  so opening the installed app is always today's game). The badge shows only in projects other than Woodland.
 
 ### Stage 2 — Storage that keeps projects apart
 - New file `project-store.js` (loads first on every page, before `project-defaults.js`):

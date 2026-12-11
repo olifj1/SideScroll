@@ -1,5 +1,11 @@
 # SideScroll — Export and Recovery Coverage
 
+## 11 December 2026 — Projects (stage 1)
+- New key `sidescroll.projects.v1` (scope local): this device's list of projects other than Woodland
+  `{schema, projects:[{id, name, created}]}`. Written only when a project is made, renamed or deleted. **Not in a Project
+  Backup** (`project-snapshot.js` `NOT_BACKED_UP`) and never published: it is the device's list, not a project's data, and
+  restoring an old backup must not change which projects exist.
+
 ## 10 December 2026 — Taking turns
 - No new storage key: story progress (`sidescroll.player.story-progress.v2`, progress scope) gains `swap {companion, home,
   playing}` and a component's `character` override; events may hold `companion` steps (content, as before).
