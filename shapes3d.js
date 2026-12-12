@@ -46,7 +46,7 @@
   };
 
   // ---- Shapes: {positions, normals, uvs, indices} (Float32Array / Uint16Array) -------------------
-  // A lathe: a profile [{r, y, nr, ny}] (bottom → top) turned round +Y. u goes round (0 at the front, +X),
+  // A lathe: a profile [{r, y, nr, ny}] (bottom → top) turned round +Y. u goes round (0 and 1 at the back, 0.5 at the front, +X),
   // v up the profile (0 at the bottom). rz / rx squash it into an oval (depth / width ratio).
   function lathe(profile, segs, sx = 1, sz = 1) {
     const P = [], N = [], U = [], I = [];
@@ -56,7 +56,7 @@
     for (let i = 0; i < n; i++) {
       const p = profile[i];
       for (let j = 0; j <= segs; j++) {
-        const a = (j / segs) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
+        const a = (j / segs) * Math.PI * 2 + Math.PI, c = Math.cos(a), s = Math.sin(a); // u 0 at the back, 0.5 at the front
         P.push(p.r * c * sx, p.y, p.r * s * sz);
         const nx = p.nr * c / sx, ny = p.ny, nz = p.nr * s / sz, l = Math.hypot(nx, ny, nz) || 1;
         N.push(nx / l, ny / l, nz / l);

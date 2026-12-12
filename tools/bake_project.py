@@ -233,6 +233,56 @@ def publish_artwork(storage, cid, artwork, report):
     report['art'].append(f'{name} ({len(png):,} bytes)')
 
 
+SETUP_KEY = 'sidescroll.animlab.setup.v1'
+TEXTURE_FILE = re.compile(r'^tex-(.+)-[0-9a-f]{10}\.png$')
+
+
+def body3d_setups(storage, cid):
+    """(key, root, setup) for the character's setup holding a 3D body: its library entry's, or the original characters'."""
+    lib = read_json(storage, LIBRARY_KEY)
+    for entry in lib.get('entries') or []:
+        if entry.get('id') == cid and isinstance(entry.get('setup'), dict):
+            yield LIBRARY_KEY, lib, entry['setup']
+    setups = read_json(storage, SETUP_KEY)
+    if isinstance(setups.get(cid), dict):
+        yield SETUP_KEY, setups, setups[cid]
+
+
+def publish_body3d_textures(storage, cid, artwork, report):
+    """Move the pictures on a character's 3D body parts (setup.body3d, shapes3d.js) from IndexedDB into
+    tex-<character id>-<hash>.png beside its other art, and point the parts at them; old ones are removed."""
+    used = set()
+    for key, root, setup in body3d_setups(storage, cid):
+        changed = False
+        for part in ((setup.get('body3d') or {}).get('parts') or []):
+            tex = part.get('texture') or {}
+            if tex.get('kind') == 'bundled':
+                used.add(tex.get('file'))
+                continue
+            if tex.get('kind') != 'indexeddb':
+                continue
+            art = (artwork or {}).get(tex.get('id'))
+            if not art:
+                report['warnings'].append(f'{cid}: a 3D body picture ({tex.get("id")}) is not in this file; it stays phone-only.')
+                continue
+            header, b64 = art['dataUrl'].split(',', 1)
+            if header != 'data:image/png;base64':
+                sys.exit(f'{cid}: a 3D body picture is not a PNG.')
+            png = base64.b64decode(b64)
+            name = f'tex-{cid}-{hashlib.sha256(png).hexdigest()[:10]}.png'
+            (ASSETS_DIR / name).write_bytes(png)
+            part['texture'] = {'kind': 'bundled', 'file': name}
+            used.add(name)
+            changed = True
+            report['art'].append(f'{name} ({len(png):,} bytes) · 3D body picture')
+        if changed:
+            storage[key] = compact(root)
+    for old in ASSETS_DIR.glob(f'tex-{cid}-*.png'):
+        if old.name not in used and TEXTURE_FILE.match(old.name):
+            old.unlink()
+            report['removed'].append(old.name)
+
+
 def bake_characters(storage, packages, catalogue, report):
     published = []
     for pkg in packages:
@@ -242,6 +292,7 @@ def bake_characters(storage, packages, catalogue, report):
         for s in pkg.get('slices', []):
             apply_slice(storage, s, catalogue)
         publish_artwork(storage, cid, pkg.get('artwork'), report)
+        publish_body3d_textures(storage, cid, pkg.get('artwork'), report)
         published.append({'id': cid, 'name': pkg['character'].get('name', cid), 'exportedAt': pkg.get('exportedAt')})
         report['characters'].append(pkg['character'].get('name', cid))
     return published
@@ -252,6 +303,12 @@ def warn_phone_only_art(storage, report):
         if (doc.get('atlas') or {}).get('kind') == 'indexeddb':
             report['warnings'].append(f'{cid}: artwork is still phone-only (IndexedDB). '
                                       'Export the character in Character Lab and bake that file too.')
+    ids = [e.get('id') for e in read_json(storage, LIBRARY_KEY).get('entries') or []] + list(read_json(storage, SETUP_KEY))
+    for cid in ids:
+        for _, _, setup in body3d_setups(storage, cid):
+            if any((p.get('texture') or {}).get('kind') == 'indexeddb' for p in ((setup.get('body3d') or {}).get('parts') or [])):
+                report['warnings'].append(f'{cid}: pictures on its 3D body are still phone-only. '
+                                          'Export the character in Character Lab and bake that file too.')
 
 
 def publish_asset_art(storage, art_map, report):

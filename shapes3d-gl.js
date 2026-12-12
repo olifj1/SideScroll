@@ -67,7 +67,6 @@
         vec4 t = texture2D(uTexture, vUV);
         // Outside the picture (front only, or a picture with clear parts) the part's own colour shows.
         float m = vMask * t.a * step(0.0, vUV.x) * step(vUV.x, 1.0) * step(0.0, vUV.y) * step(vUV.y, 1.0);
-        tex = vec4(mix(vec3(1.0), t.rgb, m), 1.0);
         tex.rgb = mix(uColour, t.rgb, m);
       } else tex.rgb = uColour;
       float alpha = uOpacity;

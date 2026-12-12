@@ -107,6 +107,53 @@
   }
   const partOf = body => body?.parts.find(p => p.id === selectedId) || null;
 
+  // ---- Pictures on parts: stored as PNG in the artwork database (Project Backup and exports carry them) ----
+  const ART_DB = () => window.SideScrollProjectStore?.artDbName?.() || 'sidescroll-animlab-art-v1';
+  function putImage(id, blob) {
+    return new Promise((resolve, reject) => {
+      const r = indexedDB.open(ART_DB(), 1);
+      r.onupgradeneeded = () => { if (!r.result.objectStoreNames.contains('atlas-images')) r.result.createObjectStore('atlas-images'); };
+      r.onerror = () => reject(r.error);
+      r.onsuccess = () => {
+        const db = r.result, t = db.transaction('atlas-images', 'readwrite');
+        t.objectStore('atlas-images').put(blob, id);
+        t.oncomplete = () => { db.close(); resolve(); };
+        t.onerror = () => { db.close(); reject(t.error); };
+      };
+    });
+  }
+  // Any picture → a PNG no bigger than 1024 px (publishing takes PNG).
+  function toPng(file) {
+    return new Promise((resolve, reject) => {
+      const img = new Image(), url = URL.createObjectURL(file);
+      img.onload = () => {
+        const k = Math.min(1, 1024 / Math.max(img.naturalWidth, img.naturalHeight));
+        const c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        c.toBlob(b => b ? resolve(b) : reject(Error('Could not read the picture.')), 'image/png');
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(Error('That file is not a picture this browser can read.')); };
+      img.src = url;
+    });
+  }
+  const picker = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/*', hidden: true });
+  picker.dataset.body3dPicture = '';
+  document.body.appendChild(picker);
+  let pickFor = null;
+  picker.addEventListener('change', async () => {
+    const file = picker.files?.[0], partId = pickFor;
+    picker.value = '';
+    if (!file || !partId) return;
+    try {
+      const png = await toPng(file);
+      const id = `image-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+      await putImage(id, png);
+      edit('Add a picture', b => { const q = b.parts.find(x => x.id === partId); if (q) { q.texture = { kind: 'indexeddb', id }; q.map ||= 'wrap'; } });
+    } catch (error) { alert(error.message || String(error)); }
+  });
+
   // A labelled slider + number for a field of the body or the selected part.
   function slider(label, get, set, min, max, step, unit = '') {
     const range = h('input', { type: 'range', min, max, step });
@@ -186,7 +233,24 @@
       fields.push(field('Along the bone', 'along', -0.5, 1.5, 0.01), field('Forward', 'fx', -0.3, 0.3, 0.002), field('Up', 'fy', -0.3, 0.3, 0.002),
         field('Outward', 'fz', -0.3, 0.3, 0.002), field('Tip', 'tx', -180, 180, 1, '°'), field('Spin', 'ty', -180, 180, 1, '°'), field('Lean', 'tz', -180, 180, 1, '°'));
       for (const f of fields) { g.append(...f.nodes); syncers.push(f.sync); }
-      section.append(g, h('div', { className: 'b3-row' },
+      section.append(g);
+      // Its picture.
+      section.append(h('div', { className: 'b3-label', textContent: 'Picture on this part' }));
+      if (!p.texture) {
+        section.append(h('div', { className: 'b3-row' },
+          h('button', { type: 'button', textContent: 'Add a picture…', on: { click: () => { pickFor = p.id; picker.click(); } } })),
+          h('p', { className: 'animlab-contact-note', textContent: 'Wrap round: the picture goes round the shape (left edge at the back). Front only: it sits on the front, the rest keeps the colour — good for faces, buttons, belts. Clear parts of a PNG show the colour.' }));
+      } else {
+        const map = h('select', { on: { change: () => edit('Picture fit', b => { const q = partOf(b); if (q) q.map = map.value; }) } },
+          h('option', { value: 'wrap', textContent: 'Wrap round' }), h('option', { value: 'front', textContent: 'Front only' }));
+        map.value = p.map || 'wrap';
+        const tg = h('div', { className: 'b3-grid' });
+        for (const f of [field('Picture size', 'mapScale', 0.1, 4, 0.05), field('Across', 'mapX', -1, 1, 0.01), field('Up', 'mapY', -1, 1, 0.01)]) { tg.append(...f.nodes); syncers.push(f.sync); }
+        section.append(h('div', { className: 'b3-row' }, map,
+          h('button', { type: 'button', textContent: 'Replace…', on: { click: () => { pickFor = p.id; picker.click(); } } }),
+          h('button', { type: 'button', textContent: 'Remove picture', on: { click: () => edit('Remove picture', b => { const q = partOf(b); if (q) { delete q.texture; delete q.map; } }) } })), tg);
+      }
+      section.append(h('div', { className: 'b3-row' },
         h('button', { type: 'button', textContent: 'Duplicate', on: { click: () => { const copy = S.cleanPart({ ...p, id: S.newPartId(), name: `${p.name} copy` }); edit('Duplicate part', b => { b.parts.push(copy); }); selectedId = copy.id; builtKey = ''; } } }),
         h('button', { type: 'button', textContent: 'Delete part', on: { click: () => { edit('Delete part', b => { b.parts = b.parts.filter(q => q.id !== p.id); }); selectedId = null; builtKey = ''; } } })));
     }
@@ -201,7 +265,7 @@
     const body = cleanBody(bodyOf(s));
     const p = partOf(body);
     // Rebuild only when what is listed changes (never mid-drag); otherwise just refresh the numbers.
-    const key = JSON.stringify([s.characterId, !!body, body?.enabled, body?.parts.map(q => [q.id, q.name, q.colour, q.bone, q.mirror, q.shape]), selectedId, p?.shape]);
+    const key = JSON.stringify([s.characterId, !!body, body?.enabled, body?.parts.map(q => [q.id, q.name, q.colour, q.bone, q.mirror, q.shape]), selectedId, p?.shape, p?.texture?.id || p?.texture?.file || '', p?.map]);
     if (key !== builtKey && !tx) { builtKey = key; build(s); }
     else for (const sync of syncers) sync();
   }

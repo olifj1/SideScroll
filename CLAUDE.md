@@ -494,7 +494,8 @@ time (`seqLive.loopFrom` → `phaseStart`), and `storyCycleSeconds` times an act
 ## 3D bodies
 `docs/CHARACTER_3D_OPTION.md` §10. A two-legged character's setup may hold `body3d` (`shapes3d.js`: `{enabled, shoulder, hip,
 toward, shade, parts:[{id, name, bone, shape 'limb'|'ball'|'box'|'cone', mirror, sizes, along, fx/fy/fz, tx/ty/tz, colour,
-texture?, map?}]}`): drawn from shapes instead of its pictures, still on its 2D rig (the rig's joints lifted into 3D each
+texture? {kind indexeddb|bundled}, map 'wrap'|'front', mapScale, mapX, mapY}]}`; pictures published as
+`tex-<character id>-<hash>.png` by `bake_project.py`, embedded by `character-packages.js` `body3dImageIds`): drawn from shapes instead of its pictures, still on its 2D rig (the rig's joints lifted into 3D each
 frame, near / far limbs at ± shoulder / hip width), so all animation, props and gameplay are unchanged. `shapes3d.js` (pure,
 `tools/test_shapes3d.js`), `shapes3d-gl.js` (drawing; scene-shader maths + shade), `body3d-game.js` (game: `body3dGame()` in
 sidescroll.js, called first in `drawRigCharacter` and `drawStoryCharacter`), `anim-lab-body3d.js` (Character Lab → **3D**

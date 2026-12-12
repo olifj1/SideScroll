@@ -4,6 +4,12 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 `docs/patch-notes/`; history before that is in `docs/archive/SIDESCROLL_TASKS.md`.
 
 ## Unreleased
+- **Pictures on 3D parts (3D PR 2).** Character Lab → 3D → a part → *Add a picture…*: any picture (made a PNG of at most
+  1024 px) on that shape, **Wrap round** (the centre of the picture on the character's front) or **Front only** (painted on
+  from the front, like a face or a badge), with size and position sliders, *Replace…* and *Remove picture*. Stored in the
+  artwork database like imported atlases, so Project Backup carries them; character exports embed them and restore them;
+  `tools/bake_project.py` publishes them as `tex-<character id>-<hash>.png` (into the project's own `assets/` folder in a
+  project) and warns about pictures still only on the phone (Project Backups don't publish art).
 - **3D bodies (3D PR 1, `docs/CHARACTER_3D_OPTION.md`).** A two-legged character can be drawn from simple 3D shapes instead
   of its pictures: Character Lab → **3D** → *Start from the shape person*, then edit its parts (limb, ball, box or open cone,
   each following one bone; colour, size, place, turn; *Both sides* mirrors a part onto the other limb), the body's shoulder
