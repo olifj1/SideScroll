@@ -132,7 +132,7 @@ it's per project and publishes with it), and engine features read that, **never 
 - **Renderer look:** today's painted billboards, or **toon** (flat / banded light, outlines on 3D things, optional
   outline post-pass on the whole scene), plus the existing Fog / Post / Light / Looks, which are already per project
   once stage 2 is in.
-- **Characters allowed:** today's Mesh / Parts characters, and (stage 7) 3D characters.
+- **Characters allowed:** dropped (12 Dec) — 3D characters, if built, are a character kind every project can use (`docs/CHARACTER_3D_OPTION.md`).
 - **UI skin:** fonts and colours of the game's buttons and panels (so the variant doesn't look like woodland
   wearing a costume).
 - Anything not set falls back to today's behaviour, so Woodland — with no style record — is unchanged.
@@ -142,6 +142,9 @@ it's per project and publishes with it), and engine features read that, **never 
   **Import project** adds it as a new project. Useful on its own, and the base for sharing a project.
 
 ### Stage 7 — 3D characters (separate track; can start after stage 2, tested only in the new project)
+> **12 Dec: superseded by `docs/CHARACTER_3D_OPTION.md`** (parked option: flat lighting first instead of toon, textured
+> shapes as body parts, an engine-wide character kind rather than a project feature). Kept below as background.
+
 Dance Monkey (`olifj1/DanceMonkey-`) already has, in small separate files: maths (`engine/math.js`), procedural shapes
 (lathe, capsule with two radii, ellipsoid, open cone, rounded box, disc — `engine/shapes.js`), a 3D biped rig with
 world matrices and pose blending (`engine/rig.js`), soft toon shading with lights and shadow maps
