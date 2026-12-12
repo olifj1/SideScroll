@@ -886,6 +886,12 @@ Save/Revert). World Lab's `normaliseBiomeState` must keep `nearRows`.
 - Serve locally: `python3 -m http.server 8765` in the repo root, then drive pages
   with Playwright (pre-installed). Check for 404s and page errors on every page
   you touched; `serviceWorkers:'block'` avoids stale caches.
+- **Woodland unchanged:** `node tools/test_woodland.js` (≈ 3½ min; `--pages index,play` for fewer, `--baseline <ref>` or
+  `--baseline-dir DIR`, default `origin/main`) loads every page with no `?project=` from this checkout and from the baseline,
+  on a fresh device and on one holding Woodland data (time frozen, `Math.random` seeded), and compares every
+  localStorage / sessionStorage key and value and every IndexedDB record byte for byte; also new 404s / page errors and
+  any project storage written with no project chosen. Run it on every change; it also runs on every pull request
+  (`.github/workflows/woodland-check.yml`). A new page goes in its `PAGES` list.
 - Headless Chromium is **not** iPhone acceptance. Always tell the user exactly
   what to check on the device, and add it to `TASKS.md` → Needs iPhone testing.
 
@@ -947,7 +953,7 @@ Save/Revert). World Lab's `normaliseBiomeState` must keep `nearRows`.
 - `SIDESCROLL_ENGINE_UX_BIBLE.md` — architecture and UX rules (authoritative).
 - `CHARACTER_SYSTEM_DESIGN.md` — **agreed target** for characters: templates (instance / unique copy), actions, abilities, action paths. Read before any Character Lab work.
 - `STORY_EDITOR_UX_PLAN.md` — staged plan (27 Nov) for the Story editor: 1 tidy page + ⓘ Info, 2 restructure, 3 the **sequence flow view** (design there), 4 Asset Lab interactions, 5 flags overview, 6 story map — all built.
-- `PROJECTS_PLAN.md` — **agreed (11 Dec), nothing built yet**: several projects on one engine (Woodland untouched as `main`, new projects in IndexedDB), per-project publishing and style, and 3D toon characters from Dance Monkey's engine. Nothing built yet.
+- `PROJECTS_PLAN.md` — **agreed (11 Dec), stage 0 built**: several projects on one engine (Woodland untouched as `main`, new projects in IndexedDB), per-project publishing and style, and 3D toon characters from Dance Monkey's engine. Nothing built yet.
 - `LOGIC_SYSTEM_PLAN.md` — **agreed (6 Dec), stage 1 built**: one logic system for puzzles and sequences (pieces, components, values, *When → only if → do* lines, one action catalogue, `logic-core.js` / `logic-runtime.js`, stages 1–7). Read before adding any trigger, action or puzzle mechanic.
 - `PUZZLE_LOGIC_PLAN.md` — puzzle logic (30 Nov, stages 1–2 built): spots, rules, list and graph; next triggers / actions, then rebuilding the old puzzles.
 - `ITEMS_PLAN.md` — items (28 Nov, built): bag and hand, the Items panel, Use with, Combine, Ask for an item; the cart as rules.
