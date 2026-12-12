@@ -161,5 +161,5 @@ up exactly.
 **PR 2 (12 Dec): pictures on parts.** A part's `texture` (artwork-database id, or a published `tex-…png`) with `map`
 `wrap` (the shape's own picture coordinates: round a limb / ball the picture's centre is the character's front, a box has the
 picture on each face) or `front` (projected from the side the character faces, only on surfaces that face that way), and
-`mapScale` / `mapX` / `mapY`. The shader multiplies the picture by the part's colour (white = the picture as it is).
+`mapScale` / `mapX` / `mapY`. The picture is drawn as it is; the part's colour shows where the picture is clear (or, front only, round the sides).
 Exports, backups and the bake tool carry them (see `SIDESCROLL_EXPORT_COVERAGE.md`).
