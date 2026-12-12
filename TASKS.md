@@ -18,7 +18,9 @@ Last reviewed: 24 November 2026 (intro sequence is the current focus; objects, I
     woodland / mountain biomes, and Design Lab starts from Woodland's bundled document; a *Borrow Woodland art* switch
     (`woodlandArt`) when wanted (§5.3).
   - [x] Stage 3: artwork per project — no Woodland art in a new project's libraries (`sidescroll.project-style.v1`); Copy (11 Dec).
-  - [ ] Stage 4: publishing per project (`projects/<id>/defaults-data.js`, `projects/<id>/assets/`).
+  - [x] Stage 4: publishing per project (`projects/<id>/defaults-data.js`, `projects/<id>/assets/`) (11 Dec).
+  - [ ] Next (plan stage 5–6): project style settings (renderer look, characters allowed, UI skin), Export / Import a
+    whole project between devices; a project's Design Lab document.
 Current focus: the **intro sequence** (its stages below, in order). Then the character
 work (C1c, skin workflow, C4–C6). Clean-up items are small and slot in between.
 
@@ -143,6 +145,10 @@ mesh parts and skin are the character's own; abilities come from a shared list.
 ## Needs iPhone testing
 - [ ] **Before the projects pull requests are merged:** Start screen → Menu → **Project Backup** → *Create backup* and keep
   the file in Files / iCloud. Nothing should touch Woodland, but this is the one way back if something does.
+- [ ] **Publishing a project (stage 4).** In a project: Publish Lab → tick World (and the character) → Prepare → Share →
+  upload to `publish/` on github.com. The Action's pull request changes only `projects/<id>/…` and `projects/published.json`
+  (not `project-defaults-data.js` or `assets/`). Merge it, then in the project: Publish Lab shows those areas as *Published*
+  and the game still looks the same (the character's art now comes from `projects/<id>/assets/`). Woodland is unchanged.
 - [ ] **No Woodland art in a new project (stage 3).** In a new project: Edit / Test → the asset library lists only *World
   objects* (Thought, Light, Camera); Asset Lab says *This project has no assets yet* — **+ ADD → Import asset** a picture, it
   appears and can be placed in the game editor. Character Lab → Props and scene objects list only imported assets. Woodland's
