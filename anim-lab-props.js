@@ -27,7 +27,8 @@
   function catalogue() {
     const imported = AssetLib ? AssetLib.list().filter(e => e.art?.kind !== 'effect') : [];
     return [
-      ...Props.BUILT_IN.map(a => ({ name: a.name, label: a.label, height: Props.assetHeight(a.name), group: 'Built-in' })),
+      ...(window.SideScrollProjectStyle?.woodlandArt() === false ? [] : Props.BUILT_IN) // project-style.js
+        .map(a => ({ name: a.name, label: a.label, height: Props.assetHeight(a.name), group: 'Built-in' })),
       ...imported.map(e => ({ name: e.name, label: e.label, height: Props.assetHeight(e.name), group: e.group ? e.group.charAt(0) + e.group.slice(1).toLowerCase() : 'Imported' }))
     ];
   }

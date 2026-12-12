@@ -16191,6 +16191,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     for (const group of editorAssetGroups) {
       const wantedScope = puzzleEnvironmentPlacementMode ? 'environment' : editorScope;
       if (group.scope !== wantedScope && group.scope !== 'both') continue;
+      if (!group.imported && group.scope !== 'both' && window.SideScrollProjectStyle?.woodlandArt() === false) continue; // project-style.js
       const items = group.items.filter(info => puzzleEnvironmentPlacementMode || editorScope !== 'puzzle' || group.scope === 'both' || info.imported || !allowedPuzzleAssets?.size || allowedPuzzleAssets.has(info.name))
         .filter(info => group.scope !== 'environment' || environmentAssetAvailableForBiome(info.name, character.x));
       if (!items.length) continue;
@@ -20397,6 +20398,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       const title = s => String(s || '').toLowerCase().replace(/(^|[\s·(-])([a-z])/g, (m, a, b) => a + b.toUpperCase());
       const seen = new Set(), out = [];
       for (const group of editorAssetGroups) for (const item of group.items) {
+        if (!group.imported && window.SideScrollProjectStyle?.woodlandArt() === false) continue; // project-style.js
         if (seen.has(item.name) || !textures[item.name] || effectAssets.has(item.name) || item.name === 'thought-trigger' || item.name === 'camera-trigger' || item.name === 'light-node') continue;
         seen.add(item.name);
         out.push({ id: item.name, name: AssetLib?.get(item.name)?.label || title(item.label || item.name), group: title(group.title), held: held.has(item.name) });

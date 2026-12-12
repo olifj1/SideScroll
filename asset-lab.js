@@ -92,6 +92,7 @@
   // Show: one filter (all, a library, imported, effects, or a group heading).
   const filterSelect = document.getElementById('assetlab-filter');
   function assetMatchesFilter(a, f = state.filter) {
+    if (window.SideScrollProjectStyle && !window.SideScrollProjectStyle.offers(a)) return false; // project-style.js
     if (!f || f === 'all') return true;
     if (f === 'puzzle' || f === 'environment') return a.scope === f;
     if (f === 'imported') return !!a.imported;
@@ -102,7 +103,7 @@
   function renderFilterOptions() {
     if (!filterSelect) return;
     const opt = (value, label) => Object.assign(document.createElement('option'), { value, textContent:label });
-    const groups = [...new Set(ASSETS.map(a => a.group))];
+    const groups = [...new Set(ASSETS.filter(a => !window.SideScrollProjectStyle || window.SideScrollProjectStyle.offers(a)).map(a => a.group))];
     const groupBox = Object.assign(document.createElement('optgroup'), { label:'Groups' });
     groupBox.append(...groups.map(g => opt(`group:${g}`, g.charAt(0) + g.slice(1).toLowerCase())));
     filterSelect.replaceChildren(opt('all', 'All assets'), opt('puzzle', 'Puzzle assets'), opt('environment', 'Environment assets'),
@@ -281,7 +282,7 @@
 
   const state = {
     filter:requestedAsset?.scope || 'all',
-    asset:requestedAsset || ASSETS[0],
+    asset:requestedAsset || ASSETS.find(a => !window.SideScrollProjectStyle || window.SideScrollProjectStyle.offers(a)) || ASSETS[0],
     showReference:true,
     pairMode:false,
     draggingHandle:-1,
@@ -911,6 +912,27 @@
       row.addEventListener('click',()=>selectAsset(asset,{keepView:state.pairMode&&isBridge(asset)}));
       listEl.appendChild(row);
     }
+    showNoAssets();
+  }
+  // A project that offers no built-in art (project-style.js) and has imported nothing yet: say so instead of
+  // showing a built-in asset nobody can pick.
+  function showNoAssets() {
+    const Style = window.SideScrollProjectStyle;
+    const none = !!Style && !ASSETS.some(a => Style.offers(a));
+    let note = document.getElementById('assetlab-no-assets');
+    if (!none) { if (note) note.hidden = true; document.body.classList.remove('assetlab-none'); return; }
+    if (!note) {
+      const css = document.createElement('style');
+      css.textContent = 'body.assetlab-none .assetlab-stage-wrap>*:not(#assetlab-no-assets),body.assetlab-none .assetlab-controls,body.assetlab-none .assetlab-current{visibility:hidden}'
+        + '#assetlab-no-assets{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center;color:#dfe8e3;font-size:15px;line-height:1.45}';
+      document.head.appendChild(css);
+      note = document.createElement('div');
+      note.id = 'assetlab-no-assets';
+      note.textContent = 'This project has no assets yet. Tap + ADD → Import asset to bring in your first picture.';
+      document.querySelector('.assetlab-stage-wrap')?.appendChild(note);
+    }
+    note.hidden = false;
+    document.body.classList.add('assetlab-none');
   }
 
   function updatePairUI() {

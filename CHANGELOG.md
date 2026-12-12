@@ -4,6 +4,12 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 `docs/patch-notes/`; history before that is in `docs/archive/SIDESCROLL_TASKS.md`.
 
 ## Unreleased
+- **No Woodland art in a new project (projects, stage 3).** New content key `sidescroll.project-style.v1` (`project-style.js`,
+  World area): a project's own style settings, read by the engine instead of its id. Its first setting, `woodlandArt`, is
+  off in a new project: the game editor's asset library and prop pickers, Asset Lab's list and Character Lab's props and
+  scene objects offer only the project's own imported assets (plus Thought / Camera nodes and Light). Asset Lab with nothing
+  to show says so (*This project has no assets yet*). Woodland has no style record, so nothing changes there.
+- **Copy a project.** Menu → Projects → **Copy** on any project other than Woodland makes a duplicate (both of its databases).
 - **Projects open (projects, stage 2).** A project other than Woodland now opens: **New project** on Woodland's start
   screen asks for a name and which of Woodland's two-legged characters to start with, then makes the project — flat ground
   in a plain white surface, no world, puzzles or sequences, and a copy of that character (with its artwork) as its Default
