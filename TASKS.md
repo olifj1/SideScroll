@@ -9,7 +9,7 @@ Last reviewed: 24 November 2026 (intro sequence is the current focus; objects, I
 ---
 
 ## Now
-- **Projects (agreed 11 Dec):** `docs/PROJECTS_PLAN.md` — stages 0–4 as PRs merged in order (decisions in §5); 3D characters after.
+- **Projects (agreed 11 Dec):** `docs/PROJECTS_PLAN.md` — stages 0–4 as PRs merged in order (decisions in §5).
   - [x] Stage 0: the Woodland-unchanged check (`tools/test_woodland.js`, on every pull request) (11 Dec).
   - [x] Stage 1: the project list, the picker on the start screen, `?project=` carried between pages, the project badge (11 Dec).
   - [x] Stage 2: the project store (IndexedDB `sidescroll-project-<id>`, loaded before the scripts), its own artwork
@@ -978,6 +978,10 @@ app and make a Project Backup.
 - [ ] **Atlas tools:** better topology editing (connect vertices, split/merge edge paths, delete triangle ranges, boundary shaping) and spline control-node editing.
 
 ## Later
+- **3D characters (option, parked 12 Dec):** `docs/CHARACTER_3D_OPTION.md` — a third character kind built from 3D shapes
+  on a 3D rig, each part with its own texture, flat lighting first (toon later, optional), existing animations converted;
+  an engine feature for every project, Woodland included. Trying the current 2D route first; pick this up only if that
+  doesn't give the look wanted.
 - **Custom bones (design first — see `docs/CHARACTER_SYSTEM_DESIGN.md` §6):** step 1 *extra bone chains* hung from any joint (skirt, cloak, ponytail, tail), each posed by an angle in Animate; step 2 *fully custom skeletons* (the author lays out, names and parents every bone) on a general rotate-every-bone animation model with foot/hand IK helpers, replacing the biped/quadruped special cases. Do when the fixed rigs plus free binding stop being enough.
 - **Rigid pieces as a supported drawing option (after the skinned Mesh path):** a character can be drawn as rigid cut-outs, each following one bone (how the heroes are drawn today), as well as a skinned, deforming Mesh. Today the heroes' 13 sprite-sheet squares (upper/lower leg, foot, arms, torso, dress, head), each with two pin points, are hard-coded in `biped-rig.js` (`partsForPose`, `atlasRect`), so Parts lists nothing for bipeds (`ART_LAYOUT_DESIGNER.parts` is empty). Upgrade: describe them as data like the quadruped's original parts (atlas area, bone, pins, group) so Parts lists and edits them, any rig can use rigid pieces, and they can seed a Mesh from the heroes' existing art. The game must draw the heroes identically until the author changes something. Consider clearer UI names: *Pieces (rigid)* vs *Mesh (skinned)*.
 - **Terrain Features (Stage 4–5):** turn puzzle `worldModifier` into reusable Terrain Features; then retire/migrate legacy Test Hill/River modes.
