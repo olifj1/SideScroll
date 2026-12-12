@@ -1,5 +1,6 @@
 (() => {
   'use strict';
+  const projectUrl = window.SideScrollProject?.url || (url => url); // projects.js: keeps ?project= on navigation
 
   // SideScroll v1.0.140: Terrain Surface timeline shows the real A -> B material crossfade inside blend ranges.
 
@@ -1547,7 +1548,7 @@
       <p class="muted">Drag the bar (tap it first) or type an anchor to move the whole sequence. Components and logic are edited in the game: Edit → Story.</p>
       <div class="wl-actions"><button class="primary" id="wl-seq-open">Open in game</button><button id="wl-seq-playhead">Move playhead here</button></div>`;
     $('wl-seq-x').addEventListener('change',e=>{const x=Number(e.target.value);if(!Number.isFinite(x))return;pushHistory('Move sequence');saveSequenceX(seq.id,x);render();});
-    $('wl-seq-open').addEventListener('click',()=>{location.href=`play.html?worldX=${encodeURIComponent(seq.x)}&from=world-lab`;});
+    $('wl-seq-open').addEventListener('click',()=>{location.href=projectUrl(`play.html?worldX=${encodeURIComponent(seq.x)}&from=world-lab`);});
     $('wl-seq-playhead').addEventListener('click',()=>{state.playheadX=round(seq.minX-2,2);select('playhead','player');});
   }
 
@@ -1658,7 +1659,7 @@
     const saved=loadJson(STORAGE.player,{});
     saveJson(STORAGE.player,{...saved,x,facing:saved?.facing===-1?-1:1,savedAt:Date.now(),source:'world-lab'});
     // replace() avoids leaving a broken transient launch URL in the back stack.
-    location.href=`play.html?worldX=${encodeURIComponent(x)}&from=world-lab`;
+    location.href=projectUrl(`play.html?worldX=${encodeURIComponent(x)}&from=world-lab`);
   }
 
   function bindDraggable(node,ref){
@@ -2015,7 +2016,7 @@
     $('wl-open-game').addEventListener('click',()=>{
       const x=number($('wl-puzzle-x').value,p.x);
       if(Math.abs(x-p.actualX)>.0001)queuePuzzleMove(p.id,x);
-      location.href=`play.html?worldX=${encodeURIComponent(x)}&from=world-lab`;
+      location.href=projectUrl(`play.html?worldX=${encodeURIComponent(x)}&from=world-lab`);
     });
     $('wl-playhead-to-puzzle').addEventListener('click',()=>{state.playheadX=p.x;select('playhead','player');});
     $('wl-cancel-move')?.addEventListener('click',()=>{
@@ -2033,7 +2034,7 @@
       ${group.pending?`<p class="muted">Move queued from ${round(group.actualX,2)} m to ${round(group.x,2)} m. The game applies it using the normal terrain-aware World Group move on next load.</p>`:'<p class="muted">Drag the selected group block horizontally to adjust pacing. The move is queued so the game can re-ground every child correctly when it loads.</p>'}
       <div class="wl-actions"><button class="primary" id="wl-queue-world-group">${group.pending?'Update queued move':'Queue move'}</button><button id="wl-open-world-group">Jump to Game</button><button id="wl-playhead-world-group">Move playhead here</button>${group.pending?'<button id="wl-cancel-world-group">Cancel queued move</button>':''}</div>`;
     $('wl-queue-world-group').addEventListener('click',()=>{pushHistory('Queue World Group move');const x=number($('wl-world-group-x').value,group.x);queueWorldGroupMove(group.id,x);refreshGameData();select('world-group',group.id);toast('World Group move queued.');});
-    $('wl-open-world-group').addEventListener('click',()=>{const x=number($('wl-world-group-x').value,group.x);if(Math.abs(x-group.actualX)>.0001)queueWorldGroupMove(group.id,x);location.href=`play.html?worldX=${encodeURIComponent(x)}&from=world-lab`;});
+    $('wl-open-world-group').addEventListener('click',()=>{const x=number($('wl-world-group-x').value,group.x);if(Math.abs(x-group.actualX)>.0001)queueWorldGroupMove(group.id,x);location.href=projectUrl(`play.html?worldX=${encodeURIComponent(x)}&from=world-lab`);});
     $('wl-playhead-world-group').addEventListener('click',()=>{state.playheadX=group.x;select('playhead','player');});
     $('wl-cancel-world-group')?.addEventListener('click',()=>{pushHistory('Cancel World Group move');cancelWorldGroupMove(group.id);select('world-group',group.id);toast('Queued World Group move cancelled.');});
   }
@@ -2162,7 +2163,7 @@
       item.notes=$('wl-el-notes').value;
       saveElements();render();toast('World Element saved.');
     });
-    $('wl-jump-element').addEventListener('click',()=>{location.href=`play.html?worldX=${encodeURIComponent(item.startX)}&from=world-lab`;});
+    $('wl-jump-element').addEventListener('click',()=>{location.href=projectUrl(`play.html?worldX=${encodeURIComponent(item.startX)}&from=world-lab`);});
     $('wl-element-playhead').addEventListener('click',()=>{state.playheadX=item.startX;select('playhead','player');});
     $('wl-delete-element').addEventListener('click',()=>{
       if(!confirm(`Delete ${item.label||TYPE_LABEL[item.type]||item.type}?`))return;
@@ -2347,7 +2348,7 @@
       <div class="wl-selection-form"><label>World X<input readonly value="${round(item.x,3)} m"></label><label>Depth Z<input readonly value="${round(item.z,3)}"></label><label>Width<input readonly value="${round(item.sx,2)} m"></label><label>Height<input readonly value="${round(item.sy,2)} m"></label><label>Category<input readonly value="${escapeAttr(category)}"></label><label>Gameplay<input readonly value="${escapeAttr(gameplay)}"></label><label>Biome owner<input readonly value="${escapeAttr(biomeOwner===GLOBAL_BIOME_OWNER?'Global / Unbound':biomeLabel(biomeOwner))}"></label></div>
       <p class="muted">World ownership is determined separately from gameplay behaviour, so interactive environment assets such as climbable rocks appear here too. Transform it in the in-game editor.</p>
       <div class="wl-actions"><button class="primary" id="wl-scene-dressing-jump">Jump to Game</button><button id="wl-scene-dressing-playhead">Move playhead here</button></div>`;
-    $('wl-scene-dressing-jump').addEventListener('click',()=>{location.href=`play.html?worldX=${encodeURIComponent(item.x)}&from=world-lab`;});
+    $('wl-scene-dressing-jump').addEventListener('click',()=>{location.href=projectUrl(`play.html?worldX=${encodeURIComponent(item.x)}&from=world-lab`);});
     $('wl-scene-dressing-playhead').addEventListener('click',()=>{state.playheadX=item.x;select('playhead','player');});
   }
 

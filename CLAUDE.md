@@ -117,6 +117,20 @@ The authored project ships as built-in defaults so a fresh install has it:
 - Changing a stored format? The built-in data is in the *old* format until it is
   re-baked, so migrations must handle it exactly as they handle a device's data.
 
+## Projects
+`docs/PROJECTS_PLAN.md`. One engine, several games. **Woodland** (`main`) is today's game, and its keys, databases, files and
+URLs never change; any other project is chosen by `?project=<id>` and only by that (no `?project=` = Woodland, always).
+- `projects.js` (`window.SideScrollProject`) is the **first script on every page**: `id`, `isMain`, `name`, the list
+  (`list` / `find` / `create` / `rename` / `remove`; localStorage `sidescroll.projects.v1`, scope local, written only when the
+  author changes the list, never backed up), `url(href, id?)` (adds / removes `?project=` on a same-site page address), the
+  badge, and `hold()`: in a project other than Woodland it `document.write`s an inert `<template id="ss-project-hold">`, so
+  every later element and script waits until that project's storage is ready. A tap on any same-site link carries the project
+  (capture-phase click handler); **code that navigates must pass the address through `projectUrl(...)`** (each script takes a
+  local `const projectUrl = window.SideScrollProject?.url || (url => url);`). A new page includes `projects.js` before its
+  other scripts and goes in `tools/test_woodland.js` `PAGES`.
+- `project-picker.js` (index only): Menu → **Projects** (Open, New project, Rename, Delete).
+- Rule: an engine feature for a project is switched by that project's own data (a style record), **never by its id**.
+
 ## Saved-data migrations
 `saved-data-migrations.js` (`window.SideScrollMigrations`) changes values *inside*
 saved data when a stored format changes (storage keys that are renamed go in the
@@ -465,7 +479,7 @@ Any new per-character storage must be added to `slicesFor()` there.
 ## Pages and what they load
 | Page | Purpose | Main scripts |
 |---|---|---|
-| `index.html` | Splash/launcher, preloads game assets | `project-defaults-data.js`, `project-defaults.js`, `asset-paths.js`, `site-config.js`, `core.js`, `audio.js`, `home.js` |
+| `index.html` | Splash/launcher, preloads game assets; Menu → Projects | `projects.js` (first on every page), `project-picker.js`, `project-defaults-data.js`, `project-defaults.js`, `asset-paths.js`, `site-config.js`, `core.js`, `audio.js`, `home.js` |
 | `play.html` | The game + in-game scene/puzzle/sequences editor (`?mode=player` = play only) | `biped-rig.js`, `quadruped-baseline.js`, `quadruped-rig.js`, `puzzle-groups.js`, `character-game-runtime.js`, `near-rows.js`, `action-slots.js`, `logic-core.js`, `sequence-data.js`, `puzzle-logic.js`, `logic-runtime.js`, `logic-areas.js`, `asset-interactions.js`, `character-props.js`, `sidescroll.js`, `editor-help.js`, `logic-editor-kit.js`, `story-flow.js`, `sequence-editor.js`, `puzzle-logic-editor.js`, `editor-layout.js`, `colour-picker.js` |
 | `walk-lab.html` | Character Lab (atlas, parts, rig, skin, props, animate, scene objects, animation manager) | `walk-lab.js`, `anim-lab-*.js`, `asset-library.js`, `character-props.js`, `rig-templates.js`, `animation-templates.js`, `action-slots.js`, `character-packages.js` (export/import, see below) |
 | `asset-lab.html` | Asset collision/states; **+ Import asset** | `asset-library.js`, `builtin-assets.js`, `asset-interactions.js`, `asset-lab.js`, `effects.js`; for the character effect preview `biped-rig.js`, `character-game-runtime.js`, `character-props.js`, `character-preview.js` |
@@ -953,7 +967,7 @@ Save/Revert). World Lab's `normaliseBiomeState` must keep `nearRows`.
 - `SIDESCROLL_ENGINE_UX_BIBLE.md` — architecture and UX rules (authoritative).
 - `CHARACTER_SYSTEM_DESIGN.md` — **agreed target** for characters: templates (instance / unique copy), actions, abilities, action paths. Read before any Character Lab work.
 - `STORY_EDITOR_UX_PLAN.md` — staged plan (27 Nov) for the Story editor: 1 tidy page + ⓘ Info, 2 restructure, 3 the **sequence flow view** (design there), 4 Asset Lab interactions, 5 flags overview, 6 story map — all built.
-- `PROJECTS_PLAN.md` — **agreed (11 Dec), stage 0 built**: several projects on one engine (Woodland untouched as `main`, new projects in IndexedDB), per-project publishing and style, and 3D toon characters from Dance Monkey's engine. Nothing built yet.
+- `PROJECTS_PLAN.md` — **agreed (11 Dec), stages 0–1 built**: several projects on one engine (Woodland untouched as `main`, new projects in IndexedDB), per-project publishing and style, and 3D toon characters from Dance Monkey's engine. See **Projects** above.
 - `LOGIC_SYSTEM_PLAN.md` — **agreed (6 Dec), stage 1 built**: one logic system for puzzles and sequences (pieces, components, values, *When → only if → do* lines, one action catalogue, `logic-core.js` / `logic-runtime.js`, stages 1–7). Read before adding any trigger, action or puzzle mechanic.
 - `PUZZLE_LOGIC_PLAN.md` — puzzle logic (30 Nov, stages 1–2 built): spots, rules, list and graph; next triggers / actions, then rebuilding the old puzzles.
 - `ITEMS_PLAN.md` — items (28 Nov, built): bag and hand, the Items panel, Use with, Combine, Ask for an item; the cart as rules.

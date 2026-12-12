@@ -1,5 +1,6 @@
 (() => {
   'use strict';
+  const projectUrl = window.SideScrollProject?.url || (url => url); // projects.js: keeps ?project= on navigation
 
   const UI_KEY = 'sidescroll.puzzle-lab.ui.v1';
   const LAB_KEYS = [
@@ -215,7 +216,7 @@
     params.set('markerX',String(Number(state.markerX) || 0));
     if (state.collision) params.set('collision','1');
     if (autoTest) params.set('autotest','1');
-    location.href = `play.html?${params.toString()}`;
+    location.href = projectUrl(`play.html?${params.toString()}`);
   }
 
   environmentEl?.addEventListener('click', event => {
@@ -259,7 +260,7 @@
   editAssetBtn?.addEventListener('click', () => {
     const asset = editAssetBtn.dataset.asset || primaryAssetName();
     if (!asset) return;
-    location.href = `asset-lab.html?asset=${encodeURIComponent(asset)}&from=puzzle-lab`;
+    location.href = projectUrl(`asset-lab.html?asset=${encodeURIComponent(asset)}&from=puzzle-lab`);
   });
   resetBtn?.addEventListener('click', () => {
     if (!window.confirm('Reset only Puzzle Lab test/setup state? Main-world puzzle placement and World Lab data will not be touched.')) return;

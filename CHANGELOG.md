@@ -4,6 +4,13 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 `docs/patch-notes/`; history before that is in `docs/archive/SIDESCROLL_TASKS.md`.
 
 ## Unreleased
+- **Projects list (projects, stage 1).** Start screen → Menu → **Projects**: Woodland (always there, can't be renamed or
+  deleted) and any other projects, with **Open**, **New project**, **Rename** and **Delete**. A project is chosen only by
+  `?project=<id>` on the address; every link and the code's own page changes carry it (`projects.js`, first script on every
+  page), and each page of a project other than Woodland shows a small **Project · name** badge at the top. With no
+  `?project=` everything is exactly as before. Until project storage arrives (next update) a project's pages show a notice
+  instead of running, so nothing in a new project can touch Woodland's data. New key `sidescroll.projects.v1` (local, not
+  backed up).
 - **Woodland-unchanged check (projects, stage 0).** `node tools/test_woodland.js` loads every page with no project chosen,
   with this checkout and with `origin/main`, on a fresh device and on one holding Woodland data, and fails if anything left
   in localStorage, sessionStorage or IndexedDB differs by a byte, or if a 404 or page error is new. It runs on every pull
