@@ -1,0 +1,185 @@
+#!/usr/bin/env node
+// Projects check (docs/PROJECTS_PLAN.md stages 1–3).
+//
+// 1. project-store.js's SHARED list (editor settings every project shares) is exactly the catalogue's
+//    `local` keys, less the ones that name a character (PER_PROJECT_LOCAL).
+// 2. In headless Chromium, on a device holding Woodland data: Start screen → Menu → Projects → New project
+//    (a copy of the Default player); then every page in that project. Checks: no 404s or page errors; the
+//    project's storage is in IndexedDB (`sidescroll-project-<id>`, artwork in `…-art`), with the white
+//    ground, the copied character as Default player and its artwork as the project's own image; a save in
+//    the project lands there and not in localStorage; the game draws that character from the project's
+//    image (no request for Woodland's character file); and Woodland's localStorage and artwork database
+//    are byte-identical afterwards (only the project list `sidescroll.projects.v1` is new).
+//
+// Usage: node tools/test_projects.js   (exits 1 on any failure; ≈ 1½ min)
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const http = require('http');
+const { execFileSync } = require('child_process');
+
+let chromium;
+try { ({ chromium } = require('playwright')); } catch (_) {
+  ({ chromium } = require(path.join(execFileSync('npm', ['root', '-g']).toString().trim(), 'playwright')));
+}
+const root = path.resolve(__dirname, '..');
+let failed = 0, passed = 0;
+const ok = (name, cond, detail = '') => { if (cond) passed++; else { failed++; console.log(`✗ ${name}${detail ? `\n    ${detail}` : ''}`); } };
+
+// ---- 1. The shared keys match the catalogue ---------------------------------------------------------
+{
+  const catalogue = JSON.parse(fs.readFileSync(path.join(root, 'storage-catalogue.json'), 'utf8')).keys;
+  global.window = { SideScrollProject: { MAIN: 'main', id: 'main', isMain: true, find: () => null } };
+  require(path.join(root, 'project-store.js'));
+  const S = global.window.SideScrollProjectStore;
+  delete global.window;
+  const local = Object.entries(catalogue).filter(([, v]) => v.scope === 'local').map(([k]) => k);
+  const want = local.filter(k => !S.PER_PROJECT_LOCAL.includes(k)).sort();
+  const have = [...S.SHARED].sort();
+  ok('SHARED = catalogue local keys − PER_PROJECT_LOCAL', JSON.stringify(want) === JSON.stringify(have),
+    `missing ${JSON.stringify(want.filter(k => !have.includes(k)))}, extra ${JSON.stringify(have.filter(k => !want.includes(k)))}`);
+  for (const k of S.PER_PROJECT_LOCAL) ok(`${k} is a project key`, S.isProjectKey(k));
+  for (const [k, v] of Object.entries(catalogue)) if (v.scope !== 'local' && /^(sidescroll|gamehub)/i.test(k)) ok(`${k} (${v.scope}) is a project key`, S.isProjectKey(k));
+}
+
+// ---- 2. A project in the browser ------------------------------------------------------------------------
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4' };
+const server = http.createServer((req, res) => {
+  const file = path.join(root, decodeURIComponent(req.url.split(/[?#]/)[0]));
+  fs.readFile(file, (error, body) => {
+    if (error) { res.writeHead(404); res.end(); return; }
+    res.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream' });
+    res.end(body);
+  });
+});
+const PAGES = ['index.html', 'play.html?mode=player', 'play.html', 'walk-lab.html', 'asset-lab.html', 'puzzle-lab.html', 'world-lab.html',
+  'design-lab.html', 'concept-lab.html', 'publish-lab.html', 'project-snapshot.html'];
+
+(async () => {
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const browser = await chromium.launch();
+  const context = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 844, height: 390 }, hasTouch: true });
+  const page = await context.newPage();
+  const problems = [], requests = [];
+  let current = '';
+  page.on('pageerror', e => problems.push(`${current}: page error: ${e.message.split('\n')[0]}`));
+  page.on('response', r => { if (r.status() >= 400) problems.push(`${current}: ${r.status()} ${r.url().replace(base, '')}`); });
+  page.on('request', r => requests.push({ page: current, url: r.url().replace(base, '') }));
+  page.on('dialog', d => d.accept(d.type() === 'prompt' ? 'Test project' : undefined));
+
+  // A device holding Woodland: every published key as its own copy, plus an image in the artwork database.
+  global.window = {};
+  require(path.join(root, 'project-defaults-data.js'));
+  const woodland = global.window.SIDESCROLL_PROJECT_DEFAULTS.storage;
+  delete global.window;
+  await page.goto(`${base}/manifest.json`);
+  const snapshot = () => page.evaluate(async () => {
+    const art = await new Promise(resolve => {
+      const r = indexedDB.open('sidescroll-animlab-art-v1', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('atlas-images');
+      r.onsuccess = () => { const tx = r.result.transaction('atlas-images'); const q = tx.objectStore('atlas-images').getAllKeys(); q.onsuccess = () => { r.result.close(); resolve(q.result); }; };
+    });
+    return { local: Object.fromEntries(Object.keys(localStorage).sort().map(k => [k, localStorage.getItem(k)])), art };
+  });
+  await page.evaluate(storage => { for (const [k, v] of Object.entries(storage)) localStorage.setItem(k, v); }, woodland);
+  await page.evaluate(() => new Promise(resolve => {
+    const r = indexedDB.open('sidescroll-animlab-art-v1', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('atlas-images');
+    r.onsuccess = () => { const tx = r.result.transaction('atlas-images', 'readwrite'); tx.objectStore('atlas-images').put(new Blob(['x'], { type: 'image/png' }), 'image-woodland-check'); tx.oncomplete = () => { r.result.close(); resolve(); }; };
+  }));
+  const before = await snapshot();
+
+  current = 'start screen';
+  await page.goto(`${base}/index.html`);
+  await page.waitForTimeout(800);
+  await page.click('#ss-splash-menu-button');
+  await page.click('#ss-projects-open');
+  await page.click('text=New project');
+  await page.waitForSelector('text=Make project', { timeout: 15000 });
+  await page.click('text=Make project');
+  await page.waitForURL(/project=/, { timeout: 20000 });
+  const id = new URL(page.url()).searchParams.get('project');
+  ok('new project opened', /^p-[a-z0-9-]+$/.test(id || ''), page.url());
+
+  for (const p of PAGES) {
+    current = p;
+    requests.length = 0;
+    await page.goto(`${base}/${p}${p.includes('?') ? '&' : '?'}project=${id}`);
+    await page.waitForTimeout(p.startsWith('play') ? 6000 : 3000);
+    ok(`${p}: badge`, await page.evaluate(() => !!document.querySelector('.ss-project-badge')));
+    ok(`${p}: page ran`, await page.evaluate(() => !document.getElementById('ss-project-hold') && !document.querySelector('.ss-project-notice')));
+    if (p.startsWith('play')) {
+      const woodlandArt = requests.filter(r => /assets\/char-user-/.test(r.url));
+      ok(`${p}: no Woodland character file loaded`, !woodlandArt.length, woodlandArt.map(r => r.url).join(', '));
+      // (The browser may fetch Woodland's built-in content file ahead while the page is held; it never applies.)
+      ok(`${p}: no Woodland built-in content`, await page.evaluate(id => window.SIDESCROLL_PROJECT_DEFAULTS?.project === id && !Object.keys(window.SIDESCROLL_PROJECT_DEFAULTS.storage).length, id));
+    }
+  }
+
+  // The project's own storage.
+  current = 'check';
+  const store = await page.evaluate(async id => {
+    const read = (name, os) => new Promise(resolve => {
+      const r = indexedDB.open(name);
+      r.onsuccess = () => {
+        if (!r.result.objectStoreNames.contains(os)) { r.result.close(); resolve(null); return; }
+        const tx = r.result.transaction(os), s = tx.objectStore(os);
+        const k = s.getAllKeys(), v = s.getAll();
+        tx.oncomplete = () => { r.result.close(); resolve(Object.fromEntries(k.result.map((key, i) => [key, v.result[i]]))); };
+      };
+    });
+    const keys = await read(`sidescroll-project-${id}`, 'keys');
+    const art = await read(`sidescroll-project-${id}-art`, 'atlas-images');
+    return { keys: Object.fromEntries(Object.entries(keys || {}).map(([k, v]) => [k, v])), art: Object.keys(art || {}) };
+  }, id);
+  const J = key => { try { return JSON.parse(store.keys[key] || 'null'); } catch (_) { return null; } };
+  ok('white plain ground', J('sidescroll.terrain-surfaces.v1')?.defs?.plain?.plain === true && J('sidescroll.terrain-surfaces.v1')?.defaultSurface === 'plain');
+  ok('no woodland biome', J('sidescroll.biomes.v1')?.defaultBiome === 'plain');
+  const registry = J('sidescroll.characters.registry.v1');
+  const player = registry?.roles?.find(r => r.id === 'default-player')?.character;
+  ok('copied character is Default player', /^user-/.test(player || ''), JSON.stringify(registry));
+  ok('original characters hidden', ['char-1', 'char-2', 'char-3'].every(c => registry?.characters?.[c]?.hidden));
+  ok('one library character', J('sidescroll.animlab.character-library.v1')?.entries?.length === 1);
+  const atlas = J('sidescroll.animlab.atlas-docs.v1')?.characters?.[player]?.atlas;
+  ok('its artwork is the project’s own image', atlas?.kind === 'indexeddb' && store.art.includes(atlas.id), JSON.stringify(atlas));
+  ok('no Woodland scene or puzzles', !store.keys['sidescroll.scene.v1'] || !J('sidescroll.scene.v1')?.added?.length);
+
+  // A save in the project goes to the project, not to localStorage.
+  await page.goto(`${base}/index.html?project=${id}`);
+  await page.waitForTimeout(800);
+  await page.evaluate(() => localStorage.setItem('sidescroll.world.player-start.v1', JSON.stringify({ x: 7, facing: 1 })));
+  await page.evaluate(() => window.SideScrollProjectStore.flush());
+  await page.goto(`${base}/index.html?project=${id}`);
+  await page.waitForTimeout(800);
+  ok('a save stays in the project', await page.evaluate(() => JSON.parse(localStorage.getItem('sidescroll.world.player-start.v1') || 'null')?.x === 7));
+  ok('project keys listed', await page.evaluate(() => { const keys = []; for (let i = 0; i < localStorage.length; i++) keys.push(localStorage.key(i)); return keys.includes('sidescroll.world.player-start.v1') && !keys.includes('sidescroll.scene.v1'); }));
+
+  // Woodland untouched.
+  await page.goto(`${base}/manifest.json`);
+  const after = await snapshot();
+  const list = after.local['sidescroll.projects.v1'];
+  delete after.local['sidescroll.projects.v1'];
+  ok('project list written', !!list);
+  const changed = Object.keys({ ...before.local, ...after.local }).filter(k => before.local[k] !== after.local[k]);
+  ok('Woodland localStorage byte-identical', !changed.length, changed.join(', '));
+  ok('Woodland artwork database unchanged', JSON.stringify(before.art) === JSON.stringify(after.art), `${before.art} → ${after.art}`);
+
+  // Delete it again.
+  current = 'delete';
+  await page.goto(`${base}/index.html`);
+  await page.waitForTimeout(800);
+  await page.click('#ss-splash-menu-button');
+  await page.click('#ss-projects-open');
+  await page.click('.ss-projects-row >> nth=1 >> text=Delete');
+  await page.waitForTimeout(1200);
+  const dbs = await page.evaluate(async () => (await indexedDB.databases()).map(d => d.name));
+  ok('deleting removes both databases', !dbs.some(n => n.includes(id)), dbs.join(', '));
+
+  const real = problems.filter(p => !/Service worker registration failed/.test(p));
+  ok('no 404s or page errors', !real.length, real.join('\n    '));
+  await browser.close();
+  server.close();
+  console.log(`${failed ? '✗' : '✓'} projects: ${passed} passed, ${failed} failed`);
+  process.exit(failed ? 1 : 0);
+})().catch(error => { console.error(error); process.exit(2); });

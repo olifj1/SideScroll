@@ -97,13 +97,66 @@
   }
 
   // ---- Holding the page back --------------------------------------------------------------------------
-  // Everything after this script goes into an inert template (scripts don't run, styles don't
-  // apply), so nothing reads storage before the project's storage is ready.
+  // project-store.js runs next (written in here, so Woodland's pages never load it), then everything
+  // after this script goes into an inert template (scripts don't run, styles don't apply), so nothing
+  // reads storage before the project's storage is ready.
+  const STORE_SCRIPT = 'project-store.js?v=1.1.168';
   let held = false;
   function hold() {
     if (held || document.readyState !== 'loading') return;
     held = true;
-    document.write('<template id="ss-project-hold">');
+    document.write(`<script src="${STORE_SCRIPT}" onerror="SideScrollProject.storeMissing()"><\/script><template id="ss-project-hold">`);
+  }
+
+  // Runs what hold() kept back, in document order: elements go where the template was, scripts are
+  // re-created (a script parsed inside a template never runs) and each external one is awaited, so the
+  // order is exactly the page's. scriptSrc(src) may swap a script's address or skip it (null).
+  // DOMContentLoaded and load have already happened by now, so listeners added for them meanwhile are
+  // called straight away (asynchronously, as the browser would).
+  async function resume({ scriptSrc = src => src } = {}) {
+    const tpl = document.getElementById('ss-project-hold');
+    if (!tpl) return;
+    const proto = EventTarget.prototype, add = proto.addEventListener;
+    proto.addEventListener = function (type, listener, options) {
+      const late = (this === document && type === 'DOMContentLoaded') || (this === window && type === 'load');
+      if (!late || !listener) return add.call(this, type, listener, options);
+      setTimeout(() => { try { typeof listener === 'function' ? listener.call(this, new Event(type)) : listener.handleEvent(new Event(type)); } catch (error) { setTimeout(() => { throw error; }); } }, 0);
+    };
+    const run = node => new Promise(resolve => {
+      const script = document.createElement('script');
+      for (const attr of Array.from(node.attributes)) if (attr.name !== 'src') script.setAttribute(attr.name, attr.value);
+      const src = node.getAttribute('src');
+      if (src == null) { script.textContent = node.textContent; place(script); resolve(); return; }
+      const next = scriptSrc(src);
+      if (next == null) { resolve(); return; }
+      script.async = false;
+      script.onload = script.onerror = () => resolve();
+      script.src = next;
+      place(script);
+    });
+    // Held in <head> (a page whose scripts are in its head), the template also took the whole body:
+    // head things stay in the head, the rest goes into the (empty) body, in order.
+    const inHead = tpl.parentNode === document.head;
+    const HEAD_ONLY = new Set(['SCRIPT', 'LINK', 'META', 'STYLE', 'TITLE', 'BASE', 'NOSCRIPT']);
+    let inBody = false;
+    const place = node => {
+      if (inHead && (inBody || !HEAD_ONLY.has(node.nodeName)) && !(node.nodeType === 3 && !inBody && !node.textContent.trim())) {
+        if (node.nodeType === 1) inBody = true;
+        document.body.appendChild(node);
+      } else tpl.before(node);
+    };
+    const deferred = [];
+    try {
+      for (const node of Array.from(tpl.content.childNodes)) {
+        if (node.nodeName !== 'SCRIPT') { place(document.adoptNode(node)); continue; }
+        if (node.hasAttribute('defer') && node.hasAttribute('src')) { deferred.push(node); continue; }
+        await run(node);
+      }
+      for (const node of deferred) await run(node);
+    } finally {
+      tpl.remove();
+      setTimeout(() => { proto.addEventListener = add; }, 0);
+    }
   }
 
   const style = () => {
@@ -123,8 +176,11 @@
     (document.head || document.documentElement).appendChild(css);
   };
   // A small label on every page of a project other than Woodland (Woodland's pages stay as they are).
+  const withBody = fn => { if (document.body) fn(); else document.addEventListener('DOMContentLoaded', fn, { once: true }); };
   function badge() {
-    if (isMain || !document.body || document.querySelector('.ss-project-badge')) return;
+    if (isMain) return;
+    if (!document.body) { withBody(badge); return; }
+    if (document.querySelector('.ss-project-badge')) return;
     style();
     const el = document.createElement('div');
     el.className = 'ss-project-badge';
@@ -134,6 +190,7 @@
   }
   // Instead of the page, when a project can't be opened.
   function notice(title, text) {
+    if (!document.body) { withBody(() => notice(title, text)); return; }
     style();
     const box = document.createElement('section');
     box.className = 'ss-project-notice';
@@ -163,7 +220,8 @@
     id, isMain, missing,
     name: entry?.name || (isMain ? MAIN_NAME : id),
     url, list, find, create, rename, remove,
-    hold, badge, notice,
+    hold, resume, badge, notice,
+    storeMissing: () => notice(`${api.name} can’t be opened`, 'Project storage (project-store.js) could not be loaded — try again when online. Nothing has been changed.'),
     held: () => held
   };
   window.SideScrollProject = api;
@@ -175,9 +233,6 @@
     notice('No such project', `This device has no project “${requested}”. It may have been deleted, or made on another device.`);
     return;
   }
-  // project-store.js (next) takes over from here. Without it, nothing may run in this project.
-  setTimeout(() => {
-    if (window.SideScrollProjectStore) return;
-    notice(`${api.name} can’t be opened yet`, 'Projects other than Woodland need project storage, which arrives in the next update. Nothing has been changed.');
-  }, 0);
+  // project-store.js (written in by hold()) loads the project's storage, then calls resume(). If it
+  // can't load (offline before it was ever cached), nothing runs in this project.
 })();

@@ -270,6 +270,18 @@
     try {
       const payload = JSON.parse(await file.text());
       const result = await validateFile(payload);
+      // A backup knows which project it came from (none recorded = Woodland). Restoring it into a
+      // different project asks first.
+      const P = window.SideScrollProject;
+      const from = payload.project?.id || 'main', here = P?.id || 'main';
+      if (from !== here) {
+        const fromName = payload.project?.name || (from === 'main' ? 'Woodland' : from);
+        if (!confirm(`This backup is from the project “${fromName}”, but you are in “${P?.name || 'Woodland'}”. Restore it into “${P?.name || 'Woodland'}” anyway?`)) {
+          resetReview();
+          setStatus(`Not restored: the backup is from “${fromName}”. Open that project to restore it there.`, 'error');
+          return;
+        }
+      }
       // Pre-capture the complete *current* project, not just the entries we
       // might overwrite, so rollback/safety export includes all original work.
       const currentSnap = await snap.buildSnapshot();

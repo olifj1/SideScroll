@@ -538,7 +538,7 @@
   function normaliseTerrainSurfaceState(raw){
     const defaults=defaultTerrainSurfaceState(),src=raw&&typeof raw==='object'?clone(raw):{},defs=clone(TERRAIN_SURFACE_DEFS);
     const rawDefs=src.defs&&typeof src.defs==='object'?src.defs:{};
-    for(const [id,def] of Object.entries(rawDefs))if(!defs[id]&&def&&typeof def==='object')defs[id]={id,label:String(def.label||id).slice(0,60),colour:String(def.colour||'#7d8587')};
+    for(const [id,def] of Object.entries(rawDefs))if(!defs[id]&&def&&typeof def==='object')defs[id]={id,label:String(def.label||id).slice(0,60),colour:String(def.colour||'#7d8587'),...(def.plain===true?{plain:true}:{})};
     const ids=Object.keys(defs),out={version:1,defs,defaultSurface:defs[src.defaultSurface]?src.defaultSurface:defaults.defaultSurface,transitions:[]};
     const rawTransitions=(Array.isArray(src.transitions)?src.transitions:[]).map((item,index)=>({item,index,start:snapTo(number(item?.startX,100+index*80),RANGE_SNAP)})).sort((a,b)=>a.start-b.start);
     let previousEnd=-Infinity,current=out.defaultSurface;

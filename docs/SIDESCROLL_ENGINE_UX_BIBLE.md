@@ -1,5 +1,15 @@
 # SideScroll Engine & UX Bible
 
+## Projects: Woodland never changes (11 Dec 2026)
+- One engine holds several games. **Woodland** (`main`) keeps its localStorage keys, IndexedDB databases, published files
+  and URLs exactly as they are; a page with no `?project=` is always Woodland. Nothing ever migrates Woodland's data to make
+  projects work, and nothing ever requires clearing site data.
+- Any other project keeps its data in its own IndexedDB databases (`sidescroll-project-<id>`, `…-art`), served to the
+  unchanged `localStorage` calls from memory by `project-store.js`. Code never branches on a project's id: a project-specific
+  behaviour reads that project's own data (its style record, stage 5).
+- Every page loads `projects.js` first; navigation in code goes through `projectUrl()`. `tools/test_woodland.js` and
+  `tools/test_projects.js` must pass on every change.
+
 ## New systems get their own file (8 Dec 2026)
 `sidescroll.js` (one ~26,600-line function) is taken apart one area at a time (`docs/LOGIC_SYSTEM_PLAN.md` §9). A new
 system never goes into it: it gets its own script — pure where it can be (tested in node, like `logic-runtime.js`),

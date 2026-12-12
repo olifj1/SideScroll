@@ -167,7 +167,10 @@
     const running = new Set([...document.querySelectorAll('script[src]')].map(node => fileOf(node.getAttribute('src'))));
     const gameScripts = [...parsed.querySelectorAll('script[src]')]
       .map(node => node.getAttribute('src'))
-      .filter(src => !running.has(fileOf(src)));
+      .filter(src => !running.has(fileOf(src)))
+      // In a project, its store swaps or skips some (Woodland's built-in content is never loaded).
+      .map(src => window.SideScrollProjectStore ? window.SideScrollProjectStore.scriptSrc(src) : src)
+      .filter(Boolean);
     parsed.querySelectorAll('script').forEach(node => node.remove());
 
     // Keep the current Window/AudioContext alive. Only the document contents and
@@ -188,6 +191,7 @@
     // immediately so portrait protection works in the game as well as the splash.
     window.SideScrollOrientationGuard?.ensure?.();
     window.SideScrollOrientationGuard?.update?.();
+    window.SideScrollProject?.badge?.(); // the new body has lost a project's badge
 
     const theme = document.querySelector('meta[name="theme-color"]');
     if (theme) theme.setAttribute('content', '#081015');

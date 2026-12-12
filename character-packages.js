@@ -62,7 +62,7 @@
   const USER_ID = /^user-[a-z0-9-]{5,40}$/;
   const IMAGE_ID = /^image-[a-z0-9-]{4,60}$/;
   const MAX_LIBRARY = 24;
-  const DB_NAME = 'sidescroll-animlab-art-v1';
+  const DB_NAME = window.SideScrollProjectStore?.artDbName?.() || 'sidescroll-animlab-art-v1'; // a project's own (project-store.js)
   const DB_STORE = 'atlas-images';
 
   const clone = value => value === undefined ? undefined : JSON.parse(JSON.stringify(value));

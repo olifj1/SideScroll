@@ -1,6 +1,6 @@
 # Projects, a second style, and 3D characters — plan (11 Dec 2026, for discussion)
 
-**Status: agreed 11 Dec (§5); stages 0–1 built (11 Dec).**
+**Status: agreed 11 Dec (§5); stages 0–2 built (11 Dec), with stage 3's databases and backups.**
 
 The aim: be able to start a **new project** — a variant of SideScroll in a different style, with its own art, world,
 puzzles, sequences and characters — on the same engine and tools, and switch between projects, **without any risk to
@@ -92,6 +92,13 @@ nothing visibly different in Woodland; stage 5 onwards is the new style.
   - sessionStorage keys get the project id added for non-main projects (they're only remembered selections and views).
 - Built-in content for a project is that project's own published file (stage 4); a project with none published simply
   has no built-in fallback.
+- *Built (11 Dec):* `project-store.js`, written into a project's pages by `projects.js` before it holds the rest, so
+  Woodland's pages never load it. The artwork database per project (stage 3) came with it, since a project must not be
+  openable while its artwork would still land in Woodland's database; so did Project Backup per project. Making a project
+  (§5.2): `setUp(id, {character})` from Woodland's start screen — a plain white `sidescroll.terrain-surfaces.v1` surface
+  (`plain: true`), a biome with no scattered assets, the chosen library biped exported with `character-packages.js` and
+  written in as-is (same id), its picture copied into the project's artwork database, the originals hidden and the copy
+  given the Default player role.
 
 ### Stage 3 — Artwork per project
 - The two artwork databases (Character Lab's image store and the asset library's) get a project suffix for non-main

@@ -7,7 +7,7 @@
   'use strict';
   const LIBRARY_KEY='sidescroll.animlab.character-library.v1';
   const ATLAS_KEY='sidescroll.animlab.atlas-docs.v1';
-  const DB_NAME='sidescroll-animlab-art-v1';
+  const DB_NAME=window.SideScrollProjectStore?.artDbName?.()||'sidescroll-animlab-art-v1'; // a project's own (project-store.js)
   const DB_STORE='atlas-images';
   const read=key=>{try{return JSON.parse(localStorage.getItem(key)||'null');}catch(_){return null;}};
   const sourceLibrary=read(LIBRARY_KEY);
