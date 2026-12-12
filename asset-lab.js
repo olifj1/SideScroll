@@ -355,6 +355,21 @@
       r.render(entry.art, t, effectPreviewSample?.(entry.art, t) || null); // a character effect may preview on a real character
       return r.canvas; // not cached: every effect shares this canvas
     }
+    if (asset.imported && Lib?.isObject3D?.(Lib.get(asset.name)) && window.SideScrollObjects3D) {
+      // A 3D object: the shared 3D preview canvas stands in for an image (drawn fresh each time, at the stage's
+      // size, turned by asset-lab-objects3d.js's *Look round*); the list row gets a still picture.
+      const O = window.SideScrollObjects3D, r = O.preview(), entry = Lib.get(asset.name);
+      Lib.artUrl(entry).then(url => listEl.querySelector(`[data-asset="${asset.name}"] img`)?.setAttribute('src', url)).catch(() => {});
+      if (!r) return null;
+      if (!('complete' in r.canvas)) {
+        Object.defineProperty(r.canvas, 'naturalWidth', { get:() => r.canvas.width, configurable:true });
+        Object.defineProperty(r.canvas, 'naturalHeight', { get:() => r.canvas.height, configurable:true });
+        Object.defineProperty(r.canvas, 'complete', { get:() => true, configurable:true });
+      }
+      const px = Math.max(40, Math.min(1400, (state.render?.ppm || 160) * (effectiveHeight(asset) / O.naturalHeight(entry.art)) * (window.devicePixelRatio || 1)));
+      r.render(O.clean(entry.art), { px, yaw:window.AssetLabObjects3D?.yaw?.() || 0 });
+      return r.canvas; // not cached: every 3D object shares this canvas
+    }
     if (asset.imported) {
       const img = new Image();
       img.onload = () => { resize(); renderPointEditor(); draw(); if (state.asset === asset) syncTextureFacts(); };
@@ -968,6 +983,7 @@
     syncEffectSection();
     syncInteractions();
     syncAssetLight();
+    window.AssetLabObjects3D?.sync?.();
   }
 
   // --- Interactions: what the player can do to this asset (asset-interactions.js) ---
@@ -1378,6 +1394,10 @@
     const groups = [...new Set(Lib.list().map(e => e.group))].sort();
     importedGroups.replaceChildren(...groups.map(g => Object.assign(document.createElement('option'), { value:g })));
     const art = entry.art;
+    if (art.kind === 'shapes3d') {
+      importedInfo.textContent = `A 3D object of ${art.parts.length} shape${art.parts.length === 1 ? '' : 's'} · ${(art.width / 1000).toFixed(2)} × ${(art.height / 1000).toFixed(2)} m as built (Height below scales it)`;
+      return;
+    }
     const where = art.kind === 'bundled' ? 'published with the game' : 'on this device · Publish Lab → Assets publishes it';
     importedInfo.textContent = `${art.width} × ${art.height} px · ${Math.max(1, Math.round(art.bytes / 1024))} KB · ${where}`
       + (state.asset.artMissing ? ' · ⚠ its artwork is not on this device (it was imported on another one)' : '');
@@ -1570,7 +1590,7 @@
   function syncEffectSection() {
     const entry = currentEffect();
     if (effectSection) effectSection.hidden = !entry;
-    if (importedReplace) importedReplace.hidden = !!entry;
+    if (importedReplace) importedReplace.hidden = !!entry || !!Lib?.isObject3D?.(Lib.get(state.asset?.name));
     syncPreviewControls();
     if (!entry || !Effects) { effectControlsFor = null; return; }
     renderEffectStates();
@@ -1704,6 +1724,17 @@
   document.getElementById('assetlab-new-water')?.addEventListener('click', () => newEffect('water'));
   document.getElementById('assetlab-new-light')?.addEventListener('click', () => newEffect('light'));
   if (!Effects && newEffectBtn) newEffectBtn.hidden = true;
+  // For asset-lab-objects3d.js (the 3D object section): the asset on stage and a way to redraw / reselect.
+  window.AssetLabHost = Object.freeze({
+    current:() => (state.asset?.imported ? Lib?.get(state.asset.name) || null : null),
+    redraw:() => { const e = state.asset?.imported && Lib?.get(state.asset.name); if (e) state.asset.height = e.height; syncImportedSection(); resize(); renderPointEditor(); syncTextureFacts(); draw(); },
+    show:name => showImported(name),
+    saved:text => { saveStateEl.textContent = text || 'Saved'; },
+    filter:() => state.filter,
+    focusName:() => { importedSection?.scrollIntoView({ block:'start', behavior:'smooth' }); importedName?.focus(); importedName?.select(); },
+    layoutHeight:name => { const v = Number(layoutStore[name]?.defaultHeight); return Number.isFinite(v) ? v : null; },
+    setLayoutHeight:(name, v) => { if (!layoutStore[name]) return; layoutStore[name] = { ...layoutStore[name], defaultHeight:clamp(v, .25, 12) }; writeStore(LAYOUT_KEY, layoutStore); }
+  });
   effectPreviewSample = previewSample;
   // The selected effect plays live on the stage.
   function tickEffects() {

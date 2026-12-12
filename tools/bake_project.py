@@ -318,6 +318,9 @@ def publish_asset_art(storage, art_map, report):
     changed = False
     for entry in lib.get('assets') or []:
         art = entry.get('art') or {}
+        if art.get('kind') == 'shapes3d':
+            changed = publish_object3d_pictures(entry, art_map, report) or changed
+            continue
         if art.get('kind') != 'indexeddb':
             continue
         name = entry.get('name', '')
@@ -340,17 +343,59 @@ def publish_asset_art(storage, art_map, report):
         storage[ASSET_LIBRARY_KEY] = compact(lib)
 
 
+def publish_object3d_pictures(entry, art_map, report):
+    """A 3D object's pictures (on its shapes) carried in assetArt: write each to
+    assets/<asset name>-<hash>.png and point the shape at it."""
+    name = entry.get('name', '')
+    if not ASSET_NAME.match(name):
+        sys.exit(f'Imported asset has an invalid name: {name!r}')
+    changed = False
+    for part in (entry.get('art') or {}).get('parts') or []:
+        tex = part.get('texture') or {}
+        if tex.get('kind') != 'indexeddb':
+            continue
+        data = (art_map or {}).get(tex.get('id'))
+        if not data:
+            continue
+        header, b64 = data.split(',', 1)
+        if header != 'data:image/png;base64':
+            sys.exit(f'{entry.get("label", name)}: a picture on its shapes is not a PNG.')
+        png = base64.b64decode(b64)
+        file = f'{name}-{hashlib.sha256(png).hexdigest()[:10]}.png'
+        (ASSETS_DIR / file).write_bytes(png)
+        part['texture'] = {'kind': 'bundled', 'file': file}
+        report['art'].append(f'{file} ({len(png):,} bytes) · {entry.get("label", name)} (3D picture)')
+        changed = True
+    return changed
+
+
+def asset_art_files(entry):
+    """Every published file an imported asset uses: its picture, or its 3D shapes' pictures."""
+    art = entry.get('art') or {}
+    files = {art.get('file')}
+    for part in art.get('parts') or []:
+        files.add((part.get('texture') or {}).get('file'))
+    return files - {None}
+
+
+def asset_phone_only(entry):
+    art = entry.get('art') or {}
+    if art.get('kind') == 'indexeddb':
+        return True
+    return any((p.get('texture') or {}).get('kind') == 'indexeddb' for p in art.get('parts') or [])
+
+
 def tidy_asset_art(storage, report):
     """Remove published asset art nothing refers to any more (replaced or deleted
     assets), and note imported assets whose art is still only on a phone."""
     entries = read_json(storage, ASSET_LIBRARY_KEY).get('assets') or []
-    used = {(e.get('art') or {}).get('file') for e in entries}
+    used = set().union(*(asset_art_files(e) for e in entries)) if entries else set()
     for path in ASSETS_DIR.glob('asset-*.png'):
         if ASSET_FILE.match(path.name) and path.name not in used:
             path.unlink()
             report['removed'].append(path.name)
     for e in entries:
-        if (e.get('art') or {}).get('kind') == 'indexeddb':
+        if asset_phone_only(e):
             report['warnings'].append(f'Imported asset "{e.get("label", e.get("name"))}": artwork is still phone-only. '
                                       'Publish the Assets area from Publish Lab on the phone that imported it.')
 

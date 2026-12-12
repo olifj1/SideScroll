@@ -1,5 +1,12 @@
 # SideScroll — Export and Recovery Coverage
 
+## 12 December 2026 — 3D scene objects (3D PR 3)
+- An imported asset's art may be `{kind:'shapes3d', width, height (mm, side-on), shade, parts}` (objects3d.js) in
+  `sidescroll.asset-library.v1`, so it is published, backed up and restored with the Assets area. Pages without the 3D scripts
+  keep its parts as plain data (asset-library.js `plainPart`). Pictures on its shapes are artwork-database images (`image-…`,
+  Project Backup carries them); Publish Lab adds them to `assetArt` and the bake tool writes `asset-<name>-<hash>.png` and
+  points the shape at it (`publish_object3d_pictures`; `tidy_asset_art` keeps them). No new storage key.
+
 ## 12 December 2026 — Pictures on 3D parts (3D PR 2)
 - A 3D part's `texture` is `{kind:'indexeddb', id 'image-…'}` in the artwork database (`atlas-images`, so Project Backup carries
   it) until published, then `{kind:'bundled', file 'tex-<character id>-<hash>.png'}`. Character packages embed every picture

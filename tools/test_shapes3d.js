@@ -5,6 +5,7 @@ const path = require('path');
 global.window = {};
 require(path.join(__dirname, '..', 'biped-rig.js'));
 require(path.join(__dirname, '..', 'shapes3d.js'));
+require(path.join(__dirname, '..', 'objects3d.js'));
 const S = window.SideScrollShapes3D, R = window.GameHubWalkRig;
 let passed = 0, failed = 0;
 const ok = (name, cond, detail = '') => { if (cond) passed++; else { failed++; console.log(`✗ ${name} ${detail}`); } };
@@ -57,6 +58,24 @@ let st = S.turn(null, 1, 0, 0);
 for (let t = 16; t <= 400; t += 16) st = S.turn(st, -1, 0, t);
 ok('turn: reaches the other way', Math.abs(st.heading - Math.PI) < 1e-6);
 ok('near side by heading', S.nearIsLeft(0) && !S.nearIsLeft(Math.PI));
+
+// 3D objects (objects3d.js): clean, measure, pose, mirror, presets.
+const O = window.SideScrollObjects3D;
+const cube = O.clean({ parts: [{ shape: 'box', y: 0.5, w: 0.5, h: 0.5, d: 0.5, round: 0 }] });
+ok('object: a 1 m cube measures 1000 × 1000 mm', Math.abs(cube.width - 1000) <= 1 && Math.abs(cube.height - 1000) <= 1, `${cube.width} × ${cube.height}`);
+ok('object: clean is stable', JSON.stringify(O.clean(cube)) === JSON.stringify(cube));
+const off = O.clean({ parts: [{ shape: 'ball', x: 1, y: 0.2, w: 0.2, h: 0.2, d: 0.2, mirror: 'x' }] });
+const xs = O.pose(off).map(i => S.M.point(i.matrix, [0, 0, 0])[0]).sort((a, b) => a - b);
+ok('object: a mirrored shape is drawn on both sides', O.pose(off).length === 2 && Math.abs(xs[0] + 1) < 1e-6 && Math.abs(xs[1] - 1) < 1e-6);
+ok('object: width is measured about the floor point', Math.abs(off.width - 2400) <= 2, String(off.width));
+const front = O.pose(O.clean({ parts: [{ shape: 'ball', w: 0.3, h: 0.3, d: 0.1 }] }))[0];
+const n = S.M.point(front.matrix, [1, 0, 0]);
+ok('object: a shape’s front (+X of its mesh) faces the camera', Math.abs(n[2] - 1) < 1e-6 && Math.abs(n[0]) < 1e-6);
+const bb = O.bounds(O.clean({ parts: [{ shape: 'ball', w: 0.3, h: 0.2, d: 0.1 }] }));
+ok('object: half sizes are across / up / deep', Math.abs(bb.maxX - 0.3) < 1e-3 && Math.abs(bb.maxY - 0.2) < 1e-3 && Math.abs(bb.maxZ - 0.1) < 1e-3);
+const junk = O.clean({ shade: 9, parts: [null, { shape: 'blob', colour: 'x', x: 99, texture: { kind: 'indexeddb', id: 'image-abcd1234' } }] });
+ok('object: junk is cleaned', junk.shade === 1 && junk.parts.length === 1 && junk.parts[0].shape === 'box' && junk.parts[0].x === 20 && junk.parts[0].map === 'wrap');
+for (const k of Object.keys(O.PRESETS)) { const a = O.starter(k); ok(`object preset ${k}: on the floor`, a.parts.length > 0 && O.bounds(a).minY > -0.02, String(O.bounds(a).minY)); }
 
 console.log(`${failed ? '✗' : '✓'} shapes3d: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
