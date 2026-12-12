@@ -23,7 +23,7 @@ Last reviewed: 24 November 2026 (intro sequence is the current focus; objects, I
   - [x] 1: the engine (`shapes3d.js`, `shapes3d-gl.js`), drawing in the game (`body3d-game.js`) and Character Lab → **3D** stage
     (the shape person, parts, widths, turn to camera, shade) (12 Dec).
   - [x] 2: pictures on parts (textures), carried by character exports and published by the bake tool (12 Dec).
-  - [ ] 3: 3D scene objects (Asset Lab → New 3D object), placed and drawn in the game.
+  - [x] 3: 3D scene objects (Asset Lab → New 3D object), placed and drawn in the game (12 Dec).
   - [ ] Later, if wanted: toon bands and outline (a style setting), twist / lean channels, a 3D quadruped.
   - [ ] Next (plan stage 5–6): project style settings (renderer look, characters allowed, UI skin), Export / Import a
     whole project between devices; a project's Design Lab document.
@@ -161,6 +161,13 @@ mesh parts and skin are the character's own; abilities come from a shared list.
   face the right way up and not mirrored. Try *Picture size*, *Across*, *Up*, *Replace…*, *Remove picture*. Put one on the
   Body too. Save, PLAY: the pictures are there facing both ways. Share the character and import it into another project:
   the pictures come with it.
+- [ ] **3D objects (3D PR 3).** In the test project: Asset Lab → **+ Add ▾ → New 3D object**: a crate appears beside the
+  player reference. *Start again from…* → Table, Barrel, Little tree. Tap a shape, drag its sizes, place and turn; **+ Add
+  shape**; *Also on the other side*; *Look round* to see its depth; *Add a picture…* on a shape (Wrap round / Front only).
+  Set Height and collision as for any asset. Then the game editor → + Add Environment Asset → **3D OBJECTS** → place a few,
+  one flipped, at different depths: they are drawn in 3D (you see a table's top from above), with fog and light like the
+  scenery, and Transform / Turn / Size work. Grow a shape in Asset Lab, reopen the game: placed copies keep their look.
+  Publish Lab → Assets → prepare a package: no error about pictures.
 - [ ] **Publishing a project (stage 4).** In a project: Publish Lab → tick World (and the character) → Prepare → Share →
   upload to `publish/` on github.com. The Action's pull request changes only `projects/<id>/…` and `projects/published.json`
   (not `project-defaults-data.js` or `assets/`). Merge it, then in the project: Publish Lab shows those areas as *Published*

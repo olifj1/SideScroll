@@ -163,3 +163,14 @@ up exactly.
 picture on each face) or `front` (projected from the side the character faces, only on surfaces that face that way), and
 `mapScale` / `mapX` / `mapY`. The picture is drawn as it is; the part's colour shows where the picture is clear (or, front only, round the sides).
 Exports, backups and the bake tool carry them (see `SIDESCROLL_EXPORT_COVERAGE.md`).
+
+**PR 3 (12 Dec): 3D scene objects.** An imported asset whose art is `{kind:'shapes3d', width, height, shade, parts}`:
+shapes placed in metres from the object's floor point (across, up, towards the camera), each turned so its front faces the
+camera (so *Front only* pictures face the player). `objects3d.js` (`window.SideScrollObjects3D`: pure `clean` / `pose` /
+`bounds` / `measure` / `starter`, tested in `tools/test_shapes3d.js`; `preview()` one shared offscreen canvas for Asset Lab and
+thumbnails; `game(host)` for the game). `asset-lab-objects3d.js` is Asset Lab's section (through `window.AssetLabHost`); the
+stage shows the preview canvas in the asset's place, at its height. In the game, `drawObject` draws a placed copy of such an
+asset with its shapes at the copy's floor point, turn, mirror and height (scale = the copy's height ÷ the object's measured
+height), depth-tested with the scenery; everything else about a placed copy (collision, picking, Transform, World Groups,
+puzzles) is unchanged because it still has its usual box. The art's width / height are kept equal to the measured size, and
+when they change Asset Lab rescales placed copies (`rescalePlaced(name, widthFactor, heightFactor)`).

@@ -220,6 +220,11 @@
       gl.uniform1f(U.uShade, style.shade || 0);
       gl.uniform1i(U.uTexture, 0);
       gl.activeTexture(gl.TEXTURE0);
+      // A mirrored placement (a flipped scene object) turns triangles inside out: swap which side is the front.
+      const det = world[0] * (world[5] * world[10] - world[6] * world[9]) - world[4] * (world[1] * world[10] - world[2] * world[9])
+        + world[8] * (world[1] * world[6] - world[2] * world[5]);
+      const frontWas = gl.getParameter(gl.FRONT_FACE);
+      gl.frontFace(det < 0 ? gl.CW : gl.CCW);
       for (const item of items) {
         const p = item.part, b = buffersFor(item.mesh);
         gl.bindBuffer(gl.ARRAY_BUFFER, b.vbo);
@@ -240,6 +245,7 @@
         if (p.shape === 'cone') gl.disable(gl.CULL_FACE); else { gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); }
         gl.drawElements(gl.TRIANGLES, b.count, gl.UNSIGNED_SHORT, 0);
       }
+      gl.frontFace(frontWas);
       if (cull) gl.enable(gl.CULL_FACE); else gl.disable(gl.CULL_FACE);
       if (!attr2) gl.disableVertexAttribArray(2);
       for (let i = 0; i < 2; i++) if (!attrOn[i]) gl.disableVertexAttribArray(i);

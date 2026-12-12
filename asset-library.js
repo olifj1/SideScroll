@@ -15,6 +15,8 @@
  *     groundLine starting floor line, 0–1 from the bottom
  *     art       { kind:'indexeddb', id, width, height, bytes, name }   on this device
  *             | { kind:'bundled', file, width, height, bytes, name }   published in assets/
+ *             | { kind:'effect', shader, … }                         a shader plane (effects.js)
+ *             | { kind:'shapes3d', width, height (mm, side-on), shade, parts }   a 3D object (objects3d.js)
  *     createdAt
  *   }] }
  *
@@ -59,7 +61,29 @@
         .map(st => ({ id: st.id, name: String(st.name || 'State').replace(/\s+/g, ' ').trim().slice(0, 30) || 'State', params: cleanParams(st.params) }));
       return { kind: 'effect', shader: art.shader, width: base.width, height: base.height, bytes: 0, name: '', params, states };
     }
+    // A 3D object (objects3d.js): its parts are kept as plain data here (pages without the 3D scripts must
+    // not lose them when they save the list); objects3d.js cleans them fully when it draws or edits.
+    if (art.kind === 'shapes3d') {
+      const parts = (Array.isArray(art.parts) ? art.parts : []).slice(0, 80).filter(p => p && typeof p === 'object').map(plainPart);
+      return { kind: 'shapes3d', width: base.width, height: base.height, bytes: 0, name: '',
+        shade: clampNum(art.shade, 0, 1, 0), parts };
+    }
     return null;
+  }
+  function plainPart(p) {
+    const out = {};
+    for (const [k, v] of Object.entries(p).slice(0, 40)) {
+      if (!/^[A-Za-z0-9]{1,24}$/.test(k)) continue;
+      if (typeof v === 'number' && Number.isFinite(v)) out[k] = v;
+      else if (typeof v === 'string') out[k] = v.slice(0, 160);
+      else if (typeof v === 'boolean') out[k] = v;
+      else if (k === 'texture' && v && typeof v === 'object') {
+        const t = {};
+        for (const tk of ['kind', 'id', 'file']) if (typeof v[tk] === 'string') t[tk] = v[tk].slice(0, 160);
+        out.texture = t;
+      }
+    }
+    return out;
   }
 
   function clean(entry) {
@@ -99,6 +123,7 @@
   const isImportedName = name => NAME_RE.test(String(name || ''));
   const aspect = entry => (entry?.art ? entry.art.width / Math.max(1, entry.art.height) : 1);
   const isEffect = entry => entry?.art?.kind === 'effect';
+  const isObject3D = entry => entry?.art?.kind === 'shapes3d';
   const newName = () => `asset-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
   const newArtId = () => `asset-art-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 9)}`;
 
@@ -159,6 +184,11 @@
     if (art.kind === 'bundled') return Promise.resolve(assetPath(art.file));
     // An effect has no image: a still frame stands in (thumbnails, first frame).
     if (art.kind === 'effect') return window.SideScrollEffects ? window.SideScrollEffects.thumbnail(art) : Promise.reject(Error('Effects unavailable'));
+    // A 3D object has no image either: a side-on picture of it stands in (thumbnails, an image's place).
+    if (art.kind === 'shapes3d') {
+      const O = window.SideScrollObjects3D;
+      return O ? O.thumbnail(O.clean(art)) : Promise.reject(Error('3D objects unavailable'));
+    }
     if (!urlCache.has(art.id)) {
       urlCache.set(art.id, getArt(art.id).then(blob => {
         if (!blob) throw Error('This asset’s artwork is not on this device.');
@@ -219,8 +249,10 @@
   // templates…) keeps its height and takes the new width. Widths are metres, so a
   // copy's sx / baseSx / width and its collision half-width scale by `factor`
   // (new aspect ÷ old aspect). Returns how many copies changed.
-  function rescalePlaced(name, factor) {
-    if (!Number.isFinite(factor) || factor <= 0 || Math.abs(factor - 1) < 0.002) return 0;
+  // heightFactor (a 3D object that grew or shrank): copies' sy / baseSy scale too, so each keeps its look.
+  function rescalePlaced(name, factor, heightFactor = 1) {
+    if (!Number.isFinite(heightFactor) || heightFactor <= 0) heightFactor = 1;
+    if (!Number.isFinite(factor) || factor <= 0 || (Math.abs(factor - 1) < 0.002 && Math.abs(heightFactor - 1) < 0.002)) return 0;
     let count = 0;
     const scale = node => {
       if (Array.isArray(node)) { node.forEach(scale); return; }
@@ -228,6 +260,7 @@
       if (node.assetName === name || node.asset === name) {
         let changed = false;
         for (const k of ['sx', 'baseSx', 'width']) if (typeof node[k] === 'number' && Number.isFinite(node[k])) { node[k] *= factor; changed = true; }
+        if (heightFactor !== 1) for (const k of ['sy', 'baseSy']) if (typeof node[k] === 'number' && Number.isFinite(node[k])) { node[k] *= heightFactor; changed = true; }
         if (node.collision && typeof node.collision.halfWidth === 'number') node.collision.halfWidth *= factor;
         if (changed) count++;
       }
@@ -258,7 +291,7 @@
   }
 
   window.SideScrollAssetLibrary = {
-    KEY, list, get, add, update, remove, isImportedName, aspect, isEffect,
+    KEY, list, get, add, update, remove, isImportedName, aspect, isEffect, isObject3D,
     putArt, getArt, deleteArt, artUrl, inspectFile, usedIn, removeSetup, rescalePlaced
   };
 })();

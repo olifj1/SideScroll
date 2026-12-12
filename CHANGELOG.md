@@ -4,6 +4,14 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 `docs/patch-notes/`; history before that is in `docs/archive/SIDESCROLL_TASKS.md`.
 
 ## Unreleased
+- **3D scene objects (3D PR 3).** Asset Lab → **+ Add ▾ → New 3D object**: an imported asset built from shapes (box, ball,
+  post, open cone) instead of a picture — colour, size, place, turn, *Also on the other side* / *at the back*, a picture on
+  any shape (*Wrap round* / *Front only*), Shade, and *Look round* to check its depth in the preview. Starters: crate, barrel,
+  table, little tree, one box. Placed, moved, turned, sized, flipped and given collision like any asset; the game draws it
+  from its shapes (`objects3d.js`, same drawing and lighting as 3D bodies), so it has real depth and perspective. When the
+  object's size changes, placed copies are rescaled to keep their look (`rescalePlaced` takes a height factor). Publish Lab
+  carries its pictures and the bake tool writes them as `asset-<name>-<hash>.png`. New files `objects3d.js`,
+  `asset-lab-objects3d.js`. Mirrored (flipped) 3D shapes now face the right way (`shapes3d-gl.js`).
 - **Pictures on 3D parts (3D PR 2).** Character Lab → 3D → a part → *Add a picture…*: any picture (made a PNG of at most
   1024 px) on that shape, **Wrap round** (the centre of the picture on the character's front) or **Front only** (painted on
   from the front, like a face or a badge), with size and position sliders, *Replace…* and *Remove picture*. Stored in the

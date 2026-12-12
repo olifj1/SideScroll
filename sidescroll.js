@@ -2347,6 +2347,9 @@
   // like any other asset. obj.effectParams (sequences, later) overrides its settings.
   const Effects = window.SideScrollEffects || null;
   const effectAssets = new Map(importedAssets.filter(e => e.art.kind === 'effect').map(e => [e.name, e]));
+  // 3D objects (objects3d.js; Asset Lab → + Add → New 3D object): drawn from shapes in drawObject.
+  const Objects3D = window.SideScrollObjects3D || null;
+  const object3dAssets = new Map(Objects3D ? importedAssets.filter(e => e.art.kind === 'shapes3d').map(e => [e.name, Objects3D.clean(e.art)]) : []);
   let effectRenderer = null;
   const effectTargets = new WeakMap();
   function effectTargetFor(obj, art) {
@@ -18126,6 +18129,13 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       const moved = mechMovePoint(obj, modelX, drawY, modelX, drawY);
       modelX = moved.x; drawY = moved.y; objectRotation += mechTotalAngle(obj.mech);
     }
+    const art3d = object3dAssets.size && !extra?.mesh ? object3dAssets.get(obj.assetName) : null;
+    if (art3d && objects3dGame()) { // a 3D object: its shapes at the copy's floor point, turn, mirror and height
+      const k = drawSy / Objects3D.naturalHeight(art3d);
+      objects3dGame().draw(art3d, mat4ModelRotated(modelX, drawY, drawZ, k, k, k, objectRotation, visualFlip), view,
+        { tint:tintFor(obj), opacity:obj.opacity ?? 1, highlight:editMode && obj === selectedObject ? 1 : 0, fogOff:!fogSettings.enabled || !!obj.noFog });
+      return;
+    }
     gl.uniformMatrix4fv(loc.model, false, objectRotation ? mat4ModelRotated(modelX, drawY, drawZ, drawSx, drawSy, drawSz, objectRotation, visualFlip) : mat4Model(modelX, drawY, drawZ, drawSx, drawSy, drawSz, visualFlip));
     gl.uniformMatrix4fv(loc.view, false, view);
     gl.uniformMatrix4fv(loc.projection, false, projection);
@@ -18550,17 +18560,24 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   // 3D bodies (body3d-game.js; docs/CHARACTER_3D_OPTION.md): a two-legged character whose setup has a 3D body
   // switched on is drawn from shapes instead of its pictures. Made on first use.
   let body3dGameInstance = null;
+  // What 3D drawing needs of the scene each draw: the camera, fog, light and point lights.
+  const scene3d = view => ({ view, projection, fogColor, fogNear: fogNearNow(), fogFar: fogFarNow(),
+    fogAmount: fogSettings.enabled ? (debugDepth ? .22 : fogSettings.amount) : 0, fogCurve: fogSettings.curve,
+    light: lightRgb, pointPos: pointPosData, pointCol: pointColData, pointCount: pointLightCount });
   function body3dGame() {
     if (body3dGameInstance || !window.SideScrollBody3DGame) return body3dGameInstance;
     body3dGameInstance = window.SideScrollBody3DGame.create({
       gl, rig: Rig, zBias: CHARACTER_GAMEPLAY_Z_BIAS,
       setupOf: id => GameCharacters?.find?.(id)?.setup || savedCharacterSetups()?.[id] || null,
       restRig: id => bipedRestRig(id),
-      scene: view => ({ view, projection, fogColor, fogNear: fogNearNow(), fogFar: fogFarNow(),
-        fogAmount: fogSettings.enabled ? (debugDepth ? .22 : fogSettings.amount) : 0, fogCurve: fogSettings.curve,
-        light: lightRgb, pointPos: pointPosData, pointCol: pointColData, pointCount: pointLightCount })
+      scene: scene3d
     });
     return body3dGameInstance;
+  }
+  let objects3dGameInstance = null;
+  function objects3dGame() {
+    if (!objects3dGameInstance && Objects3D) objects3dGameInstance = Objects3D.game({ gl, scene: scene3d });
+    return objects3dGameInstance;
   }
 
   // Biped pose cross-fade (2 Nov 2026): when the pose source changes (standing,

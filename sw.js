@@ -32,6 +32,7 @@ const CORE_SHELL = [
   "./projects.js",
   "./shapes3d.js",
   "./shapes3d-gl.js",
+  "./objects3d.js",
   "./body3d-game.js",
   "./anim-lab-body3d.js",
   "./project-store.js",
@@ -104,6 +105,7 @@ const CORE_SHELL = [
   "./anim-lab-assembly-skin.js",
   "./anim-reference-packs.json",
   "./asset-lab.js",
+  "./asset-lab-objects3d.js",
   "./icon-192.png",
   "./icon-512.png",
   "./assets/splash-screen.png?v=1.0.62"
