@@ -1,5 +1,12 @@
 # SideScroll — Export and Recovery Coverage
 
+## 12 December 2026 — Pictures on 3D parts (3D PR 2)
+- A 3D part's `texture` is `{kind:'indexeddb', id 'image-…'}` in the artwork database (`atlas-images`, so Project Backup carries
+  it) until published, then `{kind:'bundled', file 'tex-<character id>-<hash>.png'}`. Character packages embed every picture
+  their slices name under `body3d` (`body3dImageIds`) and restore them under the same ids (Add as copy too). The bake tool
+  writes `tex-…` files (`publish_body3d_textures`), removes that character's older unused ones and lists them in a project's
+  `assets`. No new storage key.
+
 ## 12 December 2026 — 3D bodies (3D PR 1)
 - A two-legged character's setup may hold `body3d` (`shapes3d.js` format: enabled, widths, turn, shade, parts). It is part of
   the setup, so it is saved, exported (character packages: library entry / setup slices), backed up and published exactly like

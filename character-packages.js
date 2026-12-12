@@ -202,6 +202,17 @@
     return slices;
   }
 
+  // Pictures on a 3D body's parts (setup.body3d, shapes3d.js) kept in IndexedDB, found anywhere in the slices.
+  function body3dImageIds(slices) {
+    const ids = new Set();
+    const walk = (v, inBody) => {
+      if (!v || typeof v !== 'object') return;
+      if (inBody && v.kind === 'indexeddb' && IMAGE_ID.test(String(v.id))) ids.add(String(v.id));
+      for (const [k, x] of Object.entries(v)) walk(x, inBody || k === 'body3d');
+    };
+    for (const s of slices) walk(typeof s.value === 'string' ? (() => { try { return JSON.parse(s.value); } catch (_) { return null; } })() : s.value, false);
+    return [...ids];
+  }
   async function artworkFor(slices) {
     const artwork = {};
     const atlas = slices.find(s => s.key === KEY.atlas)?.value?.atlas;
@@ -209,6 +220,11 @@
       const blob = await getImage(atlas.id);
       if (!blob) throw Error(`The artwork for this character is missing on this device (${atlas.name || atlas.id}).`);
       artwork[atlas.id] = { name: String(atlas.name || ''), type: blob.type || 'image/png', dataUrl: await blobToDataUrl(blob) };
+    }
+    for (const id of body3dImageIds(slices)) {
+      const blob = await getImage(id);
+      if (!blob) throw Error(`A picture on this character's 3D body is missing on this device (${id}).`);
+      artwork[id] = { name: '3D body picture', type: blob.type || 'image/png', dataUrl: await blobToDataUrl(blob) };
     }
     return artwork;
   }
@@ -434,6 +450,9 @@
       await restoreArtwork(Object.fromEntries(Object.entries(item.pkg.artwork || {}).filter(([k]) => renames[k])), renames);
       setPath(KEY.atlas, ['characters', id], true, doc);
     }
+    // Pictures on its 3D body keep their ids (the copy's setup refers to them).
+    const body3d = new Set(body3dImageIds(item.pkg.slices));
+    await restoreArtwork(Object.fromEntries(Object.entries(item.pkg.artwork || {}).filter(([k]) => body3d.has(k))));
     for (const s of item.pkg.slices) if (SHARED_KEYS[s.key]) addMissingShared(s);
     const staticRef = item.pkg.slices.find(s => s.key === KEY.staticRef && s.present && s.path?.[1] === `character:${item.id}`)
       || item.pkg.slices.find(s => s.key === KEY.staticRef && s.present);

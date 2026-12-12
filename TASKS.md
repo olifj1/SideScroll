@@ -22,7 +22,7 @@ Last reviewed: 24 November 2026 (intro sequence is the current focus; objects, I
 - **3D bodies and objects (12 Dec, being tried):** `docs/CHARACTER_3D_OPTION.md` — stacked PRs.
   - [x] 1: the engine (`shapes3d.js`, `shapes3d-gl.js`), drawing in the game (`body3d-game.js`) and Character Lab → **3D** stage
     (the shape person, parts, widths, turn to camera, shade) (12 Dec).
-  - [ ] 2: pictures on parts (textures), carried by character exports and published by the bake tool.
+  - [x] 2: pictures on parts (textures), carried by character exports and published by the bake tool (12 Dec).
   - [ ] 3: 3D scene objects (Asset Lab → New 3D object), placed and drawn in the game.
   - [ ] Later, if wanted: toon bands and outline (a style setting), twist / lean channels, a 3D quadruped.
   - [ ] Next (plan stage 5–6): project style settings (renderer look, characters allowed, UI skin), Export / Import a
@@ -156,6 +156,11 @@ mesh parts and skin are the character's own; abilities come from a shared list.
   part** a Ball on Hand (left) with *Both sides*; try **Shade** and **Turn to camera**. Animate / Play: it walks, jumps and
   turns round in 3D. **Save**, then PLAY the project: the same 3D body walks, jumps, turns, carries a box; frame rate still
   smooth (note anything that stutters). Untick *Draw it in 3D* → the pictures are back. Woodland's characters are unchanged.
+- [ ] **3D pictures (3D PR 2).** In the test project, Character Lab → 3D → tap **Head** → *Add a picture…* → pick a photo
+  or drawing: it wraps round the head. Choose **Front only** and set *Turn to camera* to about 40°: the picture sits on the
+  face the right way up and not mirrored. Try *Picture size*, *Across*, *Up*, *Replace…*, *Remove picture*. Put one on the
+  Body too. Save, PLAY: the pictures are there facing both ways. Share the character and import it into another project:
+  the pictures come with it.
 - [ ] **Publishing a project (stage 4).** In a project: Publish Lab → tick World (and the character) → Prepare → Share →
   upload to `publish/` on github.com. The Action's pull request changes only `projects/<id>/…` and `projects/published.json`
   (not `project-defaults-data.js` or `assets/`). Merge it, then in the project: Publish Lab shows those areas as *Published*
