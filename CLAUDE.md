@@ -491,6 +491,16 @@ time (`seqLive.loopFrom` → `phaseStart`), and `storyCycleSeconds` times an act
 *Holds*, Prop step, picker from `host.props()`. Player pick-up / use is the planned next step
 (`docs/CHARACTER_SYSTEM_DESIGN.md` → Props).
 
+## 3D bodies
+`docs/CHARACTER_3D_OPTION.md` §10. A two-legged character's setup may hold `body3d` (`shapes3d.js`: `{enabled, shoulder, hip,
+toward, shade, parts:[{id, name, bone, shape 'limb'|'ball'|'box'|'cone', mirror, sizes, along, fx/fy/fz, tx/ty/tz, colour,
+texture?, map?}]}`): drawn from shapes instead of its pictures, still on its 2D rig (the rig's joints lifted into 3D each
+frame, near / far limbs at ± shoulder / hip width), so all animation, props and gameplay are unchanged. `shapes3d.js` (pure,
+`tools/test_shapes3d.js`), `shapes3d-gl.js` (drawing; scene-shader maths + shade), `body3d-game.js` (game: `body3dGame()` in
+sidescroll.js, called first in `drawRigCharacter` and `drawStoryCharacter`), `anim-lab-body3d.js` (Character Lab → **3D**
+stage, setupTool `body3d`, and its art renderer). walk-lab.js keeps `setup.body3d` like `holds`. New 3D code goes in these
+files, never sidescroll.js.
+
 ## Character packages
 `character-packages.js` exports one character or all characters to a file and
 imports them. A package holds the character's raw saved pieces ("slices", used
@@ -505,8 +515,8 @@ Any new per-character storage must be added to `slicesFor()` there.
 | Page | Purpose | Main scripts |
 |---|---|---|
 | `index.html` | Splash/launcher, preloads game assets; Menu → Projects | `projects.js` (first on every page), `project-picker.js`, `project-defaults-data.js`, `project-defaults.js`, `asset-paths.js`, `site-config.js`, `core.js`, `audio.js`, `home.js` |
-| `play.html` | The game + in-game scene/puzzle/sequences editor (`?mode=player` = play only) | `biped-rig.js`, `quadruped-baseline.js`, `quadruped-rig.js`, `puzzle-groups.js`, `character-game-runtime.js`, `near-rows.js`, `action-slots.js`, `logic-core.js`, `sequence-data.js`, `puzzle-logic.js`, `logic-runtime.js`, `logic-areas.js`, `asset-interactions.js`, `character-props.js`, `sidescroll.js`, `editor-help.js`, `logic-editor-kit.js`, `story-flow.js`, `sequence-editor.js`, `puzzle-logic-editor.js`, `editor-layout.js`, `colour-picker.js` |
-| `walk-lab.html` | Character Lab (atlas, parts, rig, skin, props, animate, scene objects, animation manager) | `walk-lab.js`, `anim-lab-*.js`, `asset-library.js`, `character-props.js`, `rig-templates.js`, `animation-templates.js`, `action-slots.js`, `character-packages.js` (export/import, see below) |
+| `play.html` | The game + in-game scene/puzzle/sequences editor (`?mode=player` = play only) | `biped-rig.js`, `quadruped-baseline.js`, `quadruped-rig.js`, `puzzle-groups.js`, `character-game-runtime.js`, `shapes3d.js`, `shapes3d-gl.js`, `body3d-game.js`, `near-rows.js`, `action-slots.js`, `logic-core.js`, `sequence-data.js`, `puzzle-logic.js`, `logic-runtime.js`, `logic-areas.js`, `asset-interactions.js`, `character-props.js`, `sidescroll.js`, `editor-help.js`, `logic-editor-kit.js`, `story-flow.js`, `sequence-editor.js`, `puzzle-logic-editor.js`, `editor-layout.js`, `colour-picker.js` |
+| `walk-lab.html` | Character Lab (atlas, parts, rig, skin, props, 3D, animate, scene objects, animation manager) | `shapes3d.js`, `shapes3d-gl.js`, `anim-lab-body3d.js`, `walk-lab.js`, `anim-lab-*.js`, `asset-library.js`, `character-props.js`, `rig-templates.js`, `animation-templates.js`, `action-slots.js`, `character-packages.js` (export/import, see below) |
 | `asset-lab.html` | Asset collision/states; **+ Import asset** | `asset-library.js`, `builtin-assets.js`, `asset-interactions.js`, `asset-lab.js`, `effects.js`; for the character effect preview `biped-rig.js`, `character-game-runtime.js`, `character-props.js`, `character-preview.js` |
 | `puzzle-lab.html` | Reusable puzzle groups | `puzzle-lab.js`, `puzzle-groups.js` |
 | `world-lab.html` | Journey layout / placement; Sequences track; player start | `world-lab.js`, `logic-core.js`, `sequence-data.js`, `asset-library.js` |
@@ -991,7 +1001,7 @@ Save/Revert). World Lab's `normaliseBiomeState` must keep `nearRows`.
 ## Docs index (`docs/`)
 - `content/` — **game content catalogue**: one page per puzzle (`puzzles/P…`) and sequence (`sequences/S…`), `MECHANICS.md` (every mechanic, built / old / planned, where used) and the index table in `content/README.md`. Update the page and tables whenever a puzzle or sequence is added or changed (new pages from `content/TEMPLATE.md`).
 - `SIDESCROLL_ENGINE_UX_BIBLE.md` — architecture and UX rules (authoritative).
-- `CHARACTER_3D_OPTION.md` — **parked option (12 Dec)**: 3D characters from textured shapes on a 3D rig, flat lighting first, an engine-wide character kind; the 2D route is being tried first.
+- `CHARACTER_3D_OPTION.md` — **being tried (12 Dec)**: 3D bodies from shapes on the 2D rig, flat lighting first, an engine feature for every project; §10 is what is built.
 - `CHARACTER_SYSTEM_DESIGN.md` — **agreed target** for characters: templates (instance / unique copy), actions, abilities, action paths. Read before any Character Lab work.
 - `STORY_EDITOR_UX_PLAN.md` — staged plan (27 Nov) for the Story editor: 1 tidy page + ⓘ Info, 2 restructure, 3 the **sequence flow view** (design there), 4 Asset Lab interactions, 5 flags overview, 6 story map — all built.
 - `PROJECTS_PLAN.md` — **agreed (11 Dec), stages 0–4 built**: several projects on one engine (Woodland untouched as `main`, new projects in IndexedDB), per-project publishing and style; its 3D stage is now `CHARACTER_3D_OPTION.md`. See **Projects** above.

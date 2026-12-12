@@ -1,5 +1,10 @@
 # SideScroll — Export and Recovery Coverage
 
+## 12 December 2026 — 3D bodies (3D PR 1)
+- A two-legged character's setup may hold `body3d` (`shapes3d.js` format: enabled, widths, turn, shade, parts). It is part of
+  the setup, so it is saved, exported (character packages: library entry / setup slices), backed up and published exactly like
+  `holds`. No new storage key.
+
 ## 11 December 2026 — Publishing per project (projects, stage 4)
 - Publish Lab packages (`project`), character exports and collections (`project`) and Project Backups (`project`, since
   stage 2) made inside a project record it. `tools/bake_project.py` bakes them into `projects/<id>/defaults-data.js`

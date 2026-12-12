@@ -1,0 +1,265 @@
+/* SideScroll 3D bodies — drawing (docs/CHARACTER_3D_OPTION.md). window.SideScrollShapes3DGL.create(gl, opts).
+ *
+ * Draws posed parts (SideScrollShapes3D.pose) into whatever WebGL context it is given: the game's scene (same camera,
+ * depth buffer, fog, scene light and point lights — the host passes them each frame in `scene`) or a lab's preview.
+ * Its fragment maths is the game's scene shader (texture × colour × light, point lights, fog, highlight), so a 3D
+ * part is lit exactly like painted scenery; `shade` (0–1) adds a gentle light-and-shade from the part's normals.
+ *
+ * renderer.draw(items, world, scene, style)
+ *   items  from SideScrollShapes3D.pose(...) (or a 3D object's parts), each {part, mesh, key, matrix}
+ *   world  4×4 (Float32Array): character / object space → world
+ *   scene  {view, projection, fogColor[3], fogNear, fogFar, fogAmount, fogCurve, light[3], pointPos, pointCol, pointCount}
+ *   style  {tint[3], opacity, highlight, highlightColor[3], shade}
+ * The renderer leaves the context's program, culling and attribute arrays as it found them, apart from the
+ * program in use (the caller switches back) and texture unit 0's binding.
+ */
+(() => {
+  'use strict';
+  const S = window.SideScrollShapes3D;
+  if (!S) return;
+  const assetPath = window.SideScrollAssetPath || (url => url);
+  const ART_DB = () => window.SideScrollProjectStore?.artDbName?.() || 'sidescroll-animlab-art-v1';
+
+  const VERT = `
+    attribute vec3 aPosition;
+    attribute vec3 aNormal;
+    attribute vec2 aUV;
+    uniform mat4 uModel, uView, uProjection;
+    uniform vec4 uMap;      // wrap: scale, offset x, offset y, unused
+    uniform vec4 uFront;    // front: 1 = on, min y, max y, half z
+    varying vec2 vUV;
+    varying float vDepth;
+    varying vec3 vWorld;
+    varying vec3 vNormal;
+    varying float vMask;
+    void main() {
+      vec4 worldPos = uModel * vec4(aPosition, 1.0);
+      vec4 viewPos = uView * worldPos;
+      if (uFront.x > 0.5) {
+        vUV = vec2(0.5 - aPosition.z / (2.0 * uFront.w), (aPosition.y - uFront.y) / max(0.0001, uFront.z - uFront.y));
+        vUV = (vUV - 0.5) / uMap.x + 0.5 + uMap.yz;
+        vMask = smoothstep(0.05, 0.35, aNormal.x);
+      } else {
+        vUV = aUV * uMap.x + uMap.yz;
+        vMask = 1.0;
+      }
+      vNormal = normalize(mat3(uModel) * aNormal);
+      vWorld = worldPos.xyz;
+      vDepth = max(0.0, -viewPos.z);
+      gl_Position = uProjection * viewPos;
+    }`;
+  const FRAG = `
+    precision mediump float;
+    uniform sampler2D uTexture;
+    uniform float uHasTexture;
+    uniform vec3 uColour, uTint, uLight, uFogColor, uHighlightColor;
+    uniform vec4 uPointPos[8];
+    uniform vec4 uPointCol[8];
+    uniform float uPointCount, uFogNear, uFogFar, uFogAmount, uFogCurve, uOpacity, uHighlight, uShade;
+    varying vec2 vUV;
+    varying float vDepth;
+    varying vec3 vWorld;
+    varying vec3 vNormal;
+    varying float vMask;
+    void main() {
+      vec4 tex = vec4(1.0);
+      if (uHasTexture > 0.5) {
+        vec4 t = texture2D(uTexture, vUV);
+        // Outside the picture (front only, or a picture with clear parts) the part's own colour shows.
+        float m = vMask * t.a * step(0.0, vUV.x) * step(vUV.x, 1.0) * step(0.0, vUV.y) * step(vUV.y, 1.0);
+        tex = vec4(mix(vec3(1.0), t.rgb, m), 1.0);
+        tex.rgb = mix(uColour, t.rgb, m);
+      } else tex.rgb = uColour;
+      float alpha = uOpacity;
+      if (alpha < 0.045) discard;
+      float fogT = smoothstep(uFogNear, uFogFar, vDepth);
+      float fog = pow(fogT, uFogCurve) * uFogAmount;
+      vec3 light = uLight;
+      for (int i = 0; i < 8; i++) {
+        if (float(i) >= uPointCount) break;
+        float reach = 1.0 - clamp(distance(vWorld, uPointPos[i].xyz) / max(uPointPos[i].w, 0.01), 0.0, 1.0);
+        light += uPointCol[i].rgb * reach * reach;
+      }
+      float shade = 1.0;
+      if (uShade > 0.0) {
+        float d = dot(normalize(vNormal), normalize(vec3(-0.35, 0.8, 0.5)));
+        shade = mix(1.0, 0.62 + 0.48 * clamp(d * 0.5 + 0.5, 0.0, 1.0), uShade);
+      }
+      vec3 base = tex.rgb * uTint * light * shade;
+      base = mix(base, uHighlightColor, clamp(uHighlight, 0.0, 1.0) * 0.72);
+      vec3 rgb = mix(base, uFogColor, fog * (1.0 - uHighlight * 0.72));
+      gl_FragColor = vec4(clamp(rgb, 0.0, 1.0), alpha);
+    }`;
+
+  const hexRgb = hex => { const n = parseInt(String(hex || '#ffffff').slice(1), 16); return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255]; };
+
+  // A picture for a texture reference: an object URL from the artwork database, or a published file.
+  function readArtImage(id) {
+    return new Promise((resolve, reject) => {
+      const r = indexedDB.open(ART_DB(), 1);
+      r.onupgradeneeded = () => { if (!r.result.objectStoreNames.contains('atlas-images')) r.result.createObjectStore('atlas-images'); };
+      r.onerror = () => reject(r.error);
+      r.onsuccess = () => {
+        const db = r.result;
+        try {
+          const q = db.transaction('atlas-images').objectStore('atlas-images').get(id);
+          q.onsuccess = () => { db.close(); q.result instanceof Blob ? resolve(URL.createObjectURL(q.result)) : reject(Error('missing')); };
+          q.onerror = () => { db.close(); reject(q.error); };
+        } catch (error) { db.close(); reject(error); }
+      };
+    });
+  }
+  function textureUrl(ref) {
+    if (ref?.kind === 'indexeddb') return readArtImage(ref.id);
+    if (ref?.kind === 'bundled') return Promise.resolve(assetPath(ref.file));
+    return Promise.reject(Error('no picture'));
+  }
+  const textureKey = ref => ref ? `${ref.kind}:${ref.id || ref.file}` : '';
+
+  function create(gl, opts = {}) {
+    const compile = (type, src) => {
+      const sh = gl.createShader(type);
+      gl.shaderSource(sh, src); gl.compileShader(sh);
+      if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(sh));
+      return sh;
+    };
+    const program = gl.createProgram();
+    gl.attachShader(program, compile(gl.VERTEX_SHADER, VERT));
+    gl.attachShader(program, compile(gl.FRAGMENT_SHADER, FRAG));
+    gl.bindAttribLocation(program, 0, 'aPosition');
+    gl.bindAttribLocation(program, 1, 'aNormal');
+    gl.bindAttribLocation(program, 2, 'aUV');
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
+    const U = {};
+    for (const name of ['uModel', 'uView', 'uProjection', 'uMap', 'uFront', 'uTexture', 'uHasTexture', 'uColour', 'uTint', 'uLight', 'uFogColor',
+      'uHighlightColor', 'uPointPos', 'uPointCol', 'uPointCount', 'uFogNear', 'uFogFar', 'uFogAmount', 'uFogCurve', 'uOpacity', 'uHighlight', 'uShade']) {
+      U[name] = gl.getUniformLocation(program, name);
+    }
+
+    // GPU copies of each mesh (by the mesh object, which SideScrollShapes3D caches by its shape numbers).
+    const buffers = new WeakMap();
+    function buffersFor(mesh) {
+      let b = buffers.get(mesh);
+      if (b) return b;
+      const n = mesh.positions.length / 3, data = new Float32Array(n * 8);
+      let minY = Infinity, maxY = -Infinity, maxZ = 0;
+      for (let i = 0; i < n; i++) {
+        data.set(mesh.positions.subarray(i * 3, i * 3 + 3), i * 8);
+        data.set(mesh.normals.subarray(i * 3, i * 3 + 3), i * 8 + 3);
+        data.set(mesh.uvs.subarray(i * 2, i * 2 + 2), i * 8 + 6);
+        const y = mesh.positions[i * 3 + 1], z = Math.abs(mesh.positions[i * 3 + 2]);
+        if (y < minY) minY = y; if (y > maxY) maxY = y; if (z > maxZ) maxZ = z;
+      }
+      const vbo = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+      gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+      const ibo = gl.createBuffer();
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, mesh.indices, gl.STATIC_DRAW);
+      b = { vbo, ibo, count: mesh.indices.length, minY, maxY, maxZ: maxZ || 0.01 };
+      buffers.set(mesh, b);
+      return b;
+    }
+
+    // Pictures: loaded once per reference; until then (or if missing) the part shows its colour.
+    const textures = new Map();
+    const redraw = typeof opts.onTextureLoad === 'function' ? opts.onTextureLoad : () => {};
+    function textureFor(ref) {
+      const key = textureKey(ref);
+      if (!key) return null;
+      let rec = textures.get(key);
+      if (!rec) {
+        rec = { tex: null };
+        textures.set(key, rec);
+        textureUrl(ref).then(url => new Promise((resolve, reject) => {
+          const img = new Image();
+          img.onload = () => resolve(img); img.onerror = reject; img.src = url;
+        })).then(img => {
+          const tex = gl.createTexture();
+          gl.bindTexture(gl.TEXTURE_2D, tex);
+          gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+          gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+          rec.tex = tex;
+          redraw();
+        }).catch(() => { rec.failed = true; });
+      }
+      return rec.tex;
+    }
+
+    const NO_POINTS = new Float32Array(32);
+    function draw(items, world, scene, style = {}) {
+      if (!items || !items.length) return;
+      const prevProgram = gl.getParameter(gl.CURRENT_PROGRAM);
+      const cull = gl.isEnabled(gl.CULL_FACE);
+      const attr2 = gl.getVertexAttrib(2, gl.VERTEX_ATTRIB_ARRAY_ENABLED);
+      const attrOn = [gl.getVertexAttrib(0, gl.VERTEX_ATTRIB_ARRAY_ENABLED), gl.getVertexAttrib(1, gl.VERTEX_ATTRIB_ARRAY_ENABLED)];
+      gl.useProgram(program);
+      for (let i = 0; i < 3; i++) gl.enableVertexAttribArray(i);
+      gl.uniformMatrix4fv(U.uView, false, scene.view);
+      gl.uniformMatrix4fv(U.uProjection, false, scene.projection);
+      const fc = scene.fogColor || [1, 1, 1], light = scene.light || [1, 1, 1];
+      gl.uniform3f(U.uFogColor, fc[0], fc[1], fc[2]);
+      gl.uniform1f(U.uFogNear, scene.fogNear ?? 1e6);
+      gl.uniform1f(U.uFogFar, scene.fogFar ?? 1e6 + 1);
+      gl.uniform1f(U.uFogAmount, scene.fogAmount || 0);
+      gl.uniform1f(U.uFogCurve, scene.fogCurve || 1);
+      gl.uniform3f(U.uLight, light[0], light[1], light[2]);
+      gl.uniform4fv(U.uPointPos, scene.pointPos || NO_POINTS);
+      gl.uniform4fv(U.uPointCol, scene.pointCol || NO_POINTS);
+      gl.uniform1f(U.uPointCount, scene.pointCount || 0);
+      const tint = style.tint || [1, 1, 1], hc = style.highlightColor || [1, 0.18, 0.48];
+      gl.uniform3f(U.uTint, tint[0], tint[1], tint[2]);
+      gl.uniform3f(U.uHighlightColor, hc[0], hc[1], hc[2]);
+      gl.uniform1f(U.uHighlight, style.highlight || 0);
+      gl.uniform1f(U.uOpacity, style.opacity ?? 1);
+      gl.uniform1f(U.uShade, style.shade || 0);
+      gl.uniform1i(U.uTexture, 0);
+      gl.activeTexture(gl.TEXTURE0);
+      for (const item of items) {
+        const p = item.part, b = buffersFor(item.mesh);
+        gl.bindBuffer(gl.ARRAY_BUFFER, b.vbo);
+        gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 32, 0);
+        gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 32, 12);
+        gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 32, 24);
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, b.ibo);
+        gl.uniformMatrix4fv(U.uModel, false, S.M.mul(world, item.matrix));
+        const c = hexRgb(p.colour);
+        gl.uniform3f(U.uColour, c[0], c[1], c[2]);
+        const tex = p.texture ? textureFor(p.texture) : null;
+        gl.uniform1f(U.uHasTexture, tex ? 1 : 0);
+        if (tex) gl.bindTexture(gl.TEXTURE_2D, tex);
+        const front = tex && p.map === 'front';
+        gl.uniform4f(U.uMap, p.mapScale || 1, p.mapX || 0, p.mapY || 0, 0);
+        gl.uniform4f(U.uFront, front ? 1 : 0, b.minY, b.maxY, b.maxZ);
+        // Closed shapes hide their insides; an open cone shows both sides.
+        if (p.shape === 'cone') gl.disable(gl.CULL_FACE); else { gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); }
+        gl.drawElements(gl.TRIANGLES, b.count, gl.UNSIGNED_SHORT, 0);
+      }
+      if (cull) gl.enable(gl.CULL_FACE); else gl.disable(gl.CULL_FACE);
+      if (!attr2) gl.disableVertexAttribArray(2);
+      for (let i = 0; i < 2; i++) if (!attrOn[i]) gl.disableVertexAttribArray(i);
+      gl.useProgram(prevProgram);
+    }
+    return { draw, textureFor, program };
+  }
+
+  // Orthographic side view for lab previews: rig units → canvas pixels (x right, y down), with depth.
+  function orthoView(canvasW, canvasH, view) {
+    // view: {cx, groundY, scale (px per rig unit), flipX?}
+    const sx = 2 * view.scale / canvasW, sy = 2 * view.scale / canvasH;
+    const tx = (view.cx / canvasW) * 2 - 1, ty = 1 - (view.groundY / canvasH) * 2;
+    return {
+      view: S.M.ident(),
+      // z: −10 … 10 rig units into clip space (nearer = larger z = drawn in front).
+      projection: new Float32Array([sx, 0, 0, 0, 0, sy, 0, 0, 0, 0, -0.05, 0, tx, ty, 0, 1])
+    };
+  }
+
+  window.SideScrollShapes3DGL = Object.freeze({ create, orthoView, hexRgb, textureUrl });
+})();

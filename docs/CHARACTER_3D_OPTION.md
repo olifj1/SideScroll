@@ -1,8 +1,8 @@
-# 3D characters: an option (12 Dec 2026, parked)
+# 3D characters: an option (12 Dec 2026, being tried)
 
-**Status: written up as an option, not agreed and not started.** The next step is to push the current 2D route (Atlas →
-Parts → Rig → Skin, painted pictures on a rig) further and see whether it gives the look wanted. Come back to this
-only if the 2D route runs out. It replaces stage 7 of `docs/PROJECTS_PLAN.md`, which is kept there only as background.
+**Status: being tried (12 Dec), as stacked PRs, to see whether 3D blends with the painted style.** PR 1 built: the engine,
+3D bodies in the game and Character Lab's 3D stage (§10). It replaces stage 7 of `docs/PROJECTS_PLAN.md`, which is kept
+there only as background.
 
 ---
 
@@ -133,3 +133,27 @@ Playwright check for 404s / page errors on every page touched, and exact iPhone 
   (The engine allows both; this is a content decision.)
 - Is Dance Monkey's code taken as it is (copied into its own files) or rewritten to SideScroll's style? Re-check it when
   starting: this write-up relies on the plan's notes, not a fresh read of Dance Monkey.
+
+## 10. As built
+
+**PR 1 (12 Dec).** Simpler than §3–§6 in one way that matters: a 3D body is a **drawing method** of a two-legged character
+(beside Parts and Mesh), not a new kind with its own rig. The character keeps its 2D rig and every animation; each frame the
+2D rig's joints (`GameHubWalkRig.geometry`) are lifted into 3D — centre joints at depth 0, the near / far limbs at ± the
+shoulder or hip width — and each shape rides on the bone between two joints. So every existing animation, action slot, Hold
+layer, carry and push pose, climb and sequence works with no conversion step, and the 2D bones overlay in Character Lab lines
+up exactly.
+- `shapes3d.js` (`window.SideScrollShapes3D`, pure): shapes with normals and picture coordinates (limb, ball, rounded box, open
+  cone), `clean` / `cleanPart` / `starter` (the shape person), `pose(body, geometry, nearIsLeft)` → parts with matrices,
+  `worldMatrix` / `headingFor` / `turn` (facing the other way eases round in 0.22 s; *Turn to camera* yaws the body).
+  Bones are named by the character's own sides (`upperArm.L` …): facing right its left is the near side.
+- `shapes3d-gl.js` (`window.SideScrollShapes3DGL.create(gl)`): one small program whose fragment maths is the game's scene shader
+  (texture × colour × light, point lights, fog, highlight) plus `shade`; static buffers per shape, one draw per part; leaves the
+  host's GL state as it found it. `orthoView` for lab previews.
+- `body3d-game.js` (`window.SideScrollBody3DGame.create(host)`): the game side. `sidescroll.js` only creates it
+  (`body3dGame()`, host = gl, scene uniforms, setup / rest rig lookup) and calls `draw` from `drawRigCharacter` (player) and
+  `drawStoryCharacter` (sequence characters) before the picture paths. Held props and a carried box are drawn at the near hand's
+  depth.
+- `anim-lab-body3d.js`: Character Lab → **3D** stage (setupTool `body3d`, bipeds) and an art renderer that draws the body into
+  an offscreen WebGL canvas copied onto the view, in every stage but Atlas. `walk-lab.js` keeps `setup.body3d` (stored only
+  when there is one).
+- Data: `setup.body3d` = `{enabled, shoulder, hip, toward, shade, parts}` (format in `shapes3d.js`). No new storage key.
