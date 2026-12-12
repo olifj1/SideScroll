@@ -19,6 +19,12 @@ Last reviewed: 24 November 2026 (intro sequence is the current focus; objects, I
     (`woodlandArt`) when wanted (§5.3).
   - [x] Stage 3: artwork per project — no Woodland art in a new project's libraries (`sidescroll.project-style.v1`); Copy (11 Dec).
   - [x] Stage 4: publishing per project (`projects/<id>/defaults-data.js`, `projects/<id>/assets/`) (11 Dec).
+- **3D bodies and objects (12 Dec, being tried):** `docs/CHARACTER_3D_OPTION.md` — stacked PRs.
+  - [x] 1: the engine (`shapes3d.js`, `shapes3d-gl.js`), drawing in the game (`body3d-game.js`) and Character Lab → **3D** stage
+    (the shape person, parts, widths, turn to camera, shade) (12 Dec).
+  - [ ] 2: pictures on parts (textures), carried by character exports and published by the bake tool.
+  - [ ] 3: 3D scene objects (Asset Lab → New 3D object), placed and drawn in the game.
+  - [ ] Later, if wanted: toon bands and outline (a style setting), twist / lean channels, a 3D quadruped.
   - [ ] Next (plan stage 5–6): project style settings (renderer look, characters allowed, UI skin), Export / Import a
     whole project between devices; a project's Design Lab document.
 Current focus: the **intro sequence** (its stages below, in order). Then the character
@@ -145,6 +151,11 @@ mesh parts and skin are the character's own; abilities come from a shared list.
 ## Needs iPhone testing
 - [ ] **Before the projects pull requests are merged:** Start screen → Menu → **Project Backup** → *Create backup* and keep
   the file in Files / iCloud. Nothing should touch Woodland, but this is the one way back if something does.
+- [ ] **3D body (3D PR 1).** In a test project: Character Lab → the Default player → **3D** (next to Props) → *Start from the
+  shape person*: the character is drawn as shapes. Tap a part (e.g. Head) and drag its sliders; change its colour; **+ Add
+  part** a Ball on Hand (left) with *Both sides*; try **Shade** and **Turn to camera**. Animate / Play: it walks, jumps and
+  turns round in 3D. **Save**, then PLAY the project: the same 3D body walks, jumps, turns, carries a box; frame rate still
+  smooth (note anything that stutters). Untick *Draw it in 3D* → the pictures are back. Woodland's characters are unchanged.
 - [ ] **Publishing a project (stage 4).** In a project: Publish Lab → tick World (and the character) → Prepare → Share →
   upload to `publish/` on github.com. The Action's pull request changes only `projects/<id>/…` and `projects/published.json`
   (not `project-defaults-data.js` or `assets/`). Merge it, then in the project: Publish Lab shows those areas as *Published*
@@ -978,10 +989,6 @@ app and make a Project Backup.
 - [ ] **Atlas tools:** better topology editing (connect vertices, split/merge edge paths, delete triangle ranges, boundary shaping) and spline control-node editing.
 
 ## Later
-- **3D characters (option, parked 12 Dec):** `docs/CHARACTER_3D_OPTION.md` — a third character kind built from 3D shapes
-  on a 3D rig, each part with its own texture, flat lighting first (toon later, optional), existing animations converted;
-  an engine feature for every project, Woodland included. Trying the current 2D route first; pick this up only if that
-  doesn't give the look wanted.
 - **Custom bones (design first — see `docs/CHARACTER_SYSTEM_DESIGN.md` §6):** step 1 *extra bone chains* hung from any joint (skirt, cloak, ponytail, tail), each posed by an angle in Animate; step 2 *fully custom skeletons* (the author lays out, names and parents every bone) on a general rotate-every-bone animation model with foot/hand IK helpers, replacing the biped/quadruped special cases. Do when the fixed rigs plus free binding stop being enough.
 - **Rigid pieces as a supported drawing option (after the skinned Mesh path):** a character can be drawn as rigid cut-outs, each following one bone (how the heroes are drawn today), as well as a skinned, deforming Mesh. Today the heroes' 13 sprite-sheet squares (upper/lower leg, foot, arms, torso, dress, head), each with two pin points, are hard-coded in `biped-rig.js` (`partsForPose`, `atlasRect`), so Parts lists nothing for bipeds (`ART_LAYOUT_DESIGNER.parts` is empty). Upgrade: describe them as data like the quadruped's original parts (atlas area, bone, pins, group) so Parts lists and edits them, any rig can use rigid pieces, and they can seed a Mesh from the heroes' existing art. The game must draw the heroes identically until the author changes something. Consider clearer UI names: *Pieces (rigid)* vs *Mesh (skinned)*.
 - **Terrain Features (Stage 4–5):** turn puzzle `worldModifier` into reusable Terrain Features; then retire/migrate legacy Test Hill/River modes.

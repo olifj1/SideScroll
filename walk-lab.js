@@ -587,6 +587,8 @@
   let rigEditListener = null;
 
   const PropsLib = window.SideScrollProps || null;
+  const Shapes3D = window.SideScrollShapes3D || null;
+  const body3dFits = family => !!Shapes3D && family === 'biped';
   // The Props stage (bipeds): a stage of Setup like Rig or Skin.
   const propsStageFits = family => !!PropsLib?.FAMILIES?.[family];
   function defaultSetupFor(characterId) {
@@ -618,6 +620,8 @@
     setup.walkStopInStep = !!(quadrupedSetupCurrent && saved.walkStopInStep);
     // How it holds props (Props stage; character-props.js).
     setup.holds = PropsLib ? PropsLib.normaliseHolds(saved.holds) : {};
+    // A 3D body (Character Lab → 3D, shapes3d.js): two-legged characters; null when it has none.
+    setup.body3d = body3dFits(character.family) ? Shapes3D.clean(saved.body3d) : null;
     // Structural rest-rig data is character-definition data, not clip data and
     // not a duplicate field in the generic Setup storage. The editor receives a
     // working copy here; only explicit Save writes the rig family's own key.
@@ -1081,7 +1085,7 @@
       characterId:charId,
       clip:['idle','walk','run','jump'].includes(saved?.clip) ? saved.clip : 'walk',
       mode:saved?.mode === 'setup' ? 'setup' : saved?.mode === 'play' ? 'play' : 'animate',
-      setupTool:['rig','art','skin','atlas','props'].includes(saved?.setupTool) ? saved.setupTool : 'rig',
+      setupTool:['rig','art','skin','atlas','props','body3d'].includes(saved?.setupTool) ? saved.setupTool : 'rig',
       frame:Number.isInteger(saved?.frame) ? clamp(saved.frame,0,15) : 0
     };
   }
@@ -1091,6 +1095,7 @@
   if (selection.mode === 'play' && !characterProfile(characterById(selection.characterId).family)?.quickPlay) selection.mode = 'animate';
   if (['art','skin'].includes(selection.setupTool) && !artLayoutDescriptor(adapters[characterById(selection.characterId).family])) selection.setupTool = 'rig';
   if (selection.setupTool === 'props' && !propsStageFits(characterById(selection.characterId).family)) selection.setupTool = 'rig';
+  if (selection.setupTool === 'body3d' && !body3dFits(characterById(selection.characterId).family)) selection.setupTool = 'rig';
   let setupDraft = defaultSetupFor(selection.characterId);
   let checkpoint = null;
 
@@ -1299,6 +1304,7 @@
       setupDraft.walkStartInStep = !!value.walkStartInStep;
       setupDraft.walkStopInStep = !!value.walkStopInStep;
       setupDraft.holds = PropsLib ? PropsLib.normaliseHolds(value.holds) : {};
+      setupDraft.body3d = body3dFits(currentCharacter().family) && value.body3d ? Shapes3D.clean(value.body3d) : null;
       if (adapter.normaliseRestRig) setupDraft.rig = adapter.normaliseRestRig(value.rig);
       if (artLayoutDescriptor(adapter)) setupDraft.artLayout = normaliseArtLayout(adapter,value.artLayout);
       if (supportsRestBinding(adapter)) setupDraft.skinTuning = normaliseSkinTuning(value.skinTuning);
@@ -1556,6 +1562,7 @@
         if (setupDraft.walkStopInStep) storedSetup.walkStopInStep=true;
         const holds = PropsLib ? PropsLib.normaliseHolds(setupDraft.holds) : {};
         if (Object.keys(holds).length) storedSetup.holds = holds;
+        if (body3dFits(character.family) && setupDraft.body3d) storedSetup.body3d = Shapes3D.clean(setupDraft.body3d);
         if (character.family === 'quadruped') storedSetup.baselineId=QuadrupedRig.AUTHORING_BASELINE_ID || null;
         if (artLayoutDescriptor(adapter)) storedSetup.artLayout=normaliseArtLayout(adapter,setupDraft.artLayout);
         if (validRigLink(setupDraft.rigTemplate)) storedSetup.rigTemplate=clone(setupDraft.rigTemplate);
@@ -1701,6 +1708,7 @@
       setupDraft = defaultSetupFor(id);
       if (['art','skin'].includes(selection.setupTool) && !artLayoutDescriptor(adapters[characterById(id).family])) selection.setupTool = 'rig';
       if (selection.setupTool === 'props' && !propsStageFits(characterById(id).family)) selection.setupTool = 'rig';
+      if (selection.setupTool === 'body3d' && !body3dFits(characterById(id).family)) selection.setupTool = 'rig';
       selection.frame = 0; playPhase = 0; playing = false;
       fitView(false); saveEditorSelection(); resetCheckpoint(); draw(); notify();
     });
@@ -2274,9 +2282,10 @@
   function navigateAuthorStage(stage) {
     if (stage === 'animate') { switchMode('animate'); return true; }
     if (stage === 'play') { if (!characterProfile()?.quickPlay) return false; switchMode('play'); return true; }
-    const tool = {atlas:'atlas',parts:'art',rig:'rig',skin:'skin',props:'props'}[stage];
+    const tool = {atlas:'atlas',parts:'art',rig:'rig',skin:'skin',props:'props',body3d:'body3d'}[stage];
     if (tool === 'props' && !propsStageFits(currentCharacter().family)) return false;
-    if (!tool || (tool !== 'rig' && tool !== 'atlas' && tool !== 'props' && !supportsRestBinding(currentAdapter()))) return false;
+    if (tool === 'body3d' && !body3dFits(currentCharacter().family)) return false;
+    if (!tool || (tool !== 'rig' && tool !== 'atlas' && tool !== 'props' && tool !== 'body3d' && !supportsRestBinding(currentAdapter()))) return false;
     const enter = () => {
       const wasSetup = selection.mode === 'setup';
       const wasPlay = selection.mode === 'play';
@@ -2412,7 +2421,7 @@
     const atlas = atlases.get(character.id);
     // Custom Atlas-backed characters may have no valid legacy sprite file.
     // Their art renderer owns the imported atlas image, so do not suppress it.
-    if (!atlas && !setupDraft?.artLayout?.assembly?.enabled) return;
+    if (!atlas && !setupDraft?.artLayout?.assembly?.enabled && !setupDraft?.body3d?.enabled) return;
     // Every character draws with its own rest rig (the working copy's).
     const restRig = setupDraft.rig || displayRestRig(adapter);
     if (artRenderers.size) {
@@ -2660,7 +2669,7 @@
 
   function updateUi(displayPose = currentPose()) {
     const character=currentCharacter(),adapter=currentAdapter(),dirty=isDirty();
-    const modeLabel=selection.mode==='setup'?({atlas:'Atlas',rig:'Rig',art:'Parts',skin:'Skin'}[selection.setupTool]||'Setup'):selection.mode==='play'?'Play':'Animate';
+    const modeLabel=selection.mode==='setup'?({atlas:'Atlas',rig:'Rig',art:'Parts',skin:'Skin',props:'Props',body3d:'3D'}[selection.setupTool]||'Setup'):selection.mode==='play'?'Play':'Animate';
     contextEl.textContent=selection.mode==='play'
       ? `${character.label} · Quick Play`
       : `${character.label} · ${clipLabel()} · ${modeLabel}${previewApplies()?' · Preview':''}`;
@@ -3071,6 +3080,7 @@
     rigEditChoice=null;clipEditChoices.clear();pendingClipLinks.clear();conversionPreview=null;
     if(!clipExists(id,selection.clip))selection.clip='walk';
     if(selection.setupTool==='props'&&!propsStageFits(family))selection.setupTool='rig';
+    if(selection.setupTool==='body3d'&&!body3dFits(family))selection.setupTool='rig';
     selection.frame=0;playPhase=0;playing=false;
     setupDraft=defaultSetupFor(id);
     saveEditorSelection();fitView(false);resetCheckpoint();draw();notify();
@@ -3262,9 +3272,10 @@
     setRigEditChoice:choice=>{rigEditChoice=['template','unique'].includes(choice)?choice:null;},
     undo,
     setSetupTool:id=>{
-      const next=['art','skin','atlas','props'].includes(id)?id:'rig';
+      const next=['art','skin','atlas','props','body3d'].includes(id)?id:'rig';
       if(next==='props'&&!propsStageFits(currentCharacter().family))return false;
-      if(next!=='rig'&&next!=='atlas'&&next!=='props'&&!supportsRestBinding(currentAdapter()))return false;
+      if(next==='body3d'&&!body3dFits(currentCharacter().family))return false;
+      if(next!=='rig'&&next!=='atlas'&&next!=='props'&&next!=='body3d'&&!supportsRestBinding(currentAdapter()))return false;
       if(selection.setupTool===next)return true;
       selection.setupTool=next;saveEditorSelection();draw();updateUi();notify();return true;
     },

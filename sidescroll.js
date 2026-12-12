@@ -18547,6 +18547,22 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     for(const item of items)if(!item.done){item.done=true;item.draw(Number.isFinite(topZ)?topZ+.00045:null);}
   }
 
+  // 3D bodies (body3d-game.js; docs/CHARACTER_3D_OPTION.md): a two-legged character whose setup has a 3D body
+  // switched on is drawn from shapes instead of its pictures. Made on first use.
+  let body3dGameInstance = null;
+  function body3dGame() {
+    if (body3dGameInstance || !window.SideScrollBody3DGame) return body3dGameInstance;
+    body3dGameInstance = window.SideScrollBody3DGame.create({
+      gl, rig: Rig, zBias: CHARACTER_GAMEPLAY_Z_BIAS,
+      setupOf: id => GameCharacters?.find?.(id)?.setup || savedCharacterSetups()?.[id] || null,
+      restRig: id => bipedRestRig(id),
+      scene: view => ({ view, projection, fogColor, fogNear: fogNearNow(), fogFar: fogFarNow(),
+        fogAmount: fogSettings.enabled ? (debugDepth ? .22 : fogSettings.amount) : 0, fogCurve: fogSettings.curve,
+        light: lightRgb, pointPos: pointPosData, pointCol: pointColData, pointCount: pointLightCount })
+    });
+    return body3dGameInstance;
+  }
+
   // Biped pose cross-fade (2 Nov 2026): when the pose source changes (standing,
   // moving, jumping) the character eases from the last pose shown into the new
   // one instead of snapping. Walk <-> run keeps its own runBlend.
@@ -18643,6 +18659,11 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     const facing = character.lastFacing >= 0 ? 1 : -1;
     const local=GameCharacters?.ready(currentCharacterVariant)||originalCharacterMeshes.get(currentCharacterVariant);
     const heldProps = isQuadruped ? [] : playerHeldItems(pose, view); // Hold: the prop in her hand
+    if (!isQuadruped && body3dGame()?.has(currentCharacterVariant)) {
+      const carrying = carriedObject || interactionState;
+      const held3d = carrying ? [{ layer: 'hand', draw: z => { meshCarryZ = z; drawCarriedCrate(view, facing, pose); meshCarryZ = null; } }] : heldProps;
+      if (body3dGame().draw(currentCharacterVariant, 'player', view, pose, facing, playerBody(), held3d) !== null) return;
+    }
     if(local?.parts?.length){
       // Painter order, as with the original parts: body, carried object, near arm.
       const holding=carriedObject||interactionState;
@@ -19795,6 +19816,10 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       const local = GameCharacters?.ready(id) || originalCharacterMeshes.get(id);
       const held = rig === Rig ? storyHeldProps(frame, pose, body, view) : [];
       const ground = storyGroundY(frame.x, frame.z);
+      if (rig === Rig && body3dGame()?.has(id)) {
+        const top = body3dGame().draw(id, frame.key, view, pose, frame.facing, body, held);
+        if (top !== null) { noteStoryDrawnTop(frame, body.y - ground + top, held); return; }
+      }
       if (local?.parts?.length) {
         drawLocalMeshCharacter(view, pose, frame.facing, local, held.length ? held : null, body);
         let top = -Infinity;

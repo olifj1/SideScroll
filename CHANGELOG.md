@@ -4,6 +4,14 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 `docs/patch-notes/`; history before that is in `docs/archive/SIDESCROLL_TASKS.md`.
 
 ## Unreleased
+- **3D bodies (3D PR 1, `docs/CHARACTER_3D_OPTION.md`).** A two-legged character can be drawn from simple 3D shapes instead
+  of its pictures: Character Lab → **3D** → *Start from the shape person*, then edit its parts (limb, ball, box or open cone,
+  each following one bone; colour, size, place, turn; *Both sides* mirrors a part onto the other limb), the body's shoulder
+  and hip widths, *Turn to camera* and *Shade* (0 = flat, lit exactly like the painted scenery). It keeps its rig, animations
+  (played as they are, side-on), props, collider and everything else; facing the other way is a real turn. Drawn in Character
+  Lab (Rig, Props, Animate, Play) and in the game for the player and sequence characters, with the scene's fog, light and point
+  lights and the same depth as the scenery. Saved in the character's setup (`body3d`), so exports, backups and publishing carry
+  it. New files `shapes3d.js`, `shapes3d-gl.js`, `body3d-game.js`, `anim-lab-body3d.js`; test `node tools/test_shapes3d.js`.
 - **Publishing a project (projects, stage 4).** Publish Lab packages, character exports and Project Backups made inside a
   project now record it, and `tools/bake_project.py` (so also the *Publish uploaded package* Action) bakes them into that
   project's own folder: `projects/<id>/defaults-data.js` (its built-in content, with `project` and the list of its published
