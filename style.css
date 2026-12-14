@@ -16665,3 +16665,9 @@ body[data-game-id="game-16"] .sidescroll-post-panel .sidescroll-shadow-settings 
 body[data-game-id="game-16"] .sidescroll-post-panel .sidescroll-shadow-settings label>span i{font-style:normal;}
 body[data-game-id="game-16"] .sidescroll-post-panel .sidescroll-shadow-settings input[type=range]{width:100%;margin:2px 0 0;touch-action:pan-x;}
 body[data-game-id="game-16"] .sidescroll-post-panel .sidescroll-shadow-settings .sidescroll-shadow-on{display:flex;align-items:center;gap:6px;font-size:8px;font-weight:850;letter-spacing:.05em;}
+
+/* Terrain → Front ground (front-ground.js) */
+body[data-game-id="game-16"] #sidescroll-front-ground details>:not(summary){margin-left:8px;margin-right:8px;}
+body[data-game-id="game-16"] #sidescroll-front-ground small{display:block;margin-top:6px;margin-bottom:2px;font-size:9px;line-height:1.35;opacity:.82;}
+body[data-game-id="game-16"] #sidescroll-front-ground [data-help-anchor]{display:flex;align-items:center;gap:6px;}
+body[data-game-id="game-16"] #sidescroll-front-ground .sidescroll-section-wide{margin:8px;width:calc(100% - 16px);}

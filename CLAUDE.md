@@ -859,6 +859,12 @@ each frame after `updateWorldCharacters`, writes only on change; `canSwap`: play
 pushing). Swapping while winding keeps that mechanism held (`standInHold`, no falling back) until swapping back.
 `seqResetSequence` → `reset(prefix)`. Areas' weight adds standing sequence characters (`standingCharactersKg`, `characterWeightKg`).
 
+**Front ground** (14 Dec; `front-ground.js` = `window.SideScrollFrontGround`, play only, before sidescroll.js): terrain
+sections field `front` {section: {halves [asset, asset], lift, shift}} puts 3D objects in place of a 5 m half's path strip and
+near band (`spans` / `open`), back edge 3.5 m behind the walking line, fitted to 5 m across, model origin = walking level,
+path undulation levelled (`levelWeight`), procedural scenery in front hidden (`hides`). Panel `#sidescroll-front-ground`
+(built by the module); ⓘ `terrain.front`. Tests in `tools/test_shapes3d.js`. 3D objects may be 0.02 m high.
+
 **Terrain detail** (3 Dec): `terrainSectionDetail` (Map section → `{steps 2|4|5|10, offsets[steps−1] m, layers {path, near,
 farA, farB}}`, `cleanTerrainDetail`), saved as `detail` in `sidescroll.terrain-sections.v1` and in the terrain editor snapshot.
 Section **edges** are shared points: `terrainDetailEdges` (boundary i = between sections i and i + 1 → offset m), saved as

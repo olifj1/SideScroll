@@ -486,15 +486,17 @@
     return paths[state.selectedClimbPath] || null;
   }
 
+  // 3D objects may be very flat (a road piece); pictures and effects start at 0.25 m.
+  const minHeight = asset => window.SideScrollAssetLibrary?.get(asset?.name)?.art?.kind === 'shapes3d' ? 0.02 : 0.25;
   function baseHeight(asset=state.asset) {
     const v = Number(layoutStore[asset.name]?.defaultHeight);
-    return Number.isFinite(v) ? clamp(v,0.25,12) : asset.height;
+    return Number.isFinite(v) ? clamp(v,minHeight(asset),12) : asset.height;
   }
 
   function effectiveHeight(asset=state.asset, stateName=null) {
     const profile = stateProfile(asset,stateName);
     const v = Number(profile?.layout?.defaultHeight);
-    return Number.isFinite(v) ? clamp(v,0.25,12) : baseHeight(asset);
+    return Number.isFinite(v) ? clamp(v,minHeight(asset),12) : baseHeight(asset);
   }
 
   function baseGroundLine(asset=state.asset) {
@@ -1757,7 +1759,7 @@
     const h=effectiveHeight();
     const floor=effectiveGroundLine();
     const visual=effectiveVisual();
-    heightInput.value=String(h); heightValue.textContent=`${h.toFixed(2)} m`;
+    heightInput.min=String(minHeight(state.asset)); heightInput.value=String(h); heightValue.textContent=`${h.toFixed(2)} m`;
     floorInput.value=String(Math.round(floor*100)); floorValue.textContent=`${Math.round(floor*100)}%`;
     if(rotationInput) rotationInput.value=String(visual.deg);
     if(rotationValue) rotationValue.textContent=`${visual.deg.toFixed(1).replace('.0','')}°`;
@@ -2892,7 +2894,7 @@
   collisionShapeSelect?.addEventListener('change',()=>{state.selectedShape=clamp(Number(collisionShapeSelect.value)||0,0,99);state.selectedPoint=-1;state.selectedEdge=-1;renderPointEditor();draw();});
   collisionAddBoxBtn?.addEventListener('click',addCollisionBox);
   collisionDeleteBoxBtn?.addEventListener('click',deleteCollisionBox);
-  heightInput.addEventListener('input',()=>{const v=clamp(Number(heightInput.value)||state.asset.height,.25,12);heightValue.textContent=`${v.toFixed(2)} m`;saveLayout({defaultHeight:v});syncControls();});
+  heightInput.addEventListener('input',()=>{const v=clamp(Number(heightInput.value)||state.asset.height,minHeight(state.asset),12);heightValue.textContent=`${v.toFixed(2)} m`;saveLayout({defaultHeight:v});syncControls();});
   floorInput.addEventListener('input',()=>{const v=clamp((Number(floorInput.value)||0)/100,0,1);floorValue.textContent=`${Math.round(v*100)}%`;saveLayout({groundLine:v});renderPointEditor();draw();});
   rotationInput?.addEventListener('input',()=>{const v=clamp(Number(rotationInput.value)||0,-180,180);rotationValue.textContent=`${v.toFixed(1).replace('.0','')}°`;saveLayout({visualRotationDeg:v});renderPointEditor();draw();});
   flipBtn?.addEventListener('click',()=>{const next=!effectiveVisual().flip;saveLayout({visualFlip:next});syncControls();renderPointEditor();draw();});

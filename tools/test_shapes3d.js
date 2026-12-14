@@ -161,5 +161,25 @@ ok('model names: file names are the reverse', X.fileBoneName('upperArm.L') === '
   window.SideScrollModels3D = X;
 }
 
+// Front ground (front-ground.js): 3D pieces in place of a section's Path and Near bands.
+{
+  const F = require(path.join(__dirname, '..', 'front-ground.js'));
+  ok('front: an entry with no piece is dropped', F.cleanEntry({ halves: ['', ''], lift: 1 }) === null);
+  ok('front: nudges kept only when set', JSON.stringify(F.cleanEntry({ halves: ['asset-a'] })) === '{"halves":["asset-a",""]}');
+  const art = { parts: [{ shape: 'model', y: 0, oy: -0.15, size: 1, tx: 0, tz: 0 }] };
+  const f = F.fit(art, { minX: -3, maxX: 3, minY: 0, maxY: 0.15, minZ: -3, maxZ: 3 });
+  ok('front: fitted to 5 m, the model’s origin is the walking level', Math.abs(f.sx - 5 / 6) < 1e-9 && Math.abs(f.originY - 0.15) < 1e-9 && f.backZ === -3, JSON.stringify(f));
+  const front = F.create({ assets: new Map([['asset-a', art]]), ready: () => true, label: n => n,
+    objects3d: { bounds: () => ({ minX: -2.5, maxX: 2.5, minY: -0.15, maxY: 0, minZ: -2.5, maxZ: 2.5 }) },
+    sectionBounds: i => ({ minX: i * 10 - 5 }), indexAt: x => Math.floor((x + 5) / 10) });
+  ok('front: nothing set changes nothing', front.levelWeight(3) === 1 && JSON.stringify(front.open(0, -5, 5)) === '[[-5,5]]' && !front.coversAt(0) && !front.hides(0, 1));
+  front.load({ 1: { halves: ['', 'asset-a'] }, 2: { halves: ['asset-gone', ''] } });
+  ok('front: only the covered half loses its ground', JSON.stringify(front.open(1, 5, 15)) === '[[5,10]]' && front.spans(1, 5, 15)[1][2].front === 1.5);
+  ok('front: level over the piece, easing back beside it', front.levelWeight(12) === 0 && front.levelWeight(9.25) === 0.5 && front.levelWeight(5) === 1);
+  ok('front: a deleted asset leaves normal ground', JSON.stringify(front.open(2, 15, 25)) === '[[15,25]]');
+  ok('front: automatic scenery hidden only in front of the back edge', front.hides(12, 2) && !front.hides(12, -5) && !front.hides(7, 2));
+  ok('front: saved as read', front.snapshot()[1].halves[1] === 'asset-a');
+}
+
 console.log(`${failed ? '✗' : '✓'} shapes3d: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -101,7 +101,7 @@
       group: text(entry.group, 'IMPORTED', 48).toUpperCase(),
       scope: entry.scope === 'puzzle' ? 'puzzle' : 'environment',
       category: entry.category === 'gameplay' ? 'gameplay' : 'dressing',
-      height: clampNum(entry.height, 0.25, 12, 1),
+      height: clampNum(entry.height, art.kind === 'shapes3d' ? 0.02 : 0.25, 12, 1), // flat 3D pieces (a road) keep their real size
       groundLine: clampNum(entry.groundLine, 0, 1, 0),
       art,
       createdAt: clampNum(entry.createdAt, 0, 1e15, 0)

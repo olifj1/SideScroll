@@ -95,6 +95,16 @@ Publishing writes it as `mdl-<character id>-<hash>.glb`.
 really its right side, so a file's `upperArm.L` goes on `upperArm.R` and Character Lab labels bones by the real side.
 See `models3d.js`.)*
 
+## Ground pieces (Terrain Edit → Front ground)
+
+A piece that stands in for the ground in front of the far scenery, such as a street.
+
+- **5 m wide** (two fill a terrain section; another width is stretched or squeezed to 5 m).
+- **Origin on the surface the player walks on.** Lower things, like a road, sit below it.
+- The back edge goes 3.5 m behind the walking line. Make it **7.5 m deep** to run past the bottom of the screen; a
+  shallower one has grass in front.
+- Flat along its width, with ends that match, so copies join.
+
 ## Scenery models (Asset Lab → Import 3D model)
 A different use from character parts: any `.glb`, any names.
 - **Size and pose:** real size in metres, Y up, front facing +Z (the camera). It is stood on the middle of its bottom face,

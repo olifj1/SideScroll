@@ -166,7 +166,7 @@
         const art = O.clean({ shade: 0.35, parts: [part] });
         const entry = Lib.add({
           label: name, group: '3D OBJECTS', scope: host.filter() === 'puzzle' ? 'puzzle' : 'environment', category: 'dressing',
-          height: Math.max(0.25, Math.min(12, art.height / 1000)), groundLine: 0, art
+          height: Math.max(0.02, Math.min(12, art.height / 1000)), groundLine: 0, art
         });
         selectedId = part.id;
         host.show(entry.name);
@@ -181,7 +181,7 @@
     const entry = Lib.add({
       label: O.PRESETS[preset]?.label || '3D object', group: '3D OBJECTS',
       scope: host.filter() === 'puzzle' ? 'puzzle' : 'environment', category: 'dressing',
-      height: Math.max(0.25, Math.min(12, art.height / 1000)), groundLine: 0, art
+      height: Math.max(0.02, Math.min(12, art.height / 1000)), groundLine: 0, art
     });
     selectedId = art.parts[0]?.id || null;
     host.show(entry.name);
