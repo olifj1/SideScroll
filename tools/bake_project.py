@@ -70,7 +70,7 @@ CHARACTER_ID = re.compile(r'^(char-[1-3]|user-[a-z0-9-]{5,40})$')
 ASSET_LIBRARY_KEY = 'sidescroll.asset-library.v1'  # imported assets (asset-library.js)
 ASSET_NAME = re.compile(r'^asset-[a-z0-9]+-[a-z0-9]+$')
 TERRAIN_SURFACES_KEY = 'sidescroll.terrain-surfaces.v1'  # terrain surfaces, incl. imported textures (World Lab)
-ASSET_FILE = re.compile(r'^(asset-[a-z0-9]+-[a-z0-9]+)-[0-9a-f]{10}\.png$')
+ASSET_FILE = re.compile(r'^(asset-[a-z0-9]+-[a-z0-9]+)-[0-9a-f]{10}\.(?:png|glb)$')
 EMPTY = {
     LIBRARY_KEY: lambda: {'schema': 'animlab.character-library.v1', 'entries': []},
     ATLAS_KEY: lambda: {'schema': 'animlab.atlas-map.v1', 'characters': {}},
@@ -413,13 +413,25 @@ def publish_asset_art(storage, art_map, report):
 
 
 def publish_object3d_pictures(entry, art_map, report):
-    """A 3D object's pictures (on its shapes) carried in assetArt: write each to
-    assets/<asset name>-<hash>.png and point the shape at it."""
+    """A 3D object's pictures (on its shapes) and models carried in assetArt: write each to
+    assets/<asset name>-<hash>.png / .glb and point the part at it."""
     name = entry.get('name', '')
     if not ASSET_NAME.match(name):
         sys.exit(f'Imported asset has an invalid name: {name!r}')
     changed = False
     for part in (entry.get('art') or {}).get('parts') or []:
+        model = part.get('model') or {}
+        data = (art_map or {}).get(model.get('id')) if model.get('kind') == 'indexeddb' else None
+        if data:
+            header, b64 = data.split(',', 1)
+            glb = base64.b64decode(b64)
+            if not header.endswith(';base64') or glb[:4] != b'glTF':
+                sys.exit(f'{entry.get("label", name)}: its 3D model is not a .glb file.')
+            file = f'{name}-{hashlib.sha256(glb).hexdigest()[:10]}.glb'
+            (ASSETS_DIR / file).write_bytes(glb)
+            part['model'] = {'kind': 'bundled', 'file': file}
+            report['art'].append(f'{file} ({len(glb):,} bytes) · {entry.get("label", name)} (3D model)')
+            changed = True
         tex = part.get('texture') or {}
         if tex.get('kind') != 'indexeddb':
             continue
@@ -444,6 +456,7 @@ def asset_art_files(entry):
     files = {art.get('file')}
     for part in art.get('parts') or []:
         files.add((part.get('texture') or {}).get('file'))
+        files.add((part.get('model') or {}).get('file'))
     return files - {None}
 
 
@@ -451,7 +464,7 @@ def asset_phone_only(entry):
     art = entry.get('art') or {}
     if art.get('kind') == 'indexeddb':
         return True
-    return any((p.get('texture') or {}).get('kind') == 'indexeddb' for p in art.get('parts') or [])
+    return any((p.get(k) or {}).get('kind') == 'indexeddb' for p in art.get('parts') or [] for k in ('texture', 'model'))
 
 
 def tidy_asset_art(storage, report):
@@ -459,7 +472,7 @@ def tidy_asset_art(storage, report):
     assets), and note imported assets whose art is still only on a phone."""
     entries = read_json(storage, ASSET_LIBRARY_KEY).get('assets') or []
     used = set().union(*(asset_art_files(e) for e in entries)) if entries else set()
-    for path in ASSETS_DIR.glob('asset-*.png'):
+    for path in [*ASSETS_DIR.glob('asset-*.png'), *ASSETS_DIR.glob('asset-*.glb')]:
         if ASSET_FILE.match(path.name) and path.name not in used:
             path.unlink()
             report['removed'].append(path.name)

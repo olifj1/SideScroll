@@ -94,3 +94,14 @@ Publishing writes it as `mdl-<character id>-<hash>.glb`.
 *(For engineers: the engine's `.L` bones are the limbs nearer the camera when the character faces right, which is
 really its right side, so a file's `upperArm.L` goes on `upperArm.R` and Character Lab labels bones by the real side.
 See `models3d.js`.)*
+
+## Scenery models (Asset Lab → Import 3D model)
+A different use from character parts: any `.glb`, any names.
+- **Size and pose:** real size in metres, Y up, front facing +Z (the camera). It is stood on the middle of its bottom face,
+  whatever its origin.
+- **Weight:** aim under 30,000 triangles and a few MB per file; no Draco / meshopt compression. Textures up to 1024 px.
+- **Textures:** repeating (tiled) UVs repeat. Leaves, fences and railings: alpha mode **Mask** (Blend is cut the same way;
+  there is no soft see-through). Only the base colour, its picture and vertex colours are used; lighting is the game's.
+- **Collision:** name collision meshes `col_…` and they are not drawn. The game doesn't use their shapes yet; set collision
+  in Asset Lab.
+

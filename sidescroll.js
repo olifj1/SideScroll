@@ -1174,10 +1174,10 @@
   function createPathMesh(segments = 48) {
     const rows = [
       { z: 1.00, y: 0.00, v: 0.00 },
-      { z: 0.82, y: 0.22, v: 0.12 },
+      { z: 0.82, y: 0.12, v: 0.12 },
       { z: 0.68, y: 0.12, v: 0.28 },
       { z:-0.68, y: 0.12, v: 0.72 },
-      { z:-0.82, y: 0.22, v: 0.88 },
+      { z:-0.82, y: 0.12, v: 0.88 },
       { z:-1.00, y: 0.00, v: 1.00 }
     ];
     const vertices = [];
@@ -1215,10 +1215,10 @@
   function createTerrainSectionPathMesh(sectionIndex, typeId = 'normal', segments = TERRAIN_LONGITUDINAL_SEGMENTS) {
     const rows = [
       { z: 1.00, y: 0.00, v: 0.00 },
-      { z: 0.82, y: 0.22, v: 0.12 },
+      { z: 0.82, y: 0.12, v: 0.12 },
       { z: 0.68, y: 0.12, v: 0.28 },
       { z:-0.68, y: 0.12, v: 0.72 },
-      { z:-0.82, y: 0.22, v: 0.88 },
+      { z:-0.82, y: 0.12, v: 0.88 },
       { z:-1.00, y: 0.00, v: 1.00 }
     ];
     const bounds = terrainSectionBounds(sectionIndex);
@@ -1562,9 +1562,9 @@
 
   function createTerrainIntervalPathMesh(sectionIndex, typeId, minX, maxX, segments = null) {
     const rows = [
-      { z: 1.00, y: 0.00, v: 0.00 }, { z: 0.82, y: 0.22, v: 0.12 },
+      { z: 1.00, y: 0.00, v: 0.00 }, { z: 0.82, y: 0.12, v: 0.12 },
       { z: 0.68, y: 0.12, v: 0.28 }, { z:-0.68, y: 0.12, v: 0.72 },
-      { z:-0.82, y: 0.22, v: 0.88 }, { z:-1.00, y: 0.00, v: 1.00 }
+      { z:-0.82, y: 0.12, v: 0.88 }, { z:-1.00, y: 0.00, v: 1.00 }
     ];
     const bounds = terrainSectionBounds(sectionIndex);
     const centre = (minX + maxX) * 0.5;
@@ -4131,14 +4131,10 @@ document.addEventListener('keydown',event=>{
 
   function pathProfileHeight(z) {
     const az = Math.abs(z);
-    if (az <= PATH_FLAT_HALF) return PATH_TOP_RISE;
-    if (az <= PATH_BERM_HALF) {
-      const t = (az - PATH_FLAT_HALF) / Math.max(0.001, PATH_BERM_HALF - PATH_FLAT_HALF);
-      return Rig.lerp(PATH_TOP_RISE, 0.22, t);
-    }
+    if (az <= PATH_BERM_HALF) return PATH_TOP_RISE; // flat to the shoulders (no raised edges)
     if (az <= PATH_OUTER_HALF) {
       const t = (az - PATH_BERM_HALF) / Math.max(0.001, PATH_OUTER_HALF - PATH_BERM_HALF);
-      return Rig.lerp(0.22, 0.0, t);
+      return Rig.lerp(PATH_TOP_RISE, 0.0, t);
     }
     return 0;
   }

@@ -529,6 +529,12 @@ New 3D object** and its section `asset-lab-objects3d.js` (via `window.AssetLabHo
 `Lib.rescalePlaced(name, fw, fh)`), game: `object3dAssets` / `objects3dGame()` in sidescroll.js, drawn first in `drawObject`
 (scale = copy's `sy` ÷ measured height; `scene3d(view)` is shared with 3D bodies). asset-library.js keeps the parts as plain data
 on pages without the 3D scripts; `artUrl` is a side-on thumbnail. Pictures publish as `asset-<name>-<hash>.png`.
+**Models as scenery** (14 Dec): a 3D object part may be `shape 'model'` (`model` ref, `size`, place / turn / tint / mirror,
+`bx by bz` its size and `ox oy oz` its bottom middle as imported, `tris`): the whole `.glb`, nodes named `col_…` not drawn
+(`models3d.js` `sceneryNodes` / `summary` / `loaded`). Bounds come from the recorded box, so measuring never waits for the file;
+`pose()` marks `.pending` until it loads (don't cache then). Only scenery items carry `cut` (alpha Mask / Blend → discard) and
+`image.repeat` (UVs past 0–1 → power-of-two REPEAT with mipmaps); 3D bodies are drawn as before. Published as
+`asset-<name>-<hash>.glb` (`publish_object3d_pictures`).
 
 ## Character packages
 `character-packages.js` exports one character or all characters to a file and

@@ -1395,7 +1395,12 @@
     importedGroups.replaceChildren(...groups.map(g => Object.assign(document.createElement('option'), { value:g })));
     const art = entry.art;
     if (art.kind === 'shapes3d') {
-      importedInfo.textContent = `A 3D object of ${art.parts.length} shape${art.parts.length === 1 ? '' : 's'} · ${(art.width / 1000).toFixed(2)} × ${(art.height / 1000).toFixed(2)} m as built (Height below scales it)`;
+      const models = art.parts.filter(p => p.shape === 'model');
+      const triangles = models.reduce((n, p) => n + (p.tris || 0) * (p.mirror ? 2 : 1), 0);
+      const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+      const made = [models.length ? count(models.length, 'model') : '', art.parts.length - models.length ? count(art.parts.length - models.length, 'shape') : ''].filter(Boolean).join(' and ');
+      importedInfo.textContent = `A 3D object of ${made} · ${(art.width / 1000).toFixed(2)} × ${(art.height / 1000).toFixed(2)} m as built (Height below scales it)`
+        + (triangles ? ` · ${Math.round(triangles).toLocaleString('en-GB')} triangles${triangles > 30000 ? ' (heavy for a phone)' : ''}` : '');
       return;
     }
     const where = art.kind === 'bundled' ? 'published with the game' : 'on this device · Publish Lab → Assets publishes it';

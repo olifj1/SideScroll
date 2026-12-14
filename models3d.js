@@ -91,7 +91,13 @@
       const f = m.baseColorFactor || [1, 1, 1, 1];
       const tex = m.baseColorTexture ? json.textures?.[m.baseColorTexture.index] : null;
       const source = tex ? (tex.source ?? tex.extensions?.EXT_texture_webp?.source) : null;
-      return { colour: [toSrgb(f[0]), toSrgb(f[1]), toSrgb(f[2])], image: source != null && images[source] ? source : -1 };
+      // Cut-outs (leaves, fences, railings): MASK uses its own cut-off; BLEND is cut at half, as parts aren't blended.
+      const full = json.materials?.[i] || {};
+      const cut = full.alphaMode === 'MASK' ? Number(full.alphaCutoff ?? 0.5) : full.alphaMode === 'BLEND' ? 0.5 : 0;
+      const sampler = tex ? json.samplers?.[tex.sampler] : null;
+      return { colour: [toSrgb(f[0]), toSrgb(f[1]), toSrgb(f[2])], image: source != null && images[source] ? source : -1, cut,
+        clamped: sampler?.wrapS === 33071 && sampler?.wrapT === 33071,
+        transform: m.baseColorTexture?.extensions?.KHR_texture_transform || null };
     }
     function primitive(p) {
       if (p.mode != null && p.mode !== 4) return null; // triangles only
@@ -103,6 +109,18 @@
       let normals = p.attributes.NORMAL != null ? accessor(p.attributes.NORMAL) : null;
       if (!normals) normals = smoothNormals(pos, indices);
       const uv = p.attributes.TEXCOORD_0 != null ? accessor(p.attributes.TEXCOORD_0) : new Float32Array(n * 2);
+      const mat = material(p.material);
+      // A picture scaled, turned or moved on the model (Blender's Mapping node) is worked into the UVs.
+      if (mat.transform) {
+        const [ox, oy] = mat.transform.offset || [0, 0], [sx, sy] = mat.transform.scale || [1, 1], r = mat.transform.rotation || 0;
+        const c = Math.cos(r), s = Math.sin(r);
+        for (let k = 0; k + 1 < uv.length; k += 2) {
+          const u = uv[k] * sx, v = uv[k + 1] * sy;
+          uv[k] = c * u - s * v + ox; uv[k + 1] = s * u + c * v + oy;
+        }
+      }
+      // A picture that runs past its edges repeats across the surface.
+      const repeat = !mat.clamped && uv.some(v => v < -0.001 || v > 1.001);
       for (let k = 1; k < uv.length; k += 2) uv[k] = 1 - uv[k]; // glTF's v runs down the picture; textures here are flipped
       // Vertex colours (COLOR_0), kept as stored (0–1 rgb); a part says whether they are linear (Blender) or not.
       let colours = null;
@@ -111,8 +129,7 @@
         colours = new Float32Array(n * 3);
         for (let k = 0; k < n; k++) for (let c = 0; c < 3; c++) colours[k * 3 + c] = raw[k * size + c];
       }
-      const mat = material(p.material);
-      return { mesh: { positions: pos, normals, uvs: uv, indices, ...(colours ? { colours } : {}) }, colour: mat.colour, image: mat.image };
+      return { mesh: { positions: pos, normals, uvs: uv, indices, ...(colours ? { colours } : {}) }, colour: mat.colour, image: mat.image, cut: mat.cut, repeat };
     }
     // Node world matrices from the scene's roots.
     const nodes = json.nodes || [];
@@ -198,6 +215,28 @@
   }
   // Model (glTF) space → character space: x_c = z, y_c = y, z_c = −x.
   const toCharacter = Float32Array.from([0, 0, -1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1]);
+
+  // ---- A model used as scenery (objects3d.js) -------------------------------------------------------------
+  // Nodes named col_… are collision shapes: kept in the file, never drawn.
+  const isCollisionName = name => /^col[_-]/i.test(String(name || ''));
+  const sceneryNodes = model => model.nodes.filter(nd => !isCollisionName(nd.name));
+  // What is drawn, in glTF space (Y up, front at +Z): its box in metres, triangle count and collision shapes.
+  function summary(model) {
+    const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
+    let triangles = 0;
+    for (const nd of sceneryNodes(model)) {
+      for (const prim of nd.prims) {
+        const P = prim.mesh.positions;
+        triangles += prim.mesh.indices.length / 3;
+        for (let i = 0; i < P.length; i += 3) {
+          const q = M.point(nd.world, [P[i], P[i + 1], P[i + 2]]);
+          for (let c = 0; c < 3; c++) { if (q[c] < min[c]) min[c] = q[c]; if (q[c] > max[c]) max[c] = q[c]; }
+        }
+      }
+    }
+    if (!triangles) fail('The model has only collision shapes (col_…), nothing to draw.');
+    return { min, max, triangles, collisionShapes: model.nodes.length - sceneryNodes(model).length };
+  }
 
   // ---- Which bone a node name means -----------------------------------------------------------------------
   // `.L` in a file is the model's own left (see the top of this file): it goes on the engine's '.R' bone.
@@ -479,6 +518,14 @@
     }
     return rec.promise;
   }
+  // A whole model once it has loaded, else null (and it starts loading).
+  function loaded(ref) {
+    const clean = cleanRef(ref);
+    if (!clean) return null;
+    const rec = cache.get(refKey(clean));
+    if (!rec) { load(clean).catch(() => {}); return null; }
+    return rec.model;
+  }
   // The triangles of one node, or null while the model loads (a part then simply isn't drawn yet).
   function primsFor(ref, node) {
     const clean = cleanRef(ref);
@@ -514,6 +561,6 @@
 
   root.SideScrollModels3D = Object.freeze({
     M, MODEL_ID, parse, boneFor, toCharacter, writeGLB, prepare, rigFromModel, partsFor, smoothNormals, fileBoneName, cleanRef, refKey,
-    load, primsFor, imageUrl, put, remember, onLoad: fn => listeners.add(fn)
+    load, loaded, primsFor, imageUrl, put, remember, onLoad: fn => listeners.add(fn), isCollisionName, sceneryNodes, summary
   });
 })();

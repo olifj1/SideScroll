@@ -34,6 +34,9 @@
   keep its parts as plain data (asset-library.js `plainPart`). Pictures on its shapes are artwork-database images (`image-…`,
   Project Backup carries them); Publish Lab adds them to `assetArt` and the bake tool writes `asset-<name>-<hash>.png` and
   points the shape at it (`publish_object3d_pictures`; `tidy_asset_art` keeps them). No new storage key.
+- **14 December — models as scenery.** A part may be `shape 'model'` with `model {kind 'indexeddb', id 'image-model-…'}`: the
+  whole `.glb` in the artwork database (Project Backup carries it), sent in `assetArt` and published as
+  `asset-<name>-<hash>.glb`. No new storage key. A replaced or deleted model stays on the device, as pictures do.
 
 ## 12 December 2026 — Pictures on 3D parts (3D PR 2)
 - A 3D part's `texture` is `{kind:'indexeddb', id 'image-…'}` in the artwork database (`atlas-images`, so Project Backup carries

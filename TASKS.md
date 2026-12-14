@@ -153,6 +153,10 @@ mesh parts and skin are the character's own; abilities come from a shared list.
 ---
 
 ## Needs iPhone testing
+- [ ] **3D models.** Asset Lab → + Add → **Import 3D model** → a `.glb` from Files (check the file can be picked). It
+  appears at its real size, pictures the right way round. Place it in the game: it stands on the ground, repeating
+  textures and cut-outs look right, and it runs smoothly. Publish (Publish Lab → Assets) and check it on another device.
+- [ ] **Flat path.** Walk along: no raised edges either side; nothing near the path looks floating or sunk.
 - [ ] **Publishing the second project.** The splash Menu no longer has Projects. In the second project: Publish Lab →
   **Start screen** (and the other new rows) ticked → Prepare → Share → upload the file to `publish/` on github.com →
   merge the pull request it opens. Then on another device or in Safari (not the installed app's data): the project is on
