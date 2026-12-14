@@ -348,6 +348,18 @@
     section.append(grid,
       h('p', { className: 'animlab-contact-note', textContent: 'Shade 0 = flat, lit like the painted scenery; higher gives the shapes light and shadow. Turn to camera shows a little of its front (held props are placed for 0°).' }));
 
+    // Ground shadow (shadow3d.js): the body's footprint laid on the floor under it, in the game.
+    section.append(h('div', { className: 'b3-label', textContent: 'Ground shadow' }));
+    const shOn = h('input', { type: 'checkbox', checked: body.shadow?.on !== false, on: { change: () => edit(shOn.checked ? 'Ground shadow on' : 'Ground shadow off', b => { b.shadow = { ...(b.shadow || {}), on: shOn.checked }; }) } });
+    section.append(h('label', { className: 'b3-check' }, shOn, 'A soft shadow on the ground under it (seen in the game)'));
+    if (body.shadow?.on !== false) {
+      const sg = h('div', { className: 'b3-grid' });
+      const shField = (label, key, min, max, step) => slider(label, () => cleanBody(bodyOf(state()))?.shadow?.[key], (b, v) => { b.shadow = { ...(b.shadow || {}), [key]: v }; }, min, max, step);
+      for (const sl of [shField('Darkness', 'strength', 0, 1, 0.01), shField('Softness', 'softness', 0, 1, 0.01),
+        shField('Slant sideways', 'lean', -1, 1, 0.01), shField('Slant away', 'back', -1, 1, 0.01), shField('Lightest at jump height ×', 'fade', 0.1, 3, 0.05)]) { sg.append(...sl.nodes); syncers.push(sl.sync); }
+      section.append(sg, h('p', { className: 'animlab-contact-note', textContent: 'Not lit: the body squashed onto the floor (straight down, or slanted), softened. It follows every animation, stays on the floor in a jump and grows lighter as the body rises. Look at it in the game or ▶ Play.' }));
+    }
+
     // Parts
     section.append(h('div', { className: 'b3-label', textContent: `Parts (${body.parts.length})` }));
     const list = h('div', { className: 'b3-parts' });
@@ -441,7 +453,7 @@
     const body = cleanBody(bodyOf(s));
     const p = partOf(body);
     // Rebuild only when what is listed changes (never mid-drag); otherwise just refresh the numbers.
-    const key = JSON.stringify([s.characterId, !!pending, p?.linear, pending?.how, pending?.keep, pending?.tallness, !!body, body?.enabled, body?.parts.map(q => [q.id, q.name, q.colour, q.bone, q.mirror, q.shape]), selectedId, p?.shape, p?.texture?.id || p?.texture?.file || '', p?.map]);
+    const key = JSON.stringify([s.characterId, !!pending, p?.linear, pending?.how, pending?.keep, pending?.tallness, !!body, body?.enabled, body?.shadow?.on, body?.parts.map(q => [q.id, q.name, q.colour, q.bone, q.mirror, q.shape]), selectedId, p?.shape, p?.texture?.id || p?.texture?.file || '', p?.map]);
     if (key !== builtKey && !tx) { builtKey = key; build(s); }
     else for (const sync of syncers) sync();
   }

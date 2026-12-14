@@ -174,6 +174,8 @@ on its torso; widths come from its upper arms / thighs; names map to bones (`bon
 others to the nearest bone. The `.glb` is a Blob in the artwork database (`image-model-…`, model/gltf-binary) until
 published as `mdl-<character id>-<hash>.glb`. Guide for modellers: `docs/3D_MODEL_GUIDE.md`.
 
+**PR 6 (14 Dec): ground shadow.** `shadow3d.js`: no light, just the body flattened onto the floor (optionally slanted by `lean` / `back`) into a small texture, softened and drawn as a dark plane under the feet at the floor height; in a jump it lightens and softens with `lift`. Settings `body3d.shadow`; on by default.
+
 **PR 5 (14 Dec): the rig moved to fit a model.** `rigFromModel(model, {restRig, keep})`: when every needed part's node origin
 is its joint (hips = pelvis, chest = waist, upper arms = shoulders, head = base of skull, lower arm = elbow, hand = wrist, lower
 leg = knee, foot = ankle, hair / hairEnd), a new 2D rest rig is built from those origins (x forward, y up; Near = Far), scaled so

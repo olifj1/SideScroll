@@ -232,7 +232,17 @@
       enabled: !!body.enabled,
       shoulder: num(body.shoulder, 0.085, 0, 0.5), hip: num(body.hip, 0.055, 0, 0.5),
       toward: num(body.toward, 0, -45, 45), shade: num(body.shade, 0, 0, 1),
+      shadow: cleanShadow(body.shadow),
       parts
+    };
+  }
+  // The ground shadow (shadow3d.js): on by default; lean / back slant it (metres sideways / away per metre of height).
+  const SHADOW_DEFAULT = Object.freeze({ on: true, strength: 0.5, softness: 0.5, lean: 0, back: 0.3, fade: 1 });
+  function cleanShadow(raw) {
+    const r = raw && typeof raw === 'object' ? raw : {};
+    return {
+      on: r.on !== false, strength: num(r.strength, SHADOW_DEFAULT.strength, 0, 1), softness: num(r.softness, SHADOW_DEFAULT.softness, 0, 1),
+      lean: num(r.lean, SHADOW_DEFAULT.lean, -1, 1), back: num(r.back, SHADOW_DEFAULT.back, -1, 1), fade: num(r.fade, SHADOW_DEFAULT.fade, 0.1, 3)
     };
   }
   const isOn = body => !!(body && body.enabled && Array.isArray(body.parts) && body.parts.length);
@@ -379,7 +389,7 @@
   root.SideScrollShapes3D = Object.freeze({
     M, DEG, SHAPES, BONES: ALL_BONES, MAIN_BONES: BONES, otherSide, boneLabel,
     shapes: { lathe, limb, ball, cone, box },
-    clean, cleanPart, cleanTexture, cleanModelRef, isOn, starter, newPartId,
+    clean, cleanPart, cleanTexture, cleanModelRef, cleanShadow, SHADOW_DEFAULT, isOn, starter, newPartId,
     joints, boneFrame, partLocal, meshFor, pose, headingFor, worldMatrix, turn, nearIsLeft
   });
 })();
