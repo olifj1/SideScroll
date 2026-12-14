@@ -189,6 +189,7 @@ listed separately in `sidescroll.js` (`editorAssetGroups`) and in `builtin-asset
 (`window.SideScrollBuiltInAssets`: `list()` a fresh copy, `get(name)`; Asset Lab's `ASSETS` and
 Character Lab's scene objects).
 
+**Imported terrain textures:** a terrain surface def (`sidescroll.terrain-surfaces.v1` `defs`, read by `normaliseTerrainSurfaceState` in sidescroll.js and world-lab.js) may carry `art {kind 'indexeddb'|'bundled'}` like an imported asset; World Lab → Terrain Surfaces → *+ Import texture…* (`importSurfaceTexture`: PNG ≤ 1024 px via `AssetLibrary.putArt`, ids `custom-…`; Rename / Remove). The game's `terrainSurfaceTexture` loads it through `createRepeatingImageTexture` (which accepts a promised URL). Publish: `publish-lab.js` adds the picture to `assetArt`, `bake_project.py` `publish_terrain_art` / `tidy_terrain_art` write `assets/terrain-<id>-<hash>.png`.
 **Asset interactions** (`asset-interactions.js`, `window.SideScrollInteractions`, key
 `sidescroll.asset-interactions.v1`, Assets area): what the player can do to an asset, per asset name —
 `{inspect: {title, text, large, flag?}, collect: {label, description, flag?}, wear: {holdsInventory,

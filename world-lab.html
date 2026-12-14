@@ -9,7 +9,7 @@
   <meta name="theme-color" content="#11191d">
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="world-lab.css?v=1.1.70">
+  <link rel="stylesheet" href="world-lab.css?v=1.1.71">
   <title>World Lab · SideScroll</title>
 </head>
 <body>
@@ -133,6 +133,12 @@
           <h3>Surface library</h3>
           <p class="muted">Tap a material to make it the target for the next blend. The timeline also previews the active texture in solid Surface regions.</p>
           <div class="wl-surface-library" id="wl-surface-library"></div>
+          <div class="wl-surface-import-row">
+            <button type="button" id="wl-surface-import">+ Import texture…</button>
+            <input type="file" id="wl-surface-file" accept="image/png,image/jpeg,image/webp" hidden>
+            <span class="muted">A square picture that tiles seamlessly works best. It is stored on this device; Publish Lab publishes it.</span>
+          </div>
+          <div class="wl-surface-manage" id="wl-surface-manage" hidden></div>
           <h3>Add surface blend</h3>
           <div class="wl-form-grid">
             <label>From <input id="wl-surface-from" type="text" value="Woodland Dirt" readonly></label>
@@ -192,6 +198,6 @@
   <script src="asset-library.js?v=1.1.171"></script>
   <script src="logic-core.js?v=1.1.163"></script>
   <script src="sequence-data.js?v=1.1.165"></script>
-  <script src="world-lab.js?v=1.1.98"></script>
+  <script src="world-lab.js?v=1.1.99"></script>
 </body>
 </html>

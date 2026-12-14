@@ -137,3 +137,8 @@ body.wl-terrain-expanded .wl-terrain-track.detail{display:block}
 .wl-start-flag{pointer-events:auto;position:absolute;top:30px;left:50%;transform:translateX(-50%);min-width:44px;height:22px;border:1px solid rgba(255,255,255,.6);border-radius:7px;background:#7ed896;color:#11261a;padding:0 6px;font-size:8px;font-weight:900;letter-spacing:.06em;box-shadow:0 4px 12px rgba(0,0,0,.35);touch-action:none;user-select:none;white-space:nowrap}
 .wl-start-line.unset .wl-start-flag{opacity:.6}
 .wl-start-flag.selected{outline:2px solid #fff;outline-offset:2px}
+.wl-surface-import-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 8px}
+.wl-surface-import-row .muted{flex:1 1 180px;font-size:12px}
+.wl-surface-manage{display:flex;align-items:center;gap:8px;margin:0 0 12px}
+.wl-surface-manage[hidden]{display:none}
+.wl-surface-manage strong{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

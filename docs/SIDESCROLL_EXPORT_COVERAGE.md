@@ -1,5 +1,12 @@
 # SideScroll — Export and Recovery Coverage
 
+## 14 December 2026 — Imported terrain textures
+- A terrain surface in `sidescroll.terrain-surfaces.v1` (`defs[id]`, ids `custom-<time>-<rand>`) may carry
+  `art {kind:'indexeddb', id 'asset-art-…', width, height} | {kind:'bundled', file 'terrain-<id>-<hash>.png'}`. The picture is
+  a PNG in the artwork database (asset-library.js `putArt`), so Project Backup captures and restores it like any artwork.
+  Publish Lab adds it to the package's `assetArt`; `tools/bake_project.py` writes `terrain-<id>-<hash>.png` (into the
+  project's assets in a project) and removes unused ones. No new storage key.
+
 ## 14 December 2026 — Made models on 3D bodies (3D PR 4)
 - A 3D body part may be `{shape:'model', model {kind:'indexeddb', id 'image-model-…'} | {kind:'bundled', file 'mdl-….glb'},
   node, m, size}` (in the setup, so saved with it). The `.glb` is a Blob (type model/gltf-binary) in the artwork database:

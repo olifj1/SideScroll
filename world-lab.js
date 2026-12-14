@@ -532,13 +532,21 @@
     syncUndoUi();
   }
 
+  // A surface the author imported: its picture is on this device (indexeddb) until published, then a file in assets/ (bundled).
+  function cleanSurfaceArt(art){
+    if(!art||typeof art!=='object')return null;
+    const base={...(Number.isFinite(art.width)?{width:art.width}:{}),...(Number.isFinite(art.height)?{height:art.height}:{})};
+    if(art.kind==='indexeddb'&&typeof art.id==='string'&&art.id)return{kind:'indexeddb',id:art.id,...base};
+    if(art.kind==='bundled'&&typeof art.file==='string'&&/^[\w.-]+\.png$/.test(art.file))return{kind:'bundled',file:art.file,...base};
+    return null;
+  }
   function defaultTerrainSurfaceState(){
     return {version:1,defs:clone(TERRAIN_SURFACE_DEFS),defaultSurface:'woodland-dirt',transitions:[]};
   }
   function normaliseTerrainSurfaceState(raw){
     const defaults=defaultTerrainSurfaceState(),src=raw&&typeof raw==='object'?clone(raw):{},defs=clone(TERRAIN_SURFACE_DEFS);
     const rawDefs=src.defs&&typeof src.defs==='object'?src.defs:{};
-    for(const [id,def] of Object.entries(rawDefs))if(!defs[id]&&def&&typeof def==='object')defs[id]={id,label:String(def.label||id).slice(0,60),colour:String(def.colour||'#7d8587'),...(def.plain===true?{plain:true}:{})};
+    for(const [id,def] of Object.entries(rawDefs))if(!defs[id]&&def&&typeof def==='object'){const art=cleanSurfaceArt(def.art);defs[id]={id,label:String(def.label||id).slice(0,60),colour:String(def.colour||'#7d8587'),...(def.plain===true?{plain:true}:{}),...(art?{art}:{})};}
     const ids=Object.keys(defs),out={version:1,defs,defaultSurface:defs[src.defaultSurface]?src.defaultSurface:defaults.defaultSurface,transitions:[]};
     const rawTransitions=(Array.isArray(src.transitions)?src.transitions:[]).map((item,index)=>({item,index,start:snapTo(number(item?.startX,100+index*80),RANGE_SNAP)})).sort((a,b)=>a.start-b.start);
     let previousEnd=-Infinity,current=out.defaultSurface;
@@ -552,14 +560,79 @@
   }
   function loadTerrainSurfaceState(){return normaliseTerrainSurfaceState(loadJson(STORAGE.terrainSurfaces,null));}
   function saveTerrainSurfaceState(){state.terrainSurfaces=normaliseTerrainSurfaceState(state.terrainSurfaces);saveJson(STORAGE.terrainSurfaces,state.terrainSurfaces);refreshTerrainSurfaceUi();syncSurfaceAddPreview();syncUndoUi();}
-  function surfaceDefs(){return state.terrainSurfaces?.defs||TERRAIN_SURFACE_DEFS;} function surfaceIds(){return Object.keys(surfaceDefs());} function surfaceDef(id){return surfaceDefs()[id]||null;} function surfaceLabel(id){return surfaceDef(id)?.label||id||'Surface';} function surfaceColour(id){return surfaceDef(id)?.colour||'#7d8587';} function surfacePreview(id){return (window.SideScrollAssetPath||(url=>url))(surfaceDef(id)?.preview||'');} function surfaceDescription(id){return surfaceDef(id)?.description||'';}
+  function surfaceDefs(){return state.terrainSurfaces?.defs||TERRAIN_SURFACE_DEFS;} function surfaceIds(){return Object.keys(surfaceDefs());} function surfaceDef(id){return surfaceDefs()[id]||null;} function surfaceLabel(id){return surfaceDef(id)?.label||id||'Surface';} function surfaceColour(id){return surfaceDef(id)?.colour||'#7d8587';} function surfacePreview(id){const def=surfaceDef(id);if(def?.art?.kind==='bundled')return (window.SideScrollAssetPath||(url=>url))(def.art.file);if(def?.art?.kind==='indexeddb')return surfaceArtUrls.get(id)||'';return (window.SideScrollAssetPath||(url=>url))(def?.preview||'');} function surfaceDescription(id){return surfaceDef(id)?.description||'';}
   function surfacePreviewStyle(id){const url=surfacePreview(id),colour=surfaceColour(id);return url?`background-color:${colour};background-image:url('${escapeAttr(url)}')`:`background:${colour}`;}
   function applySurfacePreview(el,labelEl,id){if(!el)return;const url=surfacePreview(id);el.style.backgroundImage=url?`url('${url}')`:'';el.style.backgroundColor=surfaceColour(id);el.title=surfaceDescription(id)||surfaceLabel(id);if(labelEl)labelEl.textContent=surfaceLabel(id);}
   function findSurfaceTransition(id){return state.terrainSurfaces?.transitions?.find(item=>item.id===id)||null;} function surfaceTransitionAt(x){return (state.terrainSurfaces?.transitions||[]).find(item=>x>=item.startX&&x<=item.endX)||null;}
   function surfaceStateBefore(x){let current=state.terrainSurfaces?.defaultSurface||'woodland-dirt';for(const item of state.terrainSurfaces?.transitions||[]){if(x<item.startX)break;if(x<=item.endX)return item.from;current=item.to;}return current;}
   function surfaceStateAt(x){const transition=surfaceTransitionAt(x);if(transition){const t=RigClamp((x-transition.startX)/Math.max(.001,transition.endX-transition.startX),0,1);return{from:transition.from,to:transition.to,t,transition};}const id=surfaceStateBefore(x);return{from:id,to:id,t:0,transition:null};}
-  function renderSurfaceLibrary(){if(!els.surfaceLibrary)return;const selected=els.surfaceTo?.value||'';els.surfaceLibrary.innerHTML=surfaceIds().map(id=>{const def=surfaceDef(id);return `<button type="button" class="wl-surface-card${id===selected?' selected':''}" data-surface-id="${escapeAttr(id)}" title="${escapeAttr(surfaceDescription(id)||surfaceLabel(id))}"><span class="wl-surface-card-thumb" style="${surfacePreviewStyle(id)}"></span><span class="wl-surface-card-copy"><strong>${escapeHtml(surfaceLabel(id))}</strong><small>${escapeHtml(surfaceDescription(id))}</small></span></button>`;}).join('');els.surfaceLibrary.querySelectorAll('[data-surface-id]').forEach(button=>button.addEventListener('click',()=>{const id=button.dataset.surfaceId;if(els.surfaceTo&&surfaceDef(id)){els.surfaceTo.value=id;syncSurfaceAddPreview();renderSurfaceLibrary();}}));}
-  function refreshTerrainSurfaceUi(){if(!state.terrainSurfaces)return;const ids=surfaceIds();if(els.surfaceDefault){els.surfaceDefault.innerHTML=ids.map(id=>`<option value="${escapeAttr(id)}">${escapeHtml(surfaceLabel(id))}</option>`).join('');els.surfaceDefault.value=surfaceDef(state.terrainSurfaces.defaultSurface)?state.terrainSurfaces.defaultSurface:ids[0];}if(els.surfaceTo){const previous=els.surfaceTo.value;els.surfaceTo.innerHTML=ids.map(id=>`<option value="${escapeAttr(id)}">${escapeHtml(surfaceLabel(id))}</option>`).join('');els.surfaceTo.value=surfaceDef(previous)?previous:(ids.find(id=>id!==state.terrainSurfaces.defaultSurface)||ids[0]);}applySurfacePreview(els.surfaceDefaultPreview,els.surfaceDefaultPreviewLabel,state.terrainSurfaces.defaultSurface);applySurfacePreview(els.surfaceTargetPreview,els.surfaceTargetPreviewLabel,els.surfaceTo?.value||ids[0]);renderSurfaceLibrary();}
+  // Imported textures: object URLs for pictures on this device (resolved once, then the library is drawn again).
+  const surfaceArtUrls=new Map();
+  function resolveSurfaceArtUrls(){
+    if(!AssetLib)return;
+    for(const id of surfaceIds()){
+      const art=surfaceDef(id)?.art;
+      if(art?.kind!=='indexeddb'||surfaceArtUrls.has(id))continue;
+      surfaceArtUrls.set(id,'');
+      AssetLib.artUrl({art}).then(url=>{surfaceArtUrls.set(id,url);renderSurfaceLibrary();applySurfacePreview(els.surfaceDefaultPreview,els.surfaceDefaultPreviewLabel,state.terrainSurfaces.defaultSurface);applySurfacePreview(els.surfaceTargetPreview,els.surfaceTargetPreviewLabel,els.surfaceTo?.value||'');}).catch(()=>surfaceArtUrls.delete(id));
+    }
+  }
+  // A picture → a PNG of at most 1024 px on its longest side (the game tiles it at 1024 anyway) and its average colour.
+  function textureFromFile(file){
+    return new Promise((resolve,reject)=>{
+      if(!file||!/^image\//i.test(file.type||'')&&!/\.(png|jpe?g|webp)$/i.test(file.name||''))return reject(Error('Choose a picture (PNG, JPG or WebP).'));
+      const url=URL.createObjectURL(file),image=new Image();
+      image.onload=()=>{
+        try{
+          const k=Math.min(1,1024/Math.max(image.naturalWidth,image.naturalHeight)),w=Math.max(1,Math.round(image.naturalWidth*k)),h=Math.max(1,Math.round(image.naturalHeight*k));
+          const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(image,0,0,w,h);
+          const t=document.createElement('canvas');t.width=t.height=8;const tx=t.getContext('2d',{willReadFrequently:true});tx.drawImage(image,0,0,8,8);
+          const d=tx.getImageData(0,0,8,8).data;let r=0,g=0,b=0;for(let i=0;i<d.length;i+=4){r+=d[i];g+=d[i+1];b+=d[i+2];}
+          const n=d.length/4,hex='#'+[r,g,b].map(v=>Math.round(v/n).toString(16).padStart(2,'0')).join('');
+          URL.revokeObjectURL(url);
+          c.toBlob(blob=>blob?resolve({blob,width:w,height:h,colour:hex}):reject(Error('That picture could not be converted.')),'image/png');
+        }catch(error){URL.revokeObjectURL(url);reject(error);}
+      };
+      image.onerror=()=>{URL.revokeObjectURL(url);reject(Error('That file could not be read as a picture.'));};
+      image.src=url;
+    });
+  }
+  const isCustomSurface=id=>!!surfaceDef(id)?.art;
+  async function importSurfaceTexture(file){
+    if(!AssetLib){alert('Imported pictures are unavailable on this page.');return;}
+    try{
+      const tex=await textureFromFile(file);
+      const art_id=await AssetLib.putArt(tex.blob);
+      const id=`custom-${Date.now().toString(36)}-${Math.floor(Math.random()*46655).toString(36)}`;
+      const label=String(file.name||'Texture').replace(/\.[^.]+$/,'').replace(/[-_]+/g,' ').trim().slice(0,60)||'Texture';
+      state.terrainSurfaces.defs[id]={id,label,colour:tex.colour,description:'Imported texture.',art:{kind:'indexeddb',id:art_id,width:tex.width,height:tex.height}};
+      saveTerrainSurfaceState();
+      if(els.surfaceTo){els.surfaceTo.value=id;syncSurfaceAddPreview();renderSurfaceLibrary();}
+    }catch(error){alert(error.message||String(error));}
+  }
+  function renderSurfaceManage(){
+    const box=$('wl-surface-manage');if(!box)return;
+    const id=els.surfaceTo?.value||'';
+    if(!isCustomSurface(id)){box.hidden=true;box.replaceChildren();return;}
+    box.hidden=false;box.replaceChildren();
+    const name=document.createElement('strong');name.textContent=surfaceLabel(id);
+    const rename=document.createElement('button');rename.type='button';rename.textContent='Rename';
+    rename.addEventListener('click',()=>{const next=prompt('Name for this texture',surfaceLabel(id));if(next&&next.trim()){surfaceDef(id).label=next.trim().slice(0,60);saveTerrainSurfaceState();renderSurfaceLibrary();}});
+    const remove=document.createElement('button');remove.type='button';remove.textContent='Remove';
+    remove.addEventListener('click',async()=>{
+      const used=state.terrainSurfaces.defaultSurface===id||state.terrainSurfaces.transitions.some(t=>t.from===id||t.to===id);
+      if(used){alert('This texture is in use: it is the default surface or part of a surface blend. Change those first.');return;}
+      if(!confirm(`Remove “${surfaceLabel(id)}”? Its picture is deleted from this device.`))return;
+      const art=surfaceDef(id).art;delete state.terrainSurfaces.defs[id];surfaceArtUrls.delete(id);
+      if(art.kind==='indexeddb'&&!surfaceIds().some(o=>surfaceDef(o)?.art?.id===art.id))await AssetLib?.deleteArt(art.id).catch(()=>{});
+      saveTerrainSurfaceState();
+    });
+    box.append(name,rename,remove);
+  }
+  function renderSurfaceLibrary(){if(!els.surfaceLibrary)return;const selected=els.surfaceTo?.value||'';els.surfaceLibrary.innerHTML=surfaceIds().map(id=>{const def=surfaceDef(id);return `<button type="button" class="wl-surface-card${id===selected?' selected':''}" data-surface-id="${escapeAttr(id)}" title="${escapeAttr(surfaceDescription(id)||surfaceLabel(id))}"><span class="wl-surface-card-thumb" style="${surfacePreviewStyle(id)}"></span><span class="wl-surface-card-copy"><strong>${escapeHtml(surfaceLabel(id))}</strong><small>${escapeHtml(surfaceDescription(id))}</small></span></button>`;}).join('');els.surfaceLibrary.querySelectorAll('[data-surface-id]').forEach(button=>button.addEventListener('click',()=>{const id=button.dataset.surfaceId;if(els.surfaceTo&&surfaceDef(id)){els.surfaceTo.value=id;syncSurfaceAddPreview();renderSurfaceLibrary();}}));renderSurfaceManage();}
+  $('wl-surface-import')?.addEventListener('click',()=>$('wl-surface-file')?.click());
+  $('wl-surface-file')?.addEventListener('change',async event=>{const file=event.target.files?.[0];event.target.value='';if(file)await importSurfaceTexture(file);});
+  function refreshTerrainSurfaceUi(){if(!state.terrainSurfaces)return;const ids=surfaceIds();if(els.surfaceDefault){els.surfaceDefault.innerHTML=ids.map(id=>`<option value="${escapeAttr(id)}">${escapeHtml(surfaceLabel(id))}</option>`).join('');els.surfaceDefault.value=surfaceDef(state.terrainSurfaces.defaultSurface)?state.terrainSurfaces.defaultSurface:ids[0];}if(els.surfaceTo){const previous=els.surfaceTo.value;els.surfaceTo.innerHTML=ids.map(id=>`<option value="${escapeAttr(id)}">${escapeHtml(surfaceLabel(id))}</option>`).join('');els.surfaceTo.value=surfaceDef(previous)?previous:(ids.find(id=>id!==state.terrainSurfaces.defaultSurface)||ids[0]);}applySurfacePreview(els.surfaceDefaultPreview,els.surfaceDefaultPreviewLabel,state.terrainSurfaces.defaultSurface);applySurfacePreview(els.surfaceTargetPreview,els.surfaceTargetPreviewLabel,els.surfaceTo?.value||ids[0]);renderSurfaceLibrary();resolveSurfaceArtUrls();}
   function syncSurfaceAddPreview(){if(!els.surfaceSummary)return;const x=number(els.surfaceStart?.value,100),inside=surfaceTransitionAt(x),from=surfaceStateBefore(x),to=els.surfaceTo?.value||from;els.surfaceSummary.textContent=inside?`That start point is already inside ${surfaceLabel(inside.from)} → ${surfaceLabel(inside.to)}. Move it outside the existing blend.`:`${surfaceLabel(from)} is active at ${round(x,1)} m · target: ${surfaceLabel(to)}.`;if(els.surfaceFrom)els.surfaceFrom.value=surfaceLabel(from);applySurfacePreview(els.surfaceTargetPreview,els.surfaceTargetPreviewLabel,to);}
   function addTerrainSurfaceTransition(){const start=snapTo(number(els.surfaceStart?.value,100),RANGE_SNAP),end=Math.max(start+RANGE_SNAP,snapTo(number(els.surfaceEnd?.value,start+20),RANGE_SNAP)),list=state.terrainSurfaces.transitions||[];if(surfaceTransitionAt(start)||surfaceTransitionAt(end-.001)||list.some(t=>start<t.endX&&end>t.startX)){toast('Terrain surface blends cannot overlap.');return;}const from=surfaceStateBefore(start),to=els.surfaceTo?.value;if(!surfaceDef(to)){toast('Choose a valid target surface.');return;}if(to===from){toast('Choose a different target surface.');return;}pushHistory('Add terrain surface transition');const item={id:uniqueId('surface'),from,to,startX:start,endX:end};state.terrainSurfaces.transitions.push(item);state.terrainSurfaces=normaliseTerrainSurfaceState(state.terrainSurfaces);saveTerrainSurfaceState();state.selected={kind:'surface-transition',id:item.id};render();toast(`${surfaceLabel(from)} → ${surfaceLabel(to)} surface blend added.`);}
 

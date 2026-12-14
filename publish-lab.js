@@ -56,6 +56,7 @@
   // Imported assets: art on this phone (IndexedDB) and the same art published as a
   // file count as the same when its size and byte count match.
   const ASSET_LIBRARY_KEY = 'sidescroll.asset-library.v1';
+  const TERRAIN_SURFACES_KEY = 'sidescroll.terrain-surfaces.v1';
   const AssetLib = window.SideScrollAssetLibrary || null;
   function assetLibraryCanon(raw) {
     try {
@@ -214,6 +215,23 @@
           });
         }
         if (missing.length) throw Error(`the artwork of ${missing.join(', ')} is not on this device. Publish from the device that imported it.`);
+      }
+      // Imported terrain textures (World Lab) travel the same way, by their image ids in assetArt.
+      if (storage[TERRAIN_SURFACES_KEY] && AssetLib) {
+        pkg.assetArt ||= {};
+        let defs = {};
+        try { defs = JSON.parse(storage[TERRAIN_SURFACES_KEY])?.defs || {}; } catch (_) {}
+        for (const def of Object.values(defs)) {
+          if (def?.art?.kind !== 'indexeddb' || pkg.assetArt[def.art.id]) continue;
+          const blob = await AssetLib.getArt(def.art.id).catch(() => null);
+          if (!blob) throw Error(`the texture “${def.label || def.id}” is not on this device. Publish from the device that imported it.`);
+          pkg.assetArt[def.art.id] = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result);
+            reader.onerror = () => reject(reader.error || Error('Artwork could not be read'));
+            reader.readAsDataURL(blob);
+          });
+        }
       }
       if (selected.areas.has(ROLES_AREA)) pkg.registryShared = sharedLists({ roles: Registry.roles(), categories: Registry.categories() });
       const text = JSON.stringify(pkg);
