@@ -2076,7 +2076,8 @@
       image.src = assetPath(src);
     };
 
-    loadIntoTexture(url);
+    if (url && typeof url.then === 'function') url.then(loadIntoTexture, () => finishVisualLoad());
+    else loadIntoTexture(url);
     return tex;
   }
 
@@ -2116,7 +2117,11 @@
     const key=terrainSurfaceDef(id)?id:'woodland-dirt';
     if(!terrainSurfaceTextureCache.has(key)){
       const def=terrainSurfaceDef(key);
-      if(def?.asset){
+      if(def?.art){
+        // An imported texture (World Lab): a file in assets/ once published, else the picture stored on this device.
+        const url=def.art.kind==='bundled'?def.art.file:window.SideScrollAssetLibrary?.artUrl({art:def.art});
+        terrainSurfaceTextureCache.set(key,createRepeatingImageTexture(url||'',`${def.label||key} terrain surface`,{placeholderColor:def.colour||'#807566',potSize:1024}));
+      }else if(def?.asset){
         terrainSurfaceTextureCache.set(key,createRepeatingImageTexture(def.asset,`${def.label||key} terrain surface`,{
           placeholderColor:def.colour||'#807566',
           potSize:1024
@@ -3210,7 +3215,9 @@ document.addEventListener('keydown',event=>{
     const rawDefs=src.defs&&typeof src.defs==='object'?src.defs:{};
     for(const [id,def] of Object.entries(rawDefs)){
       if(defs[id]||!def||typeof def!=='object')continue;
-      defs[id]={id,label:String(def.label||id).slice(0,60),colour:String(def.colour||'#7d8587'),...(def.plain===true?{plain:true}:{})};
+      const art=def.art&&def.art.kind==='indexeddb'&&typeof def.art.id==='string'&&def.art.id?{kind:'indexeddb',id:def.art.id}
+        :def.art&&def.art.kind==='bundled'&&/^[\w.-]+\.png$/.test(String(def.art.file||''))?{kind:'bundled',file:def.art.file}:null;
+      defs[id]={id,label:String(def.label||id).slice(0,60),colour:String(def.colour||'#7d8587'),...(def.plain===true?{plain:true}:{}),...(art?{art}:{})};
     }
     const ids=Object.keys(defs),defaultSurface=defs[src.defaultSurface]?src.defaultSurface:'woodland-dirt';
     const out={version:1,defs,defaultSurface,transitions:[]};

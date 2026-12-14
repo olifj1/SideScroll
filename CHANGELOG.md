@@ -4,6 +4,12 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 `docs/patch-notes/`; history before that is in `docs/archive/SIDESCROLL_TASKS.md`.
 
 ## Unreleased
+- **Import terrain textures.** World Lab → Terrain Surfaces → **+ Import texture…**: pick a picture (PNG, JPG or WebP;
+  stored as a PNG of at most 1024 px on this device) and it becomes a new surface in the library, usable as the default
+  surface or in any surface blend and drawn by the game like the built-in ones. Rename / Remove (refused while the
+  surface is the default or in a blend). A surface def gets `art {kind 'indexeddb'|'bundled'}`: Publish Lab carries the
+  picture in the package (`assetArt`) and `tools/bake_project.py` writes it to `assets/terrain-<surface id>-<hash>.png`
+  (`publish_terrain_art` / `tidy_terrain_art`). Project Backup already carries the picture (artwork database). No new storage key.
 - **Ground shadow for 3D bodies (3D PR 6).** A soft shadow under a 3D character, so it sits on the floor. No light is
   involved: the posed body is squashed flat onto the floor (a white silhouette from above, `shadow3d.js`), softened and
   drawn on a flat plane under the feet, with the scene's fog. It follows the floor height, also in a jump, where it

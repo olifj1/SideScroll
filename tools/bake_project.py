@@ -69,6 +69,7 @@ ROLES_AREA = 'CharacterRoles'  # Publish Lab area id for the registry's roles & 
 CHARACTER_ID = re.compile(r'^(char-[1-3]|user-[a-z0-9-]{5,40})$')
 ASSET_LIBRARY_KEY = 'sidescroll.asset-library.v1'  # imported assets (asset-library.js)
 ASSET_NAME = re.compile(r'^asset-[a-z0-9]+-[a-z0-9]+$')
+TERRAIN_SURFACES_KEY = 'sidescroll.terrain-surfaces.v1'  # terrain surfaces, incl. imported textures (World Lab)
 ASSET_FILE = re.compile(r'^(asset-[a-z0-9]+-[a-z0-9]+)-[0-9a-f]{10}\.png$')
 EMPTY = {
     LIBRARY_KEY: lambda: {'schema': 'animlab.character-library.v1', 'entries': []},
@@ -338,6 +339,47 @@ def warn_phone_only_art(storage, report):
                                           'Export the character in Character Lab and bake that file too.')
 
 
+def publish_terrain_art(storage, art_map, report):
+    """Move imported terrain textures' IndexedDB pictures (carried in a publish package's assetArt)
+    into assets/terrain-<surface id>-<hash>.png and point each surface at that file."""
+    surfaces = read_json(storage, TERRAIN_SURFACES_KEY)
+    changed = False
+    for sid, d in (surfaces.get('defs') or {}).items():
+        art = d.get('art') or {}
+        if art.get('kind') != 'indexeddb':
+            continue
+        if not re.match(r'^custom-[a-z0-9]+-[a-z0-9]+$', sid):
+            sys.exit(f'Terrain texture has an invalid id: {sid!r}')
+        data = (art_map or {}).get(art.get('id'))
+        if not data:
+            continue
+        header, b64 = data.split(',', 1)
+        if header != 'data:image/png;base64':
+            sys.exit(f'{d.get("label", sid)}: texture is not a PNG.')
+        png = base64.b64decode(b64)
+        file = f'terrain-{sid}-{hashlib.sha256(png).hexdigest()[:10]}.png'
+        (ASSETS_DIR / file).write_bytes(png)
+        d['art'] = {'kind': 'bundled', 'file': file, 'width': art.get('width'), 'height': art.get('height')}
+        report['art'].append(f'{file} ({len(png):,} bytes) · {d.get("label", sid)}')
+        changed = True
+    if changed:
+        storage[TERRAIN_SURFACES_KEY] = compact(surfaces)
+
+
+def tidy_terrain_art(storage, report):
+    """Remove published terrain textures nothing refers to any more; note ones still phone-only."""
+    defs = (read_json(storage, TERRAIN_SURFACES_KEY).get('defs') or {}).values()
+    used = {d['art']['file'] for d in defs if (d.get('art') or {}).get('kind') == 'bundled'}
+    for path in ASSETS_DIR.glob('terrain-custom-*.png'):
+        if path.name not in used:
+            path.unlink()
+            report['removed'].append(path.name)
+    for d in defs:
+        if (d.get('art') or {}).get('kind') == 'indexeddb':
+            report['warnings'].append(f'Terrain texture "{d.get("label", d.get("id"))}": picture is still phone-only. '
+                                      'Publish the World area from Publish Lab on the phone that imported it.')
+
+
 def publish_asset_art(storage, art_map, report):
     """Move imported assets' IndexedDB art (carried in a publish package's
     assetArt) into assets/<asset name>-<hash>.png and point each entry at it."""
@@ -497,6 +539,7 @@ def main(paths):
     for pkg in publishes:
         bake_publish_areas(storage, pkg, catalogue, report)
         publish_asset_art(storage, pkg.get('assetArt'), report)
+        publish_terrain_art(storage, pkg.get('assetArt'), report)
     rename_keys(storage, renamed)
     for key in list(storage):
         storage[key] = migrate_raw(key, storage[key])
@@ -509,6 +552,7 @@ def main(paths):
     characters = [c for c in previous_characters if c['id'] not in {p['id'] for p in published}] + published
     warn_phone_only_art(storage, report)
     tidy_asset_art(storage, report)
+    tidy_terrain_art(storage, report)
 
     data = {'schema': 'sidescroll.project-defaults.v1', 'exportedAt': exported_at,
             'characters': characters, 'renamedKeys': renamed, 'storage': dict(sorted(storage.items()))}
