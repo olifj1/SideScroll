@@ -3027,7 +3027,13 @@
   });
   // + Add: one button, a short menu of ways to add an asset (more can join it later).
   const addBtn=document.getElementById('assetlab-add'), addMenu=document.getElementById('assetlab-add-menu');
-  const setAddMenu=open=>{if(!addMenu)return;addMenu.hidden=!open;addBtn?.setAttribute('aria-expanded',String(open));};
+  const setAddMenu=open=>{
+    if(!addMenu)return;
+    addMenu.hidden=!open;addBtn?.setAttribute('aria-expanded',String(open));
+    // The menu is taller than a phone screen: it takes the room below the button and scrolls.
+    if(open){addMenu.scrollTop=0;addMenu.style.maxHeight=Math.max(120,(window.visualViewport?.height||window.innerHeight)-addMenu.getBoundingClientRect().top-10)+'px';}
+  };
+  window.addEventListener('resize',()=>setAddMenu(false));
   addBtn?.addEventListener('click',event=>{event.stopPropagation();setAddMenu(addMenu.hidden);});
   addMenu?.addEventListener('click',()=>setAddMenu(false));
   document.addEventListener('click',event=>{if(addMenu&&!addMenu.hidden&&!event.target.closest('.assetlab-add'))setAddMenu(false);});
