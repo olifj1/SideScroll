@@ -82,6 +82,11 @@
         for (const tk of ['kind', 'id', 'file']) if (typeof v[tk] === 'string') t[tk] = v[tk].slice(0, 160);
         out.texture = t;
       }
+      else if (k === 'model' && v && typeof v === 'object') {
+        const t = {};
+        for (const tk of ['kind', 'id', 'file']) if (typeof v[tk] === 'string') t[tk] = v[tk].slice(0, 160);
+        out.model = t;
+      }
     }
     return out;
   }

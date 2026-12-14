@@ -12,7 +12,10 @@
   const O = window.SideScrollObjects3D, Lib = window.SideScrollAssetLibrary, host = window.AssetLabHost;
   const section = document.getElementById('assetlab-object3d-section');
   const newBtn = document.getElementById('assetlab-new-object3d');
-  if (!O || !Lib || !host || !section || !O.preview()) { if (newBtn) newBtn.hidden = true; return; }
+  const importBtn = document.getElementById('assetlab-import-model');
+  const Models = window.SideScrollModels3D;
+  if (!O || !Lib || !host || !section || !O.preview()) { if (newBtn) newBtn.hidden = true; if (importBtn) importBtn.hidden = true; return; }
+  if (!Models && importBtn) importBtn.hidden = true;
 
   const css = document.createElement('style');
   css.textContent = `
@@ -130,6 +133,48 @@
   });
   O.preview().onLoad(() => host.redraw());
 
+  // ---- Made models (.glb, models3d.js) --------------------------------------------------------------
+  const modelPicker = Object.assign(document.createElement('input'), { type: 'file', accept: '.glb,model/gltf-binary', hidden: true });
+  modelPicker.dataset.object3dModel = '';
+  document.body.appendChild(modelPicker);
+  let modelFor = null; // null: a new asset; {add:true}: another part of this one; {replace: part id}
+  const pickModel = what => { modelFor = what; modelPicker.click(); };
+  importBtn?.addEventListener('click', () => pickModel(null));
+  modelPicker.addEventListener('change', async () => {
+    const file = modelPicker.files?.[0], what = modelFor;
+    modelPicker.value = '';
+    if (!file) return;
+    try {
+      if (file.size > 8 * 1024 * 1024 && !confirm(`This model is ${(file.size / 1048576).toFixed(1)} MB. Big files load slowly on a phone and make backups large. Import it anyway?`)) return;
+      const buffer = await file.arrayBuffer();
+      const model = Models.parse(buffer), info = Models.summary(model);
+      const ref = await Models.put(buffer);
+      Models.remember(ref, model);
+      const name = file.name.replace(/\.glb$/i, '').replace(/[_]+/g, ' ').trim().slice(0, 40) || '3D model';
+      const part = O.modelPart(ref, name, info);
+      if (what?.replace) {
+        write(a => {
+          const i = a.parts.findIndex(x => x.id === what.replace);
+          if (i < 0) return;
+          const old = a.parts[i];
+          a.parts[i] = O.cleanPart({ ...part, id: old.id, x: old.x, y: old.y, z: old.z, tx: old.tx, ty: old.ty, tz: old.tz, size: old.size, mirror: old.mirror, colour: old.colour });
+        });
+      } else if (what?.add) {
+        selectedId = part.id;
+        write(a => a.parts.push(part));
+      } else {
+        const art = O.clean({ shade: 0.35, parts: [part] });
+        const entry = Lib.add({
+          label: name, group: '3D OBJECTS', scope: host.filter() === 'puzzle' ? 'puzzle' : 'environment', category: 'dressing',
+          height: Math.max(0.25, Math.min(12, art.height / 1000)), groundLine: 0, art
+        });
+        selectedId = part.id;
+        host.show(entry.name);
+        host.saved(art.height / 1000 > 12 ? 'Model imported · shown 12 m tall (the largest)' : 'Model imported');
+      }
+    } catch (error) { alert(error.message || String(error)); }
+  });
+
   // ---- New 3D object --------------------------------------------------------------------------------
   function newObject(preset = 'crate') {
     const art = O.starter(preset);
@@ -166,13 +211,14 @@
     kids.push(h('div', { className: 'o3-label', textContent: `Shapes (${art.parts.length})` }));
     kids.push(h('div', { className: 'o3-parts' }, art.parts.map(p => h('button', {
       type: 'button', className: 'o3-part' + (p.id === selectedId ? ' on' : ''), on: { click: () => { selectedId = p.id; render(); } }
-    }, h('i', { style: `background:${p.colour}` }), p.name + (p.mirror ? ' ×2' : ''), h('small', { textContent: O.SHAPES[p.shape].split(' ')[0] })))));
+    }, h('i', { style: `background:${p.colour}` }), p.name + (p.mirror ? ' ×2' : ''), h('small', { textContent: p.shape === 'model' ? 'Model' : O.SHAPES[p.shape].split(' ')[0] })))));
     const addShape = h('select', {}, Object.entries(O.SHAPES).map(([v, t]) => h('option', { value: v, textContent: t })));
     kids.push(h('div', { className: 'o3-row' }, addShape, h('button', { type: 'button', textContent: '+ Add shape', on: { click: () => {
       const p = O.cleanPart({ shape: addShape.value, name: O.SHAPES[addShape.value].split(' ')[0], y: addShape.value === 'limb' || addShape.value === 'cone' ? 0 : 0.25 });
       selectedId = p.id;
       write(a => a.parts.push(p));
     } } })));
+    if (Models) kids.push(h('div', { className: 'o3-row' }, h('button', { type: 'button', textContent: '+ Add a model (.glb)…', on: { click: () => pickModel({ add: true }) } })));
     const presetSel = h('select', {}, h('option', { value: '', textContent: 'Start again from…' }), Object.entries(O.PRESETS).map(([v, d]) => h('option', { value: v, textContent: d.label })));
     presetSel.addEventListener('change', () => {
       const v = presetSel.value; presetSel.value = '';
@@ -183,7 +229,40 @@
     kids.push(h('div', { className: 'o3-row' }, presetSel));
 
     const p = art.parts.find(x => x.id === selectedId);
-    if (p) {
+    const duplicate = () => h('button', { type: 'button', textContent: 'Duplicate', on: { click: () => {
+      const copy = O.cleanPart({ ...p, id: undefined, name: p.name + ' copy', x: p.x + (p.shape === 'model' ? p.bx * p.size : 0.1) }); selectedId = copy.id;
+      write(a => a.parts.splice(a.parts.findIndex(x => x.id === p.id) + 1, 0, copy));
+    } } });
+    const remove = () => h('button', { type: 'button', className: 'assetlab-danger', textContent: p.shape === 'model' ? 'Delete model' : 'Delete shape', on: { click: () => {
+      if (art.parts.length <= 1) { alert('An object needs at least one shape.'); return; }
+      write(a => { a.parts = a.parts.filter(x => x.id !== p.id); });
+    } } });
+    const mirrorSelect = () => {
+      const mirror = h('select', {}, [['', 'Just this one'], ['x', 'Also on the other side (left ↔ right)'], ['z', 'Also at the back (front ↔ back)']]
+        .map(([v, t]) => h('option', { value: v, textContent: t, selected: v === p.mirror })));
+      mirror.addEventListener('change', () => write(a => partSet('mirror')(a, mirror.value)));
+      return mirror;
+    };
+    if (p?.shape === 'model') {
+      kids.push(h('div', { className: 'o3-label', textContent: 'This model' }));
+      const name = h('input', { type: 'text', value: p.name, maxLength: 40 });
+      name.addEventListener('change', () => write(a => partSet('name')(a, name.value)));
+      const colour = h('input', { type: 'color', value: p.colour });
+      colour.addEventListener('input', () => write(a => partSet('colour')(a, colour.value), true));
+      colour.addEventListener('change', () => { commit(); render(); });
+      kids.push(h('div', { className: 'o3-row' }, name, colour), h('div', { className: 'o3-row' }, mirrorSelect()));
+      kids.push(h('div', { className: 'o3-grid' }, [
+        ...slider('Size (×)', () => p.size, partSet('size'), 0.05, 5, 0.01),
+        ...slider('Across (m, + right)', () => p.x, partSet('x'), -10, 10, 0.01),
+        ...slider('Up (m)', () => p.y, partSet('y'), -2, 10, 0.01),
+        ...slider('Depth (m, + nearer)', () => p.z, partSet('z'), -10, 10, 0.01),
+        ...slider('Tip forward (°)', () => p.tx, partSet('tx'), -180, 180, 1),
+        ...slider('Turn round (°)', () => p.ty, partSet('ty'), -180, 180, 1),
+        ...slider('Lean (°)', () => p.tz, partSet('tz'), -180, 180, 1)]));
+      kids.push(h('p', { className: 'assetlab-note', textContent: `${(p.bx * p.size).toFixed(2)} wide × ${(p.by * p.size).toFixed(2)} high × ${(p.bz * p.size).toFixed(2)} m deep. Colours and pictures come from the file; the colour here tints them (white = as made).` }));
+      kids.push(h('div', { className: 'o3-row' },
+        h('button', { type: 'button', textContent: 'Replace file…', on: { click: () => pickModel({ replace: p.id }) } }), duplicate(), remove()));
+    } else if (p) {
       kids.push(h('div', { className: 'o3-label', textContent: 'This shape' }));
       const name = h('input', { type: 'text', value: p.name, maxLength: 40 });
       name.addEventListener('change', () => write(a => partSet('name')(a, name.value)));
@@ -192,10 +271,7 @@
       colour.addEventListener('change', () => { commit(); render(); });
       const shape = h('select', {}, Object.entries(O.SHAPES).map(([v, t]) => h('option', { value: v, textContent: t, selected: v === p.shape })));
       shape.addEventListener('change', () => write(a => partSet('shape')(a, shape.value)));
-      const mirror = h('select', {}, [['', 'Just this one'], ['x', 'Also on the other side (left ↔ right)'], ['z', 'Also at the back (front ↔ back)']]
-        .map(([v, t]) => h('option', { value: v, textContent: t, selected: v === p.mirror })));
-      mirror.addEventListener('change', () => write(a => partSet('mirror')(a, mirror.value)));
-      kids.push(h('div', { className: 'o3-row' }, name, colour, shape), h('div', { className: 'o3-row' }, mirror));
+      kids.push(h('div', { className: 'o3-row' }, name, colour, shape), h('div', { className: 'o3-row' }, mirrorSelect()));
       const rows = [];
       if (p.shape === 'limb' || p.shape === 'cone') {
         rows.push(...slider('Radius at the bottom (m)', () => p.r1, partSet('r1'), 0.005, 2, 0.005),
@@ -231,15 +307,7 @@
           ...slider('Up', () => p.mapY, partSet('mapY'), -1, 1, 0.01)));
         kids.push(h('p', { className: 'assetlab-note', textContent: 'The picture is drawn as it is: the shape’s colour shows only where the picture is clear (or, front only, round the sides).' }));
       }
-      kids.push(h('div', { className: 'o3-row' },
-        h('button', { type: 'button', textContent: 'Duplicate', on: { click: () => {
-          const copy = O.cleanPart({ ...p, id: undefined, name: p.name + ' copy', x: p.x + 0.1 }); selectedId = copy.id;
-          write(a => a.parts.splice(a.parts.findIndex(x => x.id === p.id) + 1, 0, copy));
-        } } }),
-        h('button', { type: 'button', className: 'assetlab-danger', textContent: 'Delete shape', on: { click: () => {
-          if (art.parts.length <= 1) { alert('An object needs at least one shape.'); return; }
-          write(a => { a.parts = a.parts.filter(x => x.id !== p.id); });
-        } } })));
+      kids.push(h('div', { className: 'o3-row' }, duplicate(), remove()));
     }
     section.replaceChildren(...kids);
   }

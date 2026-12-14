@@ -55,7 +55,7 @@
   const FRAG = `
     precision mediump float;
     uniform sampler2D uTexture;
-    uniform float uHasTexture, uTexMul;
+    uniform float uHasTexture, uTexMul, uCut;
     uniform vec3 uColour, uTint, uLight, uFogColor, uHighlightColor;
     uniform vec4 uPointPos[8];
     uniform vec4 uPointCol[8];
@@ -70,6 +70,7 @@
       vec4 tex = vec4(1.0);
       if (uHasTexture > 0.5) {
         vec4 t = texture2D(uTexture, vUV);
+        if (uCut > 0.0 && t.a < uCut) discard; // a model's cut-out (leaves, railings)
         // Outside the picture (front only, or a picture with clear parts) the part's own colour shows.
         float m = vMask * t.a * step(0.0, vUV.x) * step(vUV.x, 1.0) * step(0.0, vUV.y) * step(vUV.y, 1.0);
         // A made model's picture is multiplied by its material colour (glTF); a shape's picture sits on its colour.
@@ -121,7 +122,17 @@
     if (ref?.kind === 'bundled') return Promise.resolve(assetPath(ref.file));
     return Promise.reject(Error('no picture'));
   }
-  const textureKey = ref => !ref ? '' : ref.kind === 'model-image' ? `mi:${ref.model.id || ref.model.file}#${ref.index}` : `${ref.kind}:${ref.id || ref.file}`;
+  const textureKey = ref => !ref ? '' : ref.kind === 'model-image' ? `mi:${ref.model.id || ref.model.file}#${ref.index}${ref.repeat ? ':r' : ''}` : `${ref.kind}:${ref.id || ref.file}`;
+
+  function powerOfTwo(img) {
+    const side = n => Math.min(1024, 2 ** Math.round(Math.log2(Math.max(1, n))));
+    const w = side(img.naturalWidth || img.width), h = side(img.naturalHeight || img.height);
+    if (w === img.width && h === img.height) return img;
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    c.getContext('2d').drawImage(img, 0, 0, w, h);
+    return c;
+  }
 
   function create(gl, opts = {}) {
     const compile = (type, src) => {
@@ -141,7 +152,7 @@
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
     const U = {};
     const uintIndices = gl.getExtension('OES_element_index_uint');
-    for (const name of ['uModel', 'uView', 'uProjection', 'uMap', 'uFront', 'uTexture', 'uHasTexture', 'uTexMul', 'uVcLinear', 'uColour', 'uTint', 'uLight', 'uFogColor',
+    for (const name of ['uModel', 'uView', 'uProjection', 'uMap', 'uFront', 'uTexture', 'uHasTexture', 'uTexMul', 'uCut', 'uVcLinear', 'uColour', 'uTint', 'uLight', 'uFogColor',
       'uHighlightColor', 'uPointPos', 'uPointCol', 'uPointCount', 'uFogNear', 'uFogFar', 'uFogAmount', 'uFogCurve', 'uOpacity', 'uHighlight', 'uShade']) {
       U[name] = gl.getUniformLocation(program, name);
     }
@@ -190,11 +201,14 @@
           gl.bindTexture(gl.TEXTURE_2D, tex);
           gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
           gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
-          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
-          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+          // A repeating picture needs power-of-two sides in WebGL 1 (then mipmaps stop it shimmering far off).
+          const repeat = !!ref.repeat;
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, repeat ? powerOfTwo(img) : img);
+          if (repeat) gl.generateMipmap(gl.TEXTURE_2D);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, repeat ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
           gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, repeat ? gl.REPEAT : gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, repeat ? gl.REPEAT : gl.CLAMP_TO_EDGE);
           rec.tex = tex;
           redraw();
         }).catch(() => { rec.failed = true; });
@@ -254,6 +268,7 @@
         const tex = item.image ? textureFor(item.image) : (p.texture ? textureFor(p.texture) : null);
         gl.uniform1f(U.uHasTexture, tex ? 1 : 0);
         gl.uniform1f(U.uTexMul, item.image ? 1 : 0);
+        gl.uniform1f(U.uCut, item.image && item.cut ? item.cut : 0);
         if (tex) gl.bindTexture(gl.TEXTURE_2D, tex);
         const front = tex && !item.image && p.map === 'front';
         if (item.image) gl.uniform4f(U.uMap, 1, 0, 0, 0);

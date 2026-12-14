@@ -4,6 +4,12 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 `docs/patch-notes/`; history before that is in `docs/archive/SIDESCROLL_TASKS.md`.
 
 ## Unreleased
+- **3D models as scenery (.glb).** Asset Lab → **+ Add → Import 3D model** makes a 3D object from a `.glb` (or
+  **+ Add a model** puts one into an existing 3D object): size, place, turn, tint, mirror, replace. It is placed, sized,
+  given collision, backed up and published like any imported asset. Repeating textures repeat, cut-out textures
+  (alpha Mask or Blend) are see-through, and nodes named `col_…` are not drawn (kept for walk-in scenery later).
+- **Flat path.** The raised ridge along both sides of the path is gone, in every project; things standing there sit
+  up to 10 cm lower.
 - **Publishing a project's name and splash picture.** Publish Lab has a **Start screen** row; once published, the
   project is listed on every device (and a `?project=` link to it works there) with its splash. Woodland's own splash
   picture can be published the same way. Any publish from a project now lists it. Menu → Projects is gone from the

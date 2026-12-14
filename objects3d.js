@@ -9,6 +9,10 @@
  *           r1, r2, len (limb and cone: radius at the bottom and top, length up), flat (limb: across ÷ deep),
  *           mirror '' | 'x' (also drawn at −x) | 'z' (also drawn at −z),
  *           texture? {kind 'indexeddb', id} | {kind 'bundled', file}, map 'wrap'|'front', mapScale, mapX, mapY}
+ *   or a made model (models3d.js): {…, shape 'model', model {kind 'indexeddb', id 'image-model-…'} |
+ *           {kind 'bundled', file 'mdl-….glb'}, size (×), colour (tints it; white = as made),
+ *           bx, by, bz (its size as made, m), ox, oy, oz (its bottom middle as made: put on the part's x, y, z), tris}
+ *           Its pictures, repeats and cut-outs are the .glb's own; nodes named col_… are not drawn.
  * Shapes and drawing are the 3D bodies' (shapes3d.js / shapes3d-gl.js), so an object is lit and fogged like the
  * painted scenery and a 3D character. A picture's front (wrap centre, or *Front only*) faces the camera.
  *
@@ -27,8 +31,34 @@
   const COLOUR = /^#[0-9a-f]{6}$/i;
   const SHAPES = Object.freeze({ box: 'Box', ball: 'Ball', limb: 'Post (rounded ends)', cone: 'Cone (open)' });
 
+  const cleanModel = r => r?.kind === 'indexeddb' && /^image-model-[a-z0-9-]{4,60}$/.test(String(r.id)) ? { kind: 'indexeddb', id: String(r.id) }
+    : r?.kind === 'bundled' && /^[a-z0-9][a-z0-9._-]{0,120}\.glb$/i.test(String(r.file)) ? { kind: 'bundled', file: String(r.file) } : null;
+  function cleanModelPart(p) {
+    const model = cleanModel(p.model);
+    if (!model) return null;
+    return {
+      id: /^pt-[a-z0-9-]{3,40}$/.test(String(p.id)) ? String(p.id) : S.newPartId(),
+      name: String(p.name ?? '').replace(/\s+/g, ' ').trim().slice(0, 40) || 'Model',
+      shape: 'model', model, colour: COLOUR.test(String(p.colour)) ? String(p.colour).toLowerCase() : '#ffffff',
+      x: num(p.x, 0, -20, 20), y: num(p.y, 0, -5, 30), z: num(p.z, 0, -20, 20),
+      tx: num(p.tx, 0, -180, 180), ty: num(p.ty, 0, -180, 180), tz: num(p.tz, 0, -180, 180),
+      mirror: p.mirror === 'x' || p.mirror === 'z' ? p.mirror : '',
+      size: num(p.size, 1, 0.01, 100),
+      bx: num(p.bx, 1, 0, 1e4), by: num(p.by, 1, 0, 1e4), bz: num(p.bz, 1, 0, 1e4),
+      ox: num(p.ox, 0, -1e4, 1e4), oy: num(p.oy, 0, -1e4, 1e4), oz: num(p.oz, 0, -1e4, 1e4),
+      tris: Math.round(num(p.tris, 0, 0, 1e8))
+    };
+  }
+  // A new part for a model, from models3d.js summary(): standing on the object's floor point.
+  function modelPart(ref, name, info) {
+    const size = [0, 1, 2].map(i => info.max[i] - info.min[i]);
+    return cleanModelPart({ name, model: ref, bx: size[0], by: size[1], bz: size[2],
+      ox: (info.min[0] + info.max[0]) / 2, oy: info.min[1], oz: (info.min[2] + info.max[2]) / 2, tris: info.triangles });
+  }
+
   function cleanPart(p) {
     if (!p || typeof p !== 'object') return null;
+    if (p.shape === 'model') return cleanModelPart(p);
     const shape = SHAPES[p.shape] ? p.shape : 'box';
     const out = {
       id: /^pt-[a-z0-9-]{3,40}$/.test(String(p.id)) ? String(p.id) : S.newPartId(),
@@ -74,7 +104,7 @@
     }
     return { key, mesh };
   }
-  function partMatrix(p, mx, mz) {
+  function partMatrix(p, mx, mz, face = FACE_CAMERA) {
     // A mirrored copy sits on the other side with its turns reflected (so it is a true mirror image in shape;
     // the shapes themselves are symmetric, and a picture on it still reads the right way round).
     const sx = mx ? -1 : 1, sz = mz ? -1 : 1;
@@ -82,11 +112,34 @@
     m = M.mul(m, M.rotY(p.ty * DEG * sx * sz));
     m = M.mul(m, M.rotX(p.tx * DEG * sz));
     m = M.mul(m, M.rotZ(p.tz * DEG * sx));
-    return M.mul(m, FACE_CAMERA);
+    return face ? M.mul(m, face) : m;
+  }
+  const copiesOf = p => p.mirror ? [[false, false], [p.mirror === 'x', p.mirror === 'z']] : [[false, false]];
+  // A model's own space (glTF: Y up, front at +Z, which is already towards the camera) → object space.
+  function modelMatrix(p, mx, mz) {
+    let m = partMatrix(p, mx, mz, null);
+    m = M.mul(m, M.scale(p.size, p.size, p.size));
+    return M.mul(m, M.translate(-p.ox, -p.oy, -p.oz));
+  }
+  // A model part is added once its .glb has loaded (the result's `pending` is true until then).
+  function poseModel(p, out) {
+    const X = root.SideScrollModels3D;
+    const model = X?.loaded(p.model);
+    if (!model) { out.pending = true; return; }
+    copiesOf(p).forEach(([mx, mz], c) => {
+      const base = modelMatrix(p, mx, mz);
+      for (const nd of X.sceneryNodes(model)) {
+        const matrix = M.mul(base, nd.world);
+        nd.prims.forEach((prim, i) => out.push({ part: p, key: `M${p.id}:${nd.index}:${i}`, mesh: prim.mesh, mirrored: c > 0, matrix,
+          colour: prim.colour, linear: true, cut: prim.cut || 0,
+          image: prim.image >= 0 ? { kind: 'model-image', model: p.model, index: prim.image, repeat: !!prim.repeat } : null }));
+      }
+    });
   }
   function pose(art) {
     const out = [];
     for (const p of art?.parts || []) {
+      if (p.shape === 'model') { poseModel(p, out); continue; }
       const { key, mesh } = meshFor(p);
       out.push({ part: p, key, mesh, matrix: partMatrix(p, false, false) });
       if (p.mirror) out.push({ part: p, key, mesh, mirrored: true, matrix: partMatrix(p, p.mirror === 'x', p.mirror === 'z') });
@@ -96,13 +149,24 @@
   // Object-space bounds of everything drawn: {minX, maxX, minY, maxY, minZ, maxZ}.
   function bounds(art) {
     const b = { minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity, minZ: Infinity, maxZ: -Infinity };
-    for (const it of pose(art)) {
-      const P = it.mesh.positions, m = it.matrix;
-      for (let i = 0; i < P.length; i += 3) {
-        const q = M.point(m, [P[i], P[i + 1], P[i + 2]]);
-        if (q[0] < b.minX) b.minX = q[0]; if (q[0] > b.maxX) b.maxX = q[0];
-        if (q[1] < b.minY) b.minY = q[1]; if (q[1] > b.maxY) b.maxY = q[1];
-        if (q[2] < b.minZ) b.minZ = q[2]; if (q[2] > b.maxZ) b.maxZ = q[2];
+    const grow = q => {
+      if (q[0] < b.minX) b.minX = q[0]; if (q[0] > b.maxX) b.maxX = q[0];
+      if (q[1] < b.minY) b.minY = q[1]; if (q[1] > b.maxY) b.maxY = q[1];
+      if (q[2] < b.minZ) b.minZ = q[2]; if (q[2] > b.maxZ) b.maxZ = q[2];
+    };
+    for (const p of art?.parts || []) {
+      // A model is measured by the box recorded when it was imported, so sizes don't wait for the file.
+      if (p.shape === 'model') {
+        for (const [mx, mz] of copiesOf(p)) {
+          const m = partMatrix(p, mx, mz, null);
+          const hx = p.bx * p.size / 2, h = p.by * p.size, hz = p.bz * p.size / 2;
+          for (const x of [-hx, hx]) for (const y of [0, h]) for (const z of [-hz, hz]) grow(M.point(m, [x, y, z]));
+        }
+        continue;
+      }
+      for (const it of pose({ parts: [p] })) {
+        const P = it.mesh.positions;
+        for (let i = 0; i < P.length; i += 3) grow(M.point(it.matrix, [P[i], P[i + 1], P[i + 2]]));
       }
     }
     if (!Number.isFinite(b.minX)) return { minX: -0.5, maxX: 0.5, minY: 0, maxY: 1, minZ: -0.5, maxZ: 0.5 };
@@ -180,9 +244,11 @@
       return canvas;
     }
     // Resolves when every picture the object uses has loaded (or failed), so a thumbnail shows them.
-    function ready(art) {
-      const refs = (art.parts || []).map(p => p.texture).filter(Boolean);
-      if (!refs.length) return Promise.resolve();
+    async function ready(art) {
+      const X = root.SideScrollModels3D;
+      await Promise.all((art.parts || []).filter(p => p.shape === 'model').map(p => X?.load(p.model).catch(() => {})));
+      const refs = [...(art.parts || []).map(p => p.texture), ...pose(art).map(i => i.image)].filter(Boolean);
+      if (!refs.length) return;
       return new Promise(resolve => {
         const check = () => {
           refs.forEach(r => renderer.textureFor(r));
@@ -194,6 +260,7 @@
       });
     }
     shared = { canvas, gl, renderer, render, ready, onLoad: fn => listeners.add(fn) };
+    root.SideScrollModels3D?.onLoad(() => listeners.forEach(fn => { try { fn(); } catch (_) {} }));
     return shared;
   }
   async function thumbnail(art) {
@@ -215,7 +282,7 @@
         if (!isObject(art) || !GL()) return false;
         renderer ||= GL().create(host.gl);
         let items = poses.get(art);
-        if (!items) { items = pose(art); poses.set(art, items); }
+        if (!items) { items = pose(art); if (!items.pending) poses.set(art, items); }
         const scene = host.scene(view);
         if (style.fogOff) scene.fogAmount = 0;
         renderer.draw(items, world, scene, { tint: style.tint, opacity: style.opacity ?? 1, highlight: style.highlight || 0, shade: art.shade });
@@ -225,7 +292,7 @@
   }
 
   root.SideScrollObjects3D = Object.freeze({
-    SHAPES, PRESETS, cleanPart, clean, pose, bounds, measure, naturalHeight, starter, isObject, looking,
+    SHAPES, PRESETS, cleanPart, modelPart, clean, pose, bounds, measure, naturalHeight, starter, isObject, looking,
     preview, thumbnail, game
   });
 })();

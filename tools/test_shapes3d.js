@@ -140,5 +140,26 @@ ok('model names: file names are the reverse', X.fileBoneName('upperArm.L') === '
   ok('clean: a model part without a model is dropped', S.cleanPart({ shape: 'model', m: parts[0].m }) === null);
 }
 
+// A made model as a 3D object (scenery): measured from its recorded box, drawn once loaded, col_ nodes hidden.
+{
+  const quad = (name, w, h, uvMax) => ({ name, positions: Float32Array.from([-w / 2, 0, 0, w / 2, 0, 0, w / 2, h, 0, -w / 2, h, 0]),
+    normals: Float32Array.from([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]), indices: Uint16Array.from([0, 1, 2, 0, 2, 3]) });
+  const model = X.parse(X.writeGLB([quad('Wall', 4, 3), quad('col_wall', 4, 3)]));
+  const info = X.summary(model);
+  ok('scenery: size and triangles, collision shapes left out', Math.abs(info.max[0] - info.min[0] - 4) < 1e-6 && info.triangles === 2 && info.collisionShapes === 1, JSON.stringify(info));
+  const ref = { kind: 'indexeddb', id: 'image-model-scenery' };
+  const part = O.modelPart(ref, 'Wall', info);
+  const art = O.clean({ parts: [part] });
+  ok('scenery: measured in mm without the file', art.width === 4000 && art.height === 3000, `${art.width} × ${art.height}`);
+  ok('scenery: clean is stable', JSON.stringify(O.clean(art)) === JSON.stringify(art));
+  ok('scenery: sized and turned', O.clean({ parts: [{ ...part, size: 2, ty: 90 }] }).height === 6000 && O.clean({ parts: [{ ...part, ty: 90 }] }).width === 20);
+  ok('scenery: a part with no model is dropped', O.cleanPart({ shape: 'model' }) === null);
+  window.SideScrollModels3D = { ...X, loaded: () => null };
+  ok('scenery: nothing drawn (and marked waiting) until loaded', O.pose(art).length === 0 && O.pose(art).pending === true);
+  window.SideScrollModels3D = { ...X, loaded: () => model };
+  ok('scenery: drawn once loaded', O.pose(art).length === 1 && !O.pose(art).pending);
+  window.SideScrollModels3D = X;
+}
+
 console.log(`${failed ? '✗' : '✓'} shapes3d: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
