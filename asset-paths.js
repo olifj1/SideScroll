@@ -16,7 +16,7 @@
 (() => {
   'use strict';
   const ASSET_DIR = 'assets/';
-  const ART_FILE = /\.(?:png|jpe?g|webp|gif|m4a|mp3|wav|ogg)(?:[?#]|$)/i;
+  const ART_FILE = /\.(?:png|jpe?g|webp|gif|m4a|mp3|wav|ogg|glb)(?:[?#]|$)/i;
 
   const VERSIONED = {
     '1.0.62': [

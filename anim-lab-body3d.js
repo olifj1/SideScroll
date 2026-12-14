@@ -6,13 +6,16 @@
  *
  * - This stage: switch it on, start from the shape person, body widths, turn towards the camera, shade, and the
  *   parts (add, duplicate, delete, mirror to the other side; shape, bone, colour, size, place, turn).
+ * - Made models (3D PR 4, models3d.js): *Import a 3D model (.glb)…* — a whole character set (parts named after
+ *   bones go on those bones, others on the nearest) or single parts; *Download the rig as a model* gives a .glb of
+ *   the body at rest with every part named, to model over.
  * - Everywhere in Character Lab (Rig, Props, Animate, Play): a character with its 3D body on is drawn in 3D (an
  *   art renderer: the shapes are drawn into an offscreen WebGL canvas and copied onto the view).
  */
 (() => {
   'use strict';
   const core = window.AnimLabCore;
-  const S = window.SideScrollShapes3D, GL = window.SideScrollShapes3DGL;
+  const S = window.SideScrollShapes3D, GL = window.SideScrollShapes3DGL, Models = window.SideScrollModels3D;
   const canvas = document.getElementById('animlab-canvas');
   const setupSection = document.getElementById('animlab-setup-section');
   if (!core || !S || !GL || !canvas || !setupSection || typeof core.registerArtRenderer !== 'function') return;
@@ -142,6 +145,115 @@
   picker.dataset.body3dPicture = '';
   document.body.appendChild(picker);
   let pickFor = null;
+
+  // ---- Made models (.glb) ------------------------------------------------------------------------------
+  let pending = null; // {file, model, buffer, fit, tallness, mode, prep, rows}
+  const restGeometry = s => s.rig.geometry(s.rig.restPose(s.setup?.rig), s.setup?.rig);
+  const modelPicker = Object.assign(document.createElement('input'), { type: 'file', accept: '.glb,model/gltf-binary', hidden: true });
+  modelPicker.dataset.body3dModel = '';
+  document.body.appendChild(modelPicker);
+  if (Models) Models.onLoad(() => core.redrawOnly());
+  modelPicker.addEventListener('change', async () => {
+    const file = modelPicker.files?.[0];
+    modelPicker.value = '';
+    if (!file || !Models) return;
+    try {
+      const buffer = await file.arrayBuffer();
+      const model = Models.parse(buffer);
+      const s = state();
+      // A whole character (it has a head and feet or legs) is fitted to the rig's height; loose parts keep their size.
+      const bones = model.nodes.map(n => Models.boneFor(n.name));
+      const whole = bones.includes('head') && bones.some(b => /^(foot|lowerLeg)\./.test(b || ''));
+      pending = { file: file.name, model, buffer, fit: whole, tallness: 1.6, mode: whole && !(cleanBody(bodyOf(s))?.parts.length) ? 'replace' : 'add' };
+      replan();
+    } catch (error) { alert(error.message || String(error)); }
+  });
+  function replan() {
+    const s = state();
+    const prep = Models.prepare(pending.model, { geometry: restGeometry(s), body: cleanBody(bodyOf(s)) || {}, fit: pending.fit, tallness: pending.tallness });
+    const old = new Map((pending.rows || []).map(r => [r.node, r]));
+    pending.prep = prep;
+    pending.rows = prep.rows.map(r => old.has(r.node) && old.get(r.node).picked ? { ...r, bone: old.get(r.node).bone, picked: true } : r);
+    builtKey = ''; render();
+  }
+  async function finishImport() {
+    const s = state(), p = pending;
+    try {
+      const ref = await Models.put(p.buffer);
+      Models.remember(ref, p.model);
+      const rows = p.rows.filter(r => r.bone);
+      const parts = Models.partsFor(p.model, rows, p.prep, { geometry: restGeometry(s), ref });
+      if (!parts.length) { alert('Nothing to import: every part is left out.'); return; }
+      core.edit('setup', `Import ${p.file}`, setup => {
+        const body = S.clean(setup.body3d) || S.clean({ parts: [] });
+        body.enabled = true;
+        if (p.mode === 'replace') body.parts = [];
+        body.parts.push(...parts);
+        if (p.fit) { body.shoulder = p.prep.shoulder; body.hip = p.prep.hip; }
+        setup.body3d = S.clean(body);
+      });
+      selectedId = parts[0].id;
+      pending = null; builtKey = ''; render();
+    } catch (error) { alert(error.message || String(error)); }
+  }
+  function importSheet() {
+    const p = pending, nodes = [];
+    nodes.push(h('div', { className: 'b3-label', textContent: `Importing ${p.file}` }));
+    nodes.push(h('p', { className: 'animlab-contact-note', textContent: `${p.rows.length} part${p.rows.length === 1 ? '' : 's'}. Parts named after a bone go on it; the others on the nearest bone — change any below, or leave one out.` }));
+    const boneOptions = sel => [h('option', { value: '', textContent: 'Leave out', selected: !sel }),
+      ...Object.keys(S.BONES).map(k => h('option', { value: k, textContent: S.boneLabel(k), selected: k === sel }))];
+    const list = h('div', { className: 'b3-parts' });
+    for (const row of p.rows) {
+      const sel = h('select', { on: { change: () => { row.bone = sel.value || null; row.picked = true; } } }, ...boneOptions(row.bone));
+      list.append(h('div', { className: 'b3-row' }, h('span', { textContent: row.name, style: 'flex:1;font:600 12px system-ui;color:#e6efec' }), sel,
+        h('small', { textContent: row.how === 'name' && !row.picked ? 'by name' : row.picked ? '' : 'nearest', style: 'opacity:.6' })));
+    }
+    nodes.push(list);
+    const fit = h('input', { type: 'checkbox', checked: p.fit, on: { change: () => { p.fit = fit.checked; replan(); } } });
+    nodes.push(h('label', { className: 'b3-check' }, fit, 'Fit the whole model to this character’s height (a full character)'));
+    if (!p.fit) {
+      const tall = h('input', { type: 'number', value: p.tallness, min: 0.2, max: 10, step: 0.05, style: 'width:70px', on: { change: () => { p.tallness = Number(tall.value) || 1.6; replan(); } } });
+      nodes.push(h('div', { className: 'b3-row' }, h('span', { textContent: 'Made for a character this tall (m)', style: 'font:600 12px system-ui;color:#cfdcd8' }), tall),
+        h('p', { className: 'animlab-contact-note', textContent: 'Kept where it was made, standing on the model’s origin — as if beside the rig in its rest pose. Nudge and size it after.' }));
+    }
+    const mode = h('select', { on: { change: () => { p.mode = mode.value; } } },
+      h('option', { value: 'add', textContent: 'Add to this body', selected: p.mode === 'add' }),
+      h('option', { value: 'replace', textContent: 'Replace all of this body’s parts', selected: p.mode === 'replace' }));
+    nodes.push(h('div', { className: 'b3-row' }, mode),
+      h('div', { className: 'b3-row' },
+        h('button', { type: 'button', textContent: 'Import', on: { click: finishImport } }),
+        h('button', { type: 'button', textContent: 'Cancel', on: { click: () => { pending = null; builtKey = ''; render(); } } })));
+    return nodes;
+  }
+  // The body at rest as a .glb, every part named as the importer reads it, 1.60 m tall, facing +Z: to model over.
+  function downloadRig() {
+    const s = state();
+    const geometry = restGeometry(s);
+    const own = cleanBody(bodyOf(s));
+    const shapes = (own && own.parts.some(p => p.shape !== 'model') ? own : S.starter());
+    const body = { ...shapes, enabled: true, parts: shapes.parts.filter(p => p.shape !== 'model') };
+    const k = 1.6 / (geometry.headTop?.y || 1.2), seen = {};
+    const nodes = S.pose(body, geometry, true).map(item => {
+      const P = item.mesh.positions, pos = new Float32Array(P.length);
+      for (let i = 0; i < P.length; i += 3) {
+        const q = S.M.point(item.matrix, [P[i], P[i + 1], P[i + 2]]);
+        pos[i] = -q[2] * k; pos[i + 1] = q[1] * k; pos[i + 2] = q[0] * k;
+      }
+      const base = Models.fileBoneName(item.bone), n = seen[base] = (seen[base] || 0) + 1;
+      const hex = parseInt(item.part.colour.slice(1), 16);
+      return { name: n > 1 ? `${base}.${String(n - 1).padStart(3, '0')}` : base, positions: pos,
+        normals: Models.smoothNormals(pos, item.mesh.indices), indices: Uint16Array.from(item.mesh.indices),
+        colour: [(hex >> 16 & 255) / 255, (hex >> 8 & 255) / 255, (hex & 255) / 255] };
+    });
+    const blob = new Blob([Models.writeGLB(nodes, { extras: { note: 'SideScroll rig to model over: 1.60 m, facing +Z, Y up. Name each part after its bone.' } })], { type: 'model/gltf-binary' });
+    const a = h('a', { href: URL.createObjectURL(blob), download: 'sidescroll-rig.glb' });
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+  }
+  const modelButtons = () => Models ? [h('div', { className: 'b3-row' },
+    h('button', { type: 'button', textContent: 'Import a 3D model (.glb)…', on: { click: () => modelPicker.click() } }),
+    h('button', { type: 'button', textContent: 'Download the rig as a model', on: { click: downloadRig } }))] : [];
+
   picker.addEventListener('change', async () => {
     const file = picker.files?.[0], partId = pickFor;
     picker.value = '';
@@ -176,9 +288,12 @@
       section.append(
         h('p', { className: 'animlab-contact-note', textContent: 'Build this character from simple 3D shapes — limbs, balls, boxes and cones — that follow its bones. It keeps its rig, animations and props, and is drawn in 3D here and in the game.' }),
         h('div', { className: 'b3-row' },
-          h('button', { type: 'button', textContent: 'Start from the shape person', on: { click: () => { core.edit('setup', 'Start a 3D body', setup => { setup.body3d = S.starter(); }); selectedId = null; } } })));
+          h('button', { type: 'button', textContent: 'Start from the shape person', on: { click: () => { core.edit('setup', 'Start a 3D body', setup => { setup.body3d = S.starter(); }); selectedId = null; } } })),
+        ...modelButtons());
+      if (pending) section.append(...importSheet());
       return;
     }
+    if (pending) { section.append(...importSheet()); return; }
     const onBox = h('input', { type: 'checkbox', checked: body.enabled, on: { change: () => edit(onBox.checked ? 'Use the 3D body' : 'Use the pictures', b => { b.enabled = onBox.checked; }) } });
     section.append(h('label', { className: 'b3-check' }, onBox, 'Draw it in 3D (here and in the game)'));
     section.append(h('div', { className: 'b3-label', textContent: 'Body' }));
@@ -197,21 +312,39 @@
     const list = h('div', { className: 'b3-parts' });
     for (const p of body.parts) {
       list.append(h('button', { type: 'button', className: `b3-part${p.id === selectedId ? ' on' : ''}`, on: { click: () => { selectedId = p.id === selectedId ? null : p.id; builtKey = ''; render(); } } },
-        h('i', { style: `background:${p.colour}` }), p.name, h('small', { textContent: S.boneLabel(p.bone) + (p.mirror ? ' · both sides' : '') })));
+        h('i', { style: p.shape === 'model' ? `background:linear-gradient(135deg,${p.colour},#5d7fa6)` : `background:${p.colour}` }), p.name, h('small', { textContent: (p.shape === 'model' ? 'model · ' : '') + S.boneLabel(p.bone) + (p.mirror ? ' · both sides' : '') })));
     }
     section.append(list);
     const shapeAdd = h('select', {}, ...Object.entries(S.SHAPES).map(([k, v]) => h('option', { value: k, textContent: v })));
-    const boneAdd = h('select', {}, ...Object.keys(S.MAIN_BONES).map(k => h('option', { value: k, textContent: S.boneLabel(k).replace(' (left)', '') })));
+    const boneAdd = h('select', {}, ...Object.keys(S.MAIN_BONES).map(k => h('option', { value: k, textContent: S.boneLabel(k).replace(/ \((left|right)\)$/, '') })));
     boneAdd.value = 'spine';
     section.append(h('div', { className: 'b3-row' }, shapeAdd, boneAdd,
       h('button', { type: 'button', textContent: '+ Add part', on: { click: () => {
         const part = S.cleanPart({ id: S.newPartId(), shape: shapeAdd.value, bone: boneAdd.value, mirror: /\.L$/.test(boneAdd.value), colour: '#c9b79c' });
         edit('Add a part', b => { b.parts.push(part); });
         selectedId = part.id; builtKey = '';
-      } } })));
+      } } })), ...modelButtons());
 
     const p = partOf(body);
-    if (p) {
+    if (p && p.shape === 'model') {
+      section.append(h('div', { className: 'b3-label', textContent: 'Selected part · made model' }));
+      const name = h('input', { type: 'text', value: p.name, maxLength: 40, on: { change: () => edit('Rename part', b => { const q = partOf(b); if (q) q.name = name.value; }) } });
+      const colour = h('input', { type: 'color', value: p.colour, title: 'Tint (white = its own colours)', on: { input: () => liveEdit('Part tint', b => { const q = partOf(b); if (q) q.colour = colour.value; }, false), change: () => liveEdit('Part tint', b => { const q = partOf(b); if (q) q.colour = colour.value; }, true) } });
+      const bone = h('select', { on: { change: () => edit('Part bone', b => { const q = partOf(b); if (q) { q.bone = bone.value; if (S.otherSide(q.bone) === q.bone) q.mirror = false; } }) } },
+        ...Object.keys(S.BONES).map(k => h('option', { value: k, textContent: S.boneLabel(k) })));
+      bone.value = p.bone;
+      const mirror = h('input', { type: 'checkbox', checked: p.mirror, disabled: S.otherSide(p.bone) === p.bone, on: { change: () => edit('Mirror part', b => { const q = partOf(b); if (q) q.mirror = mirror.checked; }) } });
+      section.append(h('div', { className: 'b3-row' }, name, colour, bone),
+        h('label', { className: 'b3-check' }, mirror, 'Both sides (a mirror image on the other side)'));
+      const g = h('div', { className: 'b3-grid' });
+      const field = (label, key, min, max, step, unit) => slider(label, () => partOf(cleanBody(bodyOf(state())))?.[key], (b, v) => { const q = partOf(b); if (q) q[key] = v; }, min, max, step, unit);
+      for (const f of [field('Size ×', 'size', 0.05, 4, 0.01), field('Forward', 'fx', -0.3, 0.3, 0.002), field('Up the bone', 'fy', -0.3, 0.3, 0.002),
+        field('Outward', 'fz', -0.3, 0.3, 0.002), field('Tip', 'tx', -180, 180, 1, '°'), field('Spin', 'ty', -180, 180, 1, '°'), field('Lean', 'tz', -180, 180, 1, '°')]) { g.append(...f.nodes); syncers.push(f.sync); }
+      section.append(g, h('p', { className: 'animlab-contact-note', textContent: 'It follows its bone rigidly from where it was made. Changing the bone keeps it where it was made relative to the new bone. The colour tints it (white = its own colours).' }),
+        h('div', { className: 'b3-row' },
+          h('button', { type: 'button', textContent: 'Duplicate', on: { click: () => { const copy = S.cleanPart({ ...p, id: S.newPartId(), name: `${p.name} copy` }); edit('Duplicate part', b => { b.parts.push(copy); }); selectedId = copy.id; builtKey = ''; } } }),
+          h('button', { type: 'button', textContent: 'Delete part', on: { click: () => { edit('Delete part', b => { b.parts = b.parts.filter(q => q.id !== p.id); }); selectedId = null; builtKey = ''; } } })));
+    } else if (p) {
       section.append(h('div', { className: 'b3-label', textContent: 'Selected part' }));
       const name = h('input', { type: 'text', value: p.name, maxLength: 40, on: { change: () => edit('Rename part', b => { const q = partOf(b); if (q) q.name = name.value; }) } });
       const colour = h('input', { type: 'color', value: p.colour, on: { input: () => liveEdit('Part colour', b => { const q = partOf(b); if (q) q.colour = colour.value; }, false), change: () => liveEdit('Part colour', b => { const q = partOf(b); if (q) q.colour = colour.value; }, true) } });
@@ -265,11 +398,11 @@
     const body = cleanBody(bodyOf(s));
     const p = partOf(body);
     // Rebuild only when what is listed changes (never mid-drag); otherwise just refresh the numbers.
-    const key = JSON.stringify([s.characterId, !!body, body?.enabled, body?.parts.map(q => [q.id, q.name, q.colour, q.bone, q.mirror, q.shape]), selectedId, p?.shape, p?.texture?.id || p?.texture?.file || '', p?.map]);
+    const key = JSON.stringify([s.characterId, !!pending, pending?.fit, pending?.tallness, !!body, body?.enabled, body?.parts.map(q => [q.id, q.name, q.colour, q.bone, q.mirror, q.shape]), selectedId, p?.shape, p?.texture?.id || p?.texture?.file || '', p?.map]);
     if (key !== builtKey && !tx) { builtKey = key; build(s); }
     else for (const sync of syncers) sync();
   }
   core.subscribe(() => render());
   render();
-  window.AnimLabBody3D = Object.freeze({ select: id => { selectedId = id; builtKey = ''; render(); }, selected: () => selectedId });
+  window.AnimLabBody3D = Object.freeze({ select: id => { selectedId = id; builtKey = ''; render(); }, selected: () => selectedId, pending: () => pending, importNow: () => finishImport() });
 })();

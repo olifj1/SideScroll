@@ -24,7 +24,10 @@ Last reviewed: 24 November 2026 (intro sequence is the current focus; objects, I
     (the shape person, parts, widths, turn to camera, shade) (12 Dec).
   - [x] 2: pictures on parts (textures), carried by character exports and published by the bake tool (12 Dec).
   - [x] 3: 3D scene objects (Asset Lab → New 3D object), placed and drawn in the game (12 Dec).
-  - [ ] Later, if wanted: toon bands and outline (a style setting), twist / lean channels, a 3D quadruped.
+  - [x] 4: made models (.glb) as body parts — import a character set or single parts, download the rig to model over
+    (14 Dec, `docs/3D_MODEL_GUIDE.md`).
+  - [ ] Later, if wanted: outline (inverted hull, a setting per body / object), toon bands, import a .glb as a 3D scene
+    object, one deforming (skinned) mesh, twist / lean channels, a 3D quadruped.
   - [ ] Next (plan stage 5–6): project style settings (renderer look, characters allowed, UI skin), Export / Import a
     whole project between devices; a project's Design Lab document.
 Current focus: the **intro sequence** (its stages below, in order). Then the character
@@ -168,6 +171,12 @@ mesh parts and skin are the character's own; abilities come from a shared list.
   one flipped, at different depths: they are drawn in 3D (you see a table's top from above), with fog and light like the
   scenery, and Transform / Turn / Size work. Grow a shape in Asset Lab, reopen the game: placed copies keep their look.
   Publish Lab → Assets → prepare a package: no error about pictures.
+- [ ] **3D models (3D PR 4).** In the test project, Character Lab → 3D → **Download the rig as a model**: the .glb opens in
+  your 3D app (Nomad / Blender) with every part named. Make a character (or edit that one), export **.glb** with textures,
+  then **Import a 3D model (.glb)…**: check every part's bone in the list, Import, and Save. It should walk, turn and jump in
+  Animate, Play and the game, with each part following its limb. Try a loose part (a hat) with *Fit* off, then nudge
+  and size it. Share the character into another project: the model comes with it. Note the frame rate with a detailed
+  model.
 - [ ] **Publishing a project (stage 4).** In a project: Publish Lab → tick World (and the character) → Prepare → Share →
   upload to `publish/` on github.com. The Action's pull request changes only `projects/<id>/…` and `projects/published.json`
   (not `project-defaults-data.js` or `assets/`). Merge it, then in the project: Publish Lab shows those areas as *Published*

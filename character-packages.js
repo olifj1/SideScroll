@@ -223,8 +223,11 @@
     }
     for (const id of body3dImageIds(slices)) {
       const blob = await getImage(id);
-      if (!blob) throw Error(`A picture on this character's 3D body is missing on this device (${id}).`);
-      artwork[id] = { name: '3D body picture', type: blob.type || 'image/png', dataUrl: await blobToDataUrl(blob) };
+      if (!blob) throw Error(`A picture or model on this character's 3D body is missing on this device (${id}).`);
+      const isModel = /^image-model-/.test(id);
+      // A model's Blob type is fixed so its data URL says what it is (older browsers may drop it).
+      const typed = isModel && blob.type !== 'model/gltf-binary' ? new Blob([blob], { type: 'model/gltf-binary' }) : blob;
+      artwork[id] = { name: isModel ? '3D model' : '3D body picture', type: typed.type || 'image/png', dataUrl: await blobToDataUrl(typed) };
     }
     return artwork;
   }
@@ -343,7 +346,9 @@
       }
     }
     for (const [key, art] of Object.entries(p.artwork || {})) {
-      if (!IMAGE_ID.test(key) || !/^data:image\/png;base64,/.test(String(art?.dataUrl))) BAD('Character file artwork is damaged.');
+      // Pictures are PNG; a 3D body's made models (models3d.js, ids image-model-…) are .glb.
+      const ok = /^image-model-/.test(key) ? /^data:model\/gltf-binary;base64,/.test(String(art?.dataUrl)) : /^data:image\/png;base64,/.test(String(art?.dataUrl));
+      if (!IMAGE_ID.test(key) || !ok) BAD('Character file artwork is damaged.');
     }
     return { pkg: p, id: c.id, name: String(c.name || c.id), family, builtIn, replaceable: true,
       sharedWith: Array.isArray(c.sharedWith) ? c.sharedWith.filter(isBuiltIn) : [] };

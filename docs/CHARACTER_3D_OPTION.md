@@ -164,6 +164,16 @@ picture on each face) or `front` (projected from the side the character faces, o
 `mapScale` / `mapX` / `mapY`. The picture is drawn as it is; the part's colour shows where the picture is clear (or, front only, round the sides).
 Exports, backups and the bake tool carry them (see `SIDESCROLL_EXPORT_COVERAGE.md`).
 
+**PR 4 (14 Dec): made models.** `models3d.js` reads `.glb` (glTF 2.0 binary: node triangles, normals, first UVs,
+material base colour × embedded texture; no skins, animation or compression) and writes one (the rig to model over).
+A body part `{shape:'model', model ref, node, m (16 numbers: the node at rest → its bone's frame, rig units), size}` is
+drawn by `shapes3d.js` `pose` (once `primsFor` has the loaded model) at `boneFrame(joint) · nudges · size · m`, so it
+follows its bone rigidly; *Both sides* reflects it in Z. Import (`prepare` / `partsFor`): model → character space is a
+turn (x_c = z, y_c = y, z_c = −x); a whole character is scaled to the rest rig's height and stood on the ground, centred
+on its torso; widths come from its upper arms / thighs; names map to bones (`boneFor`, a file's left = engine '.R'),
+others to the nearest bone. The `.glb` is a Blob in the artwork database (`image-model-…`, model/gltf-binary) until
+published as `mdl-<character id>-<hash>.glb`. Guide for modellers: `docs/3D_MODEL_GUIDE.md`.
+
 **PR 3 (12 Dec): 3D scene objects.** An imported asset whose art is `{kind:'shapes3d', width, height, shade, parts}`:
 shapes placed in metres from the object's floor point (across, up, towards the camera), each turned so its front faces the
 camera (so *Front only* pictures face the player). `objects3d.js` (`window.SideScrollObjects3D`: pure `clean` / `pose` /

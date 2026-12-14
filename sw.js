@@ -32,6 +32,7 @@ const CORE_SHELL = [
   "./projects.js",
   "./shapes3d.js",
   "./shapes3d-gl.js",
+  "./models3d.js",
   "./objects3d.js",
   "./body3d-game.js",
   "./anim-lab-body3d.js",

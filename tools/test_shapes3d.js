@@ -6,6 +6,7 @@ global.window = {};
 require(path.join(__dirname, '..', 'biped-rig.js'));
 require(path.join(__dirname, '..', 'shapes3d.js'));
 require(path.join(__dirname, '..', 'objects3d.js'));
+require(path.join(__dirname, '..', 'models3d.js'));
 const S = window.SideScrollShapes3D, R = window.GameHubWalkRig;
 let passed = 0, failed = 0;
 const ok = (name, cond, detail = '') => { if (cond) passed++; else { failed++; console.log(`✗ ${name} ${detail}`); } };
@@ -76,6 +77,48 @@ ok('object: half sizes are across / up / deep', Math.abs(bb.maxX - 0.3) < 1e-3 &
 const junk = O.clean({ shade: 9, parts: [null, { shape: 'blob', colour: 'x', x: 99, texture: { kind: 'indexeddb', id: 'image-abcd1234' } }] });
 ok('object: junk is cleaned', junk.shade === 1 && junk.parts.length === 1 && junk.parts[0].shape === 'box' && junk.parts[0].x === 20 && junk.parts[0].map === 'wrap');
 for (const k of Object.keys(O.PRESETS)) { const a = O.starter(k); ok(`object preset ${k}: on the floor`, a.parts.length > 0 && O.bounds(a).minY > -0.02, String(O.bounds(a).minY)); }
+
+// Made models (models3d.js): names, a .glb round trip, and fitting a model to the rig.
+const X = window.SideScrollModels3D;
+ok('model names: a file’s left arm goes on the engine’s .R bone', X.boneFor('upperArm.L') === 'upperArm.R' && X.boneFor('Thigh_R') === 'upperLeg.L' && X.boneFor('Left Hand') === 'hand.R');
+ok('model names: torso, head, copies', X.boneFor('chest') === 'spine' && X.boneFor('Hips') === 'hips' && X.boneFor('Head.001') === 'head' && X.boneFor('Hat') === null && X.boneFor('foot') === null);
+ok('model names: file names are the reverse', X.fileBoneName('upperArm.L') === 'upperArm.R' && X.fileBoneName('spine') === 'chest' && X.boneFor(X.fileBoneName('foot.L')) === 'foot.L');
+{
+  const rest = R.DEFAULT_REST_RIG, geo = R.geometry(R.restPose(rest), rest);
+  const body = S.starter();
+  const items = S.pose(body, geo, true);
+  const k = 1.6 / geo.headTop.y, seen = {};
+  const nodes = items.map(item => {
+    const P = item.mesh.positions, pos = new Float32Array(P.length);
+    for (let i = 0; i < P.length; i += 3) { const q = S.M.point(item.matrix, [P[i], P[i + 1], P[i + 2]]); pos[i] = -q[2] * k; pos[i + 1] = q[1] * k; pos[i + 2] = q[0] * k; }
+    const base = X.fileBoneName(item.bone), n = seen[base] = (seen[base] || 0) + 1;
+    return { name: n > 1 ? `${base}.${String(n - 1).padStart(3, '0')}` : base, positions: pos, normals: X.smoothNormals(pos, item.mesh.indices), indices: Uint16Array.from(item.mesh.indices), colour: [0.5, 0.6, 0.7] };
+  });
+  const glb = X.writeGLB(nodes);
+  const model = X.parse(glb);
+  ok('glb: written and read back', model.nodes.length === items.length && model.nodes[0].prims[0].mesh.positions.length === items[0].mesh.positions.length);
+  ok('glb: colours come back', Math.abs(model.nodes[0].prims[0].colour[0] - 0.5) < 1e-3);
+  const prep = X.prepare(model, { geometry: geo, body, fit: true });
+  ok('fit: every part found by name', prep.rows.every((r, i) => r.how === 'name' && r.bone === items[i].bone), JSON.stringify(prep.rows.filter((r, i) => r.bone !== items[i].bone).slice(0, 3)));
+  ok('fit: shoulder and hip widths read from the model', Math.abs(prep.shoulder - body.shoulder) < 0.01 && Math.abs(prep.hip - body.hip) < 0.01, `${prep.shoulder} ${prep.hip}`);
+  const parts = X.partsFor(model, prep.rows, prep, { geometry: geo, ref: { kind: 'indexeddb', id: 'image-model-test1' } });
+  ok('fit: one model part per node', parts.length === items.length && parts.every(p => p.shape === 'model'));
+  // Posed at rest, each model part lands where the shape it was made from was (allow for the fit's centring).
+  window.SideScrollModels3D = { ...X, primsFor: (ref, node) => model.nodes.find(n => n.index === node)?.prims };
+  const back = S.pose({ ...body, shoulder: prep.shoulder, hip: prep.hip, parts }, geo, true);
+  const headA = items.find(i => i.bone === 'head'), headB = back.find(i => i.bone === 'head');
+  const pa = S.M.point(headA.matrix, [0, 0, 0]), pb = S.M.point(headB.matrix, [headB.mesh.positions[0], headB.mesh.positions[1], headB.mesh.positions[2]]);
+  const pa0 = S.M.point(headA.matrix, [headA.mesh.positions[0], headA.mesh.positions[1], headA.mesh.positions[2]]);
+  ok('fit: a model part posed at rest sits where it was made', Math.hypot(pa0[0] - pb[0], pa0[1] - pb[1], pa0[2] - pb[2]) < 0.03, `${pa0} vs ${pb}`);
+  // Bending the arm moves the hand model with it.
+  const bent = R.restPose(rest); bent.aHandX += 0.25; bent.aHandY += 0.2;
+  const geo2 = R.geometry(bent, rest);
+  const handRest = back.find(i => i.bone === 'hand.L'), handBent = S.pose({ ...body, shoulder: prep.shoulder, hip: prep.hip, parts }, geo2, true).find(i => i.bone === 'hand.L');
+  const q1 = S.M.point(handRest.matrix, [0, 0, 0]), q2 = S.M.point(handBent.matrix, [0, 0, 0]);
+  ok('fit: a model part follows its bone', Math.hypot(q1[0] - q2[0], q1[1] - q2[1]) > 0.1, `${q1} ${q2}`);
+  ok('clean: a model part keeps its data', JSON.stringify(S.cleanPart(parts[0])) === JSON.stringify(parts[0]));
+  ok('clean: a model part without a model is dropped', S.cleanPart({ shape: 'model', m: parts[0].m }) === null);
+}
 
 console.log(`${failed ? '✗' : '✓'} shapes3d: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
