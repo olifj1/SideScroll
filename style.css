@@ -16654,3 +16654,13 @@ body[data-game-id="game-16"] .pzl-counter-head input{flex:1;min-width:0;}
 .sidescroll-turns{position:fixed;left:calc(env(safe-area-inset-left,0px) + 14px);bottom:calc(env(safe-area-inset-bottom,0px) + 118px);z-index:1010;min-height:40px;padding:0 16px;border:1px solid rgba(255,236,190,.55);border-radius:20px;background:rgba(28,38,44,.82);color:#fff4d6;font:800 13px/1 -apple-system,BlinkMacSystemFont,sans-serif;letter-spacing:.02em;box-shadow:0 4px 14px rgba(0,0,0,.28);touch-action:manipulation;}
 .sidescroll-turns:active{background:rgba(60,80,90,.92);}
 .sidescroll-turns[hidden]{display:none;}
+
+/* Ground shadow settings of the active 3D character, inside the Light panel (shadow-panel.js) */
+body[data-game-id="game-16"] .sidescroll-post-panel .sidescroll-shadow-settings{margin:8px 0 4px;padding-top:6px;border-top:1px solid rgba(237,244,244,.18);}
+body[data-game-id="game-16"] .sidescroll-post-panel .sidescroll-shadow-settings[hidden]{display:none;}
+body[data-game-id="game-16"] .sidescroll-post-panel .sidescroll-shadow-title{font-size:8px;font-weight:850;letter-spacing:.05em;color:#b9cbc8;margin-bottom:4px;}
+body[data-game-id="game-16"] .sidescroll-post-panel .sidescroll-shadow-settings label{display:block;min-height:0;margin:5px 0;}
+body[data-game-id="game-16"] .sidescroll-post-panel .sidescroll-shadow-settings label>span{display:flex;justify-content:space-between;gap:4px;font-size:8px;font-weight:850;letter-spacing:.05em;}
+body[data-game-id="game-16"] .sidescroll-post-panel .sidescroll-shadow-settings label>span i{font-style:normal;}
+body[data-game-id="game-16"] .sidescroll-post-panel .sidescroll-shadow-settings input[type=range]{width:100%;margin:2px 0 0;touch-action:pan-x;}
+body[data-game-id="game-16"] .sidescroll-post-panel .sidescroll-shadow-settings .sidescroll-shadow-on{display:flex;align-items:center;gap:6px;font-size:8px;font-weight:850;letter-spacing:.05em;}

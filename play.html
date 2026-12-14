@@ -10,7 +10,7 @@
   <script>{const q=new URLSearchParams(location.search);if(q.get('mode')==='player'&&q.get('from')!=='world-lab')document.documentElement.classList.add('ss-player-launch');}</script>
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="style.css?v=1.1.165">
+  <link rel="stylesheet" href="style.css?v=1.1.166">
   <title>SideScroll</title>
 </head>
 <body class="modular-game ss-standalone-game" data-game-id="game-16">
@@ -105,6 +105,7 @@
             <label><span>STRENGTH <b id="sidescroll-light-strength-value">100%</b></span><input id="sidescroll-light-strength" type="range" min="0" max="1.5" step="0.01" value="1"></label>
             <label><span>POINT LIGHTS <b id="sidescroll-light-points-value">100%</b></span><input id="sidescroll-light-points" type="range" min="0" max="2" step="0.01" value="1"></label>
             <div class="sidescroll-post-future">Lights everything evenly before fog. White at 100% = as painted. Point lights scales every placed Light (0% = off), so a day look can fade them out.</div>
+            <div class="sidescroll-shadow-settings" id="sidescroll-shadow-settings" hidden></div>
             <button id="sidescroll-light-reset" type="button">RESET</button>
           </aside>
 
@@ -899,7 +900,8 @@
   <script src="models3d.js?v=1.1.173"></script>
   <script src="objects3d.js?v=1.1.171"></script>
   <script src="shadow3d.js?v=1.1.174"></script>
-  <script src="body3d-game.js?v=1.1.174"></script>
+  <script src="body3d-game.js?v=1.1.175"></script>
+  <script src="shadow-panel.js?v=1.1.175"></script>
   <script src="sidescroll.js?v=1.1.174"></script>
   <script src="editor-help.js?v=1.1.165"></script>
   <script src="logic-editor-kit.js?v=1.1.162"></script>
