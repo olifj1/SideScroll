@@ -9,7 +9,8 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
   drawn on a flat plane under the feet, with the scene's fog. It follows the floor height, also in a jump, where it
   gets lighter and softer as the body rises. Character Lab → 3D → **Ground shadow**: on / off, Darkness, Softness, Slant
   sideways, Slant away, Lightest at jump height. On by default for 3D bodies (player and sequence characters); saved in
-  `setup.body3d.shadow` (no new storage key). Characters without a 3D body and Woodland's art are unchanged.
+  `setup.body3d.shadow` (no new storage key).
+  **Also in the game:** Menu → Light shows *Ground shadow · <active character>* (`shadow-panel.js`) for a character with a 3D body: the same settings, saved to the same place (its library entry, or the original characters' setup), so the shadow is tuned beside the scene's light. Characters without a 3D body and Woodland's art are unchanged.
 - **Move the rig to fit a 3D model (3D PR 5).** Character Lab → 3D → Import: a whole character whose parts have their
   joints as origins (as the parts of a jointed export do) offers **Move the rig to fit the model**:
   - **What it does:** the rest rig is rebuilt from the parts' origins (`models3d.js` `rigFromModel`), with shoulder and

@@ -22767,6 +22767,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   // var: syncLightUi() can run from writeLiveLook-driven UI before these lines.
   var lightBtn = document.getElementById('sidescroll-light');
   var lightPanel = document.getElementById('sidescroll-light-panel');
+  var shadowPanel = null; // shadow-panel.js, made below
   const lightColourInput = document.getElementById('sidescroll-light-colour');
   const lightStrengthInput = document.getElementById('sidescroll-light-strength');
   const lightStrengthValue = document.getElementById('sidescroll-light-strength-value');
@@ -22778,6 +22779,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     if (lightStrengthValue) lightStrengthValue.textContent = `${Math.round(lightSettings.strength * 100)}%`;
     if (lightPointsInput) lightPointsInput.value = String(lightSettings.points);
     if (lightPointsValue) lightPointsValue.textContent = `${Math.round(lightSettings.points * 100)}%`;
+    if (shadowPanel) shadowPanel.sync();
   }
   function setLightPanelOpen(open) {
     if (!lightPanel || !lightBtn) return;
@@ -22796,6 +22798,17 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   bindEditorPress(document.getElementById('sidescroll-light-reset'), () => {
     lightSettings.strength = DEFAULT_LIGHT.strength; lightSettings.points = DEFAULT_LIGHT.points; lightSettings.color.splice(0, 3, ...DEFAULT_LIGHT.color);
     saveLightSettings(); syncLightUi();
+  });
+  // The active 3D character's ground shadow settings (shadow-panel.js), shown in this panel.
+  shadowPanel = window.SideScrollShadowPanel?.create({
+    root: document.getElementById('sidescroll-shadow-settings'),
+    current: () => {
+      const id = currentCharacterVariant, body = body3dGame()?.bodyOf(id);
+      return body ? { id, name: CharacterRegistry?.name(id) || id, shadow: body.shadow } : null;
+    },
+    isLibrary: id => !!GameCharacters?.find?.(id),
+    liveSetup: id => GameCharacters?.find?.(id)?.setup,
+    changed: id => body3dGame()?.forget(id)
   });
   syncLightUi();
 

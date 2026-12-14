@@ -153,7 +153,7 @@ mesh parts and skin are the character's own; abilities come from a shared list.
 ---
 
 ## Needs iPhone testing
-- **3D ground shadow (PR 6):** play with a 3D character: a soft shadow under the feet while standing and walking; in a jump it stays on the floor, lighter and softer; check it is not hidden by the painted floor in several scenes and not too dark; Character Lab → 3D → Ground shadow sliders and the on/off switch; a sequence character with a 3D body has one too; 2D characters have none.
+- **3D ground shadow (PR 6):** play with a 3D character: a soft shadow under the feet while standing and walking; in a jump it stays on the floor, lighter and softer; check it is not hidden by the painted floor in several scenes and not too dark; Character Lab → 3D → Ground shadow sliders and the on/off switch; Menu → Light in the game: *Ground shadow* for the active 3D character, sliders change the shadow live and stay after reopening, and Character Lab shows the same values; a sequence character with a 3D body has one too; 2D characters have none.
 - [ ] **Before the projects pull requests are merged:** Start screen → Menu → **Project Backup** → *Create backup* and keep
   the file in Files / iCloud. Nothing should touch Woodland, but this is the one way back if something does.
 - [ ] **3D body (3D PR 1).** In a test project: Character Lab → the Default player → **3D** (next to Props) → *Start from the

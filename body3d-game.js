@@ -65,7 +65,9 @@
       for (const p of ['headTop', 'hairRoot']) if (geometry[p]) top = Math.max(top, geometry[p].y);
       return top * body.scale;
     }
-    return { draw, bodyOf, has: id => !!bodyOf(id) };
+    // forget(id): its setup changed in place (the Light panel's shadow settings): clean it again next time.
+    const forget = id => { const setup = host.setupOf(id); if (setup && typeof setup === 'object') cleaned.delete(setup); };
+    return { draw, bodyOf, has: id => !!bodyOf(id), forget };
   }
   window.SideScrollBody3DGame = Object.freeze({ create });
 })();
