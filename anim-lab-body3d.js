@@ -84,8 +84,9 @@
 .animlab-body3d-section .b3-part.on{border-color:#7ed8c7;background:rgba(126,216,199,.14)}
 .animlab-body3d-section .b3-part i{width:14px;height:14px;border-radius:4px;flex:none;border:1px solid rgba(0,0,0,.4)}
 .animlab-body3d-section .b3-part small{margin-left:auto;opacity:.7;font-weight:500}
-.animlab-body3d-section .b3-grid{display:grid;grid-template-columns:auto 1fr 64px;gap:4px 8px;align-items:center;font:600 11px/1.2 system-ui,-apple-system,sans-serif;color:#cfdcd8}
-.animlab-body3d-section .b3-grid input[type=range]{width:100%}
+.animlab-body3d-section .b3-grid{display:grid;grid-template-columns:minmax(0,1fr) 64px;gap:2px 8px;align-items:center;font:600 11px/1.2 system-ui,-apple-system,sans-serif;color:#cfdcd8}
+.animlab-body3d-section .b3-grid>span{grid-column:1/-1;margin-top:6px}
+.animlab-body3d-section .b3-grid input[type=range]{width:100%;min-width:0;margin:0;touch-action:pan-x}
 .animlab-body3d-section .b3-grid input[type=number]{width:64px;font:12px system-ui;padding:3px;border-radius:6px;border:1px solid rgba(255,255,255,.2);background:#0f171b;color:#e6efec}
 .animlab-body3d-section select,.animlab-body3d-section input[type=text]{font:13px system-ui;padding:5px;border-radius:7px;border:1px solid rgba(255,255,255,.2);background:#0f171b;color:#e6efec}
 .animlab-body3d-section .b3-label{margin:10px 0 4px;font:700 10px/1.2 system-ui;letter-spacing:.08em;text-transform:uppercase;color:#9fb6b0}`;
