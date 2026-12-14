@@ -123,24 +123,31 @@
     await response.blob();
   };
 
+  // A project whose style leaves Woodland's art out (project-style.js) preloads the code only.
+  const usesWoodlandArt = () => {
+    try { return JSON.parse(localStorage.getItem('sidescroll.project-style.v1') || 'null')?.woodlandArt !== false; }
+    catch (_) { return true; }
+  };
+
   const preload = async () => {
     if (!play || !bar || !label || !percent) return;
     let done = 0;
     let failed = 0;
-    setProgress(0, GAME_PRELOAD.length);
+    const files = usesWoodlandArt() ? GAME_PRELOAD : GAME_PRELOAD.filter(url => !url.startsWith('assets/'));
+    setProgress(0, files.length);
 
     // A few parallel fetches are substantially quicker on iOS without flooding Safari.
-    const queue = GAME_PRELOAD.slice();
+    const queue = files.slice();
     const worker = async () => {
       while (queue.length) {
         const url = queue.shift();
         try { await warmResource(url); }
         catch (error) { failed += 1; console.warn('SideScroll preload skipped:', url, error); }
         done += 1;
-        setProgress(done, GAME_PRELOAD.length, failed);
+        setProgress(done, files.length, failed);
       }
     };
-    await Promise.all(Array.from({ length: Math.min(5, GAME_PRELOAD.length) }, worker));
+    await Promise.all(Array.from({ length: Math.min(5, files.length) }, worker));
     enablePlay();
     sessionStorage.setItem(`sidescroll-preloaded-${VERSION}`, '1');
   };

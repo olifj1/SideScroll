@@ -128,6 +128,9 @@ except that `index.html` then shows the project list).
   from Woodland's labs returns to its splash) applies; `?choose=1` always lists. Woodland's splash is `?project=main`.
   Splash pictures are image `image-splash` in each project's artwork database (Woodland: Character Lab's); reading never
   creates a database, and nothing is written until the author chooses.
+  Published projects: `projects/list.json` (`{id: {name, splash?}, main: {splash}}`, written by `bake_project.py`
+  `publish_listing`; Publish Lab's *Start screen* row, area id `Listing`, sends the picture) is listed too; choosing one, or
+  opening its link, adds it to the device's list (`P.adopt`). Shown picture: this device's own, else the published one.
 - `projects.js` (`window.SideScrollProject`) is the **first script on every page**: `id`, `isMain`, `name`, the list
   (`list` / `find` / `create` / `rename` / `remove`; localStorage `sidescroll.projects.v1`, scope local, written only when the
   author changes the list, never backed up), `url(href, id?)` (adds / removes `?project=` on a same-site page address), the
@@ -157,7 +160,7 @@ except that `index.html` then shows the project list).
   a new project) / `offers(asset)`: libraries that list built-in assets skip them when it is off — the game editor's library
   and `host.props()` (sidescroll.js), Asset Lab (`assetMatchesFilter`, `showNoAssets`), `anim-lab-props.js`,
   `anim-lab-scene-objects.js`. **A new project-specific behaviour is a new field here, never a check of the project id.**
-- `project-picker.js` (index only): Menu → **Projects** (Open, New project, Rename, Copy, Delete). New projects are made from
+- `project-picker.js` (index only): the list's **Manage projects** (Open, New project, Splash image, Rename, Copy, Delete). New projects are made from
   Woodland's start screen (the character list comes from Woodland's data).
 - Tests: `node tools/test_projects.js` (≈ 1½ min) makes a project on a device holding Woodland data, opens every page in it
   and checks its storage, and that Woodland's localStorage and artwork are byte-identical afterwards.
@@ -540,7 +543,7 @@ Any new per-character storage must be added to `slicesFor()` there.
 ## Pages and what they load
 | Page | Purpose | Main scripts |
 |---|---|---|
-| `index.html` | Project list, then that project's splash (preloads game assets); Menu → Projects | `projects.js` (first on every page), `start-screen.js`, `project-picker.js`, `project-defaults-data.js`, `project-defaults.js`, `asset-paths.js`, `site-config.js`, `core.js`, `audio.js`, `home.js` |
+| `index.html` | Project list, then that project's splash (preloads game assets) | `projects.js` (first on every page), `start-screen.js`, `project-picker.js`, `project-defaults-data.js`, `project-defaults.js`, `asset-paths.js`, `site-config.js`, `core.js`, `audio.js`, `home.js` |
 | `play.html` | The game + in-game scene/puzzle/sequences editor (`?mode=player` = play only) | `biped-rig.js`, `quadruped-baseline.js`, `quadruped-rig.js`, `puzzle-groups.js`, `character-game-runtime.js`, `shapes3d.js`, `shapes3d-gl.js`, `models3d.js`, `objects3d.js`, `shadow3d.js`, `body3d-game.js`, `shadow-panel.js`, `near-rows.js`, `action-slots.js`, `logic-core.js`, `sequence-data.js`, `puzzle-logic.js`, `logic-runtime.js`, `logic-areas.js`, `asset-interactions.js`, `character-props.js`, `sidescroll.js`, `editor-help.js`, `logic-editor-kit.js`, `story-flow.js`, `sequence-editor.js`, `puzzle-logic-editor.js`, `editor-layout.js`, `colour-picker.js` |
 | `walk-lab.html` | Character Lab (atlas, parts, rig, skin, props, 3D, animate, scene objects, animation manager) | `shapes3d.js`, `shapes3d-gl.js`, `models3d.js`, `anim-lab-body3d.js`, `walk-lab.js`, `anim-lab-*.js`, `asset-library.js`, `character-props.js`, `rig-templates.js`, `animation-templates.js`, `action-slots.js`, `character-packages.js` (export/import, see below) |
 | `asset-lab.html` | Asset collision/states; **+ Import asset**, 3D objects | `asset-library.js`, `builtin-assets.js`, `asset-interactions.js`, `asset-lab.js`, `effects.js`, `shapes3d.js`, `shapes3d-gl.js`, `objects3d.js`, `asset-lab-objects3d.js`; for the character effect preview `biped-rig.js`, `character-game-runtime.js`, `character-props.js`, `character-preview.js` |

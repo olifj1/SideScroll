@@ -69,6 +69,13 @@
     save(all);
     return { ...entry };
   }
+  // A published project this device doesn't have yet joins the list under its own id.
+  function adopt(id, name) {
+    if (!ID.test(String(id)) || id === MAIN || find(id)) return;
+    const all = load();
+    all.projects.push({ id, name: cleanName(name) || 'Untitled', created: 0 });
+    save(all);
+  }
   // Takes the project off the list. Its storage is deleted by project-store.js (forget()).
   function remove(id) {
     if (id === MAIN) throw Error('Woodland can’t be deleted.');
@@ -219,7 +226,7 @@
     MAIN, MAIN_NAME, KEY,
     id, isMain, missing,
     name: entry?.name || (isMain ? MAIN_NAME : id),
-    url, list, find, create, rename, remove,
+    url, list, find, create, adopt, rename, remove,
     hold, resume, badge, notice,
     storeMissing: () => notice(`${api.name} can’t be opened`, 'Project storage (project-store.js) could not be loaded — try again when online. Nothing has been changed.'),
     held: () => held
@@ -230,7 +237,13 @@
   hold();
   badge();
   if (missing) {
-    notice('No such project', `This device has no project “${requested}”. It may have been deleted, or made on another device.`);
+    // A link to a published project (projects/list.json) adds it to this device and loads again.
+    const none = () => notice('No such project', `This device has no project “${requested}”. It may have been deleted, or made on another device and not published.`);
+    fetch('projects/list.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : {}).then(published => {
+      if (!ID.test(requested) || !published?.[requested]?.name) { none(); return; }
+      adopt(requested, published[requested].name);
+      location.reload();
+    }).catch(none);
     return;
   }
   // project-store.js (written in by hold()) loads the project's storage, then calls resume(). If it

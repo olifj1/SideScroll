@@ -92,10 +92,9 @@ const PAGES = ['index.html', 'play.html?mode=player', 'play.html', 'walk-lab.htm
   const before = await snapshot();
 
   current = 'start screen';
-  await page.goto(`${base}/index.html?project=main`);
+  await page.goto(`${base}/index.html?choose=1`);
   await page.waitForTimeout(800);
-  await page.click('#ss-splash-menu-button');
-  await page.click('#ss-projects-open');
+  await page.click('.ss-start-manage');
   await page.click('text=New project');
   await page.waitForSelector('text=Make project', { timeout: 15000 });
   await page.click('text=Make project');
@@ -176,16 +175,37 @@ const PAGES = ['index.html', 'play.html?mode=player', 'play.html', 'walk-lab.htm
 
   // ---- 3. Publishing it: a package made inside the project bakes into projects/<id>/ only ------------------
   current = 'publish';
+  // A splash picture of the project's own, then Publish Lab's own package for the Start screen row.
+  await page.goto(`${base}/index.html?project=${id}`);
+  await page.waitForTimeout(800);
+  await page.evaluate(async id => {
+    const blob = await (await fetch('icon-512.png')).blob();
+    await new Promise((resolve, reject) => {
+      const r = indexedDB.open(`sidescroll-project-${id}-art`, 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('atlas-images');
+      r.onsuccess = () => { const tx = r.result.transaction('atlas-images', 'readwrite'); tx.objectStore('atlas-images').put(blob, 'image-splash'); tx.oncomplete = () => { r.result.close(); resolve(); }; };
+      r.onerror = () => reject(r.error);
+    });
+  }, id);
   await page.goto(`${base}/publish-lab.html?project=${id}`);
   await page.waitForTimeout(2500);
+  ok('Publish Lab: Start screen row is new and ticked', await page.evaluate(() =>
+    window.SideScrollPublishLab.areas().find(a => a.id === 'Listing')?.status === 'new' && document.querySelector('input[data-id="Listing"]')?.checked));
+  await page.click('#prepare');
+  await page.waitForSelector('#share:not([disabled])', { timeout: 20000 });
+  const download = page.waitForEvent('download');
+  await page.click('#share');
+  const made = JSON.parse(fs.readFileSync(await (await download).path(), 'utf8'));
+  ok('package carries the splash picture', made.listing?.splash?.startsWith('data:image/') && made.areas.includes('Listing'));
   const pkg = await page.evaluate(async () => {
     const keys = ['sidescroll.world.player-start.v1', 'sidescroll.biomes.v1', 'sidescroll.terrain-surfaces.v1', 'sidescroll.project-style.v1', 'sidescroll.characters.registry.v1'];
     const storage = Object.fromEntries(keys.map(k => [k, localStorage.getItem(k)]).filter(([, v]) => v !== null));
     return { schema: 'sidescroll.publish-package.v1', app: 'SideScroll', exportedAt: new Date().toISOString(),
-      project: { id: window.SideScrollProject.id, name: window.SideScrollProject.name }, areas: ['World', 'CharacterRoles'], storage,
+      project: { id: window.SideScrollProject.id, name: window.SideScrollProject.name }, areas: ['World', 'CharacterRoles', 'Listing'], storage,
       characters: [await window.SideScrollCharacterPackages.exportCharacter(window.SideScrollCharacters.defaultPlayer())] };
   });
   ok('package records the project', pkg.project?.id === id);
+  pkg.listing = made.listing;
   const os = require('os');
   const copy = fs.mkdtempSync(path.join(os.tmpdir(), 'projects-bake-'));
   const files = execFileSync('git', ['-C', root, 'ls-files', '-z', '--cached', '--others', '--exclude-standard']).toString().split('\0').filter(Boolean);
@@ -208,8 +228,24 @@ const PAGES = ['index.html', 'play.html?mode=player', 'play.html', 'walk-lab.htm
   p2.on('request', r => seen.push(r.url().replace(base, '')));
   p2.on('pageerror', e => problems.push(`published: page error: ${e.message.split('\n')[0]}`));
   p2.on('response', r => { if (r.status() >= 400) problems.push(`published: ${r.status()} ${r.url().replace(base, '')}`); });
-  await p2.goto(`${base}/manifest.json`);
-  await p2.evaluate(id => localStorage.setItem('sidescroll.projects.v1', JSON.stringify({ schema: 'sidescroll.projects.v1', projects: [{ id, name: 'Published', created: 1 }] })), id);
+  const listed = JSON.parse(fs.readFileSync(path.join(copy, 'projects', 'list.json'), 'utf8'))[id];
+  ok('list.json names it, with its splash', !!listed?.name && new RegExp(`^projects/${id}/assets/splash-[0-9a-f]{10}\\.(jpg|png)$`).test(listed.splash), JSON.stringify(listed));
+  // A device that has never had it sees it on the start screen; choosing it opens it.
+  await p2.goto(`${base}/index.html`);
+  await p2.waitForSelector(`.ss-start-card[data-project="${id}"]`, { timeout: 10000 });
+  ok('a new device lists the published project', await p2.evaluate(() => !localStorage.getItem('sidescroll.projects.v1')));
+  await p2.click(`.ss-start-card[data-project="${id}"]`);
+  await p2.waitForURL(new RegExp(`project=${id}`));
+  await p2.waitForTimeout(2500);
+  ok('its published splash shows', await p2.evaluate(() => /splash-[0-9a-f]{10}/.test(document.querySelector('.ss-splash-art').src)));
+  ok('no Woodland art preloaded', !seen.some(u => /^\/assets\/sidescroll-(tree|ground)-/.test(u)), seen.filter(u => /^\/assets\//.test(u)).slice(0, 5).join(', '));
+  // A link to it works on a device that has never had it either.
+  const linkContext = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 844, height: 390 } });
+  const p3 = await linkContext.newPage();
+  await p3.goto(`${base}/index.html?project=${id}`);
+  await p3.waitForFunction(() => window.SideScrollProject && !window.SideScrollProject.missing && document.querySelector('.ss-splash-shell'), null, { timeout: 15000 });
+  ok('a link to it opens it', await p3.evaluate(() => !document.querySelector('.ss-project-notice')));
+  await linkContext.close();
   await p2.goto(`${base}/play.html?mode=player&project=${id}`);
   await p2.waitForTimeout(6000);
   ok('published content used', await p2.evaluate(() => JSON.parse(localStorage.getItem('sidescroll.world.player-start.v1') || 'null')?.x === 7));
@@ -220,10 +256,9 @@ const PAGES = ['index.html', 'play.html?mode=player', 'play.html', 'walk-lab.htm
 
   // Copy it: the copy has the same data.
   current = 'copy';
-  await page.goto(`${base}/index.html?project=main`);
+  await page.goto(`${base}/index.html?choose=1`);
   await page.waitForTimeout(800);
-  await page.click('#ss-splash-menu-button');
-  await page.click('#ss-projects-open');
+  await page.click('.ss-start-manage');
   await page.click('.ss-projects-row >> nth=1 >> text=Copy');
   await page.waitForTimeout(1500);
   const copyId = await page.evaluate(() => window.SideScrollProject.list()[2]?.id);
@@ -237,10 +272,9 @@ const PAGES = ['index.html', 'play.html?mode=player', 'play.html', 'walk-lab.htm
 
   // Delete it again.
   current = 'delete';
-  await page.goto(`${base}/index.html?project=main`);
+  await page.goto(`${base}/index.html?choose=1`);
   await page.waitForTimeout(800);
-  await page.click('#ss-splash-menu-button');
-  await page.click('#ss-projects-open');
+  await page.click('.ss-start-manage');
   await page.click('.ss-projects-row >> nth=1 >> text=Delete');
   await page.waitForTimeout(1200);
   const dbs = await page.evaluate(async () => (await indexedDB.databases()).map(d => d.name));
