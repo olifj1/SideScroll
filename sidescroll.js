@@ -18519,6 +18519,11 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   }
   // Where a character's held item is drawn (Character Lab → Quick Play → Held
   // item): setup.heldItemLayer, 'auto' when unset.
+  // Metres per walk / run cycle the character chose (Character Lab → Quick Play → stride); 0 = the rig's built-in.
+  function setupStride(run, id = currentCharacterVariant) {
+    const n = Number(characterSetupValue(run ? 'runStride' : 'walkStride', id));
+    return Number.isFinite(n) && n > 0 ? n : 0;
+  }
   function characterSetupValue(key, id = currentCharacterVariant) {
     const local = GameCharacters?.ready(id) || originalCharacterMeshes.get(id);
     return (local?.setup || savedCharacterSetups()?.[id])?.[key];
@@ -18933,7 +18938,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     }
     if (state.moving) {
       const run = state.animation === 'run';
-      const stride = (run ? Number(rig?.RUN_STRIDE_WORLD) || RUN_STRIDE : Number(rig?.WALK_STRIDE_WORLD) || WALK_STRIDE) * wc.scale;
+      const stride = (setupStride(run, wc.character) || (run ? Number(rig?.RUN_STRIDE_WORLD) || RUN_STRIDE : Number(rig?.WALK_STRIDE_WORLD) || WALK_STRIDE)) * wc.scale;
       return ((state.distance / Math.max(0.01, stride)) % 1 + 1) % 1;
     }
     const cycle = storyCycleSeconds(wc, rig, state.animation);
@@ -22097,7 +22102,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
         && !storyControlLocked() && !handLocked() && !inventoryOpen && !autoDropStep;
       if (!canSettle) walkSettle = null;
       else if (!walkSettle && bipedWasWalking && lastWalkMove && characterSetupValue('walkStopInStep')) {
-        const stride = Rig.lerp(Number(charRig.WALK_STRIDE_WORLD) || WALK_STRIDE, Number(charRig.RUN_STRIDE_WORLD) || RUN_STRIDE, runBlend * runBlend * (3 - 2 * runBlend));
+        const stride = Rig.lerp(setupStride(false) || Number(charRig.WALK_STRIDE_WORLD) || WALK_STRIDE, setupStride(true) || Number(charRig.RUN_STRIDE_WORLD) || RUN_STRIDE, runBlend * runBlend * (3 - 2 * runBlend));
         const ahead = charRig.phaseToNextPassing(charRig.passingPhases(bipedWalkSample(charRig)), locomotionPhase);
         const remaining = Math.min(ahead, 0.6) * stride;
         if (remaining > 0.01) walkSettle = { dir: lastWalkMove.dir, speed: Math.max(lastWalkMove.speed, activeWalkSpeed * 0.5), remaining };
@@ -22269,8 +22274,8 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
         // passing point nearest the standing pose, so the fade from Idle hardly moves the feet.
         if (!bipedWasWalking && !jumping && typeof charRig?.walkStartPhase === 'function' && characterSetupValue('walkStartInStep'))
           locomotionPhase = charRig.walkStartPhase(bipedWalkSample(charRig), bipedIdlePose(charRig));
-        const walkStride = Number(charRig?.WALK_STRIDE_WORLD) || WALK_STRIDE;
-        const runStride = Number(charRig?.RUN_STRIDE_WORLD) || RUN_STRIDE;
+        const walkStride = setupStride(false) || Number(charRig?.WALK_STRIDE_WORLD) || WALK_STRIDE;
+        const runStride = setupStride(true) || Number(charRig?.RUN_STRIDE_WORLD) || RUN_STRIDE;
         const stride = Rig.lerp(walkStride, runStride, smoothRun);
         locomotionPhase = (locomotionPhase + travel / Math.max(0.001, stride)) % 1;
       }

@@ -121,7 +121,7 @@
 - No new storage key or field: a stackable asset's stack height is the top of its collision shape, already saved in `sidescroll.asset-collisions.v1` (Asset Lab).
 
 ## 1 December 2026 — Walk start / stop in step
-- No new storage key. Two optional booleans in a character's setup, `walkStartInStep` and `walkStopInStep` (stored only when on): original characters in `sidescroll.animlab.setup.v1`, library characters in their entry in `sidescroll.animlab.character-library.v1`. Character packages, publishing and Project Backup carry them with the setup.
+- No new storage key. Optional `walkStride` / `runStride` (metres per cycle, stored only when set) beside them in the setup, same places. Two optional booleans in a character's setup, `walkStartInStep` and `walkStopInStep` (stored only when on): original characters in `sidescroll.animlab.setup.v1`, library characters in their entry in `sidescroll.animlab.character-library.v1`. Character packages, publishing and Project Backup carry them with the setup.
 
 ## 30 November 2026 — Puzzle spots and rules
 - No new storage key. A puzzle's spots and rules are one record (`type: 'puzzle-rules'`) in its existing `logic` array, so they travel wherever puzzle logic already does: Start States (`sidescroll.puzzle-groups.starts.v1`), templates (`sidescroll.puzzle-groups.library.v1`), the working layout (`sidescroll.puzzle-groups.state.v1` → `logicDraft`), Solved States, publishing (Puzzles area) and Project Backup. A Standalone puzzle's Save also writes the record into its Start State.

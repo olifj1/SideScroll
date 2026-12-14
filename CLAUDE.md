@@ -427,6 +427,7 @@ bottom), the ⤡ handle (`scaleHandleScreen`, `state.draggingScale`) scales even
 every shape in world metres + depth in local `sidescroll.assetlab.collision-clipboard`, `pasteCollisionTo(asset)` rebuilds a
 def (stackables keep `fixedHeight` 0.68) and `saveWorldPoints` per shape; *Paste to the whole group* = `groupMates` (imported,
 same group and scope).
+**Walk / run stride** (14 Dec; `setup.walkStride` / `runStride`, metres of body travel per cycle, stored only when set; `cleanStride` in walk-lab.js, Quick Play sliders + *Match feet to ground* = `matchedStride`: 2 × the foot's range × 2.31 × Scale): the game's `setupStride(run, id)` replaces the rig's `WALK_STRIDE` / `RUN_STRIDE` (1.45 / 2.05) in the player's `locomotionPhase`, walk-settle and `storyPhase` when set. Never change those constants (Woodland).
 **Walk start / stop in step** (1 Dec; Quick Play toggles, `setup.walkStartInStep` / `setup.walkStopInStep`, stored only when on,
 kept by walk-lab's `defaultSetupFor` / `setScopeValue` / Save like `heldItemLayer`; two-legged only): `GameHubWalkRig.passingPhases(sample)`
 (phases where the feet are least apart along the ground), `walkStartPhase(sample, idlePose)`, `phaseToNextPassing(phases, phase)`. Game

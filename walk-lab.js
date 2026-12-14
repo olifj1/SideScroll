@@ -7,6 +7,8 @@
   const DEFAULT_JUMP_HEIGHT = 5.24 * 5.24 / (2 * 9.20), JUMP_HEIGHT_MIN = .3, JUMP_HEIGHT_MAX = 2.5;
   // Where a held item is drawn among the character's parts (Quick Play → Held
   // item; the game reads it too): 'auto' | 'front' | 'back' | 'part:<id>'.
+  // Stride (m per walk / run cycle): 0 = not set, so the game keeps its built-in 1.45 / 2.05.
+  const cleanStride = v => { const n = Number(v); return Number.isFinite(n) && n > 0 ? Math.min(6, Math.max(.2, Math.round(n*100)/100)) : 0; };
   const normaliseHeldItemLayer = value => {
     const v = String(value || 'auto');
     return ['auto','front','back'].includes(v) || /^part:[A-Za-z0-9_.-]{1,80}$/.test(v) ? v : 'auto';
@@ -618,6 +620,8 @@
     // Walk start / stop in step (Quick Play toggles; two-legged characters in the game).
     setup.walkStartInStep = !!(quadrupedSetupCurrent && saved.walkStartInStep);
     setup.walkStopInStep = !!(quadrupedSetupCurrent && saved.walkStopInStep);
+    setup.walkStride = quadrupedSetupCurrent ? cleanStride(saved.walkStride) : 0;
+    setup.runStride = quadrupedSetupCurrent ? cleanStride(saved.runStride) : 0;
     // How it holds props (Props stage; character-props.js).
     setup.holds = PropsLib ? PropsLib.normaliseHolds(saved.holds) : {};
     // A 3D body (Character Lab → 3D, shapes3d.js): two-legged characters; null when it has none.
@@ -1303,6 +1307,8 @@
       setupDraft.heldItemLayer = normaliseHeldItemLayer(value.heldItemLayer);
       setupDraft.walkStartInStep = !!value.walkStartInStep;
       setupDraft.walkStopInStep = !!value.walkStopInStep;
+      setupDraft.walkStride = cleanStride(value.walkStride);
+      setupDraft.runStride = cleanStride(value.runStride);
       setupDraft.holds = PropsLib ? PropsLib.normaliseHolds(value.holds) : {};
       setupDraft.body3d = body3dFits(currentCharacter().family) && value.body3d ? Shapes3D.clean(value.body3d) : null;
       if (adapter.normaliseRestRig) setupDraft.rig = adapter.normaliseRestRig(value.rig);
@@ -1560,6 +1566,8 @@
         if (normaliseHeldItemLayer(setupDraft.heldItemLayer) !== 'auto') storedSetup.heldItemLayer=normaliseHeldItemLayer(setupDraft.heldItemLayer);
         if (setupDraft.walkStartInStep) storedSetup.walkStartInStep=true;
         if (setupDraft.walkStopInStep) storedSetup.walkStopInStep=true;
+        if (cleanStride(setupDraft.walkStride)) storedSetup.walkStride=cleanStride(setupDraft.walkStride);
+        if (cleanStride(setupDraft.runStride)) storedSetup.runStride=cleanStride(setupDraft.runStride);
         const holds = PropsLib ? PropsLib.normaliseHolds(setupDraft.holds) : {};
         if (Object.keys(holds).length) storedSetup.holds = holds;
         if (body3dFits(character.family) && setupDraft.body3d) storedSetup.body3d = Shapes3D.clean(setupDraft.body3d);
