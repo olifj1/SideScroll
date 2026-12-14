@@ -153,6 +153,7 @@ mesh parts and skin are the character's own; abilities come from a shared list.
 ---
 
 ## Needs iPhone testing
+- [ ] **+ Add menu.** Asset Lab → + Add: swipe up in the list; **Import 3D model** and **New character effect** can be reached and tapped.
 - [ ] **3D models.** Asset Lab → + Add → **Import 3D model** → a `.glb` from Files (check the file can be picked). It
   appears at its real size, pictures the right way round. Place it in the game: it stands on the ground, repeating
   textures and cut-outs look right, and it runs smoothly. Publish (Publish Lab → Assets) and check it on another device.
