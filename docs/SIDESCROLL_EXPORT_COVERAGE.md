@@ -1,8 +1,8 @@
 # SideScroll — Export and Recovery Coverage
 
 ## 14 December 2026 — Front ground
-- No new storage key. `sidescroll.terrain-sections.v1` (content, World) may carry `front: {"<section>": {halves:
-  [asset name, asset name], lift?, shift?}}`, written only when set. Project Backup, World exports and publishing carry it
+- No new storage key. `sidescroll.terrain-sections.v1` (content, World) may carry `front: {"<section>": {piece:
+  asset name, lift?, shift?}}` (the first version's `halves [name, name]` is still read), written only when set. Project Backup, World exports and publishing carry it
   with the terrain; the models travel with the Assets area.
 
 ## 14 December 2026 — Publishing the start screen's name and splash
