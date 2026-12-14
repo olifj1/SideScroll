@@ -12,7 +12,12 @@
  *
  * Each project may have its own splash picture: the image `image-splash` in that project's artwork
  * database (Woodland: Character Lab's), so Project Backup carries it, Copy copies it and Delete
- * removes it. Without one, Woodland shows its built-in art and another project shows its name.
+ * removes it. Without one the published picture shows; without that, Woodland shows its built-in art and
+ * another project shows its name.
+ *
+ * projects/list.json (written by tools/bake_project.py) names every published project and its published
+ * splash: {"<id>": {name, splash?}, "main": {splash}}. A published project that this device doesn't have is
+ * listed too, and joins the device's own list (projects.js adopt) only when it is chosen.
  *
  * window.SideScrollStartScreen: {choosing, choose(id), refresh(), splash(id), setSplash(id, file),
  * clearSplash(id)}. home.js skips the game preload while `choosing`.
@@ -47,6 +52,12 @@
     set: id => { try { sessionStorage.setItem(OPEN_KEY, id); } catch (_) {} },
     clear: () => { try { sessionStorage.removeItem(OPEN_KEY); } catch (_) {} }
   };
+
+  const SPLASH_FILE = /^(?:assets|projects\/[a-z0-9-]+\/assets)\/splash-[0-9a-f]{10}\.(?:jpg|png|webp)$/;
+  const published = fetch('projects/list.json', { cache: 'no-cache' })
+    .then(response => response.ok ? response.json() : {})
+    .catch(() => ({})); // offline and never fetched: this device's own projects only
+  const publishedSplash = (list, id) => SPLASH_FILE.test(list?.[id]?.splash || '') ? list[id].splash : null;
 
   const address = id => `index.html?project=${encodeURIComponent(id)}`;
   // Open a project's splash. Remembered if the tick box is on.
@@ -164,29 +175,45 @@ html.ss-own-splash .ss-splash-art{display:none}
   // ---- The list ---------------------------------------------------------------------------------------
   let root = null;
   const urls = [];
-  const pictureUrl = blob => { const u = URL.createObjectURL(blob); urls.push(u); return u; };
+  let drawing = 0;
   async function refresh() {
     if (!root) return;
-    for (const u of urls.splice(0)) URL.revokeObjectURL(u);
+    const turn = ++drawing;
     const list = root.querySelector('.ss-start-list');
-    list.replaceChildren();
-    const pictures = [];
-    for (const project of P.list()) {
-      const card = document.createElement('button');
-      card.type = 'button';
-      card.className = 'ss-start-card';
-      card.dataset.project = project.id;
-      const picture = document.createElement('span');
-      picture.className = 'ss-start-picture';
-      if (project.main) picture.style.backgroundImage = `url("${assetPath('splash-screen.png')}")`;
-      const name = document.createElement('strong');
-      name.textContent = project.name;
-      card.append(picture, name);
-      card.addEventListener('click', () => choose(project.id));
-      list.appendChild(card);
-      pictures.push(splash(project.id).then(blob => { if (blob) picture.style.backgroundImage = `url("${pictureUrl(blob)}")`; }));
-    }
-    await Promise.all(pictures);
+    const draw = async published_ => {
+      const mine = P.list();
+      const others = Object.entries(published_)
+        .filter(([id, entry]) => id !== P.MAIN && entry?.name && !mine.some(p => p.id === id))
+        .map(([id, entry]) => ({ id, name: String(entry.name), adopt: true }));
+      const made = [];
+      const cards = await Promise.all([...mine, ...others].map(async project => {
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'ss-start-card';
+        card.dataset.project = project.id;
+        const picture = document.createElement('span');
+        picture.className = 'ss-start-picture';
+        const blob = project.adopt ? null : await splash(project.id);
+        let url = blob ? URL.createObjectURL(blob) : publishedSplash(published_, project.id);
+        if (blob) made.push(url);
+        if (!url && project.main) url = assetPath('splash-screen.png');
+        if (url) picture.style.backgroundImage = `url("${url}")`;
+        const name = document.createElement('strong');
+        name.textContent = project.name;
+        card.append(picture, name);
+        card.addEventListener('click', () => {
+          if (project.adopt) P.adopt(project.id, project.name);
+          choose(project.id);
+        });
+        return card;
+      }));
+      if (turn !== drawing) { made.forEach(u => URL.revokeObjectURL(u)); return; }
+      for (const u of urls.splice(0)) URL.revokeObjectURL(u);
+      urls.push(...made);
+      list.replaceChildren(...cards);
+    };
+    await draw({});             // this device's projects at once
+    await draw(await published); // then the published ones and their pictures
   }
   function showList() {
     document.documentElement.classList.add('ss-choosing');
@@ -208,7 +235,7 @@ html.ss-own-splash .ss-splash-art{display:none}
     manage.type = 'button';
     manage.className = 'ss-start-manage';
     manage.textContent = 'Manage projects';
-    manage.addEventListener('click', () => document.getElementById('ss-projects-open')?.click());
+    manage.addEventListener('click', () => window.SideScrollProjectPicker?.open());
     inner.append(list, label, manage);
     root.appendChild(inner);
     document.body.appendChild(root);
@@ -229,8 +256,9 @@ html.ss-own-splash .ss-splash-art{display:none}
     // Another project never flashes Woodland's picture while its own is read.
     if (!P.isMain) document.documentElement.classList.add('ss-own-splash');
     const blob = await splash(P.id);
-    if (blob && art) {
-      art.src = URL.createObjectURL(blob);
+    const url = blob ? URL.createObjectURL(blob) : publishedSplash(await published, P.id);
+    if (url && art) {
+      art.src = url;
       document.documentElement.classList.remove('ss-own-splash');
     } else if (!P.isMain) {
       shell.classList.add('ss-plain');

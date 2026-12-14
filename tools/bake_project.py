@@ -130,7 +130,7 @@ def bake_publish_areas(storage, pkg, catalogue, report):
             sys.exit(f'Publish package contains {key}, which is not published content ({info["scope"]}).')
         else:
             storage[key] = value if isinstance(value, str) else json.dumps(value)
-    report['areas'].extend(a for a in (pkg.get('areas') or []) if a != ROLES_AREA)
+    report['areas'].extend('Start screen' if a == 'Listing' else a for a in (pkg.get('areas') or []) if a != ROLES_AREA)
     shared = pkg.get('registryShared')
     if isinstance(shared, dict):
         # Character roles & categories: project-wide lists in the registry, kept
@@ -495,16 +495,60 @@ def use_project(pid):
         ASSETS_DIR.mkdir(parents=True, exist_ok=True)
 
 
+LISTING_AREA = 'Listing'  # Publish Lab area id for the start screen's name and splash
+SPLASH_FILE = re.compile(r'^splash-[0-9a-f]{10}\.(?:jpg|png|webp)$')
+SPLASH_TYPES = {'data:image/jpeg;base64': ('jpg', b'\xff\xd8\xff'), 'data:image/png;base64': ('png', b'\x89PNG'),
+                'data:image/webp;base64': ('webp', b'RIFF')}
+
+
+def publish_listing(name, publishes, report):
+    """projects/list.json: what the start screen lists on every device (start-screen.js). A project's entry
+    is its name and splash picture; Woodland ('main') has only a splash, and only once one is published."""
+    splash = None
+    for pkg in publishes:
+        splash = (pkg.get('listing') or {}).get('splash') or splash
+    if not PROJECT and not splash:
+        return
+    index_file = ROOT / 'projects' / 'list.json'
+    try:
+        index = json.loads(index_file.read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        index = {}
+    key = PROJECT or 'main'
+    entry = dict(index.get(key) or {})
+    if PROJECT:
+        entry['name'] = name or entry.get('name') or PROJECT
+    if splash:
+        header, _, b64 = str(splash).partition(',')
+        kind = SPLASH_TYPES.get(header)
+        picture = base64.b64decode(b64) if kind else b''
+        if not kind or not picture.startswith(kind[1]):
+            sys.exit('The splash picture is not a JPEG, PNG or WebP image.')
+        file = f'splash-{hashlib.sha256(picture).hexdigest()[:10]}.{kind[0]}'
+        (ASSETS_DIR / file).write_bytes(picture)
+        for old in ASSETS_DIR.glob('splash-*'):
+            if old.name != file and SPLASH_FILE.match(old.name):
+                old.unlink()
+                report['removed'].append(old.name)
+        entry['splash'] = (ASSETS_DIR / file).relative_to(ROOT).as_posix()
+        report['art'].append(f'{file} ({len(picture):,} bytes) · splash picture')
+    index[key] = entry
+    index_file.parent.mkdir(exist_ok=True)
+    index_file.write_text(json.dumps(dict(sorted(index.items())), ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+
+
 def main(paths):
     catalogue_file = json.loads((ROOT / 'storage-catalogue.json').read_text(encoding='utf-8'))
     catalogue, renamed = catalogue_file['keys'], catalogue_file.get('renamed', {})
     report = {'skipped': [], 'unknown': [], 'warnings': [], 'art': [], 'removed': [], 'characters': [], 'design': False, 'areas': []}
     snapshots, packages, publishes = [], [], []
     projects = set()
+    project_name = None
     for path in paths:
         data = json.loads(Path(path).read_text(encoding='utf-8'))
         schema = data.get('schema')
         projects.add(project_of(data))
+        project_name = (data.get('project') or {}).get('name') or project_name
         for character in data.get('characters', []) if schema == COLLECTION_SCHEMA else []:
             projects.add(project_of(character) or project_of(data))
         if schema == SNAPSHOT_SCHEMA:
@@ -553,6 +597,7 @@ def main(paths):
     warn_phone_only_art(storage, report)
     tidy_asset_art(storage, report)
     tidy_terrain_art(storage, report)
+    publish_listing(project_name, publishes, report)
 
     data = {'schema': 'sidescroll.project-defaults.v1', 'exportedAt': exported_at,
             'characters': characters, 'renamedKeys': renamed, 'storage': dict(sorted(storage.items()))}

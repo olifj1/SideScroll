@@ -1,5 +1,11 @@
 # SideScroll — Export and Recovery Coverage
 
+## 14 December 2026 — Publishing the start screen's name and splash
+- A publish package may have `listing {splash: data URL}` (area `Listing`; only when the device has its own
+  `image-splash`). `tools/bake_project.py` writes `splash-<hash>.jpg` into the project's assets (Woodland: `assets/`) and
+  `projects/list.json` (name from the file's `project`). Replaces the "not yet published" note below. No new storage key;
+  choosing a published project adds it to `sidescroll.projects.v1`.
+
 ## 14 December 2026 — Start screen: splash pictures and Remember last project
 - A project's splash picture is the JPEG blob `image-splash` in its artwork database (`atlas-images`; Woodland:
   `sidescroll-animlab-art-v1`), so Project Backup captures and restores it with the other artwork, Copy copies it and

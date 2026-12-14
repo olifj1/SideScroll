@@ -153,6 +153,10 @@ mesh parts and skin are the character's own; abilities come from a shared list.
 ---
 
 ## Needs iPhone testing
+- [ ] **Publishing the second project.** The splash Menu no longer has Projects. In the second project: Publish Lab →
+  **Start screen** (and the other new rows) ticked → Prepare → Share → upload the file to `publish/` on github.com →
+  merge the pull request it opens. Then on another device or in Safari (not the installed app's data): the project is on
+  the list with its splash, opens, and PLAY shows your ground and character.
 - [ ] **Start screen.** Open the installed app: a plain screen with a card for each project. Tap Woodland: the usual
   splash, PLAY works with sound, and in a lab **Home** returns to Woodland's splash. **‹ Projects** goes back to the list.
   Tick **Remember last project**, open the second project, close the app completely and reopen: it goes straight to that

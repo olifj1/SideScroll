@@ -43,6 +43,7 @@ const CORE_SHELL = [
   "./start-screen.js",
   "./project-style.js",
   "./projects/published.json",
+  "./projects/list.json",
   "./saved-data-migrations.js",
   "./project-defaults.js",
   "./project-defaults-data.js",

@@ -40,8 +40,33 @@
     Assets: 'Imported assets and their art; asset behaviours, collisions, states, sockets',
     Characters: 'Rig and animation templates, action slots',
     CharacterRoles: 'Default player and other roles; categories (which are playable)',
-    Design: 'Design Lab document, Concept Lab boards'
+    Design: 'Design Lab document, Concept Lab boards',
+    Listing: 'This project’s name and splash picture on the start screen'
   };
+
+  // The start screen's name and splash picture (start-screen.js; projects/list.json).
+  const LISTING_AREA = 'Listing';
+  const SPLASH_ID = 'image-splash';
+  let listing = { status: 'empty', blob: null };
+  async function readListing() {
+    const project = window.SideScrollProject;
+    const id = project?.isMain === false ? project.id : 'main';
+    const list = await fetch('projects/list.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : {}).catch(() => ({}));
+    const entry = list?.[id];
+    const blob = await AssetLib?.getArt(SPLASH_ID).catch(() => null) || null;
+    let samePicture = true;
+    if (blob) {
+      const digest = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer());
+      const hash = Array.from(new Uint8Array(digest), n => n.toString(16).padStart(2, '0')).join('').slice(0, 10);
+      samePicture = !!entry?.splash?.includes(`/splash-${hash}.`);
+    }
+    let status;
+    if (id === 'main') status = !blob ? 'empty' : samePicture ? 'published' : 'changed';
+    else status = !entry ? 'new' : entry.name !== project.name || !samePicture ? 'changed' : 'published';
+    listing = { status, blob };
+  }
+  const listingArea = () => [{ id: LISTING_AREA, name: 'Start screen', keys: [], content: [], status: listing.status,
+    changed: listing.status === 'changed' ? 1 : 0, added: 0 }];
 
   let catalogue = null, designDoc = null, areas = [], characters = [];
   const selected = { areas: new Set(), characters: new Set() };
@@ -141,7 +166,7 @@
   function render() {
     $('areas').replaceChildren(...areas.map(a => row({ id: a.id, kind: 'areas', name: a.name, status: a.status,
       detail: [AREA_DETAIL[a.id] || '', a.changed ? `${a.changed} changed` : '', a.added ? `${a.added} new` : ''].filter(Boolean).join(' · '),
-      canPublish: a.status !== 'empty', canRevert: a.status === 'changed' || a.status === 'new' })));
+      canPublish: a.status !== 'empty', canRevert: a.id !== LISTING_AREA && (a.status === 'changed' || a.status === 'new') })));
     $('characters').replaceChildren(...characters.map(c => row({ id: c.id, kind: 'characters', name: c.name, status: c.status,
       detail: [c.builtIn ? 'Original character' : 'Library character', c.family === 'quadruped' ? 'Quadruped' : 'Biped',
         c.phoneOnlyArt ? 'artwork only on this phone' : ''].filter(Boolean).join(' · '),
@@ -149,7 +174,7 @@
     updatePublishButton();
   }
   function refresh() {
-    areas = buildAreas();
+    areas = [...buildAreas(), ...listingArea()];
     characters = (Packages?.listCharacters?.() || []).map(c => Packages.compareWithPublished(c.id)).filter(Boolean);
     // Artwork published as a file: check (once) that this phone's picture is the
     // same one, then show the character's real status.
@@ -232,6 +257,15 @@
             reader.readAsDataURL(blob);
           });
         }
+      }
+      // The splash picture travels only if this device has its own; otherwise the published one stays.
+      if (selected.areas.has(LISTING_AREA) && listing.blob) {
+        pkg.listing = { splash: await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = () => reject(reader.error || Error('The splash picture could not be read'));
+          reader.readAsDataURL(listing.blob);
+        }) };
       }
       if (selected.areas.has(ROLES_AREA)) pkg.registryShared = sharedLists({ roles: Registry.roles(), categories: Registry.categories() });
       const text = JSON.stringify(pkg);
@@ -335,6 +369,7 @@
       setStatus('publish-status', `Couldn't load the storage catalogue: ${err?.message || err}`, 'error');
       return;
     }
+    await readListing().catch(() => {});
     refresh();
   })();
   window.SideScrollPublishLab = Object.freeze({ refresh, keyStatus, areas: () => areas, characters: () => characters });

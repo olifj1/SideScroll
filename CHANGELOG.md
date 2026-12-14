@@ -4,6 +4,10 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 `docs/patch-notes/`; history before that is in `docs/archive/SIDESCROLL_TASKS.md`.
 
 ## Unreleased
+- **Publishing a project's name and splash picture.** Publish Lab has a **Start screen** row; once published, the
+  project is listed on every device (and a `?project=` link to it works there) with its splash. Woodland's own splash
+  picture can be published the same way. Any publish from a project now lists it. Menu → Projects is gone from the
+  splash: **‹ Projects** → **Manage projects** holds it. A project without Woodland's art no longer preloads it.
 - **Start screen: choose a project.** Opening the app now shows a plain screen listing every project, Woodland
   included, all alike. **Remember last project** skips it next time; **‹ Projects** on a splash goes back to it;
   **Manage projects** holds New / Rename / Copy / Delete. Each project can have its own **Splash image** (a photo or
