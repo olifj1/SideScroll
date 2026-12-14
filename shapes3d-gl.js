@@ -51,7 +51,7 @@
   const FRAG = `
     precision mediump float;
     uniform sampler2D uTexture;
-    uniform float uHasTexture;
+    uniform float uHasTexture, uTexMul;
     uniform vec3 uColour, uTint, uLight, uFogColor, uHighlightColor;
     uniform vec4 uPointPos[8];
     uniform vec4 uPointCol[8];
@@ -67,7 +67,8 @@
         vec4 t = texture2D(uTexture, vUV);
         // Outside the picture (front only, or a picture with clear parts) the part's own colour shows.
         float m = vMask * t.a * step(0.0, vUV.x) * step(vUV.x, 1.0) * step(0.0, vUV.y) * step(vUV.y, 1.0);
-        tex.rgb = mix(uColour, t.rgb, m);
+        // A made model's picture is multiplied by its material colour (glTF); a shape's picture sits on its colour.
+        tex.rgb = uTexMul > 0.5 ? t.rgb * uColour : mix(uColour, t.rgb, m);
       } else tex.rgb = uColour;
       float alpha = uOpacity;
       if (alpha < 0.045) discard;
@@ -109,11 +110,12 @@
     });
   }
   function textureUrl(ref) {
+    if (ref?.kind === 'model-image') return window.SideScrollModels3D ? window.SideScrollModels3D.imageUrl(ref.model, ref.index) : Promise.reject(Error('no models'));
     if (ref?.kind === 'indexeddb') return readArtImage(ref.id);
     if (ref?.kind === 'bundled') return Promise.resolve(assetPath(ref.file));
     return Promise.reject(Error('no picture'));
   }
-  const textureKey = ref => ref ? `${ref.kind}:${ref.id || ref.file}` : '';
+  const textureKey = ref => !ref ? '' : ref.kind === 'model-image' ? `mi:${ref.model.id || ref.model.file}#${ref.index}` : `${ref.kind}:${ref.id || ref.file}`;
 
   function create(gl, opts = {}) {
     const compile = (type, src) => {
@@ -131,7 +133,8 @@
     gl.linkProgram(program);
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
     const U = {};
-    for (const name of ['uModel', 'uView', 'uProjection', 'uMap', 'uFront', 'uTexture', 'uHasTexture', 'uColour', 'uTint', 'uLight', 'uFogColor',
+    const uintIndices = gl.getExtension('OES_element_index_uint');
+    for (const name of ['uModel', 'uView', 'uProjection', 'uMap', 'uFront', 'uTexture', 'uHasTexture', 'uTexMul', 'uColour', 'uTint', 'uLight', 'uFogColor',
       'uHighlightColor', 'uPointPos', 'uPointCol', 'uPointCount', 'uFogNear', 'uFogFar', 'uFogAmount', 'uFogCurve', 'uOpacity', 'uHighlight', 'uShade']) {
       U[name] = gl.getUniformLocation(program, name);
     }
@@ -156,7 +159,7 @@
       const ibo = gl.createBuffer();
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
       gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, mesh.indices, gl.STATIC_DRAW);
-      b = { vbo, ibo, count: mesh.indices.length, minY, maxY, maxZ: maxZ || 0.01 };
+      b = { vbo, ibo, count: mesh.indices.length, type: mesh.indices instanceof Uint32Array ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, minY, maxY, maxZ: maxZ || 0.01 };
       buffers.set(mesh, b);
       return b;
     }
@@ -220,30 +223,36 @@
       gl.uniform1f(U.uShade, style.shade || 0);
       gl.uniform1i(U.uTexture, 0);
       gl.activeTexture(gl.TEXTURE0);
-      // A mirrored placement (a flipped scene object) turns triangles inside out: swap which side is the front.
-      const det = world[0] * (world[5] * world[10] - world[6] * world[9]) - world[4] * (world[1] * world[10] - world[2] * world[9])
-        + world[8] * (world[1] * world[6] - world[2] * world[5]);
+      // A mirrored placement (a flipped scene object, a mirrored model part) turns triangles inside out: swap
+      // which side is the front.
+      const det3 = m => m[0] * (m[5] * m[10] - m[6] * m[9]) - m[4] * (m[1] * m[10] - m[2] * m[9]) + m[8] * (m[1] * m[6] - m[2] * m[5]);
       const frontWas = gl.getParameter(gl.FRONT_FACE);
-      gl.frontFace(det < 0 ? gl.CW : gl.CCW);
       for (const item of items) {
+        if (item.mesh.indices instanceof Uint32Array && !uintIndices) continue; // too big for this device
         const p = item.part, b = buffersFor(item.mesh);
         gl.bindBuffer(gl.ARRAY_BUFFER, b.vbo);
         gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 32, 0);
         gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 32, 12);
         gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 32, 24);
         gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, b.ibo);
-        gl.uniformMatrix4fv(U.uModel, false, S.M.mul(world, item.matrix));
-        const c = hexRgb(p.colour);
+        const model = S.M.mul(world, item.matrix);
+        gl.frontFace(det3(model) < 0 ? gl.CW : gl.CCW);
+        gl.uniformMatrix4fv(U.uModel, false, model);
+        let c = hexRgb(p.colour);
+        if (item.colour) c = [c[0] * item.colour[0], c[1] * item.colour[1], c[2] * item.colour[2]];
         gl.uniform3f(U.uColour, c[0], c[1], c[2]);
-        const tex = p.texture ? textureFor(p.texture) : null;
+        const tex = item.image ? textureFor(item.image) : (p.texture ? textureFor(p.texture) : null);
         gl.uniform1f(U.uHasTexture, tex ? 1 : 0);
+        gl.uniform1f(U.uTexMul, item.image ? 1 : 0);
         if (tex) gl.bindTexture(gl.TEXTURE_2D, tex);
-        const front = tex && p.map === 'front';
-        gl.uniform4f(U.uMap, p.mapScale || 1, p.mapX || 0, p.mapY || 0, 0);
+        const front = tex && !item.image && p.map === 'front';
+        if (item.image) gl.uniform4f(U.uMap, 1, 0, 0, 0);
+        else gl.uniform4f(U.uMap, p.mapScale || 1, p.mapX || 0, p.mapY || 0, 0);
         gl.uniform4f(U.uFront, front ? 1 : 0, b.minY, b.maxY, b.maxZ);
         // Closed shapes hide their insides; an open cone shows both sides.
-        if (p.shape === 'cone') gl.disable(gl.CULL_FACE); else { gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); }
-        gl.drawElements(gl.TRIANGLES, b.count, gl.UNSIGNED_SHORT, 0);
+        // Made models are drawn from both sides (exports often have open or flipped surfaces).
+        if (p.shape === 'cone' || p.shape === 'model') gl.disable(gl.CULL_FACE); else { gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); }
+        gl.drawElements(gl.TRIANGLES, b.count, b.type, 0);
       }
       gl.frontFace(frontWas);
       if (cull) gl.enable(gl.CULL_FACE); else gl.disable(gl.CULL_FACE);

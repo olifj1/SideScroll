@@ -1,5 +1,13 @@
 # SideScroll — Export and Recovery Coverage
 
+## 14 December 2026 — Made models on 3D bodies (3D PR 4)
+- A 3D body part may be `{shape:'model', model {kind:'indexeddb', id 'image-model-…'} | {kind:'bundled', file 'mdl-….glb'},
+  node, m, size}` (in the setup, so saved with it). The `.glb` is a Blob (type model/gltf-binary) in the artwork database:
+  Project Backup captures and restores it like any artwork (restore accepts `data:model/gltf-binary`); character packages
+  embed it (`body3dImageIds` finds it) and restore it under the same id; `tools/bake_project.py` writes
+  `mdl-<character id>-<hash>.glb` (into the project's assets in a project; listed in its `assets`) and removes that
+  character's unused ones. `asset-paths.js` resolves `.glb` like art. No new storage key.
+
 ## 12 December 2026 — 3D scene objects (3D PR 3)
 - An imported asset's art may be `{kind:'shapes3d', width, height (mm, side-on), shade, parts}` (objects3d.js) in
   `sidescroll.asset-library.v1`, so it is published, backed up and restored with the Assets area. Pages without the 3D scripts

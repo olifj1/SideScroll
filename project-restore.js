@@ -144,7 +144,7 @@
     let total = 0;
     for (const image of art.images) {
       if (!image || typeof image.key !== 'string' || !ART_ID.test(image.key) || seen.has(image.key)
-        || typeof image.dataUrl !== 'string' || !/^data:image\/(?:png|jpeg|webp|gif);base64,/.test(image.dataUrl)
+        || typeof image.dataUrl !== 'string' || !/^data:(?:image\/(?:png|jpeg|webp|gif)|model\/gltf-binary);base64,/.test(image.dataUrl)
         || !/^[a-f\d]{64}$/i.test(image.sha256 || ''))
         throw new Error('Backup contains an invalid artwork record.');
       seen.add(image.key);

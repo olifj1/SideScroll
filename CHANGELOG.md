@@ -4,6 +4,20 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 `docs/patch-notes/`; history before that is in `docs/archive/SIDESCROLL_TASKS.md`.
 
 ## Unreleased
+- **Made 3D models as body parts (3D PR 4).** Character Lab → 3D → **Import a 3D model (.glb)…**:
+  - **Character sets:** a whole character, one object per body part named after its bone, is fitted to the rig's
+    height (shoulder and hip widths read from the model). Parts are named as in `docs/3D_MODEL_GUIDE.md`; anything else
+    goes on the nearest bone, and any bone can be chosen before importing.
+  - **Loose parts:** a hat or a hand keeps its size, as if beside a 1.60 m character.
+  - **Using them:** each object is a rigid part on its bone, with its material colour and embedded texture, a tint,
+    size, nudges and *Both sides*. Add to the body, or replace all its parts.
+  - **Download the rig as a model:** a `.glb` of the body at rest with every part named, to model over.
+  - **Storage:** the `.glb` lives in the artwork database (`image-model-…`). Character exports, Project Backup and the
+    bake tool carry it; the bake tool writes `mdl-<character id>-<hash>.glb`.
+  - **Code:** new `models3d.js` (glTF reader / writer, name matching, fitting); `shapes3d.js` part shape `model`;
+    `shapes3d-gl.js` draws model parts (material colour × texture, 32-bit indices, both sides, per-part winding).
+  - **Labels:** Character Lab now labels `.L` / `.R` bones by the character's real side (the near limbs facing right
+    are its right).
 - **3D scene objects (3D PR 3).** Asset Lab → **+ Add ▾ → New 3D object**: an imported asset built from shapes (box, ball,
   post, open cone) instead of a picture — colour, size, place, turn, *Also on the other side* / *at the back*, a picture on
   any shape (*Wrap round* / *Front only*), Shade, and *Look round* to check its depth in the preview. Starters: crate, barrel,

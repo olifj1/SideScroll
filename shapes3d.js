@@ -10,11 +10,15 @@
  *           r1, r2, len (limb / cone), rx, ry, rz, round (ball / box), along (0–1 down the bone),
  *           fx, fy, fz (offset: forward, along, outward; rig units), tx, ty, tz (turn °), colour '#rrggbb',
  *           texture? {kind 'indexeddb', id} | {kind 'bundled', file}, map 'wrap'|'front', mapScale, mapX, mapY}
+ *   or a made model (3D PR 4, models3d.js): {…, shape 'model', model {kind 'indexeddb', id 'image-model-…'} |
+ *           {kind 'bundled', file '….glb'}, node (index in the .glb), m [16] (the node at rest → bone space, rig units),
+ *           size (× on top), colour (tints the model's own colours; white = as made)}
  *
- * Bones are named by the character's own sides (.L = its left, .R = its right). The 2D rig's near / far limbs
- * become L / R by the way it faces: facing right its left side is towards the camera.
+ * Bone ids: '.L' bones are the limbs nearer the camera when the character faces right (z = +shoulder / +hip), '.R'
+ * the far ones. Facing right, the side towards the camera is really the character's *right*, so labels (boneLabel)
+ * call '.L' bones right and '.R' bones left, and a made model's own left arm goes on '.R' (models3d.js boneFor).
  *
- * Spaces. Character space: X forward (the 2D rig's x), Y up, Z the character's left; rig units (×body scale in
+ * Spaces. Character space: X forward (the 2D rig's x), Y up, Z the '.L' side (towards the camera facing right); rig units (×body scale in
  * the game). A joint of the 2D rig (x, y) on a side sits at z = ±shoulder or ±hip. A bone's frame: Y along the
  * bone, Z = character Z, X = Y × Z (forward when the bone points up). Shapes are made with their length up +Y.
  */
@@ -158,7 +162,8 @@
   const ALL_BONES = Object.freeze(Object.fromEntries(Object.entries(BONES).flatMap(([id, b]) =>
     b[2] === 'L' ? [[id, b], [id.replace('.L', '.R'), [b[0], b[1], 'R', b[3]]]] : [[id, b]])));
   const otherSide = bone => /\.L$/.test(bone) ? bone.replace(/\.L$/, '.R') : /\.R$/.test(bone) ? bone.replace(/\.R$/, '.L') : bone;
-  const boneLabel = bone => (ALL_BONES[bone] ? ALL_BONES[bone][3] : bone) + (/\.L$/.test(bone) ? ' (left)' : /\.R$/.test(bone) ? ' (right)' : '');
+  // '.L' bones are the character's real right (see the top of this file); labels say the real side.
+  const boneLabel = bone => (ALL_BONES[bone] ? ALL_BONES[bone][3] : bone) + (/\.L$/.test(bone) ? ' (right)' : /\.R$/.test(bone) ? ' (left)' : '');
 
   // ---- Data --------------------------------------------------------------------------------------
   const SHAPES = Object.freeze({ limb: 'Limb (rounded, along the bone)', ball: 'Ball', box: 'Box', cone: 'Cone (open)' });
@@ -169,8 +174,29 @@
     if (t?.kind === 'bundled' && /^[a-z0-9][a-z0-9._-]{0,120}\.png$/i.test(String(t.file))) return { kind: 'bundled', file: String(t.file) };
     return null;
   }
+  // A made model (models3d.js): the stored .glb and which node of it.
+  function cleanModelRef(r) {
+    if (r?.kind === 'indexeddb' && /^image-model-[a-z0-9-]{4,60}$/.test(String(r.id))) return { kind: 'indexeddb', id: String(r.id) };
+    if (r?.kind === 'bundled' && /^[a-z0-9][a-z0-9._-]{0,120}\.glb$/i.test(String(r.file))) return { kind: 'bundled', file: String(r.file) };
+    return null;
+  }
   function cleanPart(p) {
     if (!p || typeof p !== 'object') return null;
+    if (p.shape === 'model') {
+      const model = cleanModelRef(p.model);
+      const m = Array.isArray(p.m) && p.m.length === 16 && p.m.every(Number.isFinite) ? p.m.map(v => Math.round(v * 1e6) / 1e6) : null;
+      if (!model || !m) return null;
+      const bone = ALL_BONES[p.bone] ? p.bone : 'spine';
+      return {
+        id: /^pt-[a-z0-9-]{3,40}$/.test(String(p.id)) ? String(p.id) : newPartId(),
+        name: String(p.name ?? '').slice(0, 40) || 'Model', bone, shape: 'model', model,
+        node: Math.round(num(p.node, 0, 0, 9999)), m, size: num(p.size, 1, 0.05, 20),
+        mirror: !!p.mirror && bone !== otherSide(bone),
+        fx: num(p.fx, 0, -1, 1), fy: num(p.fy, 0, -1, 1), fz: num(p.fz, 0, -1, 1),
+        tx: num(p.tx, 0, -180, 180), ty: num(p.ty, 0, -180, 180), tz: num(p.tz, 0, -180, 180),
+        colour: COLOUR.test(String(p.colour)) ? String(p.colour).toLowerCase() : '#ffffff'
+      };
+    }
     const shape = SHAPES[p.shape] ? p.shape : 'ball';
     const bone = ALL_BONES[p.bone] ? p.bone : 'spine';
     const out = {
@@ -262,6 +288,15 @@
   }
   // A part's own matrix within its bone (shape space → bone space), for a bone of length len.
   function partLocal(p, len, side) {
+    if (p.shape === 'model') {
+      // Where it was made, then the author's nudges (about the bone's start) and size on top.
+      let m = M.translate(p.fx, p.fy, p.fz);
+      m = M.mul(m, M.rotX(p.tx * DEG));
+      m = M.mul(m, M.rotY(p.ty * DEG));
+      m = M.mul(m, M.rotZ(p.tz * DEG));
+      m = M.mul(m, M.scale(p.size, p.size, p.size));
+      return M.mul(m, Float32Array.from(p.m));
+    }
     const s = side === 'R' ? -1 : 1; // the right side mirrors outward offsets and turns
     let m = M.translate(p.fx, p.along * len + p.fy, p.fz * s);
     m = M.mul(m, M.rotX(p.tx * DEG * s));
@@ -305,6 +340,16 @@
         const j = js[bone];
         if (!j) continue;
         const side = /\.R$/.test(bone) ? (/\.R$/.test(p.bone) ? 'L' : 'R') : 'L'; // 'R' = this is the mirrored copy
+        if (p.shape === 'model') {
+          // Drawn once its .glb has loaded (models3d.js); a mirrored copy is the whole placement reflected in Z.
+          const prims = root.SideScrollModels3D?.primsFor(p.model, p.node);
+          if (!prims) continue;
+          const mirrored = bone !== p.bone;
+          let matrix = M.mul(boneFrame(j), mirrored ? M.mul(M.scale(1, 1, -1), partLocal(p, j.len, 'L')) : partLocal(p, j.len, 'L'));
+          prims.forEach((prim, k) => out.push({ part: p, bone, mirrored, key: `${p.id}#${k}`, mesh: prim.mesh, colour: prim.colour,
+            image: prim.image >= 0 ? { kind: 'model-image', model: p.model, index: prim.image } : null, matrix }));
+          continue;
+        }
         const { key, mesh } = meshFor(p);
         out.push({ part: p, bone, mirrored: side === 'R', key, mesh, matrix: M.mul(boneFrame(j), partLocal(p, j.len, side)) });
       }
@@ -333,7 +378,7 @@
   root.SideScrollShapes3D = Object.freeze({
     M, DEG, SHAPES, BONES: ALL_BONES, MAIN_BONES: BONES, otherSide, boneLabel,
     shapes: { lathe, limb, ball, cone, box },
-    clean, cleanPart, cleanTexture, isOn, starter, newPartId,
+    clean, cleanPart, cleanTexture, cleanModelRef, isOn, starter, newPartId,
     joints, boneFrame, partLocal, meshFor, pose, headingFor, worldMatrix, turn, nearIsLeft
   });
 })();

@@ -501,6 +501,12 @@ frame, near / far limbs at ± shoulder / hip width), so all animation, props and
 sidescroll.js, called first in `drawRigCharacter` and `drawStoryCharacter`), `anim-lab-body3d.js` (Character Lab → **3D**
 stage, setupTool `body3d`, and its art renderer). walk-lab.js keeps `setup.body3d` like `holds`. New 3D code goes in these
 files, never sidescroll.js.
+**Made models** (3D PR 4, `docs/3D_MODEL_GUIDE.md`): a body part `{shape:'model', model ref (`image-model-…` Blob in the artwork
+database, published `mdl-<character id>-<hash>.glb`), node, m (node at rest → bone frame), size, nudges, colour = tint}` —
+`models3d.js` (`window.SideScrollModels3D`: `parse` / `writeGLB` / `boneFor` / `fileBoneName` / `prepare` / `partsFor`, pure; `load` /
+`primsFor` / `imageUrl` / `put` / `remember`); `shapes3d.js` `pose` draws it once `primsFor` returns its triangles. Character Lab →
+3D → *Import a 3D model (.glb)…* (sheet: bone per object, Fit, Add / Replace) and *Download the rig as a model*. **'.L' bones are
+the near limbs facing right = the character's real right**: labels say the real side, a file's `upperArm.L` → engine `upperArm.R`.
 **3D objects** (3D PR 3): an imported asset whose art is `{kind:'shapes3d', width, height (mm, measured side-on), shade,
 parts:[{id, name, shape, colour, x, y, z (m from the floor point), tx/ty/tz, w/h/d | r1/r2/len, round, flat, mirror ''|'x'|'z',
 texture?, map…}]}` — `objects3d.js` (`window.SideScrollObjects3D`; `clean` re-measures width / height), Asset Lab → **+ Add →
@@ -523,8 +529,8 @@ Any new per-character storage must be added to `slicesFor()` there.
 | Page | Purpose | Main scripts |
 |---|---|---|
 | `index.html` | Splash/launcher, preloads game assets; Menu → Projects | `projects.js` (first on every page), `project-picker.js`, `project-defaults-data.js`, `project-defaults.js`, `asset-paths.js`, `site-config.js`, `core.js`, `audio.js`, `home.js` |
-| `play.html` | The game + in-game scene/puzzle/sequences editor (`?mode=player` = play only) | `biped-rig.js`, `quadruped-baseline.js`, `quadruped-rig.js`, `puzzle-groups.js`, `character-game-runtime.js`, `shapes3d.js`, `shapes3d-gl.js`, `objects3d.js`, `body3d-game.js`, `near-rows.js`, `action-slots.js`, `logic-core.js`, `sequence-data.js`, `puzzle-logic.js`, `logic-runtime.js`, `logic-areas.js`, `asset-interactions.js`, `character-props.js`, `sidescroll.js`, `editor-help.js`, `logic-editor-kit.js`, `story-flow.js`, `sequence-editor.js`, `puzzle-logic-editor.js`, `editor-layout.js`, `colour-picker.js` |
-| `walk-lab.html` | Character Lab (atlas, parts, rig, skin, props, 3D, animate, scene objects, animation manager) | `shapes3d.js`, `shapes3d-gl.js`, `anim-lab-body3d.js`, `walk-lab.js`, `anim-lab-*.js`, `asset-library.js`, `character-props.js`, `rig-templates.js`, `animation-templates.js`, `action-slots.js`, `character-packages.js` (export/import, see below) |
+| `play.html` | The game + in-game scene/puzzle/sequences editor (`?mode=player` = play only) | `biped-rig.js`, `quadruped-baseline.js`, `quadruped-rig.js`, `puzzle-groups.js`, `character-game-runtime.js`, `shapes3d.js`, `shapes3d-gl.js`, `models3d.js`, `objects3d.js`, `body3d-game.js`, `near-rows.js`, `action-slots.js`, `logic-core.js`, `sequence-data.js`, `puzzle-logic.js`, `logic-runtime.js`, `logic-areas.js`, `asset-interactions.js`, `character-props.js`, `sidescroll.js`, `editor-help.js`, `logic-editor-kit.js`, `story-flow.js`, `sequence-editor.js`, `puzzle-logic-editor.js`, `editor-layout.js`, `colour-picker.js` |
+| `walk-lab.html` | Character Lab (atlas, parts, rig, skin, props, 3D, animate, scene objects, animation manager) | `shapes3d.js`, `shapes3d-gl.js`, `models3d.js`, `anim-lab-body3d.js`, `walk-lab.js`, `anim-lab-*.js`, `asset-library.js`, `character-props.js`, `rig-templates.js`, `animation-templates.js`, `action-slots.js`, `character-packages.js` (export/import, see below) |
 | `asset-lab.html` | Asset collision/states; **+ Import asset**, 3D objects | `asset-library.js`, `builtin-assets.js`, `asset-interactions.js`, `asset-lab.js`, `effects.js`, `shapes3d.js`, `shapes3d-gl.js`, `objects3d.js`, `asset-lab-objects3d.js`; for the character effect preview `biped-rig.js`, `character-game-runtime.js`, `character-props.js`, `character-preview.js` |
 | `puzzle-lab.html` | Reusable puzzle groups | `puzzle-lab.js`, `puzzle-groups.js` |
 | `world-lab.html` | Journey layout / placement; Sequences track; player start | `world-lab.js`, `logic-core.js`, `sequence-data.js`, `asset-library.js` |
@@ -1009,6 +1015,7 @@ Save/Revert). World Lab's `normaliseBiomeState` must keep `nearRows`.
 ## Docs index (`docs/`)
 - `content/` — **game content catalogue**: one page per puzzle (`puzzles/P…`) and sequence (`sequences/S…`), `MECHANICS.md` (every mechanic, built / old / planned, where used) and the index table in `content/README.md`. Update the page and tables whenever a puzzle or sequence is added or changed (new pages from `content/TEMPLATE.md`).
 - `SIDESCROLL_ENGINE_UX_BIBLE.md` — architecture and UX rules (authoritative).
+- `3D_MODEL_GUIDE.md` — for modellers: part names, pose, sizes and export settings for `.glb` body parts.
 - `CHARACTER_3D_OPTION.md` — **being tried (12 Dec)**: 3D bodies from shapes on the 2D rig, flat lighting first, an engine feature for every project; §10 is what is built.
 - `CHARACTER_SYSTEM_DESIGN.md` — **agreed target** for characters: templates (instance / unique copy), actions, abilities, action paths. Read before any Character Lab work.
 - `STORY_EDITOR_UX_PLAN.md` — staged plan (27 Nov) for the Story editor: 1 tidy page + ⓘ Info, 2 restructure, 3 the **sequence flow view** (design there), 4 Asset Lab interactions, 5 flags overview, 6 story map — all built.
