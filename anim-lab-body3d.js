@@ -147,8 +147,9 @@
   let pickFor = null;
 
   // ---- Made models (.glb) ------------------------------------------------------------------------------
-  let pending = null; // {file, model, buffer, fit, tallness, mode, prep, rows}
+  let pending = null; // {file, model, buffer, how 'rig'|'fit'|'keep', keep 'legs'|'height', gameHeight, tallness, mode, prep, rows}
   const restGeometry = s => s.rig.geometry(s.rig.restPose(s.setup?.rig), s.setup?.rig);
+  const restRigOf = s => s.rig.normalizedRestRig ? s.rig.normalizedRestRig(s.setup?.rig) : s.setup?.rig;
   const modelPicker = Object.assign(document.createElement('input'), { type: 'file', accept: '.glb,model/gltf-binary', hidden: true });
   modelPicker.dataset.body3dModel = '';
   document.body.appendChild(modelPicker);
@@ -164,13 +165,18 @@
       // A whole character (it has a head and feet or legs) is fitted to the rig's height; loose parts keep their size.
       const bones = model.nodes.map(n => Models.boneFor(n.name));
       const whole = bones.includes('head') && bones.some(b => /^(foot|lowerLeg)\./.test(b || ''));
-      pending = { file: file.name, model, buffer, fit: whole, tallness: 1.6, mode: whole && !(cleanBody(bodyOf(s))?.parts.length) ? 'replace' : 'add' };
+      // A whole character whose parts sit on their joints can move the rig to fit it (each part turns where it was made to).
+      const rigOk = whole && !Models.rigFromModel(model, { restRig: restRigOf(s) }).missing;
+      pending = { file: file.name, model, buffer, how: rigOk ? 'rig' : whole ? 'fit' : 'keep', rigOk, keep: 'legs', gameHeight: true,
+        tallness: 1.6, mode: whole ? 'replace' : 'add' };
       replan();
     } catch (error) { alert(error.message || String(error)); }
   });
   function replan() {
     const s = state();
-    const prep = Models.prepare(pending.model, { geometry: restGeometry(s), body: cleanBody(bodyOf(s)) || {}, fit: pending.fit, tallness: pending.tallness });
+    const prep = pending.how === 'rig'
+      ? Models.rigFromModel(pending.model, { restRig: restRigOf(s), keep: pending.keep })
+      : Models.prepare(pending.model, { geometry: restGeometry(s), body: cleanBody(bodyOf(s)) || {}, fit: pending.how === 'fit', tallness: pending.tallness });
     const old = new Map((pending.rows || []).map(r => [r.node, r]));
     pending.prep = prep;
     pending.rows = prep.rows.map(r => old.has(r.node) && old.get(r.node).picked ? { ...r, bone: old.get(r.node).bone, picked: true } : r);
@@ -182,15 +188,31 @@
       const ref = await Models.put(p.buffer);
       Models.remember(ref, p.model);
       const rows = p.rows.filter(r => r.bone);
-      const parts = Models.partsFor(p.model, rows, p.prep, { geometry: restGeometry(s), ref });
+      const rig = p.how === 'rig' ? p.prep.rig : null;
+      const geometry = rig ? s.rig.geometry(s.rig.restPose(rig), rig) : restGeometry(s);
+      const parts = Models.partsFor(p.model, rows, p.prep, { geometry, ref }).map(q => p.linear ? S.cleanPart({ ...q, linear: true }) : q);
       if (!parts.length) { alert('Nothing to import: every part is left out.'); return; }
+      const oldTop = restGeometry(s).headTop?.y || 1.2;
       core.edit('setup', `Import ${p.file}`, setup => {
         const body = S.clean(setup.body3d) || S.clean({ parts: [] });
         body.enabled = true;
         if (p.mode === 'replace') body.parts = [];
         body.parts.push(...parts);
-        if (p.fit) { body.shoulder = p.prep.shoulder; body.hip = p.prep.hip; }
+        if (p.how !== 'keep') { body.shoulder = p.prep.shoulder; body.hip = p.prep.hip; }
         setup.body3d = S.clean(body);
+        if (rig) {
+          // The rig now has the model's proportions: this character's own rig from here on (not its template's).
+          setup.rig = JSON.parse(JSON.stringify(rig));
+          const link = setup.rigTemplate || core.rigTemplateState?.()?.link;
+          if (link?.id) setup.rigTemplate = { id: link.id, mode: 'unique', revision: link.revision || 1 };
+          // Same height in the game: a taller rig is drawn smaller, and the collider (rig units) grows to match.
+          const r = p.prep.height / oldTop;
+          if (p.gameHeight && Math.abs(r - 1) > 0.001) {
+            setup.scale = Math.max(0.55, Math.min(8, (Number(setup.scale) || 1) / r));
+            if (setup.collider && typeof setup.collider === 'object')
+              for (const [key, v] of Object.entries(setup.collider)) if (typeof v === 'number') setup.collider[key] = v * r;
+          }
+        }
       });
       selectedId = parts[0].id;
       pending = null; builtKey = ''; render();
@@ -209,12 +231,31 @@
         h('small', { textContent: row.how === 'name' && !row.picked ? 'by name' : row.picked ? '' : 'nearest', style: 'opacity:.6' })));
     }
     nodes.push(list);
-    const fit = h('input', { type: 'checkbox', checked: p.fit, on: { change: () => { p.fit = fit.checked; replan(); } } });
-    nodes.push(h('label', { className: 'b3-check' }, fit, 'Fit the whole model to this character’s height (a full character)'));
-    if (!p.fit) {
+    const how = h('select', { on: { change: () => { p.how = how.value; replan(); } } },
+      ...(p.rigOk ? [h('option', { value: 'rig', textContent: 'Move the rig to fit the model', selected: p.how === 'rig' })] : []),
+      h('option', { value: 'fit', textContent: 'Fit the model to the rig', selected: p.how === 'fit' }),
+      h('option', { value: 'keep', textContent: 'Keep its size (separate parts)', selected: p.how === 'keep' }));
+    nodes.push(h('div', { className: 'b3-row' }, how));
+    if (p.how === 'rig') {
+      const keep = h('select', { on: { change: () => { p.keep = keep.value; replan(); } } },
+        h('option', { value: 'legs', textContent: 'Keep the legs as long as now (animations fit)', selected: p.keep === 'legs' }),
+        h('option', { value: 'height', textContent: 'Keep the character as tall as now', selected: p.keep === 'height' }));
+      const gh = h('input', { type: 'checkbox', checked: p.gameHeight, on: { change: () => { p.gameHeight = gh.checked; } } });
+      const now = restGeometry(state()).headTop?.y || 1.2, ratio = p.prep.height / now;
+      nodes.push(h('div', { className: 'b3-row' }, keep),
+        h('label', { className: 'b3-check' }, gh, 'Keep its height in the game (adjusts Scale and the collider)'),
+        h('p', { className: 'animlab-contact-note', textContent: `Each part’s origin becomes its joint, so it bends exactly where it was made to, and the model stays in its resting pose. The rig becomes ${ratio.toFixed(2)}× as tall${p.keep === 'legs' ? ' with the same leg length' : ''}; shoulders ${p.prep.shoulder.toFixed(3)}, hips ${p.prep.hip.toFixed(3)}. This character’s 2D pictures were fitted to the old rig and will look stretched if you switch 3D off — duplicate the character first if you want to keep them. Undo puts everything back.` }));
+    } else if (p.how === 'fit') {
+      nodes.push(h('p', { className: 'animlab-contact-note', textContent: 'The whole model is scaled to this character’s height; each part follows the rig’s bones from where it sits, so it bends at the rig’s joints.' }));
+    }
+    if (p.how === 'keep') {
       const tall = h('input', { type: 'number', value: p.tallness, min: 0.2, max: 10, step: 0.05, style: 'width:70px', on: { change: () => { p.tallness = Number(tall.value) || 1.6; replan(); } } });
       nodes.push(h('div', { className: 'b3-row' }, h('span', { textContent: 'Made for a character this tall (m)', style: 'font:600 12px system-ui;color:#cfdcd8' }), tall),
         h('p', { className: 'animlab-contact-note', textContent: 'Kept where it was made, standing on the model’s origin — as if beside the rig in its rest pose. Nudge and size it after.' }));
+    }
+    if (p.model.nodes.some(n => n.prims.some(q => q.mesh.colours))) {
+      const lin = h('input', { type: 'checkbox', checked: !!p.linear, on: { change: () => { p.linear = lin.checked; } } });
+      nodes.push(h('label', { className: 'b3-check' }, lin, 'Its vertex colours are linear (tick for Blender exports if colours look too dark)'));
     }
     const mode = h('select', { on: { change: () => { p.mode = mode.value; } } },
       h('option', { value: 'add', textContent: 'Add to this body', selected: p.mode === 'add' }),
@@ -334,8 +375,10 @@
         ...Object.keys(S.BONES).map(k => h('option', { value: k, textContent: S.boneLabel(k) })));
       bone.value = p.bone;
       const mirror = h('input', { type: 'checkbox', checked: p.mirror, disabled: S.otherSide(p.bone) === p.bone, on: { change: () => edit('Mirror part', b => { const q = partOf(b); if (q) q.mirror = mirror.checked; }) } });
+      const linear = h('input', { type: 'checkbox', checked: !!p.linear, on: { change: () => edit('Vertex colours', b => { const q = partOf(b); if (q) { if (linear.checked) q.linear = true; else delete q.linear; } }) } });
       section.append(h('div', { className: 'b3-row' }, name, colour, bone),
-        h('label', { className: 'b3-check' }, mirror, 'Both sides (a mirror image on the other side)'));
+        h('label', { className: 'b3-check' }, mirror, 'Both sides (a mirror image on the other side)'),
+        h('label', { className: 'b3-check' }, linear, 'Vertex colours are linear (Blender)'));
       const g = h('div', { className: 'b3-grid' });
       const field = (label, key, min, max, step, unit) => slider(label, () => partOf(cleanBody(bodyOf(state())))?.[key], (b, v) => { const q = partOf(b); if (q) q[key] = v; }, min, max, step, unit);
       for (const f of [field('Size ×', 'size', 0.05, 4, 0.01), field('Forward', 'fx', -0.3, 0.3, 0.002), field('Up the bone', 'fy', -0.3, 0.3, 0.002),
@@ -398,7 +441,7 @@
     const body = cleanBody(bodyOf(s));
     const p = partOf(body);
     // Rebuild only when what is listed changes (never mid-drag); otherwise just refresh the numbers.
-    const key = JSON.stringify([s.characterId, !!pending, pending?.fit, pending?.tallness, !!body, body?.enabled, body?.parts.map(q => [q.id, q.name, q.colour, q.bone, q.mirror, q.shape]), selectedId, p?.shape, p?.texture?.id || p?.texture?.file || '', p?.map]);
+    const key = JSON.stringify([s.characterId, !!pending, p?.linear, pending?.how, pending?.keep, pending?.tallness, !!body, body?.enabled, body?.parts.map(q => [q.id, q.name, q.colour, q.bone, q.mirror, q.shape]), selectedId, p?.shape, p?.texture?.id || p?.texture?.file || '', p?.map]);
     if (key !== builtKey && !tx) { builtKey = key; build(s); }
     else for (const sync of syncers) sync();
   }

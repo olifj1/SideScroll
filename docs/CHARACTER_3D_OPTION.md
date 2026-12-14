@@ -174,6 +174,15 @@ on its torso; widths come from its upper arms / thighs; names map to bones (`bon
 others to the nearest bone. The `.glb` is a Blob in the artwork database (`image-model-…`, model/gltf-binary) until
 published as `mdl-<character id>-<hash>.glb`. Guide for modellers: `docs/3D_MODEL_GUIDE.md`.
 
+**PR 5 (14 Dec): the rig moved to fit a model.** `rigFromModel(model, {restRig, keep})`: when every needed part's node origin
+is its joint (hips = pelvis, chest = waist, upper arms = shoulders, head = base of skull, lower arm = elbow, hand = wrist, lower
+leg = knee, foot = ankle, hair / hairEnd), a new 2D rest rig is built from those origins (x forward, y up; Near = Far), scaled so
+the pelvis height is the current rig's (`keep 'legs'`, animations' leg reach unchanged) or the whole height is (`'height'`);
+head top / fingertips / heel / toe from the parts' bounds; widths from the arm and leg origins. Character Lab writes it to
+`setup.rig` (rigTemplate made unique), optionally divides `setup.scale` by the height ratio and multiplies the collider by it,
+and imports the parts against the new rest geometry (so each part's origin sits at its bone's start). Vertex colours
+(COLOR_0) are a fourth attribute in `shapes3d-gl.js` (part `linear` = convert from linear).
+
 **PR 3 (12 Dec): 3D scene objects.** An imported asset whose art is `{kind:'shapes3d', width, height, shade, parts}`:
 shapes placed in metres from the object's floor point (across, up, towards the camera), each turned so its front faces the
 camera (so *Front only* pictures face the player). `objects3d.js` (`window.SideScrollObjects3D`: pure `clean` / `pose` /

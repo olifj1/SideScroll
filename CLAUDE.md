@@ -507,6 +507,8 @@ database, published `mdl-<character id>-<hash>.glb`), node, m (node at rest → 
 `primsFor` / `imageUrl` / `put` / `remember`); `shapes3d.js` `pose` draws it once `primsFor` returns its triangles. Character Lab →
 3D → *Import a 3D model (.glb)…* (sheet: bone per object, Fit, Add / Replace) and *Download the rig as a model*. **'.L' bones are
 the near limbs facing right = the character's real right**: labels say the real side, a file's `upperArm.L` → engine `upperArm.R`.
+`rigFromModel` (3D PR 5): a jointed model (node origins = joints) rebuilds `setup.rig` from those origins (Import → *Move the rig to fit
+the model*; keep legs / height; Scale and collider kept in game height). Vertex colours = attribute 3 (`aColor`), part `linear`.
 **3D objects** (3D PR 3): an imported asset whose art is `{kind:'shapes3d', width, height (mm, measured side-on), shade,
 parts:[{id, name, shape, colour, x, y, z (m from the floor point), tx/ty/tz, w/h/d | r1/r2/len, round, flat, mirror ''|'x'|'z',
 texture?, map…}]}` — `objects3d.js` (`window.SideScrollObjects3D`; `clean` re-measures width / height), Asset Lab → **+ Add →

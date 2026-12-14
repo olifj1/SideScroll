@@ -26,6 +26,7 @@ Last reviewed: 24 November 2026 (intro sequence is the current focus; objects, I
   - [x] 3: 3D scene objects (Asset Lab → New 3D object), placed and drawn in the game (12 Dec).
   - [x] 4: made models (.glb) as body parts — import a character set or single parts, download the rig to model over
     (14 Dec, `docs/3D_MODEL_GUIDE.md`).
+  - [x] 5: move the rig to fit a jointed model (parts' origins = joints), vertex colours (14 Dec).
   - [ ] Later, if wanted: outline (inverted hull, a setting per body / object), toon bands, import a .glb as a 3D scene
     object, one deforming (skinned) mesh, twist / lean channels, a 3D quadruped.
   - [ ] Next (plan stage 5–6): project style settings (renderer look, characters allowed, UI skin), Export / Import a
@@ -177,6 +178,10 @@ mesh parts and skin are the character's own; abilities come from a shared list.
   Animate, Play and the game, with each part following its limb. Try a loose part (a hat) with *Fit* off, then nudge
   and size it. Share the character into another project: the model comes with it. Note the frame rate with a detailed
   model.
+- [ ] **Move the rig to fit a model (3D PR 5).** Duplicate a character (to keep its 2D version), then 3D → Import
+  `character_v07_rig.glb`: *Move the rig to fit the model* is chosen; Import. At rest it should look exactly as modelled.
+  In Animate / Play it walks with knees, elbows, neck and hair bending at the model's joints; Save; the game shows it at
+  about its old height. Watch the frame rate: this model is ~368k triangles (decimate it to ~40k if it is slow).
 - [ ] **Publishing a project (stage 4).** In a project: Publish Lab → tick World (and the character) → Prepare → Share →
   upload to `publish/` on github.com. The Action's pull request changes only `projects/<id>/…` and `projects/published.json`
   (not `project-defaults-data.js` or `assets/`). Merge it, then in the project: Publish Lab shows those areas as *Published*

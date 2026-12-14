@@ -50,9 +50,29 @@ Joint heights for a 1.60 m character in that pose (metres from the ground):
 - **Feet:** the heel is 0.05 m behind the ankle and the toe 0.15 m in front.
 - **Hair:** it hangs from the back of the head at 1.35 m down to about 0.70 m, about 0.3 m behind.
 
+## Parts made around their joints (moving the rig to fit the model)
+
+If each part's **origin is its joint** (the point it turns about: the shoulder for an upper arm, the knee for a
+shin, the ankle for a foot, the base of the skull for the head), export the assembled character with each part placed
+by its node's position. Character Lab then offers **Move the rig to fit the model**. The character's rig is rebuilt from
+those origins, and its shoulder and hip widths come from the arms and legs. Every part then bends exactly where it was
+made to, and the model stays in the pose it was made in.
+
+- **Keep the legs as long as now** (the default): the existing walk, run and jump were made for the rig's legs, so the
+  legs keep their length and the rest of the body takes the model's proportions. A big-headed character becomes a
+  taller rig. **Keep its height in the game** then draws it smaller (Scale) and grows the collider to match.
+- **Keep the character as tall as now:** the whole model fits the current height instead. Short legs may make the walk
+  look stiff, because the animations expect longer ones.
+- **Which origins are used:** `hips` = pelvis, `chest` = waist, the upper arms = shoulders, `head` = base of the skull,
+  `lowerArm` = elbow, `hand` = wrist, `lowerLeg` = knee, `foot` = ankle, `hair` / `hairEnd` = the hair's two joints.
+  The head top, fingertips, heel and toe are read from the parts' shapes.
+- **What else changes:** the rig becomes this character's own rig, unlinked from its template. Its 2D pictures were
+  fitted to the old rig, so duplicate the character first if you want to keep a 2D version. Undo puts everything back.
+- **Vertex colours** are used as stored. Tick *linear* for Blender exports whose colours look too dark.
+
 ## What is used
 
-- **Triangles:** each object's triangles, normals (worked out if missing) and first UV set.
+- **Triangles:** each object's triangles, normals (worked out if missing), first UV set and vertex colours.
 - **Material:** its base colour, and its base colour texture if embedded (PNG or JPEG). Everything is lit flat, like
   the painted scenery; *Shade* adds light and shadow.
 - **Rigid parts:** each part turns about its joint, so give elbows, knees, shoulders and hips rounded, overlapping ends.

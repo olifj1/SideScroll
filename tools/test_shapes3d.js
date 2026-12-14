@@ -117,6 +117,26 @@ ok('model names: file names are the reverse', X.fileBoneName('upperArm.L') === '
   const q1 = S.M.point(handRest.matrix, [0, 0, 0]), q2 = S.M.point(handBent.matrix, [0, 0, 0]);
   ok('fit: a model part follows its bone', Math.hypot(q1[0] - q2[0], q1[1] - q2[1]) > 0.1, `${q1} ${q2}`);
   ok('clean: a model part keeps its data', JSON.stringify(S.cleanPart(parts[0])) === JSON.stringify(parts[0]));
+  // A character made of parts whose origins are their joints: the rig moves to fit it.
+  const box = (hx, hy, hz, cy = 0) => { const P = []; for (const x of [-hx, hx]) for (const y of [cy - hy, cy + hy]) for (const z of [-hz, hz]) P.push(x, y, z);
+    return { positions: Float32Array.from(P), normals: new Float32Array(24), uvs: new Float32Array(16), indices: Uint16Array.from([0, 1, 2, 1, 3, 2]) }; };
+  const at = (x, y, z) => Float32Array.from([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1]);
+  const pieces = [['hips', [0, 1.4, 0], box(.3, .2, .2, .2)], ['chest', [0, 1.9, 0], box(.3, .3, .2, .3)], ['neck', [0, 2.5, 0], box(.1, .1, .1, .1)],
+    ['head', [0, 2.7, 0], box(.5, 1, .5, 1)], ['upperArm.L', [.3, 2.5, 0], box(.05, .25, .05, -.25)], ['lowerArm.L', [.3, 2, 0], box(.05, .25, .05, -.25)],
+    ['hand.L', [.3, 1.5, 0], box(.05, .1, .05, -.1)], ['upperLeg.L', [.25, 1.4, 0], box(.05, .3, .05, -.3)], ['lowerLeg.L', [.25, .8, 0], box(.05, .25, .05, -.25)],
+    ['foot.L', [.25, .3, 0], box(.1, .15, .2, -.15)], ['upperArm.R', [-.3, 2.5, 0], box(.05, .25, .05, -.25)], ['upperLeg.R', [-.25, 1.4, 0], box(.05, .3, .05, -.3)]];
+  const jointed = { nodes: pieces.map(([name, p, mesh], i) => ({ index: i, name, world: at(...p), prims: [{ mesh, colour: [1, 1, 1], image: -1 }] })), images: [] };
+  const rr = X.rigFromModel(jointed, { restRig: R.normalizedRestRig(rest), keep: 'legs' });
+  ok('rig from model: every joint found', !rr.missing, JSON.stringify(rr.missing));
+  ok('rig from model: legs keep their length', Math.abs(rr.rig.joints.pelvis.y - geo.pelvis.y) < 1e-6);
+  ok('rig from model: joints where the parts turn', Math.abs(rr.rig.joints.kneeNear.y / rr.rig.joints.pelvis.y - (0.8 - 0) / 1.4) < 1e-3
+    && Math.abs(rr.rig.joints.elbowNear.y / rr.rig.joints.pelvis.y - 2 / 1.4) < 1e-3, JSON.stringify(rr.rig.joints.kneeNear));
+  ok('rig from model: widths from the arms and legs', Math.abs(rr.shoulder - .3 * rr.k) < 1e-6 && Math.abs(rr.hip - .25 * rr.k) < 1e-6);
+  const geoR = R.geometry(R.restPose(rr.rig), rr.rig);
+  const partsR = X.partsFor(jointed, rr.rows, rr, { geometry: geoR, ref: { kind: 'indexeddb', id: 'image-model-test2' } });
+  const offsets = partsR.filter(p => p.bone !== 'head' && !p.bone.startsWith('foot')).map(p => Math.hypot(p.m[12], p.m[13], p.m[14]));
+  ok('rig from model: each part’s origin sits on its joint (feet start at the heel)', offsets.every(d => d < 0.02), offsets.map(d => d.toFixed(3)).join(' '));
+  ok('rig from model: parts at the origin carry no joints', !!X.rigFromModel(model, { restRig: R.normalizedRestRig(rest) }).missing);
   ok('clean: a model part without a model is dropped', S.cleanPart({ shape: 'model', m: parts[0].m }) === null);
 }
 

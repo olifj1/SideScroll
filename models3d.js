@@ -104,8 +104,15 @@
       if (!normals) normals = smoothNormals(pos, indices);
       const uv = p.attributes.TEXCOORD_0 != null ? accessor(p.attributes.TEXCOORD_0) : new Float32Array(n * 2);
       for (let k = 1; k < uv.length; k += 2) uv[k] = 1 - uv[k]; // glTF's v runs down the picture; textures here are flipped
+      // Vertex colours (COLOR_0), kept as stored (0–1 rgb); a part says whether they are linear (Blender) or not.
+      let colours = null;
+      if (p.attributes.COLOR_0 != null) {
+        const raw = accessor(p.attributes.COLOR_0), size = COMPONENTS[json.accessors[p.attributes.COLOR_0].type];
+        colours = new Float32Array(n * 3);
+        for (let k = 0; k < n; k++) for (let c = 0; c < 3; c++) colours[k * 3 + c] = raw[k * size + c];
+      }
       const mat = material(p.material);
-      return { mesh: { positions: pos, normals, uvs: uv, indices }, colour: mat.colour, image: mat.image };
+      return { mesh: { positions: pos, normals, uvs: uv, indices, ...(colours ? { colours } : {}) }, colour: mat.colour, image: mat.image };
     }
     // Node world matrices from the scene's roots.
     const nodes = json.nodes || [];
@@ -280,6 +287,93 @@
     const rows = info.map(x => ({ node: x.nd.index, name: x.nd.name, bone: x.bone || nearest(at(x)), how: x.bone ? 'name' : 'nearest' }));
     return { place, k, shoulder, hip, rows };
   }
+  // ---- Moving the rig to fit a model (each part's origin is its joint) ---------------------------------------------
+  // For a character made as separate parts whose local origins sit at their joints (the pivot each turns about),
+  // the rig's rest pose is rebuilt from those origins, so every part turns where it was made to. The 2D rig is side-on:
+  // joints get x (forward) and y (up); the left / right spread becomes the body's shoulder / hip widths.
+  // restRig: the character's current rest rig (normalised, {joints}). keep 'legs' (default): the legs stay as long as
+  // now, so the existing animations (made for those legs) still fit — the rest of the body follows the model's
+  // proportions; 'height': the whole character stays as tall as now.
+  // Returns {rig, place, shoulder, hip, k, height (new head top), rows} or {missing:[…]}.
+  const NEEDED = ['hips', 'spine', 'head', 'upperArm', 'lowerArm', 'hand', 'upperLeg', 'lowerLeg', 'foot'];
+  function rigFromModel(model, { restRig, keep = 'legs' } = {}) {
+    const info = model.nodes.map(nd => {
+      const m = M.mul(toCharacter, nd.world);
+      const b = { min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity] };
+      for (const prim of nd.prims) {
+        const P = prim.mesh.positions, step = Math.max(3, Math.floor(P.length / 3 / 6000) * 3);
+        for (let i = 0; i < P.length; i += step) {
+          const q = M.point(m, [P[i], P[i + 1], P[i + 2]]);
+          for (let c = 0; c < 3; c++) { if (q[c] < b.min[c]) b.min[c] = q[c]; if (q[c] > b.max[c]) b.max[c] = q[c]; }
+        }
+      }
+      return { nd, bone: boneFor(nd.name), b, pivot: M.point(m, [0, 0, 0]) };
+    });
+    const find = base => info.find(x => x.bone === base || x.bone === `${base}.L`) || info.find(x => x.bone === `${base}.R`);
+    const missing = NEEDED.filter(b => !find(b));
+    if (missing.length) return { missing };
+    const hips = find('hips');
+    // Parts all made at the origin carry no joints.
+    if (info.every(x => Math.hypot(...x.pivot) < 1e-6)) return { missing: ['joint positions (every part is at the origin)'] };
+    const ground = Math.min(...info.map(x => x.b.min[1]));
+    const all = Math.max(...info.map(x => x.b.max[1])) - ground;
+    const rest = restRig.joints;
+    const k = keep === 'height' ? rest.headTop.y / Math.max(1e-6, all) : rest.pelvis.y / Math.max(1e-6, hips.pivot[1] - ground);
+    const ox = hips.pivot[0], oz = hips.pivot[2];
+    const P = v => ({ x: (v[0] - ox) * k, y: (v[1] - ground) * k });
+    const arm = find('upperArm'), elbow = find('lowerArm'), hand = find('hand'), leg = find('upperLeg'), knee = find('lowerLeg'), foot = find('foot');
+    const head = find('head');
+    const pelvis = P(hips.pivot), spine = P(find('spine').pivot), chest = P(arm.pivot);
+    const neck = P(head.pivot), headTop = { x: neck.x, y: (head.b.max[1] - ground) * k };
+    const headMid = { x: (neck.x + headTop.x) / 2, y: (neck.y + headTop.y) / 2 };
+    const wrist = P(hand.pivot);
+    const limb = {
+      elbow: P(elbow.pivot), wrist, hand: { x: wrist.x, y: Math.min(wrist.y - 0.01, (hand.b.min[1] - ground) * k) },
+      knee: P(knee.pivot), ankle: P(foot.pivot),
+      heel: { x: (foot.b.min[0] - ox) * k, y: 0 }, toe: { x: (foot.b.max[0] - ox) * k, y: 0 }
+    };
+    // Hair: from its parts' origins, else where the current rig has it relative to the head.
+    const hair = find('hair'), hairEnd = find('hairEnd');
+    let hairRoot, hairMid, hairTip;
+    if (hair && hairEnd) {
+      hairRoot = P(hair.pivot); hairMid = P(hairEnd.pivot);
+      const dx = hairMid.x - hairRoot.x, dy = hairMid.y - hairRoot.y, l = Math.hypot(dx, dy) || 1;
+      const reach = Math.max(0.02, hairMid.y - (hairEnd.b.min[1] - ground) * k);
+      hairTip = { x: hairMid.x + dx / l * reach, y: hairMid.y + dy / l * reach };
+    } else {
+      const off = j => ({ x: headMid.x + (rest[j].x - rest.head.x), y: headMid.y + (rest[j].y - rest.head.y) });
+      hairRoot = off('hairRoot'); hairMid = off('hairMid'); hairTip = off('hairTip');
+    }
+    const joints = { pelvis, spine, chest, neck, head: headMid, headTop, hairRoot, hairMid, hairTip };
+    for (const S of ['Near', 'Far']) for (const [j, v] of Object.entries(limb)) joints[`${j}${S}`] = { ...v };
+    const place = M.mul(Float32Array.from([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -ox * k, -ground * k, -oz * k, 1]),
+      M.mul(Float32Array.from([k, 0, 0, 0, 0, k, 0, 0, 0, 0, k, 0, 0, 0, 0, 1]), toCharacter));
+    const width = (x, fallback) => Math.max(0.005, Math.min(0.25, Math.abs((x.pivot[2] - oz) * k))) || fallback;
+    // Parts not named after a bone: the nearest bone of the new rig (by the part's middle).
+    const R = root.GameHubWalkRig, S = root.SideScrollShapes3D;
+    let nearest = () => 'spine';
+    if (R && S) {
+      const geo = R.geometry(R.restPose({ ...restRig, joints }), { ...restRig, joints });
+      const js = S.joints(geo, { shoulder: Math.abs((arm.pivot[2] - oz) * k), hip: Math.abs((leg.pivot[2] - oz) * k) }, true);
+      nearest = x => {
+        const c = [0, 1, 2].map(i => (x.b.min[i] + x.b.max[i]) / 2), p = [(c[0] - ox) * k, (c[1] - ground) * k, (c[2] - oz) * k];
+        let best = 'spine', bestD = Infinity;
+        for (const [id, j] of Object.entries(js)) {
+          const d = [j.b[0] - j.a[0], j.b[1] - j.a[1], j.b[2] - j.a[2]], l2 = d[0] * d[0] + d[1] * d[1] + d[2] * d[2] || 1;
+          const t = Math.max(0, Math.min(1, ((p[0] - j.a[0]) * d[0] + (p[1] - j.a[1]) * d[1] + (p[2] - j.a[2]) * d[2]) / l2));
+          const dist = Math.hypot(p[0] - j.a[0] - d[0] * t, p[1] - j.a[1] - d[1] * t, p[2] - j.a[2] - d[2] * t);
+          if (dist < bestD) { bestD = dist; best = id; }
+        }
+        return best;
+      };
+    }
+    return {
+      rig: { ...restRig, joints }, place, k, height: headTop.y,
+      shoulder: width(arm, 0.085), hip: width(leg, 0.055),
+      rows: info.map(x => ({ node: x.nd.index, name: x.nd.name, bone: x.bone || nearest(x), how: x.bone ? 'name' : 'nearest' }))
+    };
+  }
+
   // The body parts for the chosen rows: each node where it was made, relative to its bone at rest.
   function partsFor(model, rows, prep, { geometry, ref } = {}) {
     const S = root.SideScrollShapes3D;
@@ -419,7 +513,7 @@
   }
 
   root.SideScrollModels3D = Object.freeze({
-    M, MODEL_ID, parse, boneFor, toCharacter, writeGLB, prepare, partsFor, smoothNormals, fileBoneName, cleanRef, refKey,
+    M, MODEL_ID, parse, boneFor, toCharacter, writeGLB, prepare, rigFromModel, partsFor, smoothNormals, fileBoneName, cleanRef, refKey,
     load, primsFor, imageUrl, put, remember, onLoad: fn => listeners.add(fn)
   });
 })();
