@@ -262,6 +262,7 @@
   function nearRowsOn(owner,profileId){return !!runtimeProfileRecord(owner,profileId)?.nearRows?.enabled;}
   function proceduralBiomeVisibleAt(obj,drawX){
     if(!obj?.biomeProceduralOwner)return true;
+    if(frontGround?.hides(drawX,obj.z))return false;
     const owner=runtimeBiomeOwner(obj.assetName);
     if(owner===BIOME_GLOBAL_OWNER)return false;
     let ownerWeight=runtimeBiomeWeightsAt(drawX)[owner]||0;if(ownerWeight<=.0001)return false;
@@ -3877,6 +3878,26 @@ document.addEventListener('keydown',event=>{
     return ((x - TILE.minX) / TILE_WIDTH) * 24.0;
   }
 
+  // Front ground (front-ground.js): 3D pieces in place of a section's Path and Near bands.
+  const frontGround = window.SideScrollFrontGround && Objects3D ? window.SideScrollFrontGround.create({
+    objects3d: Objects3D, assets: object3dAssets,
+    label: name => importedAssets.find(e => e.name === name)?.label || name,
+    ready: art => art.parts.every(p => p.shape !== 'model' || !!window.SideScrollModels3D?.loaded(p.model)),
+    sectionBounds: i => terrainSectionBounds(i), indexAt: x => terrainSectionIndexAt(x),
+    walkY: x => groundY + PATH_TOP_RISE + terrainDepthElevationAt(x, pathZ),
+    draw: (art, world, view) => objects3dGame()?.draw(art, world, view, { fogOff: !fogSettings.enabled }),
+    edit: (label, fn) => runEditorTransaction(label, () => {
+      const anchors = terrainHeightBoundObjectAnchors();
+      fn();
+      invalidateTerrainHeightCache(); invalidateTerrainElevationMeshes();
+      restoreTerrainHeightBoundObjectAnchors(anchors);
+      saveTerrainSectionState();
+    }),
+    selected: () => terrainSelectedSectionIndex,
+    select: i => { terrainFollowPlayer = false; terrainSelectedSectionIndex = i; updateTerrainSectionUi(true); },
+    help: id => window.SideScrollHelp?.button(id)
+  }) : null;
+
   function loadTerrainSectionState() {
     try {
       const saved = JSON.parse(localStorage.getItem(TERRAIN_SECTION_STORAGE_KEY) || 'null');
@@ -3890,6 +3911,7 @@ document.addEventListener('keydown',event=>{
       terrainSectionSettings = new Map();
       terrainSectionHeights = new Map();
       loadTerrainDetail(saved.detail, saved.detailEdges);
+      frontGround?.load(saved.front);
       terrainDepthLayerSettings = normaliseTerrainDepthLayerSettings(saved.layers);
       terrainDepthDetailFalloff = Number.isFinite(Number(saved.depthDetailFalloff))
         ? Rig.clamp(Number(saved.depthDetailFalloff), 0, 1)
@@ -3943,7 +3965,8 @@ document.addEventListener('keydown',event=>{
         types:Object.fromEntries([...terrainSectionTypes.entries()].sort((a,b)=>a[0]-b[0])),
         settings:Object.fromEntries([...terrainSectionSettings.entries()].sort((a,b)=>a[0]-b[0])),
         ...(terrainSectionDetail.size ? { detail:terrainDetailSnapshot() } : {}),
-        ...(terrainDetailEdges.size ? { detailEdges:terrainDetailEdgesSnapshot() } : {})
+        ...(terrainDetailEdges.size ? { detailEdges:terrainDetailEdgesSnapshot() } : {}),
+        ...(frontGround?.any() ? { front:frontGround.snapshot() } : {})
       }));
     } catch (_) {}
   }
@@ -4126,7 +4149,7 @@ document.addEventListener('keydown',event=>{
 
   function pathUndulationAtX(x) {
     const t = pathLocalX(x) / TILE_WIDTH + 0.5;
-    return pathUndulationUnit(t);
+    return pathUndulationUnit(t) * (frontGround ? frontGround.levelWeight(x) : 1); // level under front-ground pieces
   }
 
   function pathProfileHeight(z) {
@@ -11232,7 +11255,8 @@ document.addEventListener('keydown',event=>{
       types:Object.fromEntries([...terrainSectionTypes.entries()].sort((a,b)=>a[0]-b[0])),
       settings:deepCopy(Object.fromEntries([...terrainSectionSettings.entries()].sort((a,b)=>a[0]-b[0]))),
       detail:terrainDetailSnapshot(),
-      detailEdges:terrainDetailEdgesSnapshot()
+      detailEdges:terrainDetailEdgesSnapshot(),
+      ...(frontGround?.any()?{front:frontGround.snapshot()}:{})
     };
   }
 
@@ -11254,6 +11278,7 @@ document.addEventListener('keydown',event=>{
       if(Number.isFinite(i)&&Number.isFinite(h))terrainSectionHeights.set(Math.trunc(i),Rig.clamp(h,-50,80));
     }
     loadTerrainDetail(snapshot.detail||{}, snapshot.detailEdges||{});
+    frontGround?.load(snapshot.front);
     terrainDepthLayerSettings=normaliseTerrainDepthLayerSettings(deepCopy(snapshot.layers||{}));
     terrainDepthDetailFalloff=Number.isFinite(Number(snapshot.depthDetailFalloff))
       ? Rig.clamp(Number(snapshot.depthDetailFalloff),0,1)
@@ -21963,13 +21988,24 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
         for (const band of bands) {
           const depth = band.frontZ - band.backZ;
           if (depth <= 0.001) continue;
-          drawObject(ground, view, {
-            ...surfaceStyle,
-            x:centre, y:groundY + TERRAIN_GROUND_BAND_Y_OFFSET, z:band.frontZ, sx:width, sy:1, sz:depth,
-            mesh:terrainBandMesh(sectionIndex,typeId,band.frontLayer,band.backLayer,segMin,segMax),
-            uvScale:[uScale, Math.max(0.1, depth / Math.max(0.001, GROUND_NEAR_Z - WORLD.farZ) * (ground.uvScale?.[1] ?? 11))],
-            uvOffset:[u0,0]
-          });
+          // A front-ground piece stands in for the near ground over its 5 m (which carries on in front of a shallow one).
+          const spans = band.frontLayer === 'near' && frontGround ? frontGround.spans(sectionIndex,segMin,segMax) : [[segMin,segMax,null]];
+          for (let [a,b,piece] of spans) {
+            // Under and in front of a piece: the near ground, kept below its lowest point (no hole under a sunken road)
+            // and run 0.6 m under its neighbours (no hole seen at the step where they meet).
+            const backZ = piece ? -pathBandEdge : band.backZ, deep = band.frontZ - backZ;
+            const drop = piece ? Rig.clamp(TERRAIN_GROUND_BAND_Y_OFFSET + TERRAIN_VISUAL_LAYER_OFFSETS.near - PATH_TOP_RISE - (piece.bottom - 0.02), 0, 0.5) : 0;
+            if (piece) { a -= 0.6; b += 0.6; }
+            if (deep <= 0.01) continue;
+            const whole = a === segMin && b === segMax;
+            drawObject(ground, view, {
+              ...surfaceStyle,
+              x:whole?centre:(a+b)*.5, y:groundY + TERRAIN_GROUND_BAND_Y_OFFSET - drop, z:band.frontZ, sx:whole?width:b-a, sy:1, sz:deep,
+              mesh:terrainBandMesh(sectionIndex,typeId,band.frontLayer,band.backLayer,a,b),
+              uvScale:[whole?uScale:((b-a)/TILE_WIDTH)*24.0, Math.max(0.1, deep / Math.max(0.001, GROUND_NEAR_Z - WORLD.farZ) * (ground.uvScale?.[1] ?? 11))],
+              uvOffset:[whole?u0:terrainSectionWorldU(a),0]
+            });
+          }
         }
       }
     }
@@ -21986,14 +22022,17 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       const typeId = terrainSectionType(i);
       if (typeId === 'river') continue;
       const intervals = terrainBaseIntervalsForSection(i);
-      for (const interval of intervals) {
-        for(const surfaceSegment of terrainSurfaceSegmentsForRange(interval.minX,interval.maxX)){
+      const open = intervals.flatMap(interval => frontGround ? frontGround.open(i,interval.minX,interval.maxX) : [[interval.minX,interval.maxX]]);
+      for (const [minX,maxX] of open) {
+        for(const surfaceSegment of terrainSurfaceSegmentsForRange(minX,maxX)){
           const width=surfaceSegment.maxX-surfaceSegment.minX;if(width<=.01)continue;
           const centre=(surfaceSegment.minX+surfaceSegment.maxX)*.5,surfaceStyle=terrainSurfaceDrawStyle(surfaceSegment);
           drawObject(pathStrip, view, { ...surfaceStyle,x:centre,sx:width,mesh:terrainIntervalPathMesh(i,typeId,surfaceSegment.minX,surfaceSegment.maxX),uvScale:[1,1],uvOffset:[0,0] });
         }
       }
     }
+
+    frontGround?.draw(indices.filter(i => terrainSectionType(i) !== 'river'), view);
 
     // Legacy/manual feature sections remain available for world authoring.
     for (const i of indices) {
@@ -22547,6 +22586,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     if(sectionSurfaceStartInput){sectionSurfaceStartInput.disabled=!selectedSurfaceTransition;if(document.activeElement!==sectionSurfaceStartInput)sectionSurfaceStartInput.value=selectedSurfaceTransition?selectedSurfaceTransition.startX.toFixed(1):'';}
     if(sectionSurfaceEndInput){sectionSurfaceEndInput.disabled=!selectedSurfaceTransition;if(document.activeElement!==sectionSurfaceEndInput)sectionSurfaceEndInput.value=selectedSurfaceTransition?selectedSurfaceTransition.endX.toFixed(1):'';}
     syncTerrainDetailUi();
+    frontGround?.sync();
     if (sectionTypeSelect) sectionTypeSelect.value = selectedType;
     if (sectionRiverWidthRow) sectionRiverWidthRow.hidden = selectedType !== 'river';
     if (sectionRiverWidthInput) sectionRiverWidthInput.value = selectedRiver.width.toFixed(1);

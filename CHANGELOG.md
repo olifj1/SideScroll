@@ -4,6 +4,9 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 `docs/patch-notes/`; history before that is in `docs/archive/SIDESCROLL_TASKS.md`.
 
 ## Unreleased
+- **Front ground from 3D pieces.** Terrain Edit → **Front ground**: each 5 m half of a section can take a 3D object in
+  place of the Path and Near bands (a street, a boardwalk). Far ground meets its back edge; **Copy to next section**
+  lays a run of them. 3D objects can now be under 0.25 m high, so a flat model keeps its real size.
 - **Asset Lab → + Add scrolls.** The menu had grown taller than a phone screen, hiding the last options.
 - **3D models as scenery (.glb).** Asset Lab → **+ Add → Import 3D model** makes a 3D object from a `.glb` (or
   **+ Add a model** puts one into an existing 3D object): size, place, turn, tint, mirror, replace. It is placed, sized,

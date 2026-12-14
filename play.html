@@ -10,7 +10,7 @@
   <script>{const q=new URLSearchParams(location.search);if(q.get('mode')==='player'&&q.get('from')!=='world-lab')document.documentElement.classList.add('ss-player-launch');}</script>
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="style.css?v=1.1.166">
+  <link rel="stylesheet" href="style.css?v=1.1.180">
   <title>SideScroll</title>
 </head>
 <body class="modular-game ss-standalone-game" data-game-id="game-16">
@@ -324,6 +324,7 @@
                 <div class="sidescroll-section-depth-row" data-layer="farA"><strong>FAR STRIP A</strong><select id="sidescroll-section-layer-far-a-mode"><option value="derived">Linked</option><option value="explicit">Explicit</option></select><input id="sidescroll-section-layer-far-a-value" type="range" step="0.05" min="-6" max="6" value="0" aria-label="Far strip A offset or explicit height"><small id="sidescroll-section-layer-far-a-summary">Linked · offset +0.0 m</small></div>
                 <div class="sidescroll-section-depth-row" data-layer="farB"><strong>FAR STRIP B</strong><select id="sidescroll-section-layer-far-b-mode"><option value="derived">Linked</option><option value="explicit">Explicit</option></select><input id="sidescroll-section-layer-far-b-value" type="range" step="0.05" min="-6" max="6" value="0" aria-label="Far strip B offset or explicit height"><small id="sidescroll-section-layer-far-b-summary">Linked · offset +0.0 m</small></div>
               </details>
+              <div id="sidescroll-front-ground"></div>
               <details class="sidescroll-section-surface-regions" open>
                 <summary>TERRAIN SURFACE</summary>
                 <div class="sidescroll-terrain-surface-current">
@@ -893,7 +894,7 @@
   <script src="character-props.js?v=1.1.134"></script>
   <script src="looks.js?v=1.1.113"></script>
   <script src="effects.js?v=1.1.141"></script>
-  <script src="asset-library.js?v=1.1.178"></script>
+  <script src="asset-library.js?v=1.1.180"></script>
   <script src="character-swap.js?v=1.1.165"></script>
   <script src="shapes3d.js?v=1.1.174"></script>
   <script src="shapes3d-gl.js?v=1.1.178"></script>
@@ -902,8 +903,9 @@
   <script src="shadow3d.js?v=1.1.174"></script>
   <script src="body3d-game.js?v=1.1.175"></script>
   <script src="shadow-panel.js?v=1.1.175"></script>
-  <script src="sidescroll.js?v=1.1.178"></script>
-  <script src="editor-help.js?v=1.1.165"></script>
+  <script src="front-ground.js?v=1.1.180"></script>
+  <script src="sidescroll.js?v=1.1.180"></script>
+  <script src="editor-help.js?v=1.1.180"></script>
   <script src="logic-editor-kit.js?v=1.1.162"></script>
   <script src="story-flow.js?v=1.1.163"></script>
   <script src="sequence-editor.js?v=1.1.165"></script>

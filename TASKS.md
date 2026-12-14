@@ -153,6 +153,10 @@ mesh parts and skin are the character's own; abilities come from a shared list.
 ---
 
 ## Needs iPhone testing
+- [ ] **Front ground.** In the second project: Menu → Terrain → **Front ground** → pick your road for both 5 m halves,
+  **Copy to next section** a few times, Save. Walk and run along it: feet on the pavement, no holes at the front or at
+  either end, far ground meets the back. Set *Height* if it sits high or low. Publish (Assets and World) and check
+  another device.
 - [ ] **+ Add menu.** Asset Lab → + Add: swipe up in the list; **Import 3D model** and **New character effect** can be reached and tapped.
 - [ ] **3D models.** Asset Lab → + Add → **Import 3D model** → a `.glb` from Files (check the file can be picked). It
   appears at its real size, pictures the right way round. Place it in the game: it stands on the ground, repeating
