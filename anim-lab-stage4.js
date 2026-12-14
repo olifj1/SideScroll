@@ -101,6 +101,8 @@
     if(st.family==='biped'){
       const gait=gaitOf(st);if(!gait)return 0;
       if(gait==='climb')return CLIMB_CYCLE_WORLD/Math.max(.001,BASE_GAMEPLAY_SCALE*(Number(st.setup?.scale)||1));
+      const own=Number(gait==='run'?st.setup?.runStride:st.setup?.walkStride)||0;
+      if(own)return own/Math.max(.001,BASE_GAMEPLAY_SCALE*(Number(st.setup?.scale)||1));
       const walk=Number(st.setup?.walkSpeed)||1.15,run=Math.max(Number(st.setup?.runSpeed)||2.85,walk+.2);
       const speed=gait==='run'?run:walk;
       return speed*(BIPED_CYCLE_MS[gait]/1000)/Math.max(.001,BASE_GAMEPLAY_SCALE*(Number(st.setup?.scale)||1));

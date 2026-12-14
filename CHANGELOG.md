@@ -4,6 +4,13 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 `docs/patch-notes/`; history before that is in `docs/archive/SIDESCROLL_TASKS.md`.
 
 ## Unreleased
+- **Walk and run stride per character.** The game moved every two-legged character's walk cycle by a fixed 1.45 m
+  (run 2.05 m), so a character with other proportions or Scale (e.g. an imported 3D one) slid, and the walk / run
+  speeds could not fix it (they change animation and travel together). Character Lab → Quick Play has **Walk stride**
+  and **Run stride** (metres of travel per cycle) and **Match feet to ground**, which reads how far the planted foot
+  moves back in the walk and run animations at the character's Scale. Stored in the setup as `walkStride` / `runStride`
+  only when set (no new storage key); the game uses them for the player and sequence characters, and Character Lab's
+  ground-motion reference too. Characters without them keep 1.45 / 2.05, so Woodland is unchanged.
 - **Import terrain textures.** World Lab → Terrain Surfaces → **+ Import texture…**: pick a picture (PNG, JPG or WebP;
   stored as a PNG of at most 1024 px on this device) and it becomes a new surface in the library, usable as the default
   surface or in any surface blend and drawn by the game like the built-in ones. Rename / Remove (refused while the

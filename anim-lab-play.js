@@ -54,6 +54,20 @@
     <div class="animlab-quickplay-actions">
       <button type="button" data-quickplay-reset>Reset Speeds</button>
     </div>
+    <label class="animlab-slider animlab-motion-slider" data-walk-step-row>
+      <span>Walk stride</span>
+      <input type="range" data-stride="walkStride" min="0.3" max="3.5" step="0.01" value="1.45">
+      <output>1.45 m</output>
+    </label>
+    <label class="animlab-slider animlab-motion-slider" data-walk-step-row>
+      <span>Run stride</span>
+      <input type="range" data-stride="runStride" min="0.5" max="5" step="0.01" value="2.05">
+      <output>2.05 m</output>
+    </label>
+    <div class="animlab-quickplay-actions" data-walk-step-row>
+      <button type="button" data-stride-match>Match feet to ground</button>
+    </div>
+    <p class="animlab-contact-note" data-walk-step-row>Stride is how far the body travels in one walk or run cycle. If the feet slide, press <em>Match feet to ground</em> (it reads how far the planted foot moves back in the walk and run animations at this Scale), or set it by hand. Speed only changes how fast it goes; it never changes this.</p>
     <label class="animlab-held-layer animlab-walk-step" data-walk-step-row>
       <span>Start walking in step</span>
       <input type="checkbox" data-walk-step="walkStartInStep">
@@ -500,6 +514,25 @@
   section.querySelector('[data-box-stack]').addEventListener('click',()=>addBox(true));
   section.querySelector('[data-box-clear]').addEventListener('click',()=>{sim.boxes=[];sim.held=null;sim.action=null;sim.heldAt=null;});
   onPress(actionButton,performAction);
+  const strideInputs=[...section.querySelectorAll('[data-stride]')];
+  const strideDefault={walkStride:1.45,runStride:2.05};
+  // Metres per cycle that keep the planted foot still on the ground: the foot moves back by its
+  // range each step and the body takes two steps a cycle (rig units × 2.31 × Scale = metres).
+  function matchedStride(clip,s){
+    let lo=Infinity,hi=-Infinity;
+    for(let i=0;i<48;i++){const p=core.evaluateClip(clip,i/48,s.family);const x=Number(p?.aFootX);if(Number.isFinite(x)){lo=Math.min(lo,x);hi=Math.max(hi,x);}}
+    return hi>lo?Math.round(2*(hi-lo)*2.31*(Number(s.setup?.scale)||1)*100)/100:0;
+  }
+  strideInputs.forEach(input=>{
+    input.addEventListener('input',()=>{
+      const key=input.dataset.stride,v=Number(input.value);
+      core.edit('setup',key==='walkStride'?'Walk stride':'Run stride',setup=>{setup[key]=v;});
+    });
+  });
+  section.querySelector('[data-stride-match]').addEventListener('click',()=>{
+    const s=state(),w=matchedStride('walk',s),r=matchedStride('run',s);
+    core.edit('setup','Match stride to feet',setup=>{if(w)setup.walkStride=w;if(r)setup.runStride=r;});
+  });
   const walkStepInputs=[...section.querySelectorAll('[data-walk-step]')];
   const walkStepRows=[...section.querySelectorAll('[data-walk-step-row]')];
   walkStepInputs.forEach(input=>input.addEventListener('change',()=>{
@@ -686,6 +719,13 @@
       heldLayerSelect.value=options.some(o=>o[0]===value)?value:'auto';
       const biped=s.family==='biped'&&typeof s.rig?.passingPhases==='function';
       for(const row of walkStepRows)if(row.hidden!==!biped)row.hidden=!biped;
+      for(const input of strideInputs){
+        if(input===document.activeElement)continue;
+        const key=input.dataset.stride,val=Number(s.setup?.[key])||strideDefault[key];
+        if(Number(input.value)!==val)input.value=String(val);
+        const out=input.nextElementSibling;const t=`${val.toFixed(2)} m${s.setup?.[key]?'':' (built in)'}`;
+        if(out.textContent!==t)out.textContent=t;
+      }
       for(const input of walkStepInputs){const on=!!s.setup?.[input.dataset.walkStep];if(input.checked!==on)input.checked=on;}
       updateActionButton();
     }
