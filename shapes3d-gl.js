@@ -24,7 +24,9 @@
     attribute vec3 aPosition;
     attribute vec3 aNormal;
     attribute vec2 aUV;
+    attribute vec3 aColor;
     uniform mat4 uModel, uView, uProjection;
+    uniform float uVcLinear;
     uniform vec4 uMap;      // wrap: scale, offset x, offset y, unused
     uniform vec4 uFront;    // front: 1 = on, min y, max y, half z
     varying vec2 vUV;
@@ -32,7 +34,9 @@
     varying vec3 vWorld;
     varying vec3 vNormal;
     varying float vMask;
+    varying vec3 vColor;
     void main() {
+      vColor = uVcLinear > 0.5 ? pow(aColor, vec3(1.0 / 2.2)) : aColor;
       vec4 worldPos = uModel * vec4(aPosition, 1.0);
       vec4 viewPos = uView * worldPos;
       if (uFront.x > 0.5) {
@@ -61,6 +65,7 @@
     varying vec3 vWorld;
     varying vec3 vNormal;
     varying float vMask;
+    varying vec3 vColor;
     void main() {
       vec4 tex = vec4(1.0);
       if (uHasTexture > 0.5) {
@@ -70,6 +75,7 @@
         // A made model's picture is multiplied by its material colour (glTF); a shape's picture sits on its colour.
         tex.rgb = uTexMul > 0.5 ? t.rgb * uColour : mix(uColour, t.rgb, m);
       } else tex.rgb = uColour;
+      tex.rgb *= vColor; // a made model's vertex colours (white otherwise)
       float alpha = uOpacity;
       if (alpha < 0.045) discard;
       float fogT = smoothstep(uFogNear, uFogFar, vDepth);
@@ -130,11 +136,12 @@
     gl.bindAttribLocation(program, 0, 'aPosition');
     gl.bindAttribLocation(program, 1, 'aNormal');
     gl.bindAttribLocation(program, 2, 'aUV');
+    gl.bindAttribLocation(program, 3, 'aColor');
     gl.linkProgram(program);
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
     const U = {};
     const uintIndices = gl.getExtension('OES_element_index_uint');
-    for (const name of ['uModel', 'uView', 'uProjection', 'uMap', 'uFront', 'uTexture', 'uHasTexture', 'uTexMul', 'uColour', 'uTint', 'uLight', 'uFogColor',
+    for (const name of ['uModel', 'uView', 'uProjection', 'uMap', 'uFront', 'uTexture', 'uHasTexture', 'uTexMul', 'uVcLinear', 'uColour', 'uTint', 'uLight', 'uFogColor',
       'uHighlightColor', 'uPointPos', 'uPointCol', 'uPointCount', 'uFogNear', 'uFogFar', 'uFogAmount', 'uFogCurve', 'uOpacity', 'uHighlight', 'uShade']) {
       U[name] = gl.getUniformLocation(program, name);
     }
@@ -144,12 +151,13 @@
     function buffersFor(mesh) {
       let b = buffers.get(mesh);
       if (b) return b;
-      const n = mesh.positions.length / 3, data = new Float32Array(n * 8);
+      const n = mesh.positions.length / 3, data = new Float32Array(n * 11), cols = mesh.colours;
       let minY = Infinity, maxY = -Infinity, maxZ = 0;
       for (let i = 0; i < n; i++) {
-        data.set(mesh.positions.subarray(i * 3, i * 3 + 3), i * 8);
-        data.set(mesh.normals.subarray(i * 3, i * 3 + 3), i * 8 + 3);
-        data.set(mesh.uvs.subarray(i * 2, i * 2 + 2), i * 8 + 6);
+        data.set(mesh.positions.subarray(i * 3, i * 3 + 3), i * 11);
+        data.set(mesh.normals.subarray(i * 3, i * 3 + 3), i * 11 + 3);
+        data.set(mesh.uvs.subarray(i * 2, i * 2 + 2), i * 11 + 6);
+        if (cols) data.set(cols.subarray(i * 3, i * 3 + 3), i * 11 + 8); else data.fill(1, i * 11 + 8, i * 11 + 11);
         const y = mesh.positions[i * 3 + 1], z = Math.abs(mesh.positions[i * 3 + 2]);
         if (y < minY) minY = y; if (y > maxY) maxY = y; if (z > maxZ) maxZ = z;
       }
@@ -199,10 +207,10 @@
       if (!items || !items.length) return;
       const prevProgram = gl.getParameter(gl.CURRENT_PROGRAM);
       const cull = gl.isEnabled(gl.CULL_FACE);
-      const attr2 = gl.getVertexAttrib(2, gl.VERTEX_ATTRIB_ARRAY_ENABLED);
+      const attr2 = gl.getVertexAttrib(2, gl.VERTEX_ATTRIB_ARRAY_ENABLED), attr3 = gl.getVertexAttrib(3, gl.VERTEX_ATTRIB_ARRAY_ENABLED);
       const attrOn = [gl.getVertexAttrib(0, gl.VERTEX_ATTRIB_ARRAY_ENABLED), gl.getVertexAttrib(1, gl.VERTEX_ATTRIB_ARRAY_ENABLED)];
       gl.useProgram(program);
-      for (let i = 0; i < 3; i++) gl.enableVertexAttribArray(i);
+      for (let i = 0; i < 4; i++) gl.enableVertexAttribArray(i);
       gl.uniformMatrix4fv(U.uView, false, scene.view);
       gl.uniformMatrix4fv(U.uProjection, false, scene.projection);
       const fc = scene.fogColor || [1, 1, 1], light = scene.light || [1, 1, 1];
@@ -231,9 +239,11 @@
         if (item.mesh.indices instanceof Uint32Array && !uintIndices) continue; // too big for this device
         const p = item.part, b = buffersFor(item.mesh);
         gl.bindBuffer(gl.ARRAY_BUFFER, b.vbo);
-        gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 32, 0);
-        gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 32, 12);
-        gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 32, 24);
+        gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 44, 0);
+        gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 44, 12);
+        gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 44, 24);
+        gl.vertexAttribPointer(3, 3, gl.FLOAT, false, 44, 32);
+        gl.uniform1f(U.uVcLinear, item.linear ? 1 : 0);
         gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, b.ibo);
         const model = S.M.mul(world, item.matrix);
         gl.frontFace(det3(model) < 0 ? gl.CW : gl.CCW);
@@ -257,6 +267,7 @@
       gl.frontFace(frontWas);
       if (cull) gl.enable(gl.CULL_FACE); else gl.disable(gl.CULL_FACE);
       if (!attr2) gl.disableVertexAttribArray(2);
+      if (!attr3) gl.disableVertexAttribArray(3);
       for (let i = 0; i < 2; i++) if (!attrOn[i]) gl.disableVertexAttribArray(i);
       gl.useProgram(prevProgram);
     }

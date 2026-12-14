@@ -191,6 +191,7 @@
         id: /^pt-[a-z0-9-]{3,40}$/.test(String(p.id)) ? String(p.id) : newPartId(),
         name: String(p.name ?? '').slice(0, 40) || 'Model', bone, shape: 'model', model,
         node: Math.round(num(p.node, 0, 0, 9999)), m, size: num(p.size, 1, 0.05, 20),
+        ...(p.linear ? { linear: true } : {}), // its vertex colours are linear (as Blender writes them)
         mirror: !!p.mirror && bone !== otherSide(bone),
         fx: num(p.fx, 0, -1, 1), fy: num(p.fy, 0, -1, 1), fz: num(p.fz, 0, -1, 1),
         tx: num(p.tx, 0, -180, 180), ty: num(p.ty, 0, -180, 180), tz: num(p.tz, 0, -180, 180),
@@ -346,7 +347,7 @@
           if (!prims) continue;
           const mirrored = bone !== p.bone;
           let matrix = M.mul(boneFrame(j), mirrored ? M.mul(M.scale(1, 1, -1), partLocal(p, j.len, 'L')) : partLocal(p, j.len, 'L'));
-          prims.forEach((prim, k) => out.push({ part: p, bone, mirrored, key: `${p.id}#${k}`, mesh: prim.mesh, colour: prim.colour,
+          prims.forEach((prim, k) => out.push({ part: p, bone, mirrored, key: `${p.id}#${k}`, mesh: prim.mesh, colour: prim.colour, linear: !!p.linear,
             image: prim.image >= 0 ? { kind: 'model-image', model: p.model, index: prim.image } : null, matrix }));
           continue;
         }

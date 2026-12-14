@@ -4,6 +4,15 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 `docs/patch-notes/`; history before that is in `docs/archive/SIDESCROLL_TASKS.md`.
 
 ## Unreleased
+- **Move the rig to fit a 3D model (3D PR 5).** Character Lab → 3D → Import: a whole character whose parts have their
+  joints as origins (as the parts of a jointed export do) offers **Move the rig to fit the model**:
+  - **What it does:** the rest rig is rebuilt from the parts' origins (`models3d.js` `rigFromModel`), with shoulder and
+    hip widths from the arms and legs, so each part bends where it was made to and the model keeps its resting pose.
+  - **Size:** *keep the legs as long as now* (the default; the existing animations fit) or *keep the character as tall
+    as now*. *Keep its height in the game* adjusts Scale and grows the collider to match.
+  - **The rig:** it becomes the character's own (unique) rig.
+  - **Vertex colours:** made models now use them (COLOR_0), as stored or *linear* (Blender).
+  - **Tested on:** a jointed 18-part character (368k triangles).
 - **Made 3D models as body parts (3D PR 4).** Character Lab → 3D → **Import a 3D model (.glb)…**:
   - **Character sets:** a whole character, one object per body part named after its bone, is fitted to the rig's
     height (shoulder and hip widths read from the model). Parts are named as in `docs/3D_MODEL_GUIDE.md`; anything else
