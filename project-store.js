@@ -44,6 +44,7 @@
   // the three that name a character). Checked against the catalogue by tools/test_projects.js.
   const SHARED = new Set([
     'sidescroll.projects.v1',
+    'sidescroll.start.remember.v1',
     'sidescroll.asset-lab.panel-collapsed.v1',
     'sidescroll.audio.settings.v1',
     'sidescroll.editor.section-collapse.v1',

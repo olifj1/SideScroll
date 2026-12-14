@@ -41,7 +41,9 @@ const NAMES_ONLY = flag('--names-only');
 
 // Every page, in the order a person might visit them. wait = ms to let it settle (the game saves on load).
 const PAGES = [
-  { name: 'index', url: 'index.html', wait: 3000 },
+  // Woodland's splash (no ?project= is the project list, start-screen.js), then the list itself.
+  { name: 'index', url: 'index.html?project=main', wait: 3000 },
+  { name: 'start', url: 'index.html', wait: 1500 },
   { name: 'play', url: 'play.html', wait: 6000 },
   { name: 'player', url: 'play.html?mode=player', wait: 6000 },
   { name: 'walk-lab', url: 'walk-lab.html', wait: 5000 },

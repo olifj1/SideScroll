@@ -254,7 +254,8 @@
   });
   document.addEventListener('keydown', event => { if (event.key === 'Escape') closeMenu(); });
 
-  preload();
+  // The project list (start-screen.js) loads nothing of the game until a project is chosen.
+  if (!window.SideScrollStartScreen?.choosing) preload();
 })();
 
 (() => {

@@ -40,6 +40,7 @@ const CORE_SHELL = [
   "./anim-lab-body3d.js",
   "./project-store.js",
   "./project-picker.js",
+  "./start-screen.js",
   "./project-style.js",
   "./projects/published.json",
   "./saved-data-migrations.js",

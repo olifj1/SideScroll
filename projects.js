@@ -100,7 +100,7 @@
   // project-store.js runs next (written in here, so Woodland's pages never load it), then everything
   // after this script goes into an inert template (scripts don't run, styles don't apply), so nothing
   // reads storage before the project's storage is ready.
-  const STORE_SCRIPT = 'project-store.js?v=1.1.168';
+  const STORE_SCRIPT = 'project-store.js?v=1.1.173';
   let held = false;
   function hold() {
     if (held || document.readyState !== 'loading') return;
