@@ -1,29 +1,32 @@
 /* SideScroll front ground (window.SideScrollFrontGround): a terrain section's Path and Near bands replaced by 3D pieces.
  *
- * Each 10 m section has two 5 m halves; either may take a 3D object asset (a street, a jetty, a floor). Stored with the
- * terrain sections (sidescroll.terrain-sections.v1, field `front`, only when something is set):
- *   front = {"<section index>": {halves: [asset name | '', asset name | ''], lift (m), shift (m towards the camera)}}
- * A piece is fitted to 5 m across (height and depth as made), its back edge BACK metres behind the walking line, and a
- * model's own origin height is the walking level. Over a covered half the game leaves out the path strip, the near
- * ground, the path's gentle rise and fall (so the flat piece meets the feet) and the automatic scenery in front of it.
+ * Each 10 m section may take one 3D object asset (a street, a jetty, a floor). Stored with the terrain sections
+ * (sidescroll.terrain-sections.v1, field `front`, only when something is set):
+ *   front = {"<section index>": {piece: asset name, lift (m), shift (m towards the camera)}}
+ * (The first version stored two 5 m halves, {halves: [name, name]}: read as the first of them.)
+ * A piece is scaled evenly (width, height and depth alike) to 10 m across, its back edge BACK metres behind the
+ * walking line, and a model's own origin height is the walking level. Over a section with a piece the game leaves out
+ * the path strip, the near ground, the path's gentle rise and fall (so the flat piece meets the feet) and the automatic
+ * scenery in front of it.
  */
 (() => {
   'use strict';
-  const HALF = 5, BACK = 3.5, BLEND = 1.5;
+  const WIDE = 10, BACK = 3.5, BLEND = 1.5;
   const num = (v, lo, hi) => { const n = Number(v); return Number.isFinite(n) ? Math.round(Math.max(lo, Math.min(hi, n)) * 100) / 100 : 0; };
 
   function cleanEntry(raw) {
-    const halves = [0, 1].map(i => String(raw?.halves?.[i] || '').slice(0, 80));
-    if (!halves[0] && !halves[1]) return null;
+    const piece = String(raw?.piece || raw?.halves?.find(Boolean) || '').slice(0, 80);
+    if (!piece) return null;
     const lift = num(raw.lift, -3, 3), shift = num(raw.shift, -10, 10);
-    return { halves, ...(lift ? { lift } : {}), ...(shift ? { shift } : {}) };
+    return { piece, ...(lift ? { lift } : {}), ...(shift ? { shift } : {}) };
   }
 
-  // Where a piece's art goes, from its measured box: {sx (fit to 5 m), originY (its walking level), midX, backZ, width}.
+  // Where a piece's art goes, from its measured box: {s (scale to 10 m across), originY (its walking level, as made),
+  // midX, backZ, width}.
   function fit(art, box) {
     const width = Math.max(0.02, box.maxX - box.minX);
     const p = (art.parts || []).find(x => x.shape === 'model' && !x.tx && !x.tz);
-    return { width, sx: HALF / width, originY: p ? p.y - p.oy * p.size : 0, midX: (box.minX + box.maxX) / 2, backZ: box.minZ };
+    return { width, s: WIDE / width, originY: p ? p.y - p.oy * p.size : 0, midX: (box.minX + box.maxX) / 2, backZ: box.minZ };
   }
 
   /* api: {objects3d, assets: Map name → art, label(name), ready(art), sectionBounds(i), indexAt(x), walkY(x),
@@ -44,16 +47,15 @@
         if (Number.isFinite(i) && entry) sections.set(Math.trunc(i), entry);
       }
     }
-    const snapshot = () => Object.fromEntries([...sections.entries()].sort((a, b) => a[0] - b[0]).map(([i, e]) => [String(i), { ...e, halves: [...e.halves] }]));
+    const snapshot = () => Object.fromEntries([...sections.entries()].sort((a, b) => a[0] - b[0]).map(([i, e]) => [String(i), { ...e }]));
     const any = () => sections.size > 0;
 
-    // The halves of a section that have a piece that exists: [{name, minX, maxX, entry}].
+    // A section's piece, if it has one that exists: [] or [{name, minX, maxX, entry}].
     function pieces(i) {
       const entry = sections.get(i);
-      if (!entry) return [];
+      if (!entry || !api.assets.has(entry.piece)) return [];
       const minX = api.sectionBounds(i).minX;
-      return entry.halves.map((name, h) => ({ name, entry, minX: minX + h * HALF, maxX: minX + (h + 1) * HALF }))
-        .filter(p => p.name && api.assets.has(p.name));
+      return [{ name: entry.piece, entry, minX, maxX: minX + WIDE }];
     }
     const coversAt = x => sections.size > 0 && pieces(api.indexAt(x)).some(p => x >= p.minX && x <= p.maxX);
 
@@ -70,8 +72,8 @@
     // A piece's front edge (z) and lowest point (m from the walking level): the near ground carries on in front of a
     // shallow piece, from just under its front edge.
     function edge(p) {
-      const art = api.assets.get(p.name), box = api.objects3d.bounds(art);
-      return { front: -BACK + (box.maxZ - box.minZ) + (p.entry.shift || 0), bottom: box.minY - fitFor(p.name).originY + (p.entry.lift || 0) };
+      const art = api.assets.get(p.name), box = api.objects3d.bounds(art), f = fitFor(p.name);
+      return { front: -BACK + (box.maxZ - box.minZ) * f.s + (p.entry.shift || 0), bottom: (box.minY - f.originY) * f.s + (p.entry.lift || 0) };
     }
     // [minX, maxX] (inside section i) cut at the pieces: [[a, b, {front, bottom} of the piece there, or null = no piece]].
     function spans(i, minX, maxX) {
@@ -95,12 +97,12 @@
         for (const p of pieces(i)) {
           const art = api.assets.get(p.name), f = fitFor(p.name);
           const left = api.walkY(p.minX), right = api.walkY(p.maxX);
-          const slope = (right - left) / HALF, mid = (p.minX + p.maxX) / 2;
-          const tx = mid - f.midX * f.sx;
-          const ty = (left + right) / 2 - slope * f.midX * f.sx - f.originY + (p.entry.lift || 0);
-          const tz = -BACK - f.backZ + (p.entry.shift || 0);
-          // Stretched along x to 5 m and sheared to follow the ground from one end to the other.
-          api.draw(art, new Float32Array([f.sx, slope * f.sx, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, tx, ty, tz, 1]), view);
+          const slope = (right - left) / WIDE, mid = (p.minX + p.maxX) / 2, s = f.s;
+          const tx = mid - f.midX * s;
+          const ty = (left + right) / 2 - slope * f.midX * s - f.originY * s + (p.entry.lift || 0);
+          const tz = -BACK - f.backZ * s + (p.entry.shift || 0);
+          // Scaled evenly to 10 m across and sheared to follow the ground from one end to the other.
+          api.draw(art, new Float32Array([s, slope * s, 0, 0, 0, s, 0, 0, 0, 0, s, 0, tx, ty, tz, 1]), view);
         }
       }
     }
@@ -112,8 +114,7 @@
 
     function change(label, i, mutate) {
       api.edit(label, () => {
-        const entry = sections.get(i) || { halves: ['', ''] };
-        const next = cleanEntry(mutate({ ...entry, halves: [...entry.halves] }));
+        const next = cleanEntry(mutate({ ...(sections.get(i) || { piece: '' }) }));
         if (next) sections.set(i, next); else sections.delete(i);
       });
       signature = '';
@@ -121,15 +122,12 @@
     }
 
     function build() {
-      const selects = ['First 5 m', 'Second 5 m'].map((title, h) => {
-        const select = el('select', { id: `sidescroll-front-half-${h + 1}` });
-        select.addEventListener('change', () => change('Front ground', api.selected(), e => { e.halves[h] = select.value; return e; }));
-        return { title, select };
-      });
+      const select = el('select', { id: 'sidescroll-front-piece' });
+      select.addEventListener('change', () => change('Front ground', api.selected(), e => ({ ...e, piece: select.value })));
       const nudge = (field, title, step) => {
         const input = el('input', { type: 'number', step: String(step), inputMode: 'decimal' });
         input.setAttribute('aria-label', title);
-        const set = value => change('Front ground', api.selected(), e => { e[field] = value; return e; });
+        const set = value => change('Front ground', api.selected(), e => ({ ...e, [field]: value }));
         const current = () => sections.get(api.selected())?.[field] || 0;
         const down = el('button', { type: 'button', textContent: `−${step}` }), up = el('button', { type: 'button', textContent: `+${step}` });
         down.addEventListener('click', () => set(current() - step));
@@ -143,17 +141,17 @@
       next.addEventListener('click', () => {
         const i = api.selected(), entry = sections.get(i);
         if (!entry) return;
-        change('Copy front ground', i + 1, () => ({ ...entry, halves: [...entry.halves] }));
+        change('Copy front ground', i + 1, () => ({ ...entry }));
         api.select(i + 1);
       });
       const summary = el('summary', { textContent: 'FRONT GROUND · 3D PIECES' });
       const head = el('div', {}, el('small', { textContent: 'Replaces the Path and Near bands' }));
       head.dataset.helpAnchor = '';
       const details = el('details', { className: 'sidescroll-section-depth-layers sidescroll-section-detail' }, summary, head,
-        ...selects.map(s => el('label', { className: 'sidescroll-section-detail-steps' }, el('span', { textContent: s.title }), s.select)),
+        el('label', { className: 'sidescroll-section-detail-steps' }, el('span', { textContent: 'This 10 m' }), select),
         note, ...nudges.flatMap(n => [n.label, n.row]), next);
       root.replaceChildren(details);
-      return { details, head, selects, nudges, note, next };
+      return { details, head, select, nudges, note, next };
     }
 
     // Writes to the page only when something shown has changed.
@@ -167,15 +165,16 @@
       signature = sig;
       if (!built) { built = build(); if (entry) built.details.open = true; }
       const names = [...api.assets.keys()];
-      built.selects.forEach(({ select }, h) => {
-        const chosen = entry?.halves[h] || '';
-        const list = [['', 'Normal ground'], ...names.map(n => [n, api.label(n)]), ...(chosen && !api.assets.has(chosen) ? [[chosen, 'Missing 3D object']] : [])];
-        select.replaceChildren(...list.map(([value, text]) => el('option', { value, textContent: text })));
-        select.value = chosen;
-      });
-      const sizes = [...new Set(entry?.halves || [])].filter(n => n && api.assets.has(n))
-        .map(n => { const w = fitFor(n).width; return Math.abs(w - HALF) < 0.02 ? `${api.label(n)}: 5 m wide` : `${api.label(n)}: made ${w.toFixed(2)} m wide, fitted to 5 m`; });
-      built.note.textContent = !names.length ? 'Import a 3D model in Asset Lab first.' : sizes.join(' · ');
+      const chosen = entry?.piece || '';
+      const list = [['', 'Normal ground'], ...names.map(n => [n, api.label(n)]), ...(chosen && !api.assets.has(chosen) ? [[chosen, 'Missing 3D object']] : [])];
+      built.select.replaceChildren(...list.map(([value, text]) => el('option', { value, textContent: text })));
+      built.select.value = chosen;
+      let size = '';
+      if (chosen && api.assets.has(chosen)) {
+        const w = fitFor(chosen).width;
+        size = Math.abs(w - WIDE) < 0.02 ? 'Made 10 m wide' : `Made ${w.toFixed(2)} m wide, scaled ×${(WIDE / w).toFixed(2)} to 10 m`;
+      }
+      built.note.textContent = !names.length ? 'Import a 3D model in Asset Lab first.' : size;
       for (const n of built.nudges) {
         if (document.activeElement !== n.input) n.input.value = String(entry?.[n.field] || 0);
         n.row.hidden = !entry; n.label.hidden = !entry;
@@ -186,7 +185,7 @@
     return { load, snapshot, any, pieces, coversAt, levelWeight, spans, open, hides, draw, sync };
   }
 
-  const out = Object.freeze({ HALF, BACK, BLEND, cleanEntry, fit, create });
+  const out = Object.freeze({ WIDE, BACK, BLEND, cleanEntry, fit, create });
   (typeof window !== 'undefined' ? window : globalThis).SideScrollFrontGround = out;
   if (typeof module !== 'undefined') module.exports = out;
 })();

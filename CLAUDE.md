@@ -860,8 +860,8 @@ pushing). Swapping while winding keeps that mechanism held (`standInHold`, no fa
 `seqResetSequence` → `reset(prefix)`. Areas' weight adds standing sequence characters (`standingCharactersKg`, `characterWeightKg`).
 
 **Front ground** (14 Dec; `front-ground.js` = `window.SideScrollFrontGround`, play only, before sidescroll.js): terrain
-sections field `front` {section: {halves [asset, asset], lift, shift}} puts 3D objects in place of a 5 m half's path strip and
-near band (`spans` / `open`), back edge 3.5 m behind the walking line, fitted to 5 m across, model origin = walking level,
+sections field `front` {section: {piece, lift, shift}} (old `halves` read as one piece) puts a 3D object in place of the section's
+path strip and near band (`spans` / `open`), back edge 3.5 m behind the walking line, scaled evenly to 10 m across, model origin = walking level,
 path undulation levelled (`levelWeight`), procedural scenery in front hidden (`hides`). Panel `#sidescroll-front-ground`
 (built by the module); ⓘ `terrain.front`. Tests in `tools/test_shapes3d.js`. 3D objects may be 0.02 m high.
 

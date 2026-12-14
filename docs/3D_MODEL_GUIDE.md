@@ -99,10 +99,10 @@ See `models3d.js`.)*
 
 A piece that stands in for the ground in front of the far scenery, such as a street.
 
-- **5 m wide** (two fill a terrain section; another width is stretched or squeezed to 5 m).
+- **10 m wide**, one terrain section. Another width is scaled evenly (height and depth too) to 10 m.
 - **Origin on the surface the player walks on.** Lower things, like a road, sit below it.
-- The back edge goes 3.5 m behind the walking line. Make it **7.5 m deep** to run past the bottom of the screen; a
-  shallower one has grass in front.
+- The back edge goes 3.5 m behind the walking line. Make it about **10 m deep** (6.5 m in front) to run well past the
+  bottom of the screen; a shallower one has grass in front.
 - Flat along its width, with ends that match, so copies join.
 
 ## Scenery models (Asset Lab → Import 3D model)
