@@ -4,6 +4,13 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 `docs/patch-notes/`; history before that is in `docs/archive/SIDESCROLL_TASKS.md`.
 
 ## Unreleased
+- **Start screen: choose a project.** Opening the app now shows a plain screen listing every project, Woodland
+  included, all alike. **Remember last project** skips it next time; **‹ Projects** on a splash goes back to it;
+  **Manage projects** holds New / Rename / Copy / Delete. Each project can have its own **Splash image** (a photo or
+  file, kept as a JPEG of at most 2048 px in that project's artwork database, so Project Backup carries it). Without
+  one, Woodland shows its usual art and another project shows its name. Woodland's saved data, pages and addresses
+  are unchanged; its splash is now `index.html?project=main`. The list loads nothing of the game. The picture is not
+  published yet.
 - **Walk and run stride per character.** The game moved every two-legged character's walk cycle by a fixed 1.45 m
   (run 2.05 m), so a character with other proportions or Scale (e.g. an imported 3D one) slid, and the walk / run
   speeds could not fix it (they change animation and travel together). Character Lab → Quick Play has **Walk stride**

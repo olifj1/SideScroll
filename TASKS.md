@@ -153,6 +153,12 @@ mesh parts and skin are the character's own; abilities come from a shared list.
 ---
 
 ## Needs iPhone testing
+- [ ] **Start screen.** Open the installed app: a plain screen with a card for each project. Tap Woodland: the usual
+  splash, PLAY works with sound, and in a lab **Home** returns to Woodland's splash. **‹ Projects** goes back to the list.
+  Tick **Remember last project**, open the second project, close the app completely and reopen: it goes straight to that
+  project; untick it, close and reopen: the list. **Manage projects** → **Splash image** on the second project, pick a
+  photo: it shows on its card and splash, fills the screen sensibly and PLAY is still readable; **Default splash** removes
+  it. Turn the phone's data off and check Woodland still opens from the list.
 - **Walk stride:** Character Lab → the 3D character → Play → Quick Play: press **Match feet to ground**, Save, then in the game walk and run: the feet should stay planted on the ground (no skating) at normal and slow stick speeds. Try a stride by hand too. Check an original hero still looks as before (unset = built in).
 - **Terrain textures:** World Lab → Terrain Surfaces → + Import texture… with a seamless square picture: it appears in the library, can be made the default surface and used in a blend, and the game draws it on the ground (check scale and tiling); Rename and Remove; Publish Lab → World area → publish, merge the PR, and the texture still shows on a fresh device.
 - **3D ground shadow (PR 6):** play with a 3D character: a soft shadow under the feet while standing and walking; in a jump it stays on the floor, lighter and softer; check it is not hidden by the painted floor in several scenes and not too dark; Character Lab → 3D → Ground shadow sliders and the on/off switch; Menu → Light in the game: *Ground shadow* for the active 3D character, sliders change the shadow live and stay after reopening, and Character Lab shows the same values; a sequence character with a 3D body has one too; 2D characters have none.

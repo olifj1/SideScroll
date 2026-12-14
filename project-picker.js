@@ -1,7 +1,7 @@
 /* SideScroll start screen → Menu → Projects (docs/PROJECTS_PLAN.md stage 1).
- * The list of projects (projects.js), with Open, New project, Rename and Delete. Woodland is always
- * first and can't be renamed or deleted. Opening a project goes to the start screen with
- * ?project=<id>; every link from there carries it. Copy duplicates a project (not Woodland). Making a project's storage, copying a character
+ * The list of projects (projects.js), with Open, New project, Splash image, Rename and Delete; also the
+ * project list's *Manage projects* (start-screen.js). Woodland is always first and can't be renamed or
+ * deleted. Opening a project shows its splash (?project=<id>); every link from there carries it. Copy duplicates a project (not Woodland). Making a project's storage, copying a character
  * into it and deleting its storage are project-store.js's (SideScrollProjectStore), when loaded.
  * Nothing is written until the author makes, renames or deletes a project.
  */
@@ -16,7 +16,7 @@
     if (window.SideScrollProjectStore) return Promise.resolve(window.SideScrollProjectStore);
     return storeLoading ||= new Promise((resolve, reject) => {
       const s = document.createElement('script');
-      s.src = 'project-store.js?v=1.1.168';
+      s.src = 'project-store.js?v=1.1.173';
       s.onload = () => resolve(window.SideScrollProjectStore);
       s.onerror = () => reject(Error('Project storage could not be loaded.'));
       document.head.appendChild(s);
@@ -38,9 +38,9 @@
 .ss-projects button{font:inherit;font-size:13px;font-weight:700;border:0;border-radius:10px;padding:8px 11px;background:#2a3639;color:#eef2ef}
 .ss-projects button.primary{background:#2f6b4f}
 .ss-projects button.danger{background:#6b2f2f}
-.ss-projects-row{display:flex;align-items:center;gap:6px;padding:8px;border-radius:12px;background:rgba(255,255,255,.04);margin-top:6px}
+.ss-projects-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px;border-radius:12px;background:rgba(255,255,255,.04);margin-top:6px}
 .ss-projects-row.here{outline:2px solid #4c8a6c}
-.ss-projects-name{flex:1;min-width:0}
+.ss-projects-name{flex:1;min-width:120px}
 .ss-projects-name strong{display:block;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ss-projects-name small{opacity:.7;font-size:11px}
 .ss-projects-select{flex:1;min-width:0;font:inherit;font-size:14px;padding:7px;border-radius:9px;background:#0d1416;color:#eef2ef;border:1px solid rgba(255,255,255,.2)}
@@ -64,7 +64,8 @@
     return b;
   };
   const when = ms => ms ? new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
-  const open = id => { location.href = P.url('index.html', id); };
+  const Start = window.SideScrollStartScreen; // start-screen.js
+  const open = id => Start.choose(id);
 
   // New project: a name, then which of Woodland's two-legged characters to start with (a copy, with its
   // artwork, becomes the new project's Default player). Made from Woodland's start screen only.
@@ -128,11 +129,35 @@
     if (!confirm(`Delete “${p.name}” and everything in it from this phone? This can’t be undone.`)) return;
     try { await (await loadStore()).forget(p.id); } catch (error) { render(`Couldn’t delete “${p.name}”: ${error.message || error}`); return; }
     P.remove(p.id);
-    if (p.id === P.id) open(P.MAIN);
+    if (p.id === P.id && !Start.choosing) location.href = 'index.html?choose=1';
     else render(`“${p.name}” deleted.`);
   }
 
+  // A project's splash picture, from the phone's photos or files.
+  function chooseSplash(p) {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/*';
+    input.addEventListener('change', async () => {
+      const file = input.files?.[0];
+      if (!file) return;
+      render('Saving the picture…');
+      try { await Start.setSplash(p.id, file); splashChanged(p); }
+      catch (error) { render(`Couldn’t use that picture: ${error.message || error}`); }
+    });
+    input.click();
+  }
+  async function resetSplash(p) {
+    try { await Start.clearSplash(p.id); splashChanged(p); }
+    catch (error) { render(`Couldn’t remove the picture: ${error.message || error}`); }
+  }
+  function splashChanged(p) {
+    if (p.id === P.id && !Start.choosing) { location.reload(); return; }
+    render(`Splash picture for “${p.name}” updated.`);
+  }
+
   function render(note = '', extra = null) {
+    Start.refresh(); // the list behind this sheet
     sheet.replaceChildren();
     const card = document.createElement('div');
     card.className = 'ss-projects-card';
@@ -144,16 +169,22 @@
     card.appendChild(head);
     for (const p of P.list()) {
       const row = document.createElement('div');
-      row.className = `ss-projects-row${p.id === P.id ? ' here' : ''}`;
+      row.className = `ss-projects-row${p.id === P.id && !Start.choosing ? ' here' : ''}`;
       const name = document.createElement('div');
       name.className = 'ss-projects-name';
       const strong = document.createElement('strong');
       strong.textContent = p.name;
       const small = document.createElement('small');
-      small.textContent = p.main ? 'The woodland adventure · always here' : `Made ${when(p.created)}`;
+      small.textContent = p.main ? 'The woodland adventure' : `Made ${when(p.created)}`;
       name.append(strong, small);
       row.appendChild(name);
-      row.appendChild(p.id === P.id ? button('Open here', () => { sheet.hidden = true; }) : button('Open', () => open(p.id), 'primary'));
+      const here = p.id === P.id && !Start.choosing;
+      row.appendChild(here ? button('Open here', () => { sheet.hidden = true; }) : button('Open', () => open(p.id), 'primary'));
+      row.appendChild(button('Splash image', () => chooseSplash(p)));
+      const reset = button('Default splash', () => resetSplash(p));
+      reset.hidden = true;
+      row.appendChild(reset);
+      Start.splash(p.id).then(blob => { reset.hidden = !blob; });
       if (!p.main) {
         row.appendChild(button('Rename', () => renameProject(p)));
         row.appendChild(button('Copy', () => duplicateProject(p)));

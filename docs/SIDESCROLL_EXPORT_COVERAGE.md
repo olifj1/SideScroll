@@ -1,5 +1,12 @@
 # SideScroll — Export and Recovery Coverage
 
+## 14 December 2026 — Start screen: splash pictures and Remember last project
+- A project's splash picture is the JPEG blob `image-splash` in its artwork database (`atlas-images`; Woodland:
+  `sidescroll-animlab-art-v1`), so Project Backup captures and restores it with the other artwork, Copy copies it and
+  Delete removes it. It is **not yet published**: publish packages and the bake tool don't carry it.
+- New keys: `sidescroll.start.remember.v1` (local, this device, shared by every project) and
+  `sidescroll.start.open.v1` (sessionStorage, transient). Neither is published.
+
 ## 14 December 2026 — Imported terrain textures
 - A terrain surface in `sidescroll.terrain-surfaces.v1` (`defs[id]`, ids `custom-<time>-<rand>`) may carry
   `art {kind:'indexeddb', id 'asset-art-…', width, height} | {kind:'bundled', file 'terrain-<id>-<hash>.png'}`. The picture is

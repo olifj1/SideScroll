@@ -120,7 +120,14 @@ The authored project ships as built-in defaults so a fresh install has it:
 
 ## Projects
 `docs/PROJECTS_PLAN.md`. One engine, several games. **Woodland** (`main`) is today's game, and its keys, databases, files and
-URLs never change; any other project is chosen by `?project=<id>` and only by that (no `?project=` = Woodland, always).
+URLs never change; any other project is chosen by `?project=<id>` and only by that (no `?project=` = Woodland, always,
+except that `index.html` then shows the project list).
+- `start-screen.js` (index only, after asset-paths, before home.js; `window.SideScrollStartScreen`): `index.html` with no
+  `?project=` is the project list (all projects alike; home.js preloads nothing there), unless *Remember last project*
+  (`sidescroll.start.remember.v1`, shared) or a Woodland choice earlier in the session (`sidescroll.start.open.v1`, so Home
+  from Woodland's labs returns to its splash) applies; `?choose=1` always lists. Woodland's splash is `?project=main`.
+  Splash pictures are image `image-splash` in each project's artwork database (Woodland: Character Lab's); reading never
+  creates a database, and nothing is written until the author chooses.
 - `projects.js` (`window.SideScrollProject`) is the **first script on every page**: `id`, `isMain`, `name`, the list
   (`list` / `find` / `create` / `rename` / `remove`; localStorage `sidescroll.projects.v1`, scope local, written only when the
   author changes the list, never backed up), `url(href, id?)` (adds / removes `?project=` on a same-site page address), the
@@ -533,7 +540,7 @@ Any new per-character storage must be added to `slicesFor()` there.
 ## Pages and what they load
 | Page | Purpose | Main scripts |
 |---|---|---|
-| `index.html` | Splash/launcher, preloads game assets; Menu → Projects | `projects.js` (first on every page), `project-picker.js`, `project-defaults-data.js`, `project-defaults.js`, `asset-paths.js`, `site-config.js`, `core.js`, `audio.js`, `home.js` |
+| `index.html` | Project list, then that project's splash (preloads game assets); Menu → Projects | `projects.js` (first on every page), `start-screen.js`, `project-picker.js`, `project-defaults-data.js`, `project-defaults.js`, `asset-paths.js`, `site-config.js`, `core.js`, `audio.js`, `home.js` |
 | `play.html` | The game + in-game scene/puzzle/sequences editor (`?mode=player` = play only) | `biped-rig.js`, `quadruped-baseline.js`, `quadruped-rig.js`, `puzzle-groups.js`, `character-game-runtime.js`, `shapes3d.js`, `shapes3d-gl.js`, `models3d.js`, `objects3d.js`, `shadow3d.js`, `body3d-game.js`, `shadow-panel.js`, `near-rows.js`, `action-slots.js`, `logic-core.js`, `sequence-data.js`, `puzzle-logic.js`, `logic-runtime.js`, `logic-areas.js`, `asset-interactions.js`, `character-props.js`, `sidescroll.js`, `editor-help.js`, `logic-editor-kit.js`, `story-flow.js`, `sequence-editor.js`, `puzzle-logic-editor.js`, `editor-layout.js`, `colour-picker.js` |
 | `walk-lab.html` | Character Lab (atlas, parts, rig, skin, props, 3D, animate, scene objects, animation manager) | `shapes3d.js`, `shapes3d-gl.js`, `models3d.js`, `anim-lab-body3d.js`, `walk-lab.js`, `anim-lab-*.js`, `asset-library.js`, `character-props.js`, `rig-templates.js`, `animation-templates.js`, `action-slots.js`, `character-packages.js` (export/import, see below) |
 | `asset-lab.html` | Asset collision/states; **+ Import asset**, 3D objects | `asset-library.js`, `builtin-assets.js`, `asset-interactions.js`, `asset-lab.js`, `effects.js`, `shapes3d.js`, `shapes3d-gl.js`, `objects3d.js`, `asset-lab-objects3d.js`; for the character effect preview `biped-rig.js`, `character-game-runtime.js`, `character-props.js`, `character-preview.js` |

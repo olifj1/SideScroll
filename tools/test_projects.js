@@ -92,14 +92,14 @@ const PAGES = ['index.html', 'play.html?mode=player', 'play.html', 'walk-lab.htm
   const before = await snapshot();
 
   current = 'start screen';
-  await page.goto(`${base}/index.html`);
+  await page.goto(`${base}/index.html?project=main`);
   await page.waitForTimeout(800);
   await page.click('#ss-splash-menu-button');
   await page.click('#ss-projects-open');
   await page.click('text=New project');
   await page.waitForSelector('text=Make project', { timeout: 15000 });
   await page.click('text=Make project');
-  await page.waitForURL(/project=/, { timeout: 20000 });
+  await page.waitForURL(/project=p-/, { timeout: 20000 });
   const id = new URL(page.url()).searchParams.get('project');
   ok('new project opened', /^p-[a-z0-9-]+$/.test(id || ''), page.url());
 
@@ -202,8 +202,8 @@ const PAGES = ['index.html', 'play.html?mode=player', 'play.html', 'walk-lab.htm
     && fs.readdirSync(path.join(copy, 'assets')).sort().join(',') === woodlandArt);
   // A device that has the project but none of its data gets the published content and art.
   serveRoot = copy;
-  const fresh = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 844, height: 390 } });
-  const p2 = await fresh.newPage();
+  const startContext = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 844, height: 390 } });
+  const p2 = await startContext.newPage();
   const seen = [];
   p2.on('request', r => seen.push(r.url().replace(base, '')));
   p2.on('pageerror', e => problems.push(`published: page error: ${e.message.split('\n')[0]}`));
@@ -214,13 +214,13 @@ const PAGES = ['index.html', 'play.html?mode=player', 'play.html', 'walk-lab.htm
   await p2.waitForTimeout(6000);
   ok('published content used', await p2.evaluate(() => JSON.parse(localStorage.getItem('sidescroll.world.player-start.v1') || 'null')?.x === 7));
   ok('published art loaded from the project folder', seen.some(u => new RegExp(`^/projects/${id}/assets/char-user-`).test(u)), seen.filter(u => /char-|projects/.test(u)).join(', '));
-  await fresh.close();
+  await startContext.close();
   serveRoot = root;
   fs.rmSync(copy, { recursive: true, force: true });
 
   // Copy it: the copy has the same data.
   current = 'copy';
-  await page.goto(`${base}/index.html`);
+  await page.goto(`${base}/index.html?project=main`);
   await page.waitForTimeout(800);
   await page.click('#ss-splash-menu-button');
   await page.click('#ss-projects-open');
@@ -231,13 +231,13 @@ const PAGES = ['index.html', 'play.html?mode=player', 'play.html', 'walk-lab.htm
   await page.goto(`${base}/index.html?project=${copyId}`);
   await page.waitForTimeout(800);
   ok('copy has the project’s data', await page.evaluate(() => JSON.parse(localStorage.getItem('sidescroll.world.player-start.v1') || 'null')?.x === 7));
-  await page.goto(`${base}/index.html`);
+  await page.goto(`${base}/index.html?project=main`);
   await page.waitForTimeout(500);
   await page.evaluate(async id => { await new Promise(r => { const s = document.createElement('script'); s.src = 'project-store.js'; s.onload = r; document.head.appendChild(s); }); await window.SideScrollProjectStore.forget(id); window.SideScrollProject.remove(id); }, copyId);
 
   // Delete it again.
   current = 'delete';
-  await page.goto(`${base}/index.html`);
+  await page.goto(`${base}/index.html?project=main`);
   await page.waitForTimeout(800);
   await page.click('#ss-splash-menu-button');
   await page.click('#ss-projects-open');
@@ -245,6 +245,55 @@ const PAGES = ['index.html', 'play.html?mode=player', 'play.html', 'walk-lab.htm
   await page.waitForTimeout(1200);
   const dbs = await page.evaluate(async () => (await indexedDB.databases()).map(d => d.name));
   ok('deleting removes both databases', !dbs.some(n => n.includes(id)), dbs.join(', '));
+
+  // ---- The start screen: the project list, remembering, splash pictures --------------------------------
+  current = 'start screen list';
+  const listContext = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 844, height: 390 }, hasTouch: true });
+  const s = await listContext.newPage();
+  s.on('pageerror', e => problems.push(`start: page error: ${e.message.split('\n')[0]}`));
+  s.on('response', r => { if (r.status() >= 400) problems.push(`start: ${r.status()} ${r.url().replace(base, '')}`); });
+  const listShown = () => s.evaluate(() => !!document.querySelector('.ss-start'));
+  const cards = () => s.$$eval('.ss-start-card strong', els => els.map(e => e.textContent));
+  await s.goto(`${base}/index.html`);
+  await s.waitForTimeout(800);
+  ok('no ?project= shows the list', await listShown() && (await cards()).join() === 'Woodland', (await cards()).join());
+  ok('the list writes nothing', await s.evaluate(async () => !localStorage.getItem('sidescroll.start.remember.v1')
+    && !sessionStorage.length && !(await indexedDB.databases()).length));
+  await s.evaluate(() => localStorage.setItem('sidescroll.projects.v1', JSON.stringify({ schema: 'sidescroll.projects.v1', projects: [{ id: 'p-second', name: 'Second', created: 1 }] })));
+  await s.reload();
+  await s.waitForTimeout(800);
+  ok('every project listed', (await cards()).join() === 'Woodland,Second', (await cards()).join());
+  await s.click('.ss-start-card[data-project="main"]');
+  await s.waitForURL(/project=main/);
+  ok('Woodland opens its splash', !(await listShown()) && await s.evaluate(() => getComputedStyle(document.querySelector('.ss-splash-art')).display !== 'none'));
+  await s.goto(`${base}/index.html`);
+  await s.waitForTimeout(500);
+  ok('Home returns to Woodland in the same session', !(await listShown()));
+  await s.click('.ss-start-back');
+  await s.waitForURL(/choose=1/);
+  await s.check('.ss-start-remember input');
+  await s.click('.ss-start-card[data-project="p-second"]');
+  await s.waitForURL(/project=p-second/);
+  await s.waitForTimeout(1500);
+  ok('a project without a picture shows its name', await s.evaluate(() => document.querySelector('.ss-splash-title')?.textContent === 'Second'
+    && getComputedStyle(document.querySelector('.ss-splash-art')).display === 'none'));
+  const next = await listContext.newPage(); // a new session: no sessionStorage
+  await next.goto(`${base}/index.html`);
+  await next.waitForURL(/project=p-second/, { timeout: 10000 });
+  ok('the remembered project opens', /project=p-second/.test(next.url()));
+  await next.goto(`${base}/index.html?choose=1`);
+  await next.waitForTimeout(800);
+  await next.click('.ss-start-manage');
+  const picker = next.waitForEvent('filechooser');
+  await next.click('.ss-projects-row >> nth=1 >> text=Splash image');
+  await (await picker).setFiles(path.join(root, 'icon-512.png'));
+  await next.waitForTimeout(1500);
+  ok('splash picture saved in the project', await next.evaluate(async () => (await window.SideScrollStartScreen.splash('p-second'))?.type === 'image/jpeg'
+    && !(await window.SideScrollStartScreen.splash('main'))));
+  await next.goto(`${base}/index.html?project=p-second`);
+  await next.waitForTimeout(1500);
+  ok('splash picture shown', await next.evaluate(() => document.querySelector('.ss-splash-art').src.startsWith('blob:') && !document.querySelector('.ss-splash-title')));
+  await listContext.close();
 
   const real = problems.filter(p => !/Service worker registration failed/.test(p));
   ok('no 404s or page errors', !real.length, real.join('\n    '));
