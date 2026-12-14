@@ -6,7 +6,7 @@
   Project Backup captures and restores it like any artwork (restore accepts `data:model/gltf-binary`); character packages
   embed it (`body3dImageIds` finds it) and restore it under the same id; `tools/bake_project.py` writes
   `mdl-<character id>-<hash>.glb` (into the project's assets in a project; listed in its `assets`) and removes that
-  character's unused ones. `asset-paths.js` resolves `.glb` like art. No new storage key.
+  character's unused ones. `asset-paths.js` resolves `.glb` like art. No new storage key. The ground shadow settings (`body3d.shadow`) live in the same setup and travel with it; no new key.
 
 ## 12 December 2026 — 3D scene objects (3D PR 3)
 - An imported asset's art may be `{kind:'shapes3d', width, height (mm, side-on), shade, parts}` (objects3d.js) in

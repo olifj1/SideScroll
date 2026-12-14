@@ -271,7 +271,7 @@
       for (let i = 0; i < 2; i++) if (!attrOn[i]) gl.disableVertexAttribArray(i);
       gl.useProgram(prevProgram);
     }
-    return { draw, textureFor, program };
+    return { draw, textureFor, program, buffersFor, uintIndices: !!uintIndices };
   }
 
   // Orthographic side view for lab previews: rig units → canvas pixels (x right, y down), with depth.

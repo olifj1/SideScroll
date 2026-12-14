@@ -8,6 +8,8 @@
  *   setupOf(id) → the character's setup (library entry's, or the original characters' saved one),
  *   restRig(id) → its rest rig (as GameHubWalkRig.geometry wants), rig → GameHubWalkRig, zBias → number
  * }
+ * body.ground (world y of the floor under it) and body.lift (how far it is above that floor, e.g. mid-jump) place its
+ * ground shadow (shadow3d.js); without ground no shadow is drawn.
  */
 (() => {
   'use strict';
@@ -15,7 +17,7 @@
   if (!S || !GL) return;
 
   function create(host) {
-    let renderer = null, failed = false;
+    let renderer = null, failed = false, shadow = null, shadowFailed = false;
     const cleaned = new WeakMap();     // setup → cleaned body (null = none / off)
     const turns = new Map();           // key → heading state (a real turn when the facing changes)
 
@@ -49,6 +51,13 @@
       const items = S.pose(b, geometry, S.nearIsLeft(state.heading));
       const z = body.z + host.zBias;
       const world = S.worldMatrix(body.x, body.y, z, body.scale, state.heading);
+      if (Number.isFinite(body.ground) && b.shadow?.on && window.SideScrollShadow3D && !shadowFailed && !(body.opacity < 0.99)) {
+        try {
+          shadow ||= window.SideScrollShadow3D.create(host.gl, r);
+          const height = Math.max(0.2, (geometry.headTop?.y || 1.2) * body.scale);
+          shadow.draw(items, world, host.scene(view), { ground: body.ground, height, x: body.x, z, lift: body.lift || 0 }, b.shadow);
+        } catch (error) { shadowFailed = true; console.error('[3D body] shadow failed', error); }
+      }
       r.draw(items, world, host.scene(view), { tint: body.tint, opacity: body.opacity ?? 1, highlight: body.highlight || 0, shade: b.shade });
       const near = z + (b.shoulder + 0.02) * body.scale * Math.abs(Math.cos(state.heading));
       for (const item of held || []) item.draw(item.layer === 'back' ? z - (b.shoulder + 0.03) * body.scale : near);

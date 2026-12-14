@@ -18446,6 +18446,13 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   // Where a character is drawn: the player, or a story world character
   // (drawWorldCharacters) — x, render y (feet + sole offset), z, scale, tint,
   // opacity and, for Parts drawing, the atlas texture.
+  // Where the player's ground shadow lies: the floor or thing she stands on, also mid-jump (3D bodies, shadow3d.js).
+  function playerShadowGround() {
+    if (!jumping) return { ground: character.y, lift: 0 };
+    const support = walkableSupportAt(character.x + colliderWorld().offsetX, jumpOffset + 0.05, 0);
+    const ground = playSurfaceYAt(character.x) + (support?.offset ?? 0);
+    return { ground, lift: Math.max(0, character.y - ground) };
+  }
   function playerBody() {
     return { x: character.x, y: characterRenderY(), z: character.z, scale: character.scale,
       tint: character.tint, opacity: character.opacity, texture: textures.rigAtlas };
@@ -18679,7 +18686,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     if (!isQuadruped && body3dGame()?.has(currentCharacterVariant)) {
       const carrying = carriedObject || interactionState;
       const held3d = carrying ? [{ layer: 'hand', draw: z => { meshCarryZ = z; drawCarriedCrate(view, facing, pose); meshCarryZ = null; } }] : heldProps;
-      if (body3dGame().draw(currentCharacterVariant, 'player', view, pose, facing, playerBody(), held3d) !== null) return;
+      if (body3dGame().draw(currentCharacterVariant, 'player', view, pose, facing, { ...playerBody(), ...playerShadowGround() }, held3d) !== null) return;
     }
     if(local?.parts?.length){
       // Painter order, as with the original parts: body, carried object, near arm.
@@ -19834,7 +19841,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       const held = rig === Rig ? storyHeldProps(frame, pose, body, view) : [];
       const ground = storyGroundY(frame.x, frame.z);
       if (rig === Rig && body3dGame()?.has(id)) {
-        const top = body3dGame().draw(id, frame.key, view, pose, frame.facing, body, held);
+        const top = body3dGame().draw(id, frame.key, view, pose, frame.facing, { ...body, ground }, held);
         if (top !== null) { noteStoryDrawnTop(frame, body.y - ground + top, held); return; }
       }
       if (local?.parts?.length) {
