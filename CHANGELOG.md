@@ -4,6 +4,7 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 `docs/patch-notes/`; history before that is in `docs/archive/SIDESCROLL_TASKS.md`.
 
 ## Unreleased
+- **Walking lines (stage 5, the rules only).** `walking-lines.js` holds the agreed rules for walking along lines and junctions (Left / Right follow a line's on-screen direction, Action only where there is a real choice, stairs can walk themselves, the camera can follow a line). Tested on its own; not in the game yet.
 - **3D collision: old 2D collision as pieces (stage 4, scaffolding).** `collision-legacy.js` extrudes an asset's old side-on collision into 3D pieces, checked against the old rule in tests. Nothing in the game uses it yet, so nothing changes.
 - **3D collision: terrain in the same world (stage 3).** The terrain's walking height is registered with the collision world as its terrain surface (`setTerrain` / `surfaceAt`), so terrain and object pieces are answered by one system. No change you can see.
 - **3D collision in the game (stage 2).** A 3D object's collision file is made into pieces when loaded (Asset Lab → Collision; *Make pieces* for older ones) and kept in `art.collision.hulls`. `collision-game.js` keeps one world of the pieces of every placed copy (moved, turned and mirrored with it); the player stands on the highest piece she can step onto (any height, so floors can be stacked) and is stopped by walls. Wire pieces are drawn in Asset Lab and by Menu → Collision. Objects without pieces cost nothing.
