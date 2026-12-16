@@ -16,13 +16,15 @@
   const L = root.SideScrollLogic || (typeof require === 'function' ? (() => { try { return require('./logic-core.js'); } catch (_) { return null; } })() : null);
   const KEY = 'sidescroll.walking-lines.v1';
   const num = (v, d = 0) => Number.isFinite(Number(v)) ? Number(v) : d;
-  const pt = p => ({ x: num(p?.x), y: num(p?.y), z: num(p?.z) });
+  const r3 = v => Math.round(v * 1000) / 1000;
+  // A point; an anchor of a curve may also carry a smooth Bezier handle (hx, hy, hz: the offset to its next control point).
+  const pt = p => { const o = { x: num(p?.x), y: num(p?.y), z: num(p?.z) }; for (const k of ['hx', 'hy', 'hz']) if (num(p?.[k])) o[k] = r3(num(p[k])); return o; };
   function clean(raw) {
     const lines = [], pads = [], seen = new Set();
     for (const l of Array.isArray(raw?.lines) ? raw.lines : []) {
       if (!l || typeof l.id !== 'string' || seen.has(l.id) || !l.from || !l.to) continue;
       seen.add(l.id);
-      lines.push({ id: l.id, name: String(l.name || '').slice(0, 40), label: String(l.label || '').slice(0, 40), from: pt(l.from), to: pt(l.to),
+      lines.push({ id: l.id, name: String(l.name || '').slice(0, 40), label: String(l.label || '').slice(0, 40), from: pt(l.from), to: pt(l.to), ...(Array.isArray(l.via) && l.via.length ? { via: l.via.slice(0, 12).map(pt) } : {}),
         camera: l.camera === 'follow' ? 'follow' : 'fixed', auto: !!l.auto, exitFrom: !!l.exitFrom, exitTo: !!l.exitTo });
     }
     for (const p of Array.isArray(raw?.pads) ? raw.pads : []) {
@@ -48,10 +50,10 @@
       if (sig === allSig) return;
       allSig = sig;
       const lines = data.lines.slice(), pads = data.pads.slice();
-      const mv = (p, o) => ({ x: p.x + o.x, y: p.y, z: p.z + o.z });
+      const mv = (p, o) => ({ ...p, x: p.x + o.x, z: p.z + o.z });
       for (const o of placed) {
         const def = objs[o.asset];
-        for (const l of def.lines) lines.push({ ...l, id: `${o.id}:${l.id}`, from: mv(l.from, o), to: mv(l.to, o) });
+        for (const l of def.lines) lines.push({ ...l, id: `${o.id}:${l.id}`, from: mv(l.from, o), to: mv(l.to, o), ...(l.via ? { via: l.via.map(v => mv(v, o)) } : {}) });
         for (const p of def.pads) pads.push({ ...p, id: `${o.id}:${p.id}`, line: `${o.id}:${p.line}`, x: p.x + o.x });
       }
       all = { lines, pads };
@@ -150,7 +152,13 @@
       if (!l) return false;
       put(l, p.end); return true;
     }
-    return { update, forced, actionLabel, act, view, hasAny: () => data.lines.length > 0 || !!data.objects, onLine: () => line ? line.id : null,
+    // The extra turn (radians, added to a body's heading) that makes a 3D body follow the line she is on.
+    function yaw(facing) {
+      if (!line || !api.active()) return 0;
+      if (walkT) { const dz = (W.pointAt(line, 1).z - W.pointAt(line, 0).z) * heading; return (dz >= 0 ? 1 : -1) * Math.PI / 2 - (facing >= 0 ? 0 : Math.PI); }
+      return Math.atan(W.slopeAt(line, t));
+    }
+    return { update, forced, yaw, actionLabel, act, view, hasAny: () => data.lines.length > 0 || !!data.objects, onLine: () => line ? line.id : null,
       support: x => (line && api.active() ? { offset: W.pointAt(line, walkT ? t : Math.max(0, Math.min(1, (x - line.from.x) / (line.to.x - line.from.x || 1)))).y, z: view.z } : null),
       reload: () => { readStamp = null; load(); } };
   }

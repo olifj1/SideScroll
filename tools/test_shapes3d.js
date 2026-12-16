@@ -58,6 +58,13 @@ ok('world: facing left turns round', Math.abs(S.M.point(wl, [1, 0, 0])[0] + 1) <
 let st = S.turn(null, 1, 0, 0);
 for (let t = 16; t <= 400; t += 16) st = S.turn(st, -1, 0, t);
 ok('turn: reaches the other way', Math.abs(st.heading - Math.PI) < 1e-6);
+{
+  const away = S.turn(null, 1, 0, 0, undefined, -0.5); // walking right along a line that goes back: turned away from the camera
+  ok('turn: a line\'s yaw turns the body along it (right, going back = away)', Math.abs(away.heading + 0.5) < 1e-9 && S.M.point(S.worldMatrix(0, 0, 0, 1, away.heading), [1, 0, 0])[2] < 0);
+  const left = S.turn(null, -1, 0, 0, undefined, 0.5); // walking left on the same line (same slope): also away
+  ok('turn: …and walking back left along it is turned the other way', S.M.point(S.worldMatrix(0, 0, 0, 1, left.heading), [1, 0, 0])[2] < 0 && S.M.point(S.worldMatrix(0, 0, 0, 1, left.heading), [1, 0, 0])[0] < 0);
+  ok('turn: takes the short way round (2.0 rad to −3.2 rad goes up, not back through 0)', S.turn({ heading: 2.0, at: 0 }, 1, 0, 50, undefined, -3.2).heading > 2.0);
+}
 ok('near side by heading', S.nearIsLeft(0) && !S.nearIsLeft(Math.PI));
 
 // 3D objects (objects3d.js): clean, measure, pose, mirror, presets.

@@ -375,11 +375,13 @@
     return M.basis([c * scale, 0, s * scale], [0, scale, 0], [-s * scale, 0, c * scale], [x, y, z]);
   }
   // Eases a body's heading towards where it faces (a real turn). state: {heading, at}.
-  function turn(state, facing, toward, now, seconds = 0.22) {
-    const target = headingFor(facing, toward);
+  function turn(state, facing, toward, now, seconds = 0.22, yaw = 0) {
+    const target = headingFor(facing, toward) + (Number(yaw) || 0);
     if (!state || !Number.isFinite(state.heading)) return { heading: target, at: now };
     const dt = Math.max(0, Math.min(0.1, (now - state.at) / 1000));
-    const diff = target - state.heading, step = (Math.PI / seconds) * dt;
+    let diff = target - state.heading;
+    if (diff > Math.PI) diff -= 2 * Math.PI; else if (diff < -Math.PI) diff += 2 * Math.PI; // the short way round
+    const step = (Math.PI / seconds) * dt;
     const heading = Math.abs(diff) <= step ? target : state.heading + Math.sign(diff) * step;
     return { heading, at: now };
   }
