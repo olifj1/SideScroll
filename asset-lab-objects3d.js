@@ -175,6 +175,37 @@
     } catch (error) { alert(error.message || String(error)); }
   });
 
+  // ---- Collision model (.glb of simple pieces: floors, walls, ramps, steps) ---------------------------
+  const collisionPicker = Object.assign(document.createElement('input'), { type: 'file', accept: '.glb,model/gltf-binary', hidden: true });
+  collisionPicker.dataset.object3dCollision = '';
+  document.body.appendChild(collisionPicker);
+  collisionPicker.addEventListener('change', async () => {
+    const file = collisionPicker.files?.[0];
+    collisionPicker.value = '';
+    const entry = current();
+    if (!file || !entry || !Models) return;
+    try {
+      const buffer = await file.arrayBuffer();
+      const model = Models.parse(buffer);
+      if (!model.nodes.some(nd => nd.prims?.length)) throw Error('That file has no shapes in it.');
+      const ref = await Models.put(buffer);
+      Models.remember(ref, model);
+      const pieces = model.nodes.filter(nd => nd.prims?.length).length;
+      write(a => { a.collision = { model: ref, name: file.name.slice(0, 60), pieces }; });
+      readCollision(`Collision read: ${pieces} pieces`);
+    } catch (error) { alert(error.message || String(error)); }
+  });
+  // Turns the collision model's pieces into the asset's collision shapes (Asset Lab's own Collision section shows them).
+  async function readCollision(message) {
+    const entry = current();
+    if (!entry || !entry.art.collision) return;
+    const def = await O.loadCollision(artOf(entry));
+    if (!def) { alert('The collision file could not be read on this device. Load it again with Replace file.'); return; }
+    if (!host.setCollision(entry.name, def)) { alert('Select this object in the list first, then read its collision again.'); return; }
+    host.saved(message || 'Collision updated');
+    render();
+  }
+
   // ---- New 3D object --------------------------------------------------------------------------------
   function newObject(preset = 'crate') {
     const art = O.starter(preset);
@@ -227,6 +258,23 @@
       write(a => { a.parts = fresh.parts; });
     });
     kids.push(h('div', { className: 'o3-row' }, presetSel));
+
+    // Collision: a separate .glb of simple pieces (boxes, ramps, slabs) in the same coordinates as the picture's model.
+    if (Models) {
+      kids.push(h('div', { className: 'o3-label', textContent: 'Collision' }));
+      if (!art.collision) {
+        kids.push(h('div', { className: 'o3-row' }, h('button', { type: 'button', textContent: '+ Collision from a model (.glb)…', on: { click: () => collisionPicker.click() } })));
+        kids.push(h('p', { className: 'assetlab-note', textContent: 'Export the floors, walls, steps and ramps as simple convex pieces in the same position as the picture, one object each. Each becomes a collision shape, seen side-on; the Collision section below shows and can still adjust them.' }));
+      } else {
+        kids.push(h('p', { className: 'assetlab-note', textContent: `${art.collision.name || 'Collision model'} · ${art.collision.pieces} pieces. Re-read it after changing the model’s size or position (that replaces any hand changes to the collision shapes).` }));
+        kids.push(h('div', { className: 'o3-row' },
+          h('button', { type: 'button', textContent: 'Read it again', on: { click: () => readCollision() } }),
+          h('button', { type: 'button', textContent: 'Replace file…', on: { click: () => collisionPicker.click() } }),
+          h('button', { type: 'button', className: 'assetlab-danger', textContent: 'Remove link', on: { click: () => {
+            if (confirm('Remove the collision file from this object? Its collision shapes stay as they are.')) write(a => { delete a.collision; });
+          } } })));
+      }
+    }
 
     const p = art.parts.find(x => x.id === selectedId);
     const duplicate = () => h('button', { type: 'button', textContent: 'Duplicate', on: { click: () => {

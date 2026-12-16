@@ -65,8 +65,10 @@
     // not lose them when they save the list); objects3d.js cleans them fully when it draws or edits.
     if (art.kind === 'shapes3d') {
       const parts = (Array.isArray(art.parts) ? art.parts : []).slice(0, 80).filter(p => p && typeof p === 'object').map(plainPart);
-      return { kind: 'shapes3d', width: base.width, height: base.height, bytes: 0, name: '',
+      const out = { kind: 'shapes3d', width: base.width, height: base.height, bytes: 0, name: '',
         shade: clampNum(art.shade, 0, 1, 0), parts };
+      if (art.collision && typeof art.collision === 'object') out.collision = plainPart(art.collision); // objects3d.js cleans it
+      return out;
     }
     return null;
   }

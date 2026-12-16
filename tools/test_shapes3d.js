@@ -161,6 +161,39 @@ ok('model names: file names are the reverse', X.fileBoneName('upperArm.L') === '
   window.SideScrollModels3D = X;
 }
 
+// A collision model (art.collision): each piece becomes a side-on shape in the game's collision format.
+{
+  const quad = (name, p) => ({ name, positions: Float32Array.from(p), normals: Float32Array.from([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0]), indices: Uint16Array.from([0, 1, 2, 0, 2, 3]) });
+  const box = (name, x0, y0, z0, x1, y1, z1) => ({ name, positions: Float32Array.from([x0, y0, z0, x1, y0, z0, x1, y1, z0, x0, y1, z0, x0, y0, z1, x1, y0, z1, x1, y1, z1, x0, y1, z1]),
+    normals: new Float32Array(24), indices: Uint16Array.from([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7, 0, 4, 7, 0, 7, 3, 1, 5, 6, 1, 6, 2, 3, 2, 6, 3, 6, 7, 0, 1, 5, 0, 5, 4]) });
+  const floor = quad('col_floor_1', [-3, 2.5, -2, 3, 2.5, -2, 3, 2.5, 2, -3, 2.5, 2]);              // a flat plane: a line seen side-on
+  const wall = quad('col_wall', [3, 0, -2, 3, 0, 2, 3, 5, 2, 3, 5, -2]);                              // a vertical plane
+  const ramp = quad('col_ramp', [-3, 0, -1, -1, 1.5, -1, -1, 1.5, 1, -3, 0, 1]);                     // a slanted plane
+  const step = box('col_step', 0, 0, -1, 1, 0.4, 1);
+  const model = X.parse(X.writeGLB([floor, wall, ramp, step]));
+  const ref = { kind: 'indexeddb', id: 'image-model-colltest' };
+  const art = O.clean({ parts: [O.modelPart({ kind: 'indexeddb', id: 'image-model-house' }, 'House', { min: [-3, 0, -2], max: [3, 5, 2], triangles: 2 })],
+    collision: { model: ref, name: 'house-collision.glb', pieces: 4 } });
+  ok('collision: kept by clean', art.collision?.model.id === 'image-model-colltest' && art.collision.pieces === 4);
+  ok('collision: a bad model reference is dropped', O.clean({ parts: art.parts, collision: { model: { kind: 'indexeddb', id: '../x' } } }).collision === undefined);
+  window.SideScrollModels3D = { ...X, loaded: () => null };
+  ok('collision: nothing until the file has loaded', O.collisionShapes(art) === null && O.collisionDef(art) === null);
+  window.SideScrollModels3D = { ...X, loaded: r => r.id === ref.id ? model : null };
+  const shapes = O.collisionShapes(art), by = n => shapes.find(s => s.name === n);
+  const ext = s => { const xs = s.points.map(q => q.x), ys = s.points.map(q => q.y); return [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]; };
+  ok('collision: four pieces', shapes.length === 4, shapes.map(s => s.name).join());
+  const f = ext(by('col_floor_1')), w = ext(by('col_wall')), r = by('col_ramp'), st = ext(by('col_step'));
+  ok('collision: a floor plane becomes a thin slab at its height', Math.abs(f[0] + 3) < 0.02 && Math.abs(f[1] - 3) < 0.02 && f[3] - f[2] > 0.03 && f[3] - f[2] < 0.06 && Math.abs((f[2] + f[3]) / 2 - 2.5) < 0.02, f.join());
+  ok('collision: a wall plane becomes a thin tall slab', w[3] - w[2] > 4.9 && w[1] - w[0] > 0.03 && w[1] - w[0] < 0.06, w.join());
+  ok('collision: a ramp plane keeps its slope', r.points.length === 4 && ext(r)[3] > 1.5 && ext(r)[2] < 0.02, JSON.stringify(ext(r)));
+  ok('collision: a box is its outline, with its depth', Math.abs(st[1] - st[0] - 1) < 0.02 && Math.abs(st[3] - 0.4) < 0.02 && by('col_step').zMin === -1 && by('col_step').zMax === 1);
+  const def = O.collisionDef(art), size = O.measure(art);
+  ok('collision: the game definition is in ratios of the object', def && Math.abs(def.halfWidthRatio * size.width - 3) < 0.02 && Math.abs(def.heightRatio * size.height - 5.02) < 0.05, JSON.stringify([def?.halfWidthRatio, def?.heightRatio]));
+  ok('collision: points are −1…1 across and up to 1', def.shapes.length === 4 && def.shapes.every(s => s.points.every(q => Math.abs(q.x) <= 1.0001 && q.y <= 1.0001)) && def.points === def.shapes[0].points || def.points.length === def.shapes[0].points.length);
+  ok('collision: reaches as deep as the deepest piece', Math.abs(def.depthRatio * size.width - 2) < 0.03, String(def.depthRatio * size.width));
+  window.SideScrollModels3D = X;
+}
+
 // Front ground (front-ground.js): 3D pieces in place of a section's Path and Near bands.
 {
   const F = require(path.join(__dirname, '..', 'front-ground.js'));
