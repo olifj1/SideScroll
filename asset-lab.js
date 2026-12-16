@@ -1740,16 +1740,13 @@
     filter:() => state.filter,
     focusName:() => { importedSection?.scrollIntoView({ block:'start', behavior:'smooth' }); importedName?.focus(); importedName?.select(); },
     layoutHeight:name => { const v = Number(layoutStore[name]?.defaultHeight); return Number.isFinite(v) ? v : null; },
-    // A 3D object's collision model was read (asset-lab-objects3d.js): its shapes become the asset's collision,
-    // and a house with none yet is made Solid and a Support Surface so its floors, steps and walls count.
-    setCollision:(name, def) => {
+    // Takes away what an earlier version made from a collision file: the shapes (`fromModel`) and the Solid + Support Surface it switched on.
+    clearModelCollision:name => {
       const asset = state.asset;
-      if (!asset?.imported || asset.name !== name || !def) return false;
-      setCollisionOverride(asset, def);
-      if (!behaviourStore[name]) {
-        behaviourStore[name] = Object.fromEntries(behaviourKeys.map(k => [k, k === 'solid' || k === 'supportSurface']));
-        writeStore(BEHAVIOUR_KEY, behaviourStore);
-      }
+      if (!asset?.imported || asset.name !== name || !collisionStore[name]?.fromModel) return false;
+      delete collisionStore[name]; writeStore(COLLISION_KEY, collisionStore);
+      const b = behaviourStore[name];
+      if (b && behaviourKeys.every(k => !!b[k] === (k === 'solid' || k === 'supportSurface'))) { delete behaviourStore[name]; writeStore(BEHAVIOUR_KEY, behaviourStore); }
       state.selectedPoint = -1; state.selectedEdge = -1; state.selectedShape = 0;
       syncControls(); buildList(); draw();
       return true;

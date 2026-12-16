@@ -97,10 +97,9 @@ See `models3d.js`.)*
 
 ## Collision model (Asset Lab → 3D object → Collision)
 A second `.glb` beside the picture: floors, walls, steps and ramps as simple **convex** pieces (one object each, any name),
-in the **same position and units as the picture model** (the same origin). Each piece becomes a side-on shape: the outline of its points across
-and up, reaching as deep as the piece does. A flat plane (a floor or wall with no thickness) is given 4 cm so it still
-stops her; a slanted plane is a ramp. An L-shaped piece is filled in, so model it as two. Leave a gap in an upper floor
-where the stairs come up. Re-read the file in Asset Lab after changing the model's size.
+in the **same position and units as the picture model** (the same origin). The game does not use it yet: Asset Lab keeps it
+with the object for the 3D collision system (`docs/COLLISION_PLAN.md`). Model an L-shaped piece as two, and leave a gap in an
+upper floor where the stairs come up.
 
 ## Ground pieces (Terrain Edit → Front ground)
 

@@ -192,20 +192,9 @@
       Models.remember(ref, model);
       const pieces = model.nodes.filter(nd => nd.prims?.length).length;
       write(a => { a.collision = { model: ref, name: file.name.slice(0, 60), pieces }; });
-      readCollision(`Collision read: ${pieces} pieces`);
+      host.saved(`Collision file kept: ${pieces} pieces`);
     } catch (error) { alert(error.message || String(error)); }
   });
-  // Turns the collision model's pieces into the asset's collision shapes (Asset Lab's own Collision section shows them).
-  async function readCollision(message) {
-    const entry = current();
-    if (!entry || !entry.art.collision) return;
-    const def = await O.loadCollision(artOf(entry));
-    if (!def) { alert('The collision file could not be read on this device. Load it again with Replace file.'); return; }
-    if (!host.setCollision(entry.name, def)) { alert('Select this object in the list first, then read its collision again.'); return; }
-    host.saved(message || 'Collision updated');
-    render();
-  }
-
   // ---- New 3D object --------------------------------------------------------------------------------
   function newObject(preset = 'crate') {
     const art = O.starter(preset);
@@ -264,14 +253,15 @@
       kids.push(h('div', { className: 'o3-label', textContent: 'Collision' }));
       if (!art.collision) {
         kids.push(h('div', { className: 'o3-row' }, h('button', { type: 'button', textContent: '+ Collision from a model (.glb)…', on: { click: () => collisionPicker.click() } })));
-        kids.push(h('p', { className: 'assetlab-note', textContent: 'Export the floors, walls, steps and ramps as simple convex pieces in the same position as the picture, one object each. Each becomes a collision shape, seen side-on; the Collision section below shows and can still adjust them.' }));
+        kids.push(h('p', { className: 'assetlab-note', textContent: 'Keeps a collision file (simple convex pieces: floors, walls, steps, ramps, in the same position as the picture) with this object. The game does not use it yet: it is kept, published and backed up for the 3D collision system (docs/COLLISION_PLAN.md).' }));
       } else {
-        kids.push(h('p', { className: 'assetlab-note', textContent: `${art.collision.name || 'Collision model'} · ${art.collision.pieces} pieces. Re-read it after changing the model’s size or position (that replaces any hand changes to the collision shapes).` }));
+        kids.push(h('p', { className: 'assetlab-note', textContent: `${art.collision.name || 'Collision file'} · ${art.collision.pieces} pieces. Kept for the coming 3D collision; the game does not use it yet.` }));
         kids.push(h('div', { className: 'o3-row' },
-          h('button', { type: 'button', textContent: 'Read it again', on: { click: () => readCollision() } }),
           h('button', { type: 'button', textContent: 'Replace file…', on: { click: () => collisionPicker.click() } }),
-          h('button', { type: 'button', className: 'assetlab-danger', textContent: 'Remove link', on: { click: () => {
-            if (confirm('Remove the collision file from this object? Its collision shapes stay as they are.')) write(a => { delete a.collision; });
+          h('button', { type: 'button', className: 'assetlab-danger', textContent: 'Remove', on: { click: () => {
+            if (!confirm('Remove the collision file from this object? Collision shapes an earlier version made from it are removed too.')) return;
+            write(a => { delete a.collision; });
+            host.clearModelCollision?.(entry.name);
           } } })));
       }
     }
