@@ -152,5 +152,30 @@ function house() {
   ok('game: with no pieces anywhere it does nothing', g.count() === 0 && g.floorAt(30, 0, 5) === null && g.blocked(0, 5, 0, 0, body) === 5);
 }
 
+
+// Stage 4: old side-on collision as extruded pieces, checked against the old "top of the shape at x" rule
+{
+  const L = require(path.join(__dirname, '..', 'collision-legacy.js'));
+  const size = { width: 4, height: 3 };
+  const defs = {
+    crate: { halfWidthRatio: 0.5, heightRatio: 0.5, depthRatio: 0.3, shapes: [{ points: [{ x: -1, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: -1, y: 1 }] }] },
+    ramp: { halfWidthRatio: 0.5, heightRatio: 0.5, depthRatio: 0.3, shapes: [{ points: [{ x: -1, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }] }] },
+    lshape: { halfWidthRatio: 0.5, heightRatio: 1, depthRatio: 0.2, shapes: [{ points: [{ x: -1, y: 0 }, { x: 1, y: 0 }, { x: 1, y: .4 }, { x: 0, y: .4 }, { x: 0, y: 1 }, { x: -1, y: 1 }] }] }
+  };
+  for (const [name, def] of Object.entries(defs)) {
+    const w = C.createWorld(); w.add(name, L.pieces(def, size));
+    ok('legacy ' + name + ': made pieces', w.count() >= 1);
+    let worst = 0, n = 0;
+    for (let x = -0.95 * def.halfWidthRatio * size.width + 0.037; x <= 0.95 * def.halfWidthRatio * size.width; x += 0.1) {
+      const want = L.oldTopAt(def, size, x), got = w.floorAt(x, 0, 50, 0, 0.2);
+      if (want === null) continue;
+      n++; worst = Math.max(worst, got ? Math.abs(got.y - want) : 99);
+    }
+    ok('legacy ' + name + ': floor matches the old top (worst ' + worst.toFixed(3) + ' m over ' + n + ')', n > 5 && worst < 0.02);
+  }
+  const w = C.createWorld(); w.add('crate', L.pieces(defs.crate, size));
+  ok('legacy crate: stops a walker, front and back of its depth only', w.blocked(-3, -0.5, 0, 0, body).hit !== null && w.blocked(-3, -0.5, 2, 0, body).hit === null);
+  ok('legacy: empty def gives nothing', L.pieces(null, size).length === 0 && L.pieces({}, size).length === 0);
+}
 console.log(`${failed ? '✗' : '✓'} collision3d: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

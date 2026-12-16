@@ -14,7 +14,7 @@ Last reviewed: 24 November 2026 (intro sequence is the current focus; objects, I
   - [x] Stage 2: collision file baked to pieces (`art.collision.hulls`); the game walks on and is stopped by them at any height (`collision-game.js`); wire pieces in Asset Lab and in Menu → Collision (17 Dec, PR stacked on stage 1). Not yet: a ceiling stops a jump; moving parts (`obj.mech`) and *follow surface* tilt aren't followed.
   - [x] Stage 3: the terrain's height (`playSurfaceYAt`, where terrain collision is on) is registered as the world's terrain provider (`collision-game.js` `setTerrain` / `surfaceAt`), the same height the terrain mesh is built from (17 Dec). Walking still reads terrain and pieces together through `walkableSupportAt`.
   - [ ] Seeing it: wire pieces in Asset Lab and an in-game *Show collision* toggle (with stage 2).
-  - [ ] Stage 4: old 2D collision converted to extruded pieces, with a Woodland parity test.
+  - [~] Stage 4: `collision-legacy.js` turns an old side-on collision def into extruded pieces (matches the old "top at x" rule within 2 cm on a box, ramp and L-shape; unit-tested). **Not wired into the game**: the old walker still decides what stops her. Left: a Woodland-wide parity run (every asset's heights and stops, old walker vs pieces), then an opt-in per asset, then retire the old code.
   - [ ] Stage 5: walking lines and junctions (a line sets depth, level and camera; Action at a junction moves her to another line).
 - **Projects (agreed 11 Dec):** `docs/PROJECTS_PLAN.md` — stages 0–4 as PRs merged in order (decisions in §5).
   - [x] Stage 0: the Woodland-unchanged check (`tools/test_woodland.js`, on every pull request) (11 Dec).
