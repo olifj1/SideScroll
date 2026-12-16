@@ -1740,6 +1740,20 @@
     filter:() => state.filter,
     focusName:() => { importedSection?.scrollIntoView({ block:'start', behavior:'smooth' }); importedName?.focus(); importedName?.select(); },
     layoutHeight:name => { const v = Number(layoutStore[name]?.defaultHeight); return Number.isFinite(v) ? v : null; },
+    // A 3D object's collision model was read (asset-lab-objects3d.js): its shapes become the asset's collision,
+    // and a house with none yet is made Solid and a Support Surface so its floors, steps and walls count.
+    setCollision:(name, def) => {
+      const asset = state.asset;
+      if (!asset?.imported || asset.name !== name || !def) return false;
+      setCollisionOverride(asset, def);
+      if (!behaviourStore[name]) {
+        behaviourStore[name] = Object.fromEntries(behaviourKeys.map(k => [k, k === 'solid' || k === 'supportSurface']));
+        writeStore(BEHAVIOUR_KEY, behaviourStore);
+      }
+      state.selectedPoint = -1; state.selectedEdge = -1; state.selectedShape = 0;
+      syncControls(); buildList(); draw();
+      return true;
+    },
     setLayoutHeight:(name, v) => { if (!layoutStore[name]) return; layoutStore[name] = { ...layoutStore[name], defaultHeight:clamp(v, .25, 12) }; writeStore(LAYOUT_KEY, layoutStore); }
   });
   effectPreviewSample = previewSample;

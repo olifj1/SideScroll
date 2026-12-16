@@ -522,6 +522,13 @@ database, published `mdl-<character id>-<hash>.glb`), node, m (node at rest → 
 the near limbs facing right = the character's real right**: labels say the real side, a file's `upperArm.L` → engine `upperArm.R`.
 `rigFromModel` (3D PR 5): a jointed model (node origins = joints) rebuilds `setup.rig` from those origins (Import → *Move the rig to fit
 the model*; keep legs / height; Scale and collider kept in game height). Vertex colours = attribute 3 (`aColor`), part `linear`.
+**Collision model** (16 Dec): a 3D object's `art.collision {model, name, pieces}` is a second `.glb` of convex pieces in the
+picture model's coordinates (`objects3d.js` `collisionShapes` / `collisionDef` / `loadCollision`: each node's points → convex hull on the
+across / up plane, flat pieces thickened to 4 cm, ≤ 24 points, `zMin` / `zMax` kept; the def's depth is the deepest piece). Asset Lab
+(`asset-lab-objects3d.js` *Collision*, `AssetLabHost.setCollision`) writes the def to `sidescroll.asset-collisions.v1[name]` (`fromModel`) and, if the
+asset has no saved behaviours, makes it Solid + Support Surface; the game reads it as any collision (`collisionFromAssetDefault`), so
+polygons, ramps and several levels use the existing body / support code. Published like a part's model (`publish-lab.js`, `bake_project.py`
+`publish_object3d_pictures`). Not yet per-shape depth: Lines / junctions will use `zMin` / `zMax`.
 **3D objects** (3D PR 3): an imported asset whose art is `{kind:'shapes3d', width, height (mm, measured side-on), shade,
 parts:[{id, name, shape, colour, x, y, z (m from the floor point), tx/ty/tz, w/h/d | r1/r2/len, round, flat, mirror ''|'x'|'z',
 texture?, map…}]}` — `objects3d.js` (`window.SideScrollObjects3D`; `clean` re-measures width / height), Asset Lab → **+ Add →

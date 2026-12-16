@@ -4,6 +4,11 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 `docs/patch-notes/`; history before that is in `docs/archive/SIDESCROLL_TASKS.md`.
 
 ## Unreleased
+- **Collision from a model (3D objects).** Asset Lab → a 3D object → **Collision → + Collision from a model (.glb)**:
+  a separate `.glb` of simple pieces (floors, walls, steps, ramps) in the same position as the picture. Each piece becomes
+  a side-on collision shape in the game's existing collision, so floors, upper floors and ramps can be stood on and walls
+  block; a flat plane gets 4 cm of thickness. Read it again after changing the model; the file is published with the
+  asset. A house made Solid and a Support Surface when it has none.
 - **Front ground: one piece per 10 m section.** It is scaled evenly to 10 m across (was two 5 m halves, which looked
   small); sections already set keep their piece.
 - **Front ground from 3D pieces.** Terrain Edit → **Front ground**: a section can take a 3D object in

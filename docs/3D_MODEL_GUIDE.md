@@ -95,6 +95,13 @@ Publishing writes it as `mdl-<character id>-<hash>.glb`.
 really its right side, so a file's `upperArm.L` goes on `upperArm.R` and Character Lab labels bones by the real side.
 See `models3d.js`.)*
 
+## Collision model (Asset Lab → 3D object → Collision)
+A second `.glb` beside the picture: floors, walls, steps and ramps as simple **convex** pieces (one object each, any name),
+in the **same position and units as the picture model** (the same origin). Each piece becomes a side-on shape: the outline of its points across
+and up, reaching as deep as the piece does. A flat plane (a floor or wall with no thickness) is given 4 cm so it still
+stops her; a slanted plane is a ramp. An L-shaped piece is filled in, so model it as two. Leave a gap in an upper floor
+where the stairs come up. Re-read the file in Asset Lab after changing the model's size.
+
 ## Ground pieces (Terrain Edit → Front ground)
 
 A piece that stands in for the ground in front of the far scenery, such as a street.

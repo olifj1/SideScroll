@@ -419,7 +419,9 @@ def publish_object3d_pictures(entry, art_map, report):
     if not ASSET_NAME.match(name):
         sys.exit(f'Imported asset has an invalid name: {name!r}')
     changed = False
-    for part in (entry.get('art') or {}).get('parts') or []:
+    art = entry.get('art') or {}
+    # The collision model (art.collision) is published like a part's model.
+    for part in [*(art.get('parts') or []), *([art['collision']] if isinstance(art.get('collision'), dict) else [])]:
         model = part.get('model') or {}
         data = (art_map or {}).get(model.get('id')) if model.get('kind') == 'indexeddb' else None
         if data:
@@ -457,6 +459,7 @@ def asset_art_files(entry):
     for part in art.get('parts') or []:
         files.add((part.get('texture') or {}).get('file'))
         files.add((part.get('model') or {}).get('file'))
+    files.add(((art.get('collision') or {}).get('model') or {}).get('file'))
     return files - {None}
 
 
@@ -464,7 +467,7 @@ def asset_phone_only(entry):
     art = entry.get('art') or {}
     if art.get('kind') == 'indexeddb':
         return True
-    return any((p.get(k) or {}).get('kind') == 'indexeddb' for p in art.get('parts') or [] for k in ('texture', 'model'))
+    return any((p.get(k) or {}).get('kind') == 'indexeddb' for p in [*(art.get('parts') or []), *([art['collision']] if isinstance(art.get('collision'), dict) else [])] for k in ('texture', 'model'))
 
 
 def tidy_asset_art(storage, report):

@@ -13,6 +13,9 @@
  *           {kind 'bundled', file 'mdl-….glb'}, size (×), colour (tints it; white = as made),
  *           bx, by, bz (its size as made, m), ox, oy, oz (its bottom middle as made: put on the part's x, y, z), tris}
  *           Its pictures, repeats and cut-outs are the .glb's own; nodes named col_… are not drawn.
+ *   art.collision? {model (as above), name, pieces}: a **collision model** (.glb of simple convex pieces: boxes, ramps,
+ *           slabs) in the same coordinates as the picture's first model part. Never drawn. collisionDef(art) turns each
+ *           piece's side-on outline into the game's collision shapes (Asset Lab writes them to the asset's collision).
  * Shapes and drawing are the 3D bodies' (shapes3d.js / shapes3d-gl.js), so an object is lit and fogged like the
  * painted scenery and a 3D character. A picture's front (wrap centre, or *Front only*) faces the camera.
  *
@@ -54,6 +57,12 @@
     const size = [0, 1, 2].map(i => info.max[i] - info.min[i]);
     return cleanModelPart({ name, model: ref, bx: size[0], by: size[1], bz: size[2],
       ox: (info.min[0] + info.max[0]) / 2, oy: info.min[1], oz: (info.min[2] + info.max[2]) / 2, tris: info.triangles });
+  }
+
+  function cleanCollision(c) {
+    const model = cleanModel(c?.model);
+    if (!model) return null;
+    return { model, name: String(c.name ?? '').replace(/\s+/g, ' ').trim().slice(0, 60), pieces: Math.round(num(c.pieces, 0, 0, 1000)) };
   }
 
   function cleanPart(p) {
@@ -146,6 +155,89 @@
     }
     return out;
   }
+  // ---- Collision model ------------------------------------------------------------------------------
+  // The pieces of a collision .glb, seen side-on: each piece (a node with a mesh; a floor, wall, ramp, step…) becomes the
+  // convex outline of its points on the across / up plane, in metres from the object's floor point, with the depth it
+  // reaches. Flat pieces (a floor plane, a wall plane) are given 4 cm of thickness so they still stop her.
+  const HULL_STEP = 0.01, MIN_THICK = 0.04;
+  function convexHull(points) {
+    const seen = new Set(), pts = [];
+    for (const [x, y] of points) {
+      const q = [Math.round(x / HULL_STEP) * HULL_STEP, Math.round(y / HULL_STEP) * HULL_STEP], k = q.join(',');
+      if (!seen.has(k)) { seen.add(k); pts.push(q); }
+    }
+    pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    if (pts.length < 3) return pts;
+    const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+    const half = list => { const h = []; for (const p of list) { while (h.length >= 2 && cross(h[h.length - 2], h[h.length - 1], p) <= 1e-9) h.pop(); h.push(p); } h.pop(); return h; };
+    return half(pts).concat(half(pts.slice().reverse()));
+  }
+  // [{name, points:[{x,y}] (a polygon, metres), zMin, zMax}] or null until the collision model has loaded.
+  function collisionShapes(art) {
+    const X = root.SideScrollModels3D, c = cleanCollision(art?.collision);
+    const model = c && X?.loaded(c.model);
+    if (!model) return null;
+    const visual = (art.parts || []).find(p => p.shape === 'model');
+    const base = visual ? modelMatrix(visual, false, false) : M.scale(1, 1, 1);
+    const out = [];
+    for (const nd of model.nodes) {
+      const xy = []; let zMin = Infinity, zMax = -Infinity;
+      const matrix = M.mul(base, nd.world);
+      for (const prim of nd.prims || []) {
+        const P = prim.mesh.positions;
+        for (let i = 0; i < P.length; i += 3) {
+          const q = M.point(matrix, [P[i], P[i + 1], P[i + 2]]);
+          xy.push([q[0], q[1]]);
+          if (q[2] < zMin) zMin = q[2]; if (q[2] > zMax) zMax = q[2];
+        }
+      }
+      if (!xy.length) continue;
+      let hull = convexHull(xy);
+      const xs = hull.map(q => q[0]), ys = hull.map(q => q[1]);
+      const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+      if (hull.length < 3) {
+        // A flat piece seen edge-on is a line: a floor or wall is a thin box, a ramp a thin slanted slab.
+        const pts = xy.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+        const a = pts[0], b = pts[pts.length - 1], len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        if (len < MIN_THICK) {
+          const cx = (a[0] + b[0]) / 2, cy = (a[1] + b[1]) / 2, h = MIN_THICK / 2;
+          hull = [[cx - h, cy - h], [cx + h, cy - h], [cx + h, cy + h], [cx - h, cy + h]];
+        } else {
+          const nx = -(b[1] - a[1]) / len * MIN_THICK / 2, ny = (b[0] - a[0]) / len * MIN_THICK / 2;
+          hull = [[a[0] + nx, a[1] + ny], [b[0] + nx, b[1] + ny], [b[0] - nx, b[1] - ny], [a[0] - nx, a[1] - ny]];
+        }
+      } else if (x1 - x0 < MIN_THICK || y1 - y0 < MIN_THICK) {
+        const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, hx = Math.max(x1 - x0, MIN_THICK) / 2, hy = Math.max(y1 - y0, MIN_THICK) / 2;
+        hull = [[cx - hx, cy - hy], [cx + hx, cy - hy], [cx + hx, cy + hy], [cx - hx, cy + hy]];
+      }
+      if (hull.length > 24) hull = hull.filter((_, i) => i % Math.ceil(hull.length / 24) === 0);
+      out.push({ name: String(nd.name || '').slice(0, 40), points: hull.map(q => ({ x: q[0], y: q[1] })), zMin, zMax });
+      if (out.length >= 80) break;
+    }
+    return out;
+  }
+  // The game's collision definition for these shapes (asset-collisions: ratios of the object's width / height, points
+  // in −1…1 across and 0…1 up), or null.
+  function collisionDef(art) {
+    const shapes = collisionShapes(art);
+    if (!shapes?.length) return null;
+    const size = measure(art);
+    let half = 0.02, top = 0.02, zMax = 0.05;
+    for (const s of shapes) {
+      for (const q of s.points) { half = Math.max(half, Math.abs(q.x)); top = Math.max(top, q.y); }
+      zMax = Math.max(zMax, Math.abs(s.zMin), Math.abs(s.zMax));
+    }
+    const round = v => Math.round(v * 10000) / 10000;
+    const list = shapes.map(s => ({ points: s.points.map(q => ({ x: round(q.x / half), y: round(q.y / top) })) }));
+    return { halfWidthRatio: round(half / size.width), heightRatio: round(top / size.height), fixedHeight: null,
+      depthRatio: round(zMax / size.width), points: list[0].points.map(q => ({ ...q })), shapes: list, autoGenerated: false, fromModel: true };
+  }
+  async function loadCollision(art) {
+    const c = cleanCollision(art?.collision);
+    if (c) await root.SideScrollModels3D?.load(c.model).catch(() => {});
+    return collisionDef(art);
+  }
+
   // Object-space bounds of everything drawn: {minX, maxX, minY, maxY, minZ, maxZ}.
   function bounds(art) {
     const b = { minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity, minZ: Infinity, maxZ: -Infinity };
@@ -184,6 +276,8 @@
     const seen = new Set();
     for (const p of parts) { while (seen.has(p.id)) p.id = S.newPartId(); seen.add(p.id); }
     const out = { kind: 'shapes3d', width: 1000, height: 1000, shade: num(art.shade, 0, 0, 1), parts };
+    const collision = cleanCollision(art.collision);
+    if (collision) out.collision = collision;
     const size = measure(out);
     out.width = Math.max(1, Math.round(size.width * 1000));
     out.height = Math.max(1, Math.round(size.height * 1000));
@@ -292,7 +386,7 @@
   }
 
   root.SideScrollObjects3D = Object.freeze({
-    SHAPES, PRESETS, cleanPart, modelPart, clean, pose, bounds, measure, naturalHeight, starter, isObject, looking,
+    SHAPES, PRESETS, cleanPart, modelPart, clean, cleanCollision, collisionShapes, collisionDef, loadCollision, pose, bounds, measure, naturalHeight, starter, isObject, looking,
     preview, thumbnail, game
   });
 })();

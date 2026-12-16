@@ -153,6 +153,9 @@ mesh parts and skin are the character's own; abilities come from a shared list.
 ---
 
 ## Needs iPhone testing
+- [ ] **Collision from a model.** Asset Lab → your house → Collision → load the collision `.glb`. The Collision section
+  below shows the shapes. Place the house in the game: she stands on its floors and steps, walls stop her, and she can
+  go up a ramp or stairs (a gap is needed in the upper floor). Publish (Assets) and check another device.
 - [ ] **Front ground.** In the second project: Menu → Terrain → **Front ground** → pick your road under *This 10 m*,
   **Copy to next section** a few times, Save. Walk and run along it: feet on the pavement, no holes at the front or at
   either end, far ground meets the back. Set *Height* if it sits high or low. Publish (Assets and World) and check

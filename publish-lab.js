@@ -215,8 +215,8 @@
         for (const entry of AssetLib.list()) {
           // A 3D object's pictures (on its shapes) and models travel the same way, by their ids.
           if (entry.art.kind === 'shapes3d') {
-            for (const part of entry.art.parts || []) {
-              for (const [ref, what] of [[part.texture, 'a picture on its shapes'], [part.model, 'its 3D model']]) {
+            for (const part of [...(entry.art.parts || []), ...(entry.art.collision ? [{ model: entry.art.collision.model }] : [])]) {
+              for (const [ref, what] of [[part.texture, 'a picture on its shapes'], [part.model, part === entry.art.collision ? 'its collision model' : 'its 3D model']]) {
               const id = ref?.kind === 'indexeddb' ? ref.id : null;
               if (!id || pkg.assetArt[id]) continue;
               const blob = await AssetLib.getArt(id).catch(() => null);
