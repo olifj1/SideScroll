@@ -1306,12 +1306,17 @@
   }
   // The cross (where the light comes from) and its reach on the stage.
   // A 3D object's baked collision pieces (art.collision.hulls), seen side-on over its picture: each piece's outline.
+  const collisionDrawCache = new WeakMap();
   function drawCollisionPieces(r) {
     try { if (sessionStorage.getItem('sidescroll.assetlab.show-collision') === '0') return; } catch { /* shown */ }
     const O = window.SideScrollObjects3D, entry = Lib?.get?.(state.asset.name), ar = r?.assetRenders?.[state.asset.name];
-    const hulls = entry && ar && O && Lib.isObject3D?.(entry) ? O.clean(entry.art).collision?.hulls : null;
+    if (!(entry && ar && O && Lib.isObject3D?.(entry))) return;
+    // O.clean re-measures the whole object, so do it once per saved art (a new art object = an edit), not every frame.
+    let c = collisionDrawCache.get(entry.art);
+    if (!c) { const cl = O.clean(entry.art); c = { hulls: cl.collision?.hulls || null, natural: O.naturalHeight(cl) }; collisionDrawCache.set(entry.art, c); }
+    const hulls = c.hulls;
     if (!hulls) return;
-    const k = (ar.drawH / r.ppm) / O.naturalHeight(O.clean(entry.art)) * r.ppm, ox = ar.drawX + ar.drawW * .5, oy = ar.drawY + ar.drawH;
+    const k = (ar.drawH / r.ppm) / c.natural * r.ppm, ox = ar.drawX + ar.drawW * .5, oy = ar.drawY + ar.drawH;
     const hullOf = pts => {
       pts = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
       const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
