@@ -10,9 +10,10 @@ Last reviewed: 24 November 2026 (intro sequence is the current focus; objects, I
 
 ## Now
 - **3D collision (agreed direction 16 Dec):** `docs/COLLISION_PLAN.md` — one 3D collision world; the old side-on shapes become extruded pieces later.
-  - [ ] Stage 1: `collision3d.js` (pure + tests): hulls, extruding a side-on polygon, grid, floorAt / blocked / ceilingAt.
+  - [x] Stage 1: `collision3d.js` (pure + `tools/test_collision3d.js`): hulls, extruding a side-on polygon, grid, floorAt / blocked / ceilingAt / move (16 Dec). Not used by the game yet.
   - [ ] Stage 2: imported 3D objects bake their collision file to pieces and the game uses them (Asset Lab shows wire pieces).
-  - [ ] Stage 3: terrain as plane geometry through the same queries.
+  - [ ] Stage 3: the terrain's path-layer height function as the world's terrain provider (no new authoring); pieces and terrain walked seamlessly.
+  - [ ] Seeing it: wire pieces in Asset Lab and an in-game *Show collision* toggle (with stage 2).
   - [ ] Stage 4: old 2D collision converted to extruded pieces, with a Woodland parity test.
   - [ ] Stage 5: walking lines and junctions (a line sets depth, level and camera; Action at a junction moves her to another line).
 - **Projects (agreed 11 Dec):** `docs/PROJECTS_PLAN.md` — stages 0–4 as PRs merged in order (decisions in §5).

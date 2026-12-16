@@ -522,6 +522,7 @@ database, published `mdl-<character id>-<hash>.glb`), node, m (node at rest → 
 the near limbs facing right = the character's real right**: labels say the real side, a file's `upperArm.L` → engine `upperArm.R`.
 `rigFromModel` (3D PR 5): a jointed model (node origins = joints) rebuilds `setup.rig` from those origins (Import → *Move the rig to fit
 the model*; keep legs / height; Scale and collider kept in game height). Vertex colours = attribute 3 (`aColor`), part `linear`.
+**3D collision core** (16 Dec, `docs/COLLISION_PLAN.md` stage 1): `collision3d.js` (`window.SideScrollCollision3D`, pure; not loaded by any page yet, `tools/test_collision3d.js`): `hull` / `box` / `transform` / `extrude`, `createWorld()` → `add` / `remove` / `setTerrain(fn)` / `floorAt` / `ceilingAt` / `blocked` / `move`. Levels are whichever surface is under the feet.
 **Collision model** (16 Dec): a 3D object's `art.collision {model, name, pieces}` is a second `.glb` of convex pieces in the
 picture model's coordinates, **only kept for now** (Asset Lab → Collision; published like a part's model by `publish-lab.js` /
 `bake_project.py` `publish_object3d_pictures`, backed up with the artwork). The game does not use it. `objects3d.js` `collisionShapes` /

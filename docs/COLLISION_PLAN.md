@@ -48,7 +48,10 @@ by its face normals, not by a tag; a piece may be tagged *Door* (gated by a flag
    Tests: stand on a floor and a ramp, a wall stops a move, a ceiling stops a jump, a house with two floors.
 2. **Imported 3D objects**: bake the collision file to pieces; the game uses them for placed copies (support and blocking) beside
    the old system. Asset Lab shows the wire pieces. First thing you can walk on in the new system.
-3. **Terrain** as plane geometry through the same queries (path height, front-ground pieces, steps between sections).
+3. **Terrain** through the same queries: the world's *terrain provider* is the height function the terrain mesh is built from
+   (`terrainPathElevationAt` + detail + front-ground levelling, path strip ±3.6 m), so the mesh and the walking surface cannot
+   disagree. No plane geometry and no World Lab authoring: sculpting the terrain moves collision with it. `floorAt` takes the
+   highest of the terrain and any piece under her, so she walks from road onto a house floor, or up a crate, without a seam.
 4. **Old 2D collision as extruded pieces**: converted at load; a parity test walks every Woodland puzzle and asset both ways
    and the answers must match (heights, stops) before the old walker is removed. Woodland byte-identical as always.
 5. **Walking lines and junctions** (see the lines plan) sit on top: a line sets z, level and camera; an Action at a junction moves
@@ -58,6 +61,11 @@ by its face normals, not by a tag; a piece may be tagged *Door* (gated by a flag
 - **Parity (stage 4)** is the risky part: the old code has years of special cases (stacking, pushing, carrying, mechanisms,
   support surfaces, cart rails). Convert asset by asset, behind a per-asset switch, and compare.
 - Concave pieces need splitting into convex ones; the importer warns and offers to split.
-- Terrain authoring: how a plane is drawn in World Lab (corners + height, or a heightfield per section) is still to decide.
+- Terrain authoring: settled. The terrain's own height function is the collision surface (stage 3), nothing new to author.
+- **Seeing it (agreed 16 Dec):** pieces are drawn as wire in Asset Lab (stage 2) and in the game with a Menu toggle (*Show collision*,
+  stage 2), terrain included from stage 3. **Levels:** floors stacked in height just work (`floorAt` finds the surface under her
+  feet within a step; stairs, ramps and upper floors need no tags); walking lines (stage 5) choose which depth and floor she follows.
+- Stage 1 as built: `floorAt(x, z, y, maxStep)`, `ceilingAt`, `blocked`, `move` (feet raised to the floor under her leading edge so
+  a ramp is not a wall); walkable slope ≤ 60°; a flat plane gets 4 cm of thickness.
 - Budget: aim for ≤ 200 candidate pieces tested per frame, measured on the iPhone before stage 4.
 - What happens to the shapes PR #231 made from a collision file: **Remove** on the object clears them.
