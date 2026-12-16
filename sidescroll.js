@@ -22254,6 +22254,13 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       jumpVelocity -= JUMP_GRAVITY * dt;
       airborneWorldY += jumpVelocity * dt;
       const currentRootX = camera.x + character.screenOffsetX;
+      if (jumpVelocity > 0) { // rising: an upper floor or a roof of a 3D object stops her head (she falls from there)
+        const pcs = collisionPieces();
+        if (pcs) {
+          const headRoom = colliderWorld().height, lid = pcs.ceilingAt(currentRootX, character.z, previousCharacterWorldY + headRoom - 0.02);
+          if (airborneWorldY + headRoom > lid) { airborneWorldY = Math.max(previousCharacterWorldY, lid - headRoom); jumpVelocity = 0; }
+        }
+      }
       jumpOffset = airborneWorldY - playSurfaceYAt(currentRootX);
     }
 

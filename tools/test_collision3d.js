@@ -144,6 +144,7 @@ function house() {
   ok('game: a wall stops her', near(g.blocked(5, 9, 0, 0, body), 8 - 0.25 + 0) || g.blocked(5, 9, 0, 0, body) < 8);
   house.x = 30; g.sync(30);
   ok('game: the pieces move with the copy', g.floorAt(10, 0, 5) === null && near(g.floorAt(30, 0, 5).y, 1));
+  ok('game: the underside of a piece above a point is found; open sky is not', near(g.ceilingAt(30, 0, -0.5), 0) && g.ceilingAt(30, 0, 0.5) === Infinity && g.ceilingAt(5, 0, -0.5) === Infinity);
   g.sync(200);
   ok('game: far copies are dropped', g.count() === 0);
   g.sync(30); g.setTerrain((x, z) => x < 100 ? 0.01 * x : null);
