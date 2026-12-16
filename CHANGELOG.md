@@ -4,6 +4,9 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 `docs/patch-notes/`; history before that is in `docs/archive/SIDESCROLL_TASKS.md`.
 
 ## Unreleased
+- **Collision plan (3D).** `docs/COLLISION_PLAN.md`: one 3D collision world (imported 3D objects and terrain first, the old
+  side-on shapes extruded later). The collision file on a 3D object is now only kept (published, backed up); it no longer
+  makes flat collision shapes, which were slow and lost depth. **Remove** takes away the file and the shapes an earlier version made.
 - **Collision from a model (3D objects).** Asset Lab → a 3D object → **Collision → + Collision from a model (.glb)**:
   a separate `.glb` of simple pieces (floors, walls, steps, ramps) in the same position as the picture. Each piece becomes
   a side-on collision shape in the game's existing collision, so floors, upper floors and ramps can be stood on and walls

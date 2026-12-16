@@ -9,6 +9,12 @@ Last reviewed: 24 November 2026 (intro sequence is the current focus; objects, I
 ---
 
 ## Now
+- **3D collision (agreed direction 16 Dec):** `docs/COLLISION_PLAN.md` — one 3D collision world; the old side-on shapes become extruded pieces later.
+  - [ ] Stage 1: `collision3d.js` (pure + tests): hulls, extruding a side-on polygon, grid, floorAt / blocked / ceilingAt.
+  - [ ] Stage 2: imported 3D objects bake their collision file to pieces and the game uses them (Asset Lab shows wire pieces).
+  - [ ] Stage 3: terrain as plane geometry through the same queries.
+  - [ ] Stage 4: old 2D collision converted to extruded pieces, with a Woodland parity test.
+  - [ ] Stage 5: walking lines and junctions (a line sets depth, level and camera; Action at a junction moves her to another line).
 - **Projects (agreed 11 Dec):** `docs/PROJECTS_PLAN.md` — stages 0–4 as PRs merged in order (decisions in §5).
   - [x] Stage 0: the Woodland-unchanged check (`tools/test_woodland.js`, on every pull request) (11 Dec).
   - [x] Stage 1: the project list, the picker on the start screen, `?project=` carried between pages, the project badge (11 Dec).
@@ -153,9 +159,8 @@ mesh parts and skin are the character's own; abilities come from a shared list.
 ---
 
 ## Needs iPhone testing
-- [ ] **Collision from a model.** Asset Lab → your house → Collision → load the collision `.glb`. The Collision section
-  below shows the shapes. Place the house in the game: she stands on its floors and steps, walls stop her, and she can
-  go up a ramp or stairs (a gap is needed in the upper floor). Publish (Assets) and check another device.
+- [ ] **Collision file.** Asset Lab → your house → Collision → **Remove**: the file and any shapes the first version made
+  are gone (the Collision section below is back to what you had), and Asset Lab is smooth again. Loading a file only keeps it.
 - [ ] **Front ground.** In the second project: Menu → Terrain → **Front ground** → pick your road under *This 10 m*,
   **Copy to next section** a few times, Save. Walk and run along it: feet on the pavement, no holes at the front or at
   either end, far ground meets the back. Set *Height* if it sits high or low. Publish (Assets and World) and check

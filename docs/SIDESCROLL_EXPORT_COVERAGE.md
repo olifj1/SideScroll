@@ -35,7 +35,7 @@
 
 ## 12 December 2026 — 3D scene objects (3D PR 3)
 - A 3D object's `art.collision {model, name, pieces}` (a collision `.glb` in the artwork database, `image-model-…`) is backed up with
-  the artwork and published with the Assets area (`assets/<name>-<hash>.glb`); its shapes are in `sidescroll.asset-collisions.v1`.
+  the artwork and published with the Assets area (`assets/<name>-<hash>.glb`); it is only kept for the planned 3D collision (`docs/COLLISION_PLAN.md`).
 - An imported asset's art may be `{kind:'shapes3d', width, height (mm, side-on), shade, parts}` (objects3d.js) in
   `sidescroll.asset-library.v1`, so it is published, backed up and restored with the Assets area. Pages without the 3D scripts
   keep its parts as plain data (asset-library.js `plainPart`). Pictures on its shapes are artwork-database images (`image-…`,
