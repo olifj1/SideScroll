@@ -71,6 +71,19 @@ ok('route: none to an unconnected line', W.route([...all, { id: 'island', from: 
     ok('game: …and offered once it is', h.actionLabel(10) === 'Go in');
     store.v = saved;
   }
+  {
+    const saved = store.v;
+    store.v = JSON.stringify({ lines: [{ id: 'a', from: P(10, 0, 0), to: P(14, 0, -3), exitFrom: true }, { id: 'c', from: P(30, 0, 0), to: P(34, 0, -3) }],
+      pads: [{ id: 'p', label: 'Go', x: 10, half: 1, line: 'a', end: 'from' }, { id: 'q', label: 'Go', x: 30, half: 1, line: 'c', end: 'from' }] });
+    let hx = 10;
+    const h = G.create({ x: () => hx, setX: v => { hx = v; }, speed: () => 1, active: () => true });
+    h.act(10); hx = 9.9; h.update(0.016, hx);
+    ok('game: an open start lets her step straight back off the end she was put on', h.onLine() === null);
+    hx = 30; const c = G.create({ x: () => hx, setX: v => { hx = v; }, speed: () => 1, active: () => true });
+    c.act(30); hx = 29.9; const o = c.update(0.016, hx);
+    ok('game: a closed start still holds her there', c.onLine() === 'c' && o.clampX === 30);
+    store.v = saved;
+  }
   ok('game: Action puts her on the line, at its end', g.act(9.5) === true && g.onLine() === 'in' && x === 10);
   g.update(0.05, x); // still at the start end: no junction yet
   ok('game: not thrown off the line she was put on', g.onLine() === 'in');
