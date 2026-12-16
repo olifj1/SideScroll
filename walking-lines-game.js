@@ -8,7 +8,7 @@
  * decides her depth, height and camera). A line that `auto`-walks, or runs straight at the camera (no screen direction), walks her
  * from end to end by itself with the walking animation. At an end: one way on = taken at once; several = an Action menu;
  * none = `exitFrom` / `exitTo` lets her off onto the free path, otherwise she stops at the end.
- * api: {flags() (story flags, for a pad's condition), x() (her world x), screenOffsetX... not needed, setX(x) (move her), speed() (m/s), active() (false while editing / locked), onHeight}.
+ * api: {placed() (placed copies [{id, asset, x, z}] for object lines), flags() (story flags, for a pad's condition), x() (her world x), screenOffsetX... not needed, setX(x) (move her), speed() (m/s), active() (false while editing / locked), onHeight}.
  * Nothing runs unless a line or pad exists, so a project without any is untouched. */
 (function (root) {
   'use strict';
@@ -30,16 +30,38 @@
       const condition = L?.normaliseCondition ? L.normaliseCondition(p.condition) : null; // only if (story flags)
       pads.push({ id: p.id, label: String(p.label || 'Go').slice(0, 24), x: num(p.x), half: Math.max(0.2, num(p.half, 0.8)), line: p.line, end: p.end === 'to' ? 'to' : 'from', ...(condition ? { condition } : {}) });
     }
-    return { lines, pads };
+    const objects = {};
+    for (const [name, o] of Object.entries(raw?.objects && typeof raw.objects === 'object' ? raw.objects : {})) {
+      const c = o && (o.lines || o.pads) ? clean({ lines: o.lines, pads: o.pads }) : null; // object-owned: coordinates from the copy's floor point
+      if (c && (c.lines.length || c.pads.length)) objects[name] = c;
+    }
+    return Object.keys(objects).length ? { lines, pads, objects } : { lines, pads };
   }
   function create(api) {
     let data = { lines: [], pads: [] }, readStamp = null;
-    const by = id => data.lines.find(l => l.id === id) || null;
+    // The lines and pads in force: the world's own, plus each placed copy's object lines moved to where that copy stands.
+    let all = { lines: [], pads: [] }, allSig = null, ver = 0;
+    function refresh() {
+      if (!data.objects) { if (allSig !== 'n' + ver) { allSig = 'n' + ver; all = { lines: data.lines, pads: data.pads }; } return; }
+      const objs = data.objects, placed = objs && api.placed ? api.placed().filter(o => objs[o.asset]) : [];
+      const sig = placed.map(o => `${o.asset}@${o.id}:${o.x.toFixed(2)},${o.z.toFixed(2)}`).join('|') + '#' + ver;
+      if (sig === allSig) return;
+      allSig = sig;
+      const lines = data.lines.slice(), pads = data.pads.slice();
+      const mv = (p, o) => ({ x: p.x + o.x, y: p.y, z: p.z + o.z });
+      for (const o of placed) {
+        const def = objs[o.asset];
+        for (const l of def.lines) lines.push({ ...l, id: `${o.id}:${l.id}`, from: mv(l.from, o), to: mv(l.to, o) });
+        for (const p of def.pads) pads.push({ ...p, id: `${o.id}:${p.id}`, line: `${o.id}:${p.line}`, x: p.x + o.x });
+      }
+      all = { lines, pads };
+    }
+    const by = id => all.lines.find(l => l.id === id) || null;
     function load() {
       let text = null;
       try { text = localStorage.getItem(KEY); } catch (_) { /* none */ }
       if (text === readStamp) return;
-      readStamp = text;
+      readStamp = text; allSig = null; ver++;
       try { data = clean(text ? JSON.parse(text) : null); } catch (_) { data = { lines: [], pads: [] }; }
     }
     load();
@@ -71,12 +93,12 @@
       }
       document.body.appendChild(menu);
     }
-    function padHere(x) { return data.pads.find(p => Math.abs(x - p.x) <= p.half && (!p.condition || !L?.conditionMet || L.conditionMet(p.condition, api.flags?.() || {}))) || null; }
+    function padHere(x) { refresh(); return all.pads.find(p => Math.abs(x - p.x) <= p.half && (!p.condition || !L?.conditionMet || L.conditionMet(p.condition, api.flags?.() || {}))) || null; }
     // Called each frame after her move. dt s, x her world x. Returns {clampX?} and fills view.
     function update(dt, x) {
-      load();
+      load(); refresh();
       view.cam = null;
-      if (!data.lines.length || !api.active()) { if (line) leave(); view.z = 0; view.y = 0; return {}; }
+      if (!all.lines.length || !api.active()) { if (line) leave(); view.z = 0; view.y = 0; return {}; }
       if (!line) { view.z = 0; view.y = 0; return {}; }
       const dir = W.screenDir(line);
       let out = {};
@@ -92,7 +114,7 @@
       if (!ready && endName === (t0 === 0 ? 'from' : 'to')) { if (!walkT) out.clampX = line[endName].x; endName = null; }
       if (endName) {
         t = endName === 'from' ? 0 : 1;
-        const j = W.atJunction(data.lines, line, endName);
+        const j = W.atJunction(all.lines, line, endName);
         if (j.kind === 'auto') put(j.next.line, j.next.end);
         else if (j.kind === 'choice') { showMenu(j.options); if (!walkT) out.clampX = endName === 'from' ? line.from.x : line.to.x; }
         else if (line[endName === 'from' ? 'exitFrom' : 'exitTo']) leave();
@@ -113,7 +135,7 @@
     }
     // Action: a pad's label while standing on one (not on a line), else null.
     function actionLabel(x) {
-      if (!data.pads.length || !api.active() || line) return null;
+      if (!api.active() || line) return null;
       const p = padHere(x); return p ? p.label : null;
     }
     function act(x) {
@@ -122,7 +144,7 @@
       if (!l) return false;
       put(l, p.end); return true;
     }
-    return { update, forced, actionLabel, act, view, hasAny: () => data.lines.length > 0, onLine: () => line ? line.id : null,
+    return { update, forced, actionLabel, act, view, hasAny: () => data.lines.length > 0 || !!data.objects, onLine: () => line ? line.id : null,
       support: x => (line && api.active() ? { offset: W.pointAt(line, walkT ? t : Math.max(0, Math.min(1, (x - line.from.x) / (line.to.x - line.from.x || 1)))).y, z: view.z } : null),
       reload: () => { readStamp = null; load(); } };
   }

@@ -13,7 +13,7 @@
   const W = window.SideScrollWalkingLines;
 
   let data = { lines: [], pads: [] };
-  const view = { page: 'list', id: null };
+  const view = { page: 'list', id: null, owner: '' }; // owner '' = the world's own lines; else an asset name (object lines, coordinates from each copy's floor point)
   let tapping = null; // {label, done(x)} while "Set by tap" waits for a tap on the scene
 
   const el = (tag, props = {}, ...children) => {
@@ -43,14 +43,22 @@
     try { data = Game.clean(text ? JSON.parse(text) : null); } catch (_) { data = { lines: [], pads: [] }; }
   }
   function save(rerender = true) {
+    tidy();
     try { localStorage.setItem(KEY, JSON.stringify(data)); stamp = localStorage.getItem(KEY); } catch (_) { /* full */ }
     host.reload();
     if (rerender) render();
   }
-  const lineById = id => data.lines.find(l => l.id === id) || null;
-  const padById = id => data.pads.find(p => p.id === id) || null;
+  // The lines and pads being edited: the world's, or the open object's (made on first use, dropped again when empty).
+  const bag = () => view.owner ? ((data.objects ||= {})[view.owner] ||= { lines: [], pads: [] }) : data;
+  const tidy = () => { if (data.objects) { for (const k of Object.keys(data.objects)) if (!data.objects[k].lines.length && !data.objects[k].pads.length) delete data.objects[k]; if (!Object.keys(data.objects).length) delete data.objects; } };
+  const lineById = id => bag().lines.find(l => l.id === id) || null;
+  const padById = id => bag().pads.find(p => p.id === id) || null;
+  const copiesOf = () => (host.nearbyAssets().find(a => a.asset === view.owner)?.copies) || [];
+  // An absolute x → the editor's x: from the nearest copy's floor point for object lines.
+  const nearestCopy = x => copiesOf().reduce((b, c) => (!b || Math.abs(c.x - x) < Math.abs(b.x - x) ? c : b), null);
+  const toEdit = x => { const c = view.owner ? nearestCopy(x) : null; return c ? x - c.x : x; };
   const newId = prefix => `${prefix}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
-  const lineName = l => l.name || `Line ${data.lines.indexOf(l) + 1}`;
+  const lineName = l => l.name || `Line ${bag().lines.indexOf(l) + 1}`;
   const go = (page, id = null) => { view.page = page; view.id = id; tapping = null; render(); };
 
   function num(value, step, onchange) {
@@ -78,26 +86,32 @@
 
   // ---- pages ------------------------------------------------------------------------------
   function listPage() {
-    const px = host.playerX();
-    const out = [help('Lines are routes she walks off the flat path (a path to a door, stairs, a road into the scene). Pads are the places on the path where Action puts her on one.')];
+    const px = toEdit(host.playerX());
+    const assets = host.nearbyAssets();
+    const known = new Map(assets.map(a => [a.asset, a.label]));
+    for (const k of Object.keys(data.objects || {})) if (!known.has(k)) known.set(k, k);
+    const sel = el('select', {}, el('option', { value: '', text: 'The world (the flat path)', selected: !view.owner }),
+      ...[...known].map(([k, label]) => el('option', { value: k, text: `${label}${data.objects?.[k] ? ' ●' : ''}`, selected: k === view.owner })));
+    sel.addEventListener('change', () => { view.owner = sel.value; render(); });
+    const out = [field('Lines belong to', sel), view.owner ? help('Object lines are set up once and appear on every copy of this object: x and depth are from the copy\'s floor point, height is above it. Stand near a copy to edit; 3D objects only.') : null, help('Lines are routes she walks off the flat path (a path to a door, stairs, a road into the scene). Pads are the places on the path where Action puts her on one.')];
     out.push(row(el('h4', { text: 'Lines' }), btn('+ Line here', () => {
       const l = { id: newId('wl'), name: '', label: '', from: { x: r2(px), y: 0, z: 0 }, to: { x: r2(px + 4), y: 0, z: -3 }, camera: 'fixed', auto: false, exitFrom: false, exitTo: false };
-      data.lines.push(l); save(false); go('line', l.id);
+      bag().lines.push(l); save(false); go('line', l.id);
     })));
-    if (!data.lines.length) out.push(help('No lines yet.'));
-    for (const l of data.lines) {
+    if (!bag().lines.length) out.push(help('No lines yet.'));
+    for (const l of bag().lines) {
       const dir = W.screenDir(l);
       out.push(btn(`${lineName(l)} · ${dir === 0 ? 'toward / away from camera' : dir > 0 ? 'runs right' : 'runs left'}${l.auto ? ' · auto' : ''}`, () => go('line', l.id), 'sidescroll-story-listbtn'));
     }
     out.push(row(el('h4', { text: 'Pads' }), btn('+ Pad here', () => {
-      if (!data.lines.length) return;
-      const l = data.lines[0];
+      if (!bag().lines.length) return;
+      const l = bag().lines[0];
       const p = { id: newId('wp'), label: 'Go', x: r2(px), half: 0.8, line: l.id, end: 'from' };
-      data.pads.push(p); save(false); go('pad', p.id);
+      bag().pads.push(p); save(false); go('pad', p.id);
     })));
-    if (!data.lines.length) out.push(help('Add a line first, then a pad that leads onto it.'));
-    else if (!data.pads.length) out.push(help('No pads yet.'));
-    for (const p of data.pads) {
+    if (!bag().lines.length) out.push(help('Add a line first, then a pad that leads onto it.'));
+    else if (!bag().pads.length) out.push(help('No pads yet.'));
+    for (const p of bag().pads) {
       const l = lineById(p.line);
       out.push(btn(`${p.label} · x ${r2(p.x)} → ${l ? lineName(l) : '?'}`, () => go('pad', p.id), 'sidescroll-story-listbtn'));
     }
@@ -110,7 +124,7 @@
     return el('div', { class: 'sidescroll-story-group' },
       el('strong', { text: name }),
       row(field('Across x', num(p.x, 0.5, v => set('x', v))), field('Height y', num(p.y, 0.25, v => set('y', v))), field('Depth z', num(p.z, 0.5, v => set('z', v)))),
-      row(tapButton(`Set ${name.toLowerCase()} by tap`, x => { p.x = r2(x); save(); }), btn('Here', () => { p.x = r2(host.playerX()); save(); })));
+      row(tapButton(`Set ${name.toLowerCase()} by tap`, x => { p.x = r2(toEdit(x)); save(); }), btn('Here', () => { p.x = r2(toEdit(host.playerX())); save(); })));
   }
 
   function linePage() {
@@ -127,15 +141,15 @@
       check('Walks her along by itself (stairs)', l.auto, v => { l.auto = v; save(false); }),
       check('Open start: she steps off onto the path', l.exitFrom, v => { l.exitFrom = v; save(false); }),
       check('Open end: she steps off onto the path', l.exitTo, v => { l.exitTo = v; save(false); }),
-      row(btn('Reverse', () => { [l.from, l.to] = [l.to, l.from]; [l.exitFrom, l.exitTo] = [l.exitTo, l.exitFrom]; for (const p of data.pads.filter(q => q.line === l.id)) p.end = p.end === 'from' ? 'to' : 'from'; save(); }),
+      row(btn('Reverse', () => { [l.from, l.to] = [l.to, l.from]; [l.exitFrom, l.exitTo] = [l.exitTo, l.exitFrom]; for (const p of bag().pads.filter(q => q.line === l.id)) p.end = p.end === 'from' ? 'to' : 'from'; save(); }),
         btn('Add a pad at its start', () => {
           const p = { id: newId('wp'), label: l.label || 'Go', x: r2(l.from.x), half: 0.8, line: l.id, end: 'from' };
-          data.pads.push(p); save(false); go('pad', p.id);
+          bag().pads.push(p); save(false); go('pad', p.id);
         }),
         btn('Delete line', () => {
-          const n = data.pads.filter(p => p.line === l.id).length;
+          const n = bag().pads.filter(p => p.line === l.id).length;
           if (!window.confirm(`Delete ${lineName(l)}${n ? ` and its ${n} pad${n === 1 ? '' : 's'}` : ''}?`)) return;
-          data.lines = data.lines.filter(q => q !== l); data.pads = data.pads.filter(p => p.line !== l.id); save(false); go('list');
+          const b = bag(); b.lines = b.lines.filter(q => q !== l); b.pads = b.pads.filter(p => p.line !== l.id); save(false); go('list');
         }, 'danger'))
     ];
   }
@@ -143,7 +157,7 @@
   function padPage() {
     const p = padById(view.id);
     if (!p) return go('list');
-    const sel = el('select', {}, ...data.lines.map(l => el('option', { value: l.id, text: lineName(l), selected: l.id === p.line })));
+    const sel = el('select', {}, ...bag().lines.map(l => el('option', { value: l.id, text: lineName(l), selected: l.id === p.line })));
     sel.addEventListener('change', () => { p.line = sel.value; save(); });
     const endSel = el('select', {}, el('option', { value: 'from', text: 'Start of the line', selected: p.end === 'from' }), el('option', { value: 'to', text: 'End of the line', selected: p.end === 'to' }));
     endSel.addEventListener('change', () => { p.end = endSel.value; save(); });
@@ -154,9 +168,9 @@
       field('At its', endSel),
       row(field('Pad centre x', num(p.x, 0.5, v => { p.x = v; save(); })), field('Half width', num(p.half, 0.25, v => { p.half = Math.max(0.2, v); save(); }))),
       window.SideScrollLogicKit ? window.SideScrollLogicKit.conditionField(p.condition || null, c => { if (c) p.condition = c; else delete p.condition; save(); }, { title: 'Only if', flags: host.flags(), editing: true }) : null,
-      row(tapButton('Set pad by tap', x => { p.x = r2(x); save(); }), btn('Here', () => { p.x = r2(host.playerX()); save(); }),
+      row(tapButton('Set pad by tap', x => { p.x = r2(toEdit(x)); save(); }), btn('Here', () => { p.x = r2(toEdit(host.playerX())); save(); }),
         btn('At the line end', () => { const l = lineById(p.line); if (l) { p.x = r2(l[p.end].x); save(); } })),
-      btn('Delete pad', () => { data.pads = data.pads.filter(q => q !== p); save(false); go('list'); }, 'danger')
+      btn('Delete pad', () => { const b = bag(); b.pads = b.pads.filter(q => q !== p); save(false); go('list'); }, 'danger')
     ];
   }
 
@@ -188,29 +202,40 @@
       ctx.fillStyle = colour; ctx.fillText(txt, x - tw / 2 + 6, y - 6);
     };
     const at = p => host.project(p.x, host.groundY(p.x) + (p.y || 0), p.z || 0);
-    for (const l of data.lines) {
-      const a = at(l.from), b = at(l.to);
-      if (!a || !b) continue;
-      const open = view.page === 'line' && view.id === l.id;
-      ctx.strokeStyle = open ? '#ffd166' : 'rgba(255,214,120,.75)'; ctx.lineWidth = open ? 4 : 2.5; ctx.setLineDash(l.auto ? [8, 6] : []);
-      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.fillStyle = '#9ff0c8'; ctx.beginPath(); ctx.arc(a.x, a.y, 6, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#ff9f9f'; ctx.beginPath(); ctx.arc(b.x, b.y, 6, 0, Math.PI * 2); ctx.fill();
-      const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, ang = Math.atan2(b.y - a.y, b.x - a.x);
-      ctx.fillStyle = '#ffd166'; ctx.beginPath();
-      ctx.moveTo(mx + Math.cos(ang) * 8, my + Math.sin(ang) * 8);
-      ctx.lineTo(mx + Math.cos(ang + 2.5) * 8, my + Math.sin(ang + 2.5) * 8);
-      ctx.lineTo(mx + Math.cos(ang - 2.5) * 8, my + Math.sin(ang - 2.5) * 8); ctx.fill();
-      tag(lineName(l), mx, my - 4, '#ffe9b0');
-    }
-    for (const p of data.pads) {
-      const a = host.project(p.x - p.half, host.groundY(p.x - p.half), 0), b = host.project(p.x + p.half, host.groundY(p.x + p.half), 0);
-      if (!a || !b) continue;
-      const open = view.page === 'pad' && view.id === p.id;
-      ctx.strokeStyle = open ? '#9ff0c8' : 'rgba(159,240,200,.8)'; ctx.lineWidth = open ? 6 : 4;
-      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
-      tag(`▣ ${p.label}`, (a.x + b.x) / 2, a.y - 4, '#d9ffec');
+    const drawSet = (set, dx, dz, dim, openOwner) => {
+      const shift = p => ({ x: p.x + dx, y: p.y, z: (p.z || 0) + dz });
+      ctx.globalAlpha = dim ? 0.55 : 1;
+      for (const l of set.lines) {
+        const a = at(shift(l.from)), b = at(shift(l.to));
+        if (!a || !b) continue;
+        const open = openOwner && view.page === 'line' && view.id === l.id;
+        ctx.strokeStyle = open ? '#ffd166' : 'rgba(255,214,120,.75)'; ctx.lineWidth = open ? 4 : 2.5; ctx.setLineDash(l.auto ? [8, 6] : []);
+        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = '#9ff0c8'; ctx.beginPath(); ctx.arc(a.x, a.y, 6, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ff9f9f'; ctx.beginPath(); ctx.arc(b.x, b.y, 6, 0, Math.PI * 2); ctx.fill();
+        const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, ang = Math.atan2(b.y - a.y, b.x - a.x);
+        ctx.fillStyle = '#ffd166'; ctx.beginPath();
+        ctx.moveTo(mx + Math.cos(ang) * 8, my + Math.sin(ang) * 8);
+        ctx.lineTo(mx + Math.cos(ang + 2.5) * 8, my + Math.sin(ang + 2.5) * 8);
+        ctx.lineTo(mx + Math.cos(ang - 2.5) * 8, my + Math.sin(ang - 2.5) * 8); ctx.fill();
+        tag(set.lines.indexOf(l) >= 0 && l.name ? l.name : `Line ${set.lines.indexOf(l) + 1}`, mx, my - 4, '#ffe9b0');
+      }
+      for (const p of set.pads) {
+        const x = p.x + dx;
+        const a = host.project(x - p.half, host.groundY(x - p.half), dz), b = host.project(x + p.half, host.groundY(x + p.half), dz);
+        if (!a || !b) continue;
+        const open = openOwner && view.page === 'pad' && view.id === p.id;
+        ctx.strokeStyle = open ? '#9ff0c8' : 'rgba(159,240,200,.8)'; ctx.lineWidth = open ? 6 : 4;
+        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+        tag(`▣ ${p.label}`, (a.x + b.x) / 2, a.y - 4, '#d9ffec');
+      }
+      ctx.globalAlpha = 1;
+    };
+    drawSet(data, 0, 0, !!view.owner, !view.owner);
+    for (const a of host.nearbyAssets()) { // object lines, on every copy
+      const set = data.objects?.[a.asset];
+      if (set) for (const c of a.copies) drawSet(set, c.x, c.z, !!view.owner && view.owner !== a.asset, view.owner === a.asset);
     }
     if (tapping) tag('Tap where it goes', ctx.canvas.width / 2 / (window.devicePixelRatio || 1), 40, '#ffd166');
     ctx.restore();
