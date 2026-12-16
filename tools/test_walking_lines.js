@@ -37,6 +37,7 @@ ok('route: none to an unconnected line', W.route([...all, { id: 'island', from: 
 
 // The game side (walking-lines-game.js): pads, entering a line, a junction, auto stairs, leaving
 {
+  global.window = global; require(require('path').join(__dirname, '..', 'logic-core.js')); delete global.window; // puts SideScrollLogic on globalThis, as the page does
   const G = require(require('path').join(__dirname, '..', 'walking-lines-game.js'));
   const store = { v: JSON.stringify({ lines: [
     { id: 'in', from: P(10, 0, 0), to: P(14, 0, -3), camera: 'follow' },
@@ -50,6 +51,15 @@ ok('route: none to an unconnected line', W.route([...all, { id: 'island', from: 
   ok('game: bad lines and pads are dropped', G.clean(JSON.parse(store.v)).lines.length === 3 && G.clean(JSON.parse(store.v)).pads.length === 1);
   ok('game: no pad away from the door', g.actionLabel(30) === null);
   ok('game: pad label by the door', g.actionLabel(9.5) === 'Go in');
+  {
+    const saved = store.v; let flags = {};
+    store.v = JSON.stringify({ lines: [{ id: 'in', from: P(10, 0, 0), to: P(14, 0, -3) }], pads: [{ id: 'd', label: 'Go in', x: 10, half: 1, line: 'in', end: 'from', condition: { flag: 'has-key', when: 'set' } }] });
+    const h = G.create({ x: () => 10, setX() {}, speed: () => 1, active: () => true, flags: () => flags });
+    ok('game: a pad with an only-if is hidden until its flag is set', h.actionLabel(10) === null && h.act(10) === false);
+    flags = { 'has-key': true };
+    ok('game: …and offered once it is', h.actionLabel(10) === 'Go in');
+    store.v = saved;
+  }
   ok('game: Action puts her on the line, at its end', g.act(9.5) === true && g.onLine() === 'in' && x === 10);
   g.update(0.05, x); // still at the start end: no junction yet
   ok('game: not thrown off the line she was put on', g.onLine() === 'in');

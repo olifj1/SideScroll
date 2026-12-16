@@ -153,6 +153,7 @@
       field('Puts her on', sel),
       field('At its', endSel),
       row(field('Pad centre x', num(p.x, 0.5, v => { p.x = v; save(); })), field('Half width', num(p.half, 0.25, v => { p.half = Math.max(0.2, v); save(); }))),
+      window.SideScrollLogicKit ? window.SideScrollLogicKit.conditionField(p.condition || null, c => { if (c) p.condition = c; else delete p.condition; save(); }, { title: 'Only if', flags: host.flags(), editing: true }) : null,
       row(tapButton('Set pad by tap', x => { p.x = r2(x); save(); }), btn('Here', () => { p.x = r2(host.playerX()); save(); }),
         btn('At the line end', () => { const l = lineById(p.line); if (l) { p.x = r2(l[p.end].x); save(); } })),
       btn('Delete pad', () => { data.pads = data.pads.filter(q => q !== p); save(false); go('list'); }, 'danger')
