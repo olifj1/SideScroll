@@ -17979,7 +17979,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     for (const obj of supportSurfaceCandidates()) {
       const c = obj.collision;
       const depth = c.depth ?? 0.82;
-      if (Math.abs(obj.z - pathZ) > depth) continue;
+      if (Math.abs(obj.z - (character.z ?? pathZ)) > depth) continue;
       for (const x of sampleXs) {
         const offset = platformOffsetFor(obj, x, rootX);
         if (!Number.isFinite(offset) || offset > ceiling + 0.08) continue;
@@ -18048,7 +18048,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
         const c = obj.collision;
         if (!c) continue;
         const depth = c.depth ?? 0.8;
-        if (Math.abs(obj.z - pathZ) > depth) continue;
+        if (Math.abs(obj.z - (character.z ?? pathZ)) > depth) continue;
 
         // Do not skip an entire object merely because the capsule centre is on
         // one of its walkable ledges. Complex mountain assets can have a low
@@ -18106,7 +18106,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       const c = obj.collision;
       if (!c) continue;
       const depth = c.depth ?? 0.8;
-      if (Math.abs(obj.z - pathZ) > depth) continue;
+      if (Math.abs(obj.z - (character.z ?? pathZ)) > depth) continue;
 
       // Reachable supports were already folded into feetY above. Do not skip
       // this object now: higher neighbouring faces still need to block the body.
