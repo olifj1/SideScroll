@@ -22410,7 +22410,8 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     if (walkLines && !editLocked()) {
       const wl = walkLines.update(dt, camera.x + character.screenOffsetX);
       if (Number.isFinite(wl.clampX)) camera.x = wl.clampX - character.screenOffsetX;
-      character.z = walkLines.onLine() ? walkLines.view.z : pathZ;
+      const lineZ = walkLines.levelZ(); // on a line, easing off one, or keeping the depth of a line's end
+      character.z = lineZ !== null ? lineZ : pathZ;
     } else if (character.z !== pathZ) character.z = pathZ;
     const inPlaceWalk = !!(lineForce && lineForce.inPlace && !climbState);
     const cameraDelta = camera.x - previousCameraX;

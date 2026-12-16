@@ -25,7 +25,7 @@
       if (!l || typeof l.id !== 'string' || seen.has(l.id) || !l.from || !l.to) continue;
       seen.add(l.id);
       lines.push({ id: l.id, name: String(l.name || '').slice(0, 40), label: String(l.label || '').slice(0, 40), from: pt(l.from), to: pt(l.to), ...(Array.isArray(l.via) && l.via.length ? { via: l.via.slice(0, 12).map(pt) } : {}),
-        camera: l.camera === 'follow' ? 'follow' : 'fixed', auto: !!l.auto, exitFrom: !!l.exitFrom, exitTo: !!l.exitTo });
+        camera: l.camera === 'follow' ? 'follow' : 'fixed', auto: !!l.auto, exitFrom: !!l.exitFrom, exitTo: !!l.exitTo, ...(l.exitStay ? { exitStay: true } : {}) });
     }
     for (const p of Array.isArray(raw?.pads) ? raw.pads : []) {
       if (!p || typeof p.id !== 'string' || !seen.has(p.line)) continue;
@@ -70,13 +70,30 @@
     root.addEventListener?.('storage', e => { if (!e.key || e.key === KEY) load(); });
     let line = null, t = 0, t0 = 0, heading = 1, ready = false, menu = null, menuFor = null, walkT = false; // walkT: a straight-at-the-camera line, walked by time
     const view = { z: 0, y: 0, cam: null };
+    // Smooth hand-overs: stepping onto a line eases her depth and height in from where she was (`blend`), she walks to the line's start
+    // from where she pressed (`approach`), and stepping off eases them back to the path over FADE_M of walking (`fade`), or she keeps the
+    // end's depth (`stayZ`) when the line says so.
+    const BLEND_S = 0.45, FADE_M = 1.6;
+    let blend = null, approach = false, fade = null, fadeF = 1, stayZ = null, blendDy = 0;
     function autoOf(l) { return l.auto || W.screenDir(l) === 0; }
-    function put(l, end) {
+    function put(l, end, smooth) {
+      const from = { z: view.z, y: view.y };
       line = l; t = t0 = end === 'from' ? 0 : 1; heading = end === 'from' ? 1 : -1; ready = false; walkT = W.screenDir(l) === 0; closeMenu();
-      const ex = l[end].x; // she is put on the line's end (a short slide when the pad is a little way off)
-      if (!walkT && Math.abs(api.x() - ex) > 0.02) api.setX?.(ex);
+      fade = null; stayZ = null; blend = null; approach = false;
+      const ex = l[end].x;
+      if (smooth && !walkT) { // she walks onto the line from where she stands
+        const x = api.x();
+        approach = end === 'from' ? x < ex - 0.02 : x > ex + 0.02;
+        blend = { t: 0, z: from.z, y: from.y, x0: x };
+      } else if (!walkT && Math.abs(api.x() - ex) > 0.02) api.setX?.(ex); // a junction: she is put on the next line's end
     }
-    function leave() { line = null; walkT = false; closeMenu(); }
+    function leave(endName) {
+      if (line && endName) { // stepping off an end: keep its level for a moment (or its depth, if the line says so)
+        fade = { x0: api.x(), z: view.z, y: view.y, cam: line.camera === 'follow' }; fadeF = 0;
+        if (line.exitStay) stayZ = W.pointAt(line, endName === 'from' ? 0 : 1).z; // the end's own depth
+      }
+      line = null; walkT = false; blend = null; approach = false; closeMenu();
+    }
     function closeMenu() { if (menu) { menu.remove(); menu = null; menuFor = null; } }
     function showMenu(options) {
       const key = options.map(o => o.line.id).join('|');
@@ -100,9 +117,17 @@
     function update(dt, x) {
       load(); refresh();
       view.cam = null;
-      if (!all.lines.length || !api.active()) { if (line) leave(); view.z = 0; view.y = 0; return {}; }
-      if (!line) { view.z = 0; view.y = 0; return {}; }
-      const dir = W.screenDir(line);
+      if (!all.lines.length || !api.active()) { line = null; walkT = false; blend = null; approach = false; fade = null; stayZ = null; closeMenu(); view.z = 0; view.y = 0; return {}; }
+      if (!line) { // off a line: a step-off eases back to the path over a little walking, or keeps the end's depth
+        if (fade || stayZ !== null) {
+          const f = fade ? Math.min(1, Math.abs(x - fade.x0) / FADE_M) : 1, k = 1 - f;
+          fadeF = f; view.z = stayZ !== null ? stayZ : fade.z * k; view.y = fade ? fade.y * k : 0;
+          if (fade && fade.cam) view.cam = { dz: view.z, dy: 0 };
+          if (fade && f >= 1 && stayZ === null) fade = null;
+          return {};
+        }
+        view.z = 0; view.y = 0; return {};
+      }
       let out = {};
       if (walkT) {
         t += heading * api.speed() * dt / Math.max(0.01, W.length(line)); // no x change: the line is walked by time
@@ -110,13 +135,28 @@
         const span = line.to.x - line.from.x;
         t = (x - line.from.x) / span;
       }
-      if (!ready && Math.abs(t - t0) > 0.03) ready = true;
+      // Walking to the line's start from where she pressed the pad: no end rules until she has reached it; walking away cancels.
+      if (approach) {
+        const ex = line[t0 === 0 ? 'from' : 'to'].x;
+        if (!(t0 === 0 ? t < 0 : t > 1)) approach = false;
+        else if (Math.abs(x - ex) > Math.abs(blend ? blend.x0 - ex : 0) + 0.3) { line = null; walkT = false; blend = null; approach = false; closeMenu(); view.z = 0; view.y = 0; return out; }
+      }
+      const p = W.pointAt(line, t);
+      view.z = p.z; view.y = p.y;
+      if (blend) { // her depth and height ease in from where she stood
+        blend.t += dt;
+        const f = Math.min(1, blend.t / BLEND_S), e = f * f * (3 - 2 * f);
+        view.z = blend.z + (p.z - blend.z) * e; view.y = blend.y + (p.y - blend.y) * e;
+        if (f >= 1) blend = null;
+      }
+      blendDy = view.y - p.y;
+      if (!approach && !ready && Math.abs(t - t0) > 0.03) ready = true;
       // Arrived at an end? (not the one she was put on, until she has moved off it)
-      let endName = t <= 0 ? 'from' : (t >= 1 ? 'to' : null);
+      let endName = approach ? null : (t <= 0 ? 'from' : (t >= 1 ? 'to' : null));
       if (!ready && endName === (t0 === 0 ? 'from' : 'to')) {
         // Still on the end she was put on. Walking outward from an open end steps straight off; otherwise she is held there until she has moved along.
         const open = line[endName === 'from' ? 'exitFrom' : 'exitTo'];
-        if (!walkT && open && (endName === 'from' ? t < 0 : t > 1)) { leave(); view.z = 0; view.y = 0; return out; }
+        if (!walkT && open && (endName === 'from' ? t < 0 : t > 1)) { leave(endName); return out; }
         if (!walkT) out.clampX = line[endName].x;
         endName = null;
       }
@@ -125,13 +165,11 @@
         const j = W.atJunction(all.lines, line, endName);
         if (j.kind === 'auto') put(j.next.line, j.next.end);
         else if (j.kind === 'choice') { showMenu(j.options); if (!walkT) out.clampX = endName === 'from' ? line.from.x : line.to.x; }
-        else if (line[endName === 'from' ? 'exitFrom' : 'exitTo']) leave();
+        else if (line[endName === 'from' ? 'exitFrom' : 'exitTo']) leave(endName);
         else if (!walkT) out.clampX = endName === 'from' ? line.from.x : line.to.x;
-        if (!line) { view.z = 0; view.y = 0; return out; }
+        if (!line) return out; // stepped off: view stays at the end's level, and eases back from the next frame
       } else if (menu) closeMenu();
-      const p = W.pointAt(line, t);
-      view.z = p.z; view.y = p.y;
-      view.cam = W.cameraFor(line, t) ? { dz: p.z, dy: 0 } : null; // the game's camera already follows her height
+      view.cam = line && W.cameraFor(line, Math.max(0, Math.min(1, t))) ? { dz: view.z, dy: 0 } : null; // the game's camera already follows her height
       return out;
     }
     // While true the game walks her forward on its own (auto lines) — direction ±1 in x, or 0 with `inPlace` for a line straight back.
@@ -150,7 +188,7 @@
       if (line || !api.active()) return false;
       const p = padHere(x), l = p && by(p.line);
       if (!l) return false;
-      put(l, p.end); return true;
+      put(l, p.end, true); return true;
     }
     // The extra turn (radians, added to a body's heading) that makes a 3D body follow the line she is on.
     function yaw(facing) {
@@ -159,7 +197,9 @@
       return Math.atan(W.slopeAt(line, t));
     }
     return { update, forced, yaw, actionLabel, act, view, hasAny: () => data.lines.length > 0 || !!data.objects, onLine: () => line ? line.id : null,
-      support: x => (line && api.active() ? { offset: W.pointAt(line, walkT ? t : Math.max(0, Math.min(1, (x - line.from.x) / (line.to.x - line.from.x || 1)))).y, z: view.z } : null),
+      // The depth she stands at: on a line, easing off one, or kept after one; null = the flat path's.
+      levelZ: () => line || fade || stayZ !== null ? view.z : null,
+      support: x => (api.active() && (line || (fade && fadeF < 1)) ? { offset: line ? W.pointAt(line, walkT ? t : Math.max(0, Math.min(1, (x - line.from.x) / (line.to.x - line.from.x || 1)))).y + blendDy : fade.y * (1 - fadeF), z: view.z } : null),
       reload: () => { readStamp = null; load(); } };
   }
   const api = { create, clean, KEY };
