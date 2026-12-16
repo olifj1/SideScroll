@@ -34,5 +34,36 @@ ok('enter gives the joining end', W.enter(single.next).t === 0 && W.enter({ line
 ok('camera follows only on follow lines', W.cameraFor(road, 0.5) === null && W.cameraFor(stairs, 1).y === 3);
 ok('route: road to stairs through the shop door', JSON.stringify(W.route(all, 'roadW', 'stairs')) === JSON.stringify(['roadW', 'shop', 'stairs']), JSON.stringify(W.route(all, 'roadW', 'stairs')));
 ok('route: none to an unconnected line', W.route([...all, { id: 'island', from: P(100, 0, 0), to: P(110, 0, 0) }], 'roadW', 'island') === null);
+
+// The game side (walking-lines-game.js): pads, entering a line, a junction, auto stairs, leaving
+{
+  const G = require(require('path').join(__dirname, '..', 'walking-lines-game.js'));
+  const store = { v: JSON.stringify({ lines: [
+    { id: 'in', from: P(10, 0, 0), to: P(14, 0, -3), camera: 'follow' },
+    { id: 'up', from: P(14, 0, -3), to: P(17, 3, -3), auto: true, exitTo: true },
+    { id: 'back', from: P(10, 0, 0), to: P(10.05, 0, -4) }, { id: 'bad' }],
+    pads: [{ id: 'd', label: 'Go in', x: 10, half: 1, line: 'in', end: 'from' }, { id: 'x', label: 'Lost', x: 50, line: 'nope' }] }) };
+  global.localStorage = { getItem: () => store.v };
+  global.document = { createElement: () => ({ style: {}, addEventListener() {}, appendChild() {}, remove() {} }), body: { appendChild() {} } };
+  let x = 9.5;
+  const g = G.create({ x: () => x, setX: v => { x = v; }, speed: () => 1.5, active: () => true });
+  ok('game: bad lines and pads are dropped', G.clean(JSON.parse(store.v)).lines.length === 3 && G.clean(JSON.parse(store.v)).pads.length === 1);
+  ok('game: no pad away from the door', g.actionLabel(30) === null);
+  ok('game: pad label by the door', g.actionLabel(9.5) === 'Go in');
+  ok('game: Action puts her on the line, at its end', g.act(9.5) === true && g.onLine() === 'in' && x === 10);
+  g.update(0.05, x); // still at the start end: no junction yet
+  ok('game: not thrown off the line she was put on', g.onLine() === 'in');
+  x = 12; g.update(0.05, x);
+  ok('game: depth and camera follow the line', Math.abs(g.view.z + 1.5) < 1e-9 && g.view.cam && Math.abs(g.view.cam.dz + 1.5) < 1e-9);
+  ok('game: not forced to walk on a normal line', g.forced() === null);
+  x = 14.2; const r = g.update(0.05, x);
+  ok('game: one way on at the end is taken at once (the stairs)', g.onLine() === 'up' && r.clampX === undefined);
+  ok('game: stairs walk her on their own, to the right', g.forced() && g.forced().dir === 1);
+  x = 15.5; g.update(0.05, x);
+  ok('game: height rises along the stairs', Math.abs(g.view.y - 1.5) < 1e-9 && g.support(15.5).offset > 1.4);
+  x = 17.2; g.update(0.05, x);
+  ok('game: the open end lets her off the line', g.onLine() === null && g.view.z === 0);
+  ok('game: not active (editing) = no line', (() => { const h = G.create({ x: () => 10, setX() {}, speed: () => 1, active: () => false }); return h.act(9.5) === false && h.actionLabel(9.5) === null; })());
+}
 console.log((failed ? '✗' : '✓') + ' walking lines: ' + passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);

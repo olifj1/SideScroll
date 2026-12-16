@@ -133,6 +133,7 @@
     "sidescroll.story.timeline-view":                    { "area": "Settings", "scope": "local", "lab": "Game editor", "what": "Story timeline size (bar / half / full), collapsed or not, focus (game / timeline) and opacity (session storage)" },
     "sidescroll.puzzle-lab.ui.v1":                       { "area": "Settings", "scope": "local", "lab": "Puzzle Lab", "what": "Puzzle Lab panel state" },
 
+    "sidescroll.walking-lines.v1":                       { "area": "World", "scope": "content", "lab": "Game editor", "what": "Walking lines {lines, pads}: depth / height / camera along a line, Action pads and junctions" },
     "sidescroll.world.player-start.v1":                  { "area": "World", "scope": "content", "lab": "World Lab", "what": "Player start: where a new game begins (x, facing)" },
     "sidescroll.player.position.v1":                     { "area": "Progress", "scope": "progress", "lab": "Game", "what": "Player position" },
     "sidescroll.player.puzzle-state.v1":                 { "area": "Progress", "scope": "progress", "lab": "Game", "what": "Puzzle progress" },
