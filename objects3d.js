@@ -69,10 +69,11 @@
   }
   // Baked collision pieces: [[ [x, y, z] … ] …], each at most 26 points (the corners of a convex solid), at most 64 pieces,
   // in the object's own metres (docs/COLLISION_PLAN.md). Null when there are none.
+  const MAX_HULLS = 400;
   function cleanHulls(list) {
     if (!Array.isArray(list)) return null;
     const out = [];
-    for (const h of list.slice(0, 64)) {
+    for (const h of list.slice(0, MAX_HULLS)) {
       if (!Array.isArray(h)) continue;
       const pts = h.slice(0, 26).filter(q => Array.isArray(q) && q.length >= 3 && q.slice(0, 3).every(Number.isFinite)).map(q => [num(q[0], 0, -500, 500), num(q[1], 0, -500, 500), num(q[2], 0, -500, 500)]);
       if (pts.length >= 3) out.push(pts);
@@ -259,15 +260,23 @@
     const visual = (art.parts || []).find(p => p.shape === 'model');
     const base = visual ? modelMatrix(visual, false, false) : M.scale(1, 1, 1);
     const out = [];
+    // Each mesh is split into its separate solids; a solid that is not convex (a wall with a doorway, a floor with a stair hole)
+    // is rebuilt as boxes by collision-decompose.js, so openings stay open. Without that file, one hull per mesh.
+    const Dc = root.SideScrollCollisionDecompose;
+    const groups = [];
     for (const nd of model.nodes) {
-      const matrix = M.mul(base, nd.world), pts = [];
+      const matrix = M.mul(base, nd.world);
       for (const prim of nd.prims || []) {
-        const P = prim.mesh.positions;
+        const P = prim.mesh.positions, pts = [];
         for (let i = 0; i < P.length; i += 3) pts.push(M.point(matrix, [P[i], P[i + 1], P[i + 2]]));
+        if (Dc) for (const g of Dc.pieces(pts, Array.from(prim.mesh.indices))) groups.push(g); else groups.push(pts);
       }
+    }
+    for (const pts of groups) {
       if (pts.length < 3) continue;
       const keep = new Map();
-      for (const d of DIRS) {
+      if (pts.length <= 26) pts.forEach(q => { const r = q.map(v => Math.round(v * 1000) / 1000); keep.set(r.join(','), r); });
+      else for (const d of DIRS) {
         let best = pts[0], bd = -Infinity;
         for (const q of pts) { const v = q[0] * d[0] + q[1] * d[1] + q[2] * d[2]; if (v > bd) { bd = v; best = q; } }
         const r = best.map(v => Math.round(v * 1000) / 1000);
@@ -275,7 +284,7 @@
       }
       const list = [...keep.values()];
       if (list.length >= 3) out.push(list);
-      if (out.length >= 64) break;
+      if (out.length >= MAX_HULLS) break;
     }
     return out.length ? out : null;
   }

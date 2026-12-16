@@ -4,6 +4,7 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 `docs/patch-notes/`; history before that is in `docs/archive/SIDESCROLL_TASKS.md`.
 
 ## Unreleased
+- **3D collision: walls with doorways and floors with holes.** A collision model's parts were each turned into ONE solid block, so side walls, partitions and floors with a stair hole filled the whole house. Each part is now split into its separate solids, and a solid that is not convex is rebuilt as boxes (`collision-decompose.js`), so doorways and stair holes stay open. Up to 400 pieces. Asset Lab → Collision → **Remake pieces** rebuilds an object's pieces from its file.
 - **Asset Lab: faster with collision pieces shown.** The pieces outline no longer re-measures the whole 3D object every frame, which could stall the phone on a big model.
 - **Asset Lab: remove old flat collision shapes from a 3D object.** A 3D object that still has flat shapes from an earlier version now shows *Remove the old flat shapes* in its Collision area; its 3D pieces are kept.
 - **Walking lines (stage 5, the rules only).** `walking-lines.js` holds the agreed rules for walking along lines and junctions (Left / Right follow a line's on-screen direction, Action only where there is a real choice, stairs can walk themselves, the camera can follow a line). Tested on its own; not in the game yet.

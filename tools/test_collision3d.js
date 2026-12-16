@@ -177,5 +177,28 @@ function house() {
   ok('legacy crate: stops a walker, front and back of its depth only', w.blocked(-3, -0.5, 0, 0, body).hit !== null && w.blocked(-3, -0.5, 2, 0, body).hit === null);
   ok('legacy: empty def gives nothing', L.pieces(null, size).length === 0 && L.pieces({}, size).length === 0);
 }
+
+// Decompose: a collision model's meshes as convex solids; openings stay open
+{
+  const D = require(path.join(__dirname, '..', 'collision-decompose.js'));
+  // a closed box as 12 triangles
+  const boxMesh = (x0, y0, z0, x1, y1, z1, at = 0) => {
+    const P = [[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0], [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]];
+    const T = [0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 3, 7, 6, 3, 6, 2, 0, 4, 7, 0, 7, 3, 1, 2, 6, 1, 6, 5].map(i => i + at);
+    return { P, T };
+  };
+  const two = [boxMesh(0, 0, 0, 1, 1, 1, 0), boxMesh(5, 0, 0, 6, 1, 1, 8)];
+  const r2 = D.pieces([...two[0].P, ...two[1].P], [...two[0].T, ...two[1].T]);
+  ok('decompose: two separate boxes are two pieces', r2.length === 2, String(r2.length));
+  // an L-shaped solid made of two boxes sharing a face (not convex): one mesh built as the union outline is hard, so use a
+  // wall with a doorway: three boxes (left, right, lintel) merged into one mesh by shared vertices is the same as separate boxes;
+  // check the doorway stays open once pieces are in a world
+  const L = boxMesh(0, 0, 0, 1, 3, 0.2, 0), R = boxMesh(2, 0, 0, 3, 3, 0.2, 8), top = boxMesh(1, 2, 0, 2, 3, 0.2, 16);
+  const rd = D.pieces([...L.P, ...R.P, ...top.P], [...L.T, ...R.T, ...top.T]);
+  ok('decompose: boxes that touch stay solid and the opening is kept', rd.length >= 3);
+  const w = C.createWorld(); w.add('wall', rd.map(h => C.hull(h)).filter(Boolean));
+  ok('doorway: open below the lintel, blocked in the posts', w.blocked(1.3, 1.6, 0.1, 0, body).hit === null && w.blocked(-0.9, 0.5, 0.1, 0, body).hit !== null);
+  ok('decompose: convex solid stays one piece', D.pieces(boxMesh(0, 0, 0, 2, 2, 2).P, boxMesh(0, 0, 0, 2, 2, 2).T).length === 1);
+}
 console.log(`${failed ? '✗' : '✓'} collision3d: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

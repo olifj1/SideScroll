@@ -270,7 +270,7 @@
         kids.push(h('label', { className: 'o3-row', style: 'display:flex;gap:8px;align-items:center' }, h('input', { type: 'checkbox', checked: showWire(), on: { change: e => { setShowWire(e.target.checked); host.redraw(); } } }), h('span', { textContent: 'Show the pieces over the picture' })));
         kids.push(h('div', { className: 'o3-row' },
           h('button', { type: 'button', textContent: 'Replace file…', on: { click: () => collisionPicker.click() } }),
-          baked ? null : h('button', { type: 'button', textContent: 'Make pieces', on: { click: () => { if (!bakeCollision()) alert('The collision file is still loading, try again in a moment.'); } } }),
+          h('button', { type: 'button', textContent: baked ? 'Remake pieces' : 'Make pieces', on: { click: () => { if (!bakeCollision()) alert('The collision file is still loading, try again in a moment.'); } } }),
           h('button', { type: 'button', className: 'assetlab-danger', textContent: 'Remove', on: { click: () => {
             if (!confirm('Remove the collision file from this object? Collision shapes an earlier version made from it are removed too.')) return;
             write(a => { delete a.collision; });

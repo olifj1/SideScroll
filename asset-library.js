@@ -90,7 +90,7 @@
         out.model = t;
       }
       else if (k === 'hulls' && Array.isArray(v)) { // baked collision pieces (objects3d.js cleanHulls checks them)
-        out.hulls = v.slice(0, 64).map(h => Array.isArray(h) ? h.slice(0, 26).map(q => Array.isArray(q) ? q.slice(0, 3).map(Number) : []) : []);
+        out.hulls = v.slice(0, 400).map(h => Array.isArray(h) ? h.slice(0, 26).map(q => Array.isArray(q) ? q.slice(0, 3).map(Number) : []) : []);
       }
     }
     return out;
