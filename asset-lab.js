@@ -1305,6 +1305,27 @@
     }
   }
   // The cross (where the light comes from) and its reach on the stage.
+  // A 3D object's baked collision pieces (art.collision.hulls), seen side-on over its picture: each piece's outline.
+  function drawCollisionPieces(r) {
+    try { if (sessionStorage.getItem('sidescroll.assetlab.show-collision') === '0') return; } catch { /* shown */ }
+    const O = window.SideScrollObjects3D, entry = Lib?.get?.(state.asset.name), ar = r?.assetRenders?.[state.asset.name];
+    const hulls = entry && ar && O && Lib.isObject3D?.(entry) ? O.clean(entry.art).collision?.hulls : null;
+    if (!hulls) return;
+    const k = (ar.drawH / r.ppm) / O.naturalHeight(O.clean(entry.art)) * r.ppm, ox = ar.drawX + ar.drawW * .5, oy = ar.drawY + ar.drawH;
+    const hullOf = pts => {
+      pts = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+      const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+      const half = list => { const h = []; for (const p of list) { while (h.length >= 2 && cross(h[h.length - 2], h[h.length - 1], p) <= 0) h.pop(); h.push(p); } h.pop(); return h; };
+      return pts.length < 3 ? pts : half(pts).concat(half(pts.slice().reverse()));
+    };
+    ctx.save(); ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(80,255,220,.95)'; ctx.fillStyle = 'rgba(80,255,220,.10)';
+    for (const h of hulls) {
+      const poly = hullOf(h.map(q => [ox + q[0] * k, oy - q[1] * k]));
+      if (poly.length < 2) continue;
+      ctx.beginPath(); poly.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
+    ctx.restore();
+  }
   function drawAssetLight(r) {
     const light = assetLight(); if (!light) return;
     const ar = r?.assetRenders?.[state.asset.name]; if (!ar) return;
@@ -2594,6 +2615,7 @@
     if (isCounterweightPlank(state.asset)) drawMechanismOverlay(r,state.asset);
     drawAssetSockets(r);
     for(const asset of r.assets) drawCollision(r,asset,asset.name===state.asset.name);
+    drawCollisionPieces(r);
     for(const asset of r.assets) drawClimbPaths(r,asset,asset.name===state.asset.name);
     drawAssetLight(r);
 

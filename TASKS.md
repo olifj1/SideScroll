@@ -11,7 +11,7 @@ Last reviewed: 24 November 2026 (intro sequence is the current focus; objects, I
 ## Now
 - **3D collision (agreed direction 16 Dec):** `docs/COLLISION_PLAN.md` — one 3D collision world; the old side-on shapes become extruded pieces later.
   - [x] Stage 1: `collision3d.js` (pure + `tools/test_collision3d.js`): hulls, extruding a side-on polygon, grid, floorAt / blocked / ceilingAt / move (16 Dec). Not used by the game yet.
-  - [ ] Stage 2: imported 3D objects bake their collision file to pieces and the game uses them (Asset Lab shows wire pieces).
+  - [x] Stage 2: collision file baked to pieces (`art.collision.hulls`); the game walks on and is stopped by them at any height (`collision-game.js`); wire pieces in Asset Lab and in Menu → Collision (17 Dec, PR stacked on stage 1). Not yet: a ceiling stops a jump; moving parts (`obj.mech`) and *follow surface* tilt aren't followed.
   - [ ] Stage 3: the terrain's path-layer height function as the world's terrain provider (no new authoring); pieces and terrain walked seamlessly.
   - [ ] Seeing it: wire pieces in Asset Lab and an in-game *Show collision* toggle (with stage 2).
   - [ ] Stage 4: old 2D collision converted to extruded pieces, with a Woodland parity test.
@@ -160,6 +160,7 @@ mesh parts and skin are the character's own; abilities come from a shared list.
 ---
 
 ## Needs iPhone testing
+- [ ] **3D collision, stage 2.** Asset Lab → your house → Collision: load the collision `.glb` → *Collision kept: N pieces*, and the pieces show as cyan outlines over the picture (tick box to hide). Place the house in the game (floor point on the ground, set back from the road if you like), Menu → **Collision**: the pieces show as cyan wire in the scene. Walk into a wall piece: you stop. Walk up a ramp piece (under about 40°) and onto an upper floor: you rise and stay on it; step off the edge: you fall to the lower floor. Walking under the upper floor stays on the ground floor. Remove the file: the pieces go and you walk through. Playing feels as smooth as before (no slowdown near the house).
 - [ ] **Collision file.** Asset Lab → your house → Collision → **Remove**: the file and any shapes the first version made
   are gone (the Collision section below is back to what you had), and Asset Lab is smooth again. Loading a file only keeps it.
 - [ ] **Front ground.** In the second project: Menu → Terrain → **Front ground** → pick your road under *This 10 m*,

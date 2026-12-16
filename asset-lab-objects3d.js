@@ -192,9 +192,19 @@
       Models.remember(ref, model);
       const pieces = model.nodes.filter(nd => nd.prims?.length).length;
       write(a => { a.collision = { model: ref, name: file.name.slice(0, 60), pieces }; });
-      host.saved(`Collision file kept: ${pieces} pieces`);
+      bakeCollision(); // the pieces the game walks on, made once here and kept with the object
+      host.saved(`Collision kept: ${pieces} pieces`);
     } catch (error) { alert(error.message || String(error)); }
   });
+  const showWire = () => { try { return sessionStorage.getItem('sidescroll.assetlab.show-collision') !== '0'; } catch { return true; } };
+  const setShowWire = on => { try { sessionStorage.setItem('sidescroll.assetlab.show-collision', on ? '1' : '0'); } catch { /* session only */ } };
+  // Makes the baked pieces from the loaded collision model (objects3d.js collisionHulls) and stores them in art.collision.hulls.
+  function bakeCollision() {
+    const entry = current();
+    const hulls = entry && O.collisionHulls({ ...entry.art, collision: entry.art.collision && { ...entry.art.collision, hulls: undefined } });
+    if (hulls) { write(a => { if (a.collision) { a.collision.hulls = hulls; a.collision.pieces = hulls.length; } }); host.redraw?.(); }
+    return hulls;
+  }
   // ---- New 3D object --------------------------------------------------------------------------------
   function newObject(preset = 'crate') {
     const art = O.starter(preset);
@@ -253,11 +263,14 @@
       kids.push(h('div', { className: 'o3-label', textContent: 'Collision' }));
       if (!art.collision) {
         kids.push(h('div', { className: 'o3-row' }, h('button', { type: 'button', textContent: '+ Collision from a model (.glb)…', on: { click: () => collisionPicker.click() } })));
-        kids.push(h('p', { className: 'assetlab-note', textContent: 'Keeps a collision file (simple convex pieces: floors, walls, steps, ramps, in the same position as the picture) with this object. The game does not use it yet: it is kept, published and backed up for the 3D collision system (docs/COLLISION_PLAN.md).' }));
+        kids.push(h('p', { className: 'assetlab-note', textContent: 'A separate .glb of simple convex pieces (floors, walls, steps, ramps) in the same position as the picture. The game walks on and is stopped by them, at any height, so floors can be stacked. Remember to name nodes you do not want drawn col_….' }));
       } else {
-        kids.push(h('p', { className: 'assetlab-note', textContent: `${art.collision.name || 'Collision file'} · ${art.collision.pieces} pieces. Kept for the coming 3D collision; the game does not use it yet.` }));
+        const baked = !!art.collision.hulls;
+        kids.push(h('p', { className: 'assetlab-note', textContent: `${art.collision.name || 'Collision file'} · ${art.collision.pieces} pieces${baked ? '' : ' (not made into pieces yet)'}. The game uses these pieces for every copy placed.` }));
+        kids.push(h('label', { className: 'o3-row', style: 'display:flex;gap:8px;align-items:center' }, h('input', { type: 'checkbox', checked: showWire(), on: { change: e => { setShowWire(e.target.checked); host.redraw(); } } }), h('span', { textContent: 'Show the pieces over the picture' })));
         kids.push(h('div', { className: 'o3-row' },
           h('button', { type: 'button', textContent: 'Replace file…', on: { click: () => collisionPicker.click() } }),
+          baked ? null : h('button', { type: 'button', textContent: 'Make pieces', on: { click: () => { if (!bakeCollision()) alert('The collision file is still loading, try again in a moment.'); } } }),
           h('button', { type: 'button', className: 'assetlab-danger', textContent: 'Remove', on: { click: () => {
             if (!confirm('Remove the collision file from this object? Collision shapes an earlier version made from it are removed too.')) return;
             write(a => { delete a.collision; });

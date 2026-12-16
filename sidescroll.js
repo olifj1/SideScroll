@@ -16585,6 +16585,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   }
 
   function drawCollisionDebugOverlay(ctx) {
+    collisionPieces()?.draw(ctx, projectWorldPoint);
     ctx.save();
 
     // Dashed cyan always shows the visual/raw terrain. Solid mint shows the
@@ -17903,6 +17904,50 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     return { obj:null, offset:p.waterY - playSurfaceYAt(rootX), source:'water' };
   }
 
+  // 3D collision pieces of placed 3D objects (collision-game.js, docs/COLLISION_PLAN.md stage 2). Made on first use.
+  const collisionHullCache = new Map(); // asset name → baked pieces | null
+  const collisionHullWait = new Set();
+  const collisionHeights = new Map();
+  let collision3dGame = undefined, collision3dSyncFrame = -1;
+  function collisionHullsFor(name) {
+    if (collisionHullCache.has(name)) return collisionHullCache.get(name);
+    const art = object3dAssets.get(name);
+    let hulls = art?.collision ? Objects3D.collisionHulls(art) : null;
+    if (art?.collision && !hulls && !collisionHullWait.has(name)) { // the file is still loading: ask again once it is
+      collisionHullWait.add(name);
+      Objects3D.loadCollision(art).then(() => { collisionHullWait.delete(name); }).catch(() => {});
+      return null;
+    }
+    collisionHullCache.set(name, hulls);
+    return hulls;
+  }
+  function objectCollisionMatrix(obj) {
+    const art = object3dAssets.get(obj.assetName);
+    if (!art) return null;
+    const visual = assetVisualTransform(obj.assetName, obj.assetState);
+    const baseX = obj.wrap ? wrapX(obj.x, camera.x) : obj.x;
+    const y = objectYAtDrawX(obj, baseX) + (Number(visual.offsetY) || 0);
+    const rotation = (Number(visual.rotationDeg) || 0) * Math.PI / 180 + (Number(obj.runtimeRotation) || 0) + objectTurnRad(obj);
+    let natural = collisionHeights.get(art);
+    if (!natural) collisionHeights.set(art, natural = Objects3D.naturalHeight(art));
+    const k = obj.sy / natural;
+    return mat4ModelRotated(baseX + (Number(visual.offsetX) || 0), y, obj.z, k, k, k, rotation, (!!obj.flip) !== (!!visual.flip));
+  }
+  function collisionPieces() {
+    if (collision3dGame === undefined) {
+      collision3dGame = Objects3D && window.SideScrollCollisionGame ? window.SideScrollCollisionGame.create({
+        objects: () => allSceneObjects(),
+        hullsFor: collisionHullsFor,
+        matrixFor: objectCollisionMatrix,
+        hasAny: () => { for (const a of object3dAssets.values()) if (a.collision) return true; return false; }
+      }) : null;
+    }
+    if (collision3dGame && collision3dSyncFrame !== renderFrameSerial) { collision3dSyncFrame = renderFrameSerial; collision3dGame.sync(camera.x + character.screenOffsetX); }
+    return collision3dGame;
+  }
+
+  window.SideScrollPlayerState = () => ({ x: camera.x + character.screenOffsetX, offset: jumpOffset, surface: playSurfaceYAt(camera.x + character.screenOffsetX), frame: renderFrameSerial, pieces: collision3dGame?.count?.() || 0 }); // read-only test hook
+
   function walkableSupportAt(characterX, ceiling = Infinity, direction = 0) {
     // Three clean layers only:
     // 1) stable terrain floor where enabled,
@@ -17923,6 +17968,15 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
         const offset = platformOffsetFor(obj, x, rootX);
         if (!Number.isFinite(offset) || offset > ceiling + 0.08) continue;
         if (!best || offset > best.offset) best = { obj, offset, source:'platform' };
+      }
+    }
+    const pieces = collisionPieces();
+    if (pieces) { // floors of 3D objects, at any height: the highest one at or below the ceiling
+      const refY = playSurfaceYAt(rootX), room = Number.isFinite(ceiling) ? ceiling : jumpOffset + capsule.stepUp + 0.025; // no ceiling given (ground following, spawn): what she can step onto from where she stands, so stacked floors are told apart
+      for (const x of sampleXs) {
+        // under her: the old 8 cm slack; the foot probe ahead: strictly within a step, so a ramp she can climb is not a ledge
+        const f = pieces.floorAt(x, pathZ, refY + room + (x === characterX ? 0.08 : 0));
+        if (f && (!best || f.y - refY > best.offset)) best = { obj: f.obj, offset: f.y - refY, source:'platform' };
       }
     }
     return best;
@@ -18055,6 +18109,8 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
         }
       }
     }
+    const pieces = collisionPieces();
+    if (pieces) resolvedCharacterX = pieces.blocked(currentX, resolvedCharacterX, pathZ, feetY, { radius: capsule.radius, height: capsule.height, clearance: Math.max(0.12, capsule.stepUp), depth: 0.2 });
     return resolvedCharacterX - capsule.offsetX - offset;
   }
 
