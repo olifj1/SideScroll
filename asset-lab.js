@@ -1772,6 +1772,19 @@
       syncControls(); buildList(); draw();
       return true;
     },
+    // Any old flat (side-on) collision shapes this imported asset still has, whatever made them.
+    hasSideCollision:name => { const asset = state.asset; return !!(asset?.imported && asset.name === name && collisionStore[name]); },
+    // Removes them all (a 3D object's pieces are its collision now); the Solid + Support Surface switches go too when they are all that is set.
+    clearSideCollision:name => {
+      const asset = state.asset;
+      if (!asset?.imported || asset.name !== name || !collisionStore[name]) return false;
+      delete collisionStore[name]; writeStore(COLLISION_KEY, collisionStore);
+      const b = behaviourStore[name];
+      if (b && behaviourKeys.every(k => !!b[k] === (k === 'solid' || k === 'supportSurface'))) { delete behaviourStore[name]; writeStore(BEHAVIOUR_KEY, behaviourStore); }
+      state.selectedPoint = -1; state.selectedEdge = -1; state.selectedShape = 0;
+      syncControls(); buildList(); draw();
+      return true;
+    },
     setLayoutHeight:(name, v) => { if (!layoutStore[name]) return; layoutStore[name] = { ...layoutStore[name], defaultHeight:clamp(v, .25, 12) }; writeStore(LAYOUT_KEY, layoutStore); }
   });
   effectPreviewSample = previewSample;

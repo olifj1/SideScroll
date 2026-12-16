@@ -160,6 +160,7 @@ mesh parts and skin are the character's own; abilities come from a shared list.
 ---
 
 ## Needs iPhone testing
+- [ ] **Remove old flat shapes (17 Dec).** Asset Lab → the house → Collision: **Remove the old flat shapes** appears while it has old shapes; tap it, confirm, the shapes list empties, the pieces stay. In the game the house no longer locks her up.
 - [ ] **3D collision, stage 2.** Asset Lab → your house → Collision: load the collision `.glb` → *Collision kept: N pieces*, and the pieces show as cyan outlines over the picture (tick box to hide). Place the house in the game (floor point on the ground, set back from the road if you like), Menu → **Collision**: the pieces show as cyan wire in the scene. Walk into a wall piece: you stop. Walk up a ramp piece (under about 40°) and onto an upper floor: you rise and stay on it; step off the edge: you fall to the lower floor. Walking under the upper floor stays on the ground floor. Remove the file: the pieces go and you walk through. Playing feels as smooth as before (no slowdown near the house).
 - [ ] **Collision file.** Asset Lab → your house → Collision → **Remove**: the file and any shapes the first version made
   are gone (the Collision section below is back to what you had), and Asset Lab is smooth again. Loading a file only keeps it.
