@@ -111,7 +111,13 @@
       if (!ready && Math.abs(t - t0) > 0.03) ready = true;
       // Arrived at an end? (not the one she was put on, until she has moved off it)
       let endName = t <= 0 ? 'from' : (t >= 1 ? 'to' : null);
-      if (!ready && endName === (t0 === 0 ? 'from' : 'to')) { if (!walkT) out.clampX = line[endName].x; endName = null; }
+      if (!ready && endName === (t0 === 0 ? 'from' : 'to')) {
+        // Still on the end she was put on. Walking outward from an open end steps straight off; otherwise she is held there until she has moved along.
+        const open = line[endName === 'from' ? 'exitFrom' : 'exitTo'];
+        if (!walkT && open && (endName === 'from' ? t < 0 : t > 1)) { leave(); view.z = 0; view.y = 0; return out; }
+        if (!walkT) out.clampX = line[endName].x;
+        endName = null;
+      }
       if (endName) {
         t = endName === 'from' ? 0 : 1;
         const j = W.atJunction(all.lines, line, endName);
