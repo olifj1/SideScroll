@@ -8,11 +8,12 @@
  * decides her depth, height and camera). A line that `auto`-walks, or runs straight at the camera (no screen direction), walks her
  * from end to end by itself with the walking animation. At an end: one way on = taken at once; several = an Action menu;
  * none = `exitFrom` / `exitTo` lets her off onto the free path, otherwise she stops at the end.
- * api: {x() (her world x), screenOffsetX... not needed, setX(x) (move her), speed() (m/s), active() (false while editing / locked), onHeight}.
+ * api: {flags() (story flags, for a pad's condition), x() (her world x), screenOffsetX... not needed, setX(x) (move her), speed() (m/s), active() (false while editing / locked), onHeight}.
  * Nothing runs unless a line or pad exists, so a project without any is untouched. */
 (function (root) {
   'use strict';
   const W = root.SideScrollWalkingLines || (typeof require === 'function' ? require('./walking-lines.js') : null);
+  const L = root.SideScrollLogic || (typeof require === 'function' ? (() => { try { return require('./logic-core.js'); } catch (_) { return null; } })() : null);
   const KEY = 'sidescroll.walking-lines.v1';
   const num = (v, d = 0) => Number.isFinite(Number(v)) ? Number(v) : d;
   const pt = p => ({ x: num(p?.x), y: num(p?.y), z: num(p?.z) });
@@ -26,7 +27,8 @@
     }
     for (const p of Array.isArray(raw?.pads) ? raw.pads : []) {
       if (!p || typeof p.id !== 'string' || !seen.has(p.line)) continue;
-      pads.push({ id: p.id, label: String(p.label || 'Go').slice(0, 24), x: num(p.x), half: Math.max(0.2, num(p.half, 0.8)), line: p.line, end: p.end === 'to' ? 'to' : 'from' });
+      const condition = L?.normaliseCondition ? L.normaliseCondition(p.condition) : null; // only if (story flags)
+      pads.push({ id: p.id, label: String(p.label || 'Go').slice(0, 24), x: num(p.x), half: Math.max(0.2, num(p.half, 0.8)), line: p.line, end: p.end === 'to' ? 'to' : 'from', ...(condition ? { condition } : {}) });
     }
     return { lines, pads };
   }
@@ -69,7 +71,7 @@
       }
       document.body.appendChild(menu);
     }
-    function padHere(x) { return data.pads.find(p => Math.abs(x - p.x) <= p.half) || null; }
+    function padHere(x) { return data.pads.find(p => Math.abs(x - p.x) <= p.half && (!p.condition || !L?.conditionMet || L.conditionMet(p.condition, api.flags?.() || {}))) || null; }
     // Called each frame after her move. dt s, x her world x. Returns {clampX?} and fills view.
     function update(dt, x) {
       load();

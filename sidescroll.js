@@ -17916,6 +17916,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   // Walking lines (walking-lines-game.js): depth, height and camera along a drawn line; Action pads and junctions.
   const walkLines = window.SideScrollWalkingLinesGame ? window.SideScrollWalkingLinesGame.create({
     x: () => camera.x + character.screenOffsetX,
+    flags: () => seqProgress.flags,
     setX: x => { camera.x = x - character.screenOffsetX; previousCameraX = camera.x; },
     speed: () => characterMotionSettings().walk,
     active: () => !editLocked() && !introLocked
@@ -20457,6 +20458,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   window.SideScrollPathsHost = Object.freeze({
     active: () => !!(editMode && editorScope === 'paths'),
     playerX: () => camera.x + character.screenOffsetX,
+    flags: () => knownStoryFlags(),
     groundY: x => playSurfaceYAt(x),
     project: (x, y, z) => projectWorldPoint(x, y, z),
     reload: () => walkLines?.reload()
