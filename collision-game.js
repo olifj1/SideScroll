@@ -47,6 +47,11 @@
       const f = world.floorAt(x, z, worldY, 0, 0.2);
       return f && f.source === 'piece' ? { y: f.y, obj: f.key } : null;
     }
+    // The lowest underside of a piece above worldY at (x, z): world y, or Infinity (a jump's head stops there).
+    function ceilingAt(x, z, worldY) {
+      if (!tracked.size) return Infinity;
+      return world.ceilingAt(x, z, worldY, 0.2);
+    }
     // The terrain (the same height the terrain mesh is built from, on the path strip) as one more surface of the world.
     // setTerrain(fn(x, z) → world y | null); null = no terrain collision there (a river gap, collision off).
     function setTerrain(fn) { world.setTerrain(fn); }
@@ -83,7 +88,7 @@
       }
       ctx.restore();
     }
-    return { sync, floorAt, surfaceAt, setTerrain, blocked, draw, world, count: () => world.count() };
+    return { sync, floorAt, ceilingAt, surfaceAt, setTerrain, blocked, draw, world, count: () => world.count() };
   }
   root.SideScrollCollisionGame = Object.freeze({ create });
   if (typeof module !== 'undefined' && module.exports) module.exports = root.SideScrollCollisionGame;
