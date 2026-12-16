@@ -247,10 +247,13 @@
               <button id="sidescroll-scope-terrain" type="button">Terrain</button>
               <button id="sidescroll-scope-puzzle" type="button">Puzzle</button>
               <button id="sidescroll-scope-story" type="button">Story</button>
+              <button id="sidescroll-scope-paths" type="button">Paths</button>
             </div>
 
             <!-- Story scope: sequences and events (sequence-editor.js, docs/SEQUENCE_SYSTEM_DESIGN.md) -->
             <section class="sidescroll-story-panel" id="sidescroll-story-panel" hidden aria-label="Story editor"></section>
+            <!-- Paths scope: walking lines and pads (paths-editor.js, key sidescroll.walking-lines.v1) -->
+            <section class="sidescroll-story-panel sidescroll-paths-panel" id="sidescroll-paths-panel" hidden aria-label="Paths editor"></section>
 
             <section class="sidescroll-terrain-workspace" id="sidescroll-section-panel" hidden aria-label="Terrain editor">
               <div class="sidescroll-world-group-edit-summary">
@@ -914,6 +917,7 @@
   <script src="logic-editor-kit.js?v=1.1.162"></script>
   <script src="story-flow.js?v=1.1.163"></script>
   <script src="sequence-editor.js?v=1.1.165"></script>
+  <script src="paths-editor.js?v=1.1.185"></script>
   <script src="puzzle-logic-editor.js?v=1.1.162"></script>
   <script src="editor-layout.js?v=1.1.124"></script>
   <script src="colour-picker.js?v=1.1.119"></script>

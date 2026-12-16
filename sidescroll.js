@@ -556,6 +556,8 @@
   const terrainScopeBtn = document.getElementById('sidescroll-scope-terrain');
   const puzzleScopeBtn = document.getElementById('sidescroll-scope-puzzle');
   const storyScopeBtn = document.getElementById('sidescroll-scope-story');
+  const pathsScopeBtn = document.getElementById('sidescroll-scope-paths');
+  const pathsPanelEl = document.getElementById('sidescroll-paths-panel');
   const storyPanelEl = document.getElementById('sidescroll-story-panel');
   const puzzleSourceSwitch = document.getElementById('sidescroll-puzzle-source-switch');
   const puzzleSourceLibraryBtn = document.getElementById('sidescroll-puzzle-source-library');
@@ -14387,7 +14389,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   }
 
   function setEditorScope(scope) {
-    if (scope !== 'environment' && scope !== 'terrain' && scope !== 'puzzle' && scope !== 'story') return false;
+    if (scope !== 'environment' && scope !== 'terrain' && scope !== 'puzzle' && scope !== 'story' && scope !== 'paths') return false;
     if(worldGroupEditSession&&scope!=='environment'){
       hintEl.textContent='Finish the current World Group edit with Save or Discard first';
       hintEl.classList.remove('hidden');
@@ -15271,7 +15273,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     const placing = placementModeActive();
     const groupMemberSelected=!!(worldGroupEditSession&&worldGroupEditorTab==='contents'&&selectedWorldGroupMember());
     const groupNodeSelected=!!(groupMemberSelected&&(selectedIsThoughtTrigger()||selectedIsCameraTrigger()));
-    if (editorControls) editorControls.hidden = !editMode || editorScope==='terrain' || editorScope==='story' || placing || (!!worldGroupEditSession&&!groupMemberSelected);
+    if (editorControls) editorControls.hidden = !editMode || editorScope==='terrain' || editorScope==='story' || editorScope==='paths' || placing || (!!worldGroupEditSession&&!groupMemberSelected);
     if (openAssetsBtn) {
       const puzzleInstanceReady = editorScope === 'puzzle' && puzzleBrowserMode === 'scene' && !!editorPuzzleMarkerId;
       openAssetsBtn.hidden = !editMode || puzzleTestMode || placing || !puzzleInstanceReady;
@@ -15425,6 +15427,8 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     puzzleScopeBtn?.classList.toggle('active', testing || editorScope === 'puzzle');
     storyScopeBtn?.classList.toggle('active', !testing && editorScope === 'story');
     if (storyPanelEl) storyPanelEl.hidden = testing || !editMode || editorScope !== 'story';
+    pathsScopeBtn?.classList.toggle('active', !testing && editorScope === 'paths');
+    if (pathsPanelEl) pathsPanelEl.hidden = testing || !editMode || editorScope !== 'paths';
     if (puzzleSourceSwitch) puzzleSourceSwitch.hidden = true;
     puzzleSourceLibraryBtn?.classList.toggle('active', !testing && libraryMode);
     puzzleSourceSceneBtn?.classList.toggle('active', !testing && sceneMode);
@@ -17074,6 +17078,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     drawTerrainSurfaceOverlay(ctx);
     if (!editMode || editorScope==='terrain') return;
     if (editorScope==='story') { drawStoryOverlay(ctx); return; }
+    if (editorScope==='paths') { window.SideScrollPathsEditor?.draw(ctx); return; } // paths-editor.js
     drawWorldGroupGuides(ctx);
     drawPuzzleEditorGuides(ctx);
     drawAuthoredSockets(ctx);
@@ -20448,6 +20453,14 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   }
 
   let timelinePlayStarted = false; // the timeline's ▶ turned on editor play
+  // Host for paths-editor.js (Paths scope): where she is, the path's height, screen points, and a reload of the lines.
+  window.SideScrollPathsHost = Object.freeze({
+    active: () => !!(editMode && editorScope === 'paths'),
+    playerX: () => camera.x + character.screenOffsetX,
+    groundY: x => playSurfaceYAt(x),
+    project: (x, y, z) => projectWorldPoint(x, y, z),
+    reload: () => walkLines?.reload()
+  });
   window.SideScrollSequenceHost = Object.freeze({
     frameShot: seqFrameShot,
     // Story → Flags & values: every puzzle's logic record with its counters' numbers now (by counter id).
@@ -23622,6 +23635,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   bindEditorPress(terrainScopeBtn, () => setEditorScope('terrain'));
   bindEditorPress(puzzleScopeBtn, () => setEditorScope('puzzle'));
   bindEditorPress(storyScopeBtn, () => setEditorScope('story'));
+  bindEditorPress(pathsScopeBtn, () => setEditorScope('paths'));
   bindEditorPress(puzzleSourceLibraryBtn, () => setPuzzleBrowserMode('library'));
   bindEditorPress(puzzleSourceSceneBtn, () => setPuzzleBrowserMode('scene'));
   puzzleSelect?.addEventListener('change', () => {
@@ -25249,6 +25263,10 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
           const point=t>0?{x:ray.eye[0]+ray.dir[0]*t,z:pathZ}:groundPointFromClient(e.clientX,e.clientY);
           const tap=puzzleSpotTap;puzzleSpotTap=null;
           if(point)tap.done?.(point);
+        } else if (editorScope==='paths' && gesture.kind==='pan') {
+          // Paths scope: a tap gives the x where it crosses the path (paths-editor.js decides what it is for).
+          const ray=cameraRayFromClient(e.clientX,e.clientY),t=Math.abs(ray.dir[2])>1e-4?(pathZ-ray.eye[2])/ray.dir[2]:-1;
+          if(t>0)window.dispatchEvent(new CustomEvent('sidescroll:paths-tap',{detail:{x:ray.eye[0]+ray.dir[0]*t,clientX:e.clientX,clientY:e.clientY}}));
         } else if (editorScope==='story' && gesture.kind==='pan') {
           // Story scope: a tap places or selects a world character or mark
           // (sequence-editor.js); scenery is never selected here.
