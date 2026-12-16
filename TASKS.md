@@ -161,7 +161,7 @@ mesh parts and skin are the character's own; abilities come from a shared list.
 
 ## Needs iPhone testing
 
-- **Add placed objects to a group:** place a crate and a log outside any group, make a group (or pick one), select the crate, tap the group in the list, then **Add Selected Object**: the crate should become part of the group (Edit Group lists it; moving the group moves it). Then select the log and try **Group From Selected**: a new group with just the log. Undo should take each back.
+- [ ] **Add placed objects to a group (16 Dec).** place a crate and a log outside any group, make a group (or pick one), select the crate, tap the group in the list, then **Add Selected Object**: the crate should become part of the group (Edit Group lists it; moving the group moves it). Then select the log and try **Group From Selected**: a new group with just the log. Undo should take each back.
 - [ ] **Scenery vs lines (17 Dec).** On a walking line that goes back from the path, walk past a crate / log standing on the path: she is not stopped or lifted by it. Off lines: crates, logs, platforms block and carry her as before.
 - [ ] **Object lines (17 Dec).** Stand by the house; Paths → *Lines belong to* → the house; add a line (e.g. door → inside) and a pad, set by tap. Place a second copy of the house: its pad and line are there too, at that copy. Play: Action at either copy's pad. A scaled or flipped copy is NOT adjusted yet (known gap).
 - [ ] **Pad only-if (17 Dec).** Paths → a pad → *Only if* → *While flag is set*, pick a flag. Play: the Action label is missing at the pad until that flag is set (⚑ Progress chips), then it appears.
