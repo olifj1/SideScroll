@@ -17917,6 +17917,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   const walkLines = window.SideScrollWalkingLinesGame ? window.SideScrollWalkingLinesGame.create({
     x: () => camera.x + character.screenOffsetX,
     flags: () => seqProgress.flags,
+    placed: () => allSceneObjects().filter(o => o && !o.deleted && o.assetName && Number.isFinite(o.x)).map(o => ({ id: String(o.id ?? `${o.assetName}@${o.x}`), asset: o.assetName, x: o.x, z: Number.isFinite(o.z) ? o.z : 0 })),
     setX: x => { camera.x = x - character.screenOffsetX; previousCameraX = camera.x; },
     speed: () => characterMotionSettings().walk,
     active: () => !editLocked() && !introLocked
@@ -20459,6 +20460,16 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     active: () => !!(editMode && editorScope === 'paths'),
     playerX: () => camera.x + character.screenOffsetX,
     flags: () => knownStoryFlags(),
+    // Placed copies near her, by asset: [{asset, label, copies:[{id, x, z}]}] (object lines are set up per asset, drawn on every copy).
+    nearbyAssets: () => {
+      const px = camera.x + character.screenOffsetX, by = new Map();
+      for (const o of allSceneObjects()) {
+        if (!o || o.deleted || !o.assetName || !Number.isFinite(o.x) || Math.abs(o.x - px) > 60) continue;
+        if (!by.has(o.assetName)) by.set(o.assetName, { asset: o.assetName, label: assetDisplayName(o.assetName), copies: [] });
+        by.get(o.assetName).copies.push({ id: String(o.id ?? `${o.assetName}@${o.x}`), x: o.x, z: Number.isFinite(o.z) ? o.z : 0 });
+      }
+      return [...by.values()].filter(a => object3dAssets.has(a.asset)).sort((p, q) => p.label.localeCompare(q.label));
+    },
     groundY: x => playSurfaceYAt(x),
     project: (x, y, z) => projectWorldPoint(x, y, z),
     reload: () => walkLines?.reload()

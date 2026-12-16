@@ -52,6 +52,17 @@ ok('route: none to an unconnected line', W.route([...all, { id: 'island', from: 
   ok('game: no pad away from the door', g.actionLabel(30) === null);
   ok('game: pad label by the door', g.actionLabel(9.5) === 'Go in');
   {
+    const saved = store.v;
+    store.v = JSON.stringify({ lines: [], pads: [], objects: { house: { lines: [{ id: 'in', from: P(0, 0, 0), to: P(3, 0, -3) }], pads: [{ id: 'd', label: 'Go in', x: 0, half: 1, line: 'in', end: 'from' }] } } });
+    let hx = 40, px = 40;
+    const h = G.create({ x: () => px, setX: v => { px = v; }, speed: () => 1, active: () => true, placed: () => [{ id: 'h1', asset: 'house', x: hx, z: 0 }, { id: 'h2', asset: 'house', x: 100, z: 2 }, { id: 'o', asset: 'tree', x: 5, z: 0 }] });
+    ok('game: an object\'s pad is where its copy stands', h.actionLabel(40) === 'Go in' && h.actionLabel(100.5) === 'Go in' && h.actionLabel(0) === null);
+    ok('game: Action puts her on the copy\'s line, at its depth', h.act(40.2) === true && h.onLine() === 'h1:in' && (h.update(0.016, 40), true));
+    px = 41.5; h.update(0.1, px);
+    ok('game: the object line runs from the copy (depth from its floor point)', Math.abs(h.view.z + 1.5) < 0.2, String(h.view.z));
+    store.v = saved;
+  }
+  {
     const saved = store.v; let flags = {};
     store.v = JSON.stringify({ lines: [{ id: 'in', from: P(10, 0, 0), to: P(14, 0, -3) }], pads: [{ id: 'd', label: 'Go in', x: 10, half: 1, line: 'in', end: 'from', condition: { flag: 'has-key', when: 'set' } }] });
     const h = G.create({ x: () => 10, setX() {}, speed: () => 1, active: () => true, flags: () => flags });
