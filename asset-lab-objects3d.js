@@ -279,6 +279,14 @@
       }
     }
 
+    if (Models && host.hasSideCollision?.(entry.name)) {
+      kids.push(h('p', { className: 'assetlab-note', textContent: 'This object still has old flat collision shapes (the Collision list below). They stop her as well as the pieces do.' }));
+      kids.push(h('div', { className: 'o3-row' }, h('button', { type: 'button', className: 'assetlab-danger', textContent: 'Remove the old flat shapes', on: { click: () => {
+        if (!confirm('Remove all the old flat collision shapes from this object? Its 3D pieces are kept.')) return;
+        host.clearSideCollision?.(entry.name); render?.();
+      } } })));
+    }
+
     const p = art.parts.find(x => x.id === selectedId);
     const duplicate = () => h('button', { type: 'button', textContent: 'Duplicate', on: { click: () => {
       const copy = O.cleanPart({ ...p, id: undefined, name: p.name + ' copy', x: p.x + (p.shape === 'model' ? p.bx * p.size : 0.1) }); selectedId = copy.id;

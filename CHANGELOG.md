@@ -4,6 +4,7 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 `docs/patch-notes/`; history before that is in `docs/archive/SIDESCROLL_TASKS.md`.
 
 ## Unreleased
+- **Asset Lab: remove old flat collision shapes from a 3D object.** A 3D object that still has flat shapes from an earlier version now shows *Remove the old flat shapes* in its Collision area; its 3D pieces are kept.
 - **Walking lines (stage 5, the rules only).** `walking-lines.js` holds the agreed rules for walking along lines and junctions (Left / Right follow a line's on-screen direction, Action only where there is a real choice, stairs can walk themselves, the camera can follow a line). Tested on its own; not in the game yet.
 - **3D collision: old 2D collision as pieces (stage 4, scaffolding).** `collision-legacy.js` extrudes an asset's old side-on collision into 3D pieces, checked against the old rule in tests. Nothing in the game uses it yet, so nothing changes.
 - **3D collision: terrain in the same world (stage 3).** The terrain's walking height is registered with the collision world as its terrain surface (`setTerrain` / `surfaceAt`), so terrain and object pieces are answered by one system. No change you can see.
