@@ -4,6 +4,7 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 `docs/patch-notes/`; history before that is in `docs/archive/SIDESCROLL_TASKS.md`.
 
 ## Unreleased
+- **3D collision core (stage 1).** `collision3d.js` (`SideScrollCollision3D`, pure, not used by the game yet) and `tools/test_collision3d.js`: convex pieces, extruding a side-on polygon, a grid by x, and `floorAt` / `ceilingAt` / `blocked` / `move` with floors at several heights, ramps and stairs. Nothing visible changes.
 - **Collision plan (3D).** `docs/COLLISION_PLAN.md`: one 3D collision world (imported 3D objects and terrain first, the old
   side-on shapes extruded later). The collision file on a 3D object is now only kept (published, backed up); it no longer
   makes flat collision shapes, which were slow and lost depth. **Remove** takes away the file and the shapes an earlier version made.
