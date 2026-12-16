@@ -13,6 +13,7 @@ const body = { radius: 0.25, height: 1.7, clearance: 0.12, depth: 0.15 };
 {
   const b = C.box(-1, 0, -1, 1, 2, 1);
   ok('box: 6 faces', b && b.planes.length === 6, b && String(b.planes.length));
+  ok('box: 12 edges', C.edges(b).length === 12, String(C.edges(b).length));
   const s = C.span(b, 0, 0);
   ok('box: vertical span', s && near(s.lo, 0) && near(s.hi, 2) && s.top.ny > 0.99);
   ok('box: outside is empty', C.span(b, 1.5, 0) === null);
@@ -127,6 +128,26 @@ function house() {
   for (let i = 0; i < 20000; i++) { const x = (i * 7) % 6000 + 0.5; if (w.floorAt(x, 0, 5)) hits++; w.blocked(x, x + 0.1, 0, 0, body); }
   const ms = Date.now() - t0;
   ok('perf: 20 000 floor + wall queries among 2000 pieces', ms < 800 && hits > 0, `${ms} ms`);
+}
+
+// The game's side (collision-game.js): pieces follow their object; nothing is done when no asset has pieces
+{
+  const G = require(path.join(__dirname, '..', 'collision-game.js'));
+  const house = { assetName: 'h', x: 10 }, tree = { assetName: 't', x: 12 }, gone = { assetName: 'h', x: 11, deleted: true };
+  const hulls = [[[-2, 0, -1], [2, 0, -1], [2, 1, -1], [-2, 1, -1], [-2, 0, 1], [2, 0, 1], [2, 1, 1], [-2, 1, 1]]];
+  let any = true;
+  const g = G.create({ objects: () => [house, tree, gone], hullsFor: n => n === 'h' ? hulls : null,
+    matrixFor: o => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, o.x, 0, 0, 1], hasAny: () => any });
+  g.sync(10);
+  ok('game: a copy gets its pieces, others none', g.count() === 1);
+  ok('game: floor under the copy, at its position', near(g.floorAt(10, 0, 5).y, 1) && g.floorAt(10, 0, 5).obj === house && g.floorAt(20, 0, 5) === null);
+  ok('game: a wall stops her', near(g.blocked(5, 9, 0, 0, body), 8 - 0.25 + 0) || g.blocked(5, 9, 0, 0, body) < 8);
+  house.x = 30; g.sync(30);
+  ok('game: the pieces move with the copy', g.floorAt(10, 0, 5) === null && near(g.floorAt(30, 0, 5).y, 1));
+  g.sync(200);
+  ok('game: far copies are dropped', g.count() === 0);
+  any = false; g.sync(30);
+  ok('game: with no pieces anywhere it does nothing', g.count() === 0 && g.floorAt(30, 0, 5) === null && g.blocked(0, 5, 0, 0, body) === 5);
 }
 
 console.log(`${failed ? '✗' : '✓'} collision3d: ${passed} passed, ${failed} failed`);

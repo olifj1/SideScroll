@@ -104,6 +104,19 @@
     return out.map(prism).filter(Boolean);
   }
 
+  // The edges of a piece, [[i, j]…] into its points: two points are an edge when two faces both contain them. Cached on the piece.
+  function edges(piece) {
+    if (piece.edges) return piece.edges;
+    const out = [], P = piece.points;
+    for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) {
+      let shared = 0;
+      for (const pl of piece.planes) {
+        if (Math.abs(pl.nx * P[i][0] + pl.ny * P[i][1] + pl.nz * P[i][2] - pl.d) < 1e-4 && Math.abs(pl.nx * P[j][0] + pl.ny * P[j][1] + pl.nz * P[j][2] - pl.d) < 1e-4 && ++shared === 2) { out.push([i, j]); break; }
+      }
+    }
+    return (piece.edges = out);
+  }
+
   // ---- Questions on one piece ---------------------------------------------------------------------------
   // The vertical line through (x, z) inside a piece: {lo, hi, top (the plane that is its upper surface)}, or null.
   function span(piece, x, z) {
@@ -224,6 +237,6 @@
       floorAt, ceilingAt, blocked, move, pieces: () => [...entries.values()].flat(), count: () => [...entries.values()].reduce((n, l) => n + l.length, 0) };
   }
 
-  root.SideScrollCollision3D = Object.freeze({ hull, box, transform, extrude, span, sliceX, createWorld, MAX_SLOPE_DEG });
+  root.SideScrollCollision3D = Object.freeze({ hull, box, transform, extrude, edges, span, sliceX, createWorld, MAX_SLOPE_DEG });
   if (typeof module !== 'undefined' && module.exports) module.exports = root.SideScrollCollision3D;
 })();
