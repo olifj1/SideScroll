@@ -583,6 +583,8 @@
   const environmentSceneCountEl = document.getElementById('sidescroll-environment-scene-count');
   const worldGroupCountEl = document.getElementById('sidescroll-world-group-count');
   const worldGroupNewBtn = document.getElementById('sidescroll-world-group-new');
+  const worldGroupAddSelectedBtn = document.getElementById('sidescroll-world-group-add-selected');
+  const worldGroupFromSelectedBtn = document.getElementById('sidescroll-world-group-from-selected');
   const worldGroupEditBtn = document.getElementById('sidescroll-world-group-edit');
   const worldGroupMoveBtn = document.getElementById('sidescroll-world-group-move');
   const worldGroupRenameBtn = document.getElementById('sidescroll-world-group-rename');
@@ -12620,6 +12622,9 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     return requestLeaveWorldGroupEdit();
   }
 
+  // A placed scene object that is not in a group or a puzzle can be put into one.
+  function canJoinWorldGroup(obj){return !!obj&&!obj.deleted&&!obj.puzzleInstanceId&&!!obj.userAdded&&!obj.worldGroupId&&!isEditorNodeObject(obj);}
+
   function setObjectWorldGroup(obj,groupId){
     if(!obj||obj.deleted||obj.puzzleInstanceId||!obj.userAdded)return false;
     const group=groupId?worldGroupById(groupId):null;const nextId=group?.id||null;if((obj.worldGroupId||null)===nextId)return false;
@@ -13186,6 +13191,9 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     }
     const has=!!selected;
     const selectedRelationship=selected?worldGroupRelationship(selected):null;
+    const joinable=canJoinWorldGroup(selectedObject);
+    if(worldGroupAddSelectedBtn){worldGroupAddSelectedBtn.disabled=!(joinable&&selected&&selectedRelationship==='standalone')||!!worldGroupEditSession;}
+    if(worldGroupFromSelectedBtn)worldGroupFromSelectedBtn.disabled=!joinable||!!worldGroupEditSession;
     if(worldGroupEditBtn){worldGroupEditBtn.disabled=!has;worldGroupEditBtn.textContent=worldGroupEditMode?'Lock Group':'Edit Group';worldGroupEditBtn.classList.toggle('primary',worldGroupEditMode);}
     if(worldGroupMoveBtn){worldGroupMoveBtn.disabled=!has;worldGroupMoveBtn.textContent=worldGroupMoveMode?'Tap Scene…':'Move Group';worldGroupMoveBtn.classList.toggle('primary',worldGroupMoveMode);}
     if(worldGroupRenameBtn)worldGroupRenameBtn.disabled=!has;if(worldGroupDuplicateBtn)worldGroupDuplicateBtn.disabled=!has;if(worldGroupDissolveBtn)worldGroupDissolveBtn.disabled=!has;if(worldGroupDeleteBtn)worldGroupDeleteBtn.disabled=!has;
@@ -23752,6 +23760,20 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     const group=createWorldGroup();
     if(group)beginWorldGroupEditSession(group,{checkpointOverride:checkpoint,persistenceAlreadyHeld:true});
     else releaseScenePersistence({flush:false});
+  });
+  bindEditorPress(worldGroupAddSelectedBtn,()=>{
+    const group=worldGroupById(selectedWorldGroupId),obj=selectedObject;
+    if(!group||worldGroupEditSession||worldGroupRelationship(group)!=='standalone'||!canJoinWorldGroup(obj))return;
+    const name=group.label;
+    runEditorTransaction('Add object to group',()=>{setObjectWorldGroup(obj,group.id);selectObject(null);});
+    hintEl.textContent=`Added to ${name}`;hintEl.classList.remove('hidden');
+  });
+  bindEditorPress(worldGroupFromSelectedBtn,()=>{
+    const obj=selectedObject;if(worldGroupEditSession||!canJoinWorldGroup(obj))return;
+    runEditorTransaction('Group from selected object',()=>{
+      const group=createWorldGroup();
+      if(group){setObjectWorldGroup(obj,group.id);selectObject(null);selectWorldGroup(group.id);}
+    });
   });
   bindEditorPress(worldGroupEditBtn,()=>{
     worldGroupTemplatePlaceMode=false;
