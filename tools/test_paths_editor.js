@@ -24,15 +24,20 @@ const { chromium } = require('playwright');
   const after = await p.evaluate(() => JSON.parse(localStorage.getItem('sidescroll.walking-lines.v1')).pads.map(x => x.x));
   console.log('pad xs after tap', JSON.stringify(after));
   await click('‹ Back'); await p.waitForTimeout(200);
-  // points, curve and the move pad
+  // points, curve and the game's own transform pad
   await click('+ Line here'); await p.waitForTimeout(200);
+  console.log('line on the ground', JSON.stringify(await p.evaluate(() => { const l = JSON.parse(localStorage.getItem('sidescroll.walking-lines.v1')).lines.at(-1); return [l.from.y, l.to.y]; })));
   await click('+ Add point'); await p.waitForTimeout(200);
-  const pad = await p.evaluate(() => { const el = document.querySelector('#sidescroll-paths-panel .sidescroll-move-pad-surface'); el.scrollIntoView({block:'center'}); const r = el.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
-  const before = await p.evaluate(() => { const l = JSON.parse(localStorage.getItem('sidescroll.walking-lines.v1')).lines.at(-1); return l.via[0]; });
-  await p.mouse.move(pad.x, pad.y); await p.mouse.down(); await p.mouse.move(pad.x + 40, pad.y - 20, { steps: 4 }); await p.mouse.up(); await p.waitForTimeout(300);
+  await click('Transform pad'); await p.waitForTimeout(300);
+  console.log('own pad gone from panel', await p.evaluate(() => !document.querySelector('#sidescroll-paths-panel .sidescroll-move-pad-surface')), 'game pad shown', await p.evaluate(() => !document.getElementById('sidescroll-move-pad').hidden));
+  await p.click('#sidescroll-move-pad [data-pad-mode="xz"]', { force: true }); await p.waitForTimeout(150);
+  console.log('pad modes shown', await p.evaluate(() => [...document.querySelectorAll('#sidescroll-move-pad [data-pad-mode]')].filter(b => !b.hidden).map(b => b.dataset.padMode).join(',')), 'readout', await p.evaluate(() => document.getElementById('sidescroll-move-pad-readout').textContent));
+  const pad = await p.evaluate(() => { const r = document.getElementById('sidescroll-move-pad-surface').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+  const before = await p.evaluate(() => JSON.parse(localStorage.getItem('sidescroll.walking-lines.v1')).lines.at(-1).via[0]);
+  await p.mouse.move(pad.x, pad.y); await p.mouse.down(); await p.mouse.move(pad.x + 40, pad.y - 40, { steps: 6 }); await p.mouse.up(); await p.waitForTimeout(300);
   const L = await p.evaluate(() => JSON.parse(localStorage.getItem('sidescroll.walking-lines.v1')).lines.at(-1));
-  console.log('via before', JSON.stringify(before), 'after pad drag', JSON.stringify(L.via[0]), 'moved:', L.via[0].x > before.x && L.via[0].y > before.y);
-  await click('Move its handle'); await p.mouse.move(pad.x, pad.y); await p.mouse.down(); await p.mouse.move(pad.x + 30, pad.y, { steps: 3 }); await p.mouse.up(); await p.waitForTimeout(300);
+  console.log('via before', JSON.stringify(before), 'after pad drag', JSON.stringify(L.via[0]), 'moved:', L.via[0].x > before.x, 'further:', L.via[0].z < before.z);
+  await click('Move its handle'); await p.waitForTimeout(150); await p.mouse.move(pad.x, pad.y); await p.mouse.down(); await p.mouse.move(pad.x + 30, pad.y, { steps: 3 }); await p.mouse.up(); await p.waitForTimeout(300);
   const L2 = await p.evaluate(() => JSON.parse(localStorage.getItem('sidescroll.walking-lines.v1')).lines.at(-1));
   console.log('handle', JSON.stringify(L2.via[0]));
   await click('Reverse'); await p.waitForTimeout(200);
