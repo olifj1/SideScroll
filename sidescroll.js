@@ -17908,6 +17908,13 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   const collisionHullCache = new Map(); // asset name → baked pieces | null
   const collisionHullWait = new Set();
   const collisionHeights = new Map();
+  // Walking lines (walking-lines-game.js): depth, height and camera along a drawn line; Action pads and junctions.
+  const walkLines = window.SideScrollWalkingLinesGame ? window.SideScrollWalkingLinesGame.create({
+    x: () => camera.x + character.screenOffsetX,
+    setX: x => { camera.x = x - character.screenOffsetX; previousCameraX = camera.x; },
+    speed: () => characterMotionSettings().walk,
+    active: () => !editLocked() && !introLocked
+  }) : null;
   let collision3dGame = undefined, collision3dSyncFrame = -1;
   function collisionHullsFor(name) {
     if (collisionHullCache.has(name)) return collisionHullCache.get(name);
@@ -17948,7 +17955,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     return collision3dGame;
   }
 
-  window.SideScrollPlayerState = () => ({ x: camera.x + character.screenOffsetX, offset: jumpOffset, surface: playSurfaceYAt(camera.x + character.screenOffsetX), frame: renderFrameSerial, pieces: collision3dGame?.count?.() || 0 }); // read-only test hook
+  window.SideScrollPlayerState = () => ({ x: camera.x + character.screenOffsetX, offset: jumpOffset, surface: playSurfaceYAt(camera.x + character.screenOffsetX), frame: renderFrameSerial, pieces: collision3dGame?.count?.() || 0, z: character.z, line: walkLines?.onLine?.() || null }); // read-only test hook
 
   function walkableSupportAt(characterX, ceiling = Infinity, direction = 0) {
     // Three clean layers only:
@@ -17972,12 +17979,14 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
         if (!best || offset > best.offset) best = { obj, offset, source:'platform' };
       }
     }
+    const lineFloor = walkLines?.support(rootX); // a walking line is a floor too (its height above the path)
+    if (lineFloor && (!best || lineFloor.offset > best.offset)) best = { obj:null, offset:lineFloor.offset, source:'line' };
     const pieces = collisionPieces();
     if (pieces) { // floors of 3D objects, at any height: the highest one at or below the ceiling
       const refY = playSurfaceYAt(rootX), room = Number.isFinite(ceiling) ? ceiling : jumpOffset + capsule.stepUp + 0.025; // no ceiling given (ground following, spawn): what she can step onto from where she stands, so stacked floors are told apart
       for (const x of sampleXs) {
         // under her: the old 8 cm slack; the foot probe ahead: strictly within a step, so a ramp she can climb is not a ledge
-        const f = pieces.floorAt(x, pathZ, refY + room + (x === characterX ? 0.08 : 0));
+        const f = pieces.floorAt(x, character.z, refY + room + (x === characterX ? 0.08 : 0));
         if (f && (!best || f.y - refY > best.offset)) best = { obj: f.obj, offset: f.y - refY, source:'platform' };
       }
     }
@@ -18112,7 +18121,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       }
     }
     const pieces = collisionPieces();
-    if (pieces) resolvedCharacterX = pieces.blocked(currentX, resolvedCharacterX, pathZ, feetY, { radius: capsule.radius, height: capsule.height, clearance: Math.max(0.12, capsule.stepUp), depth: 0.2 });
+    if (pieces) resolvedCharacterX = pieces.blocked(currentX, resolvedCharacterX, character.z, feetY, { radius: capsule.radius, height: capsule.height, clearance: Math.max(0.12, capsule.stepUp), depth: 0.2 });
     return resolvedCharacterX - capsule.offsetX - offset;
   }
 
@@ -20676,6 +20685,8 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       cls = 'ready';
       return { label, cls };
     }
+    const padLabel = !editLocked() ? walkLines?.actionLabel(character.x) : null;
+    if (padLabel) return { label: padLabel.toUpperCase(), cls: 'ready' };
     if (climbState) {
       label = 'CLIMBING';
       cls = 'ready';
@@ -21993,6 +22004,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       } else startWinding(winch);
       return;
     }
+    if (walkLines?.act(character.x)) return; // a walking-line pad: Go in…
     const climbTarget = nearestActionClimbTarget();
     if (climbTarget && startClimb(climbTarget)) return;
     const contextAction = nearestPuzzleContextAction();
@@ -22152,7 +22164,8 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       && (usingKeys ? keyDir !== 0 : Math.abs(driveAxis) >= DRIVE_DEADZONE)) setInventoryOpen(false);
     const rawAxis = (introLocked || storyControlLocked() || handLocked() || windState || (editLocked()&&!terrainWalkEdit) || inventoryOpen || interactionState || autoDropStep || climbState) ? 0 : (usingKeys ? keyDir * (keyRun ? 1 : WALK_POINT) : driveAxis);
     const axisMag = Math.abs(rawAxis);
-    let moveDir = axisMag > DRIVE_DEADZONE ? Math.sign(rawAxis) : 0;
+    const lineForce = walkLines && !editLocked() ? walkLines.forced() : null; // an auto line walks her on its own
+    let moveDir = lineForce ? (lineForce.dir || 0) : (axisMag > DRIVE_DEADZONE ? Math.sign(rawAxis) : 0);
 
     // Map the spring slider directly to motion: halfway from centre is a full
     // walk, the outer half progressively opens into the run.  This keeps one
@@ -22173,6 +22186,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
         analogSpeed = Rig.lerp(activeWalkSpeed, activeRunSpeed, targetRun);
       }
     }
+    if (lineForce?.dir) { analogSpeed = activeWalkSpeed; walkEffort = 1; targetRun = 0; }
     if (carriedObject) {
       targetRun = 0;
       analogSpeed = Math.min(analogSpeed, activeWalkSpeed * 0.92);
@@ -22351,11 +22365,18 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       camera.x = resolveSequenceBarriers(camera.x, previousCameraX);
     }
 
+    // Walking lines: depth, height and camera from the line she is on; a line ends where its x ends.
+    if (walkLines && !editLocked()) {
+      const wl = walkLines.update(dt, camera.x + character.screenOffsetX);
+      if (Number.isFinite(wl.clampX)) camera.x = wl.clampX - character.screenOffsetX;
+      character.z = walkLines.onLine() ? walkLines.view.z : pathZ;
+    } else if (character.z !== pathZ) character.z = pathZ;
+    const inPlaceWalk = !!(lineForce && lineForce.inPlace && !climbState);
     const cameraDelta = camera.x - previousCameraX;
-    const isWalking = !climbState && Math.abs(cameraDelta) > 0.0001;
+    const isWalking = !climbState && (Math.abs(cameraDelta) > 0.0001 || inPlaceWalk);
     if (moveDir) character.lastFacing = pushingObject ? pushingSide : moveDir;
     if (isWalking) {
-      const travel = Math.abs(cameraDelta);
+      const travel = Math.abs(cameraDelta) || (inPlaceWalk ? activeWalkSpeed * dt : 0);
       const charRig = activeCharacterRig();
       if (charRig === QuadrupedRig) {
         // quadruped ground speed remains analogue, but gait selection is discrete.
@@ -22416,11 +22437,12 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     const shot = updateSequenceCamera(storyNow());
     const free = freeViewActive() ? freeView : null; // the editor's free view: height and distance on top
     const viewCameraX = camera.x + cameraNodeCurrentOffset.x + shot.dx;
-    const viewCameraY = camera.y + cameraNodeCurrentOffset.y + shot.dy + (free ? free.dy : 0);
-    const eye = [viewCameraX, viewCameraY, camera.z + cameraNodeCurrentOffset.z + shot.dz + (free ? free.dz : 0)];
+    const lineCam = walkLines?.view.cam; // a line that the camera follows: its depth and height
+    const viewCameraY = camera.y + cameraNodeCurrentOffset.y + shot.dy + (free ? free.dy : 0) + (lineCam ? lineCam.dy : 0);
+    const eye = [viewCameraX, viewCameraY, camera.z + cameraNodeCurrentOffset.z + shot.dz + (free ? free.dz : 0) + (lineCam ? lineCam.dz : 0)];
     // X/Y offsets pan the framing while preserving the normal camera tilt. Z
     // moves only the eye, acting as a local distance/zoom adjustment.
-    const target = [viewCameraX, camera.targetY + cameraNodeCurrentOffset.y + shot.dy + shot.dt + (free ? free.dy : 0), camera.targetZ];
+    const target = [viewCameraX, camera.targetY + cameraNodeCurrentOffset.y + shot.dy + shot.dt + (free ? free.dy : 0) + (lineCam ? lineCam.dy : 0), camera.targetZ + (lineCam ? lineCam.dz : 0)];
     const view = mat4LookAt(eye, target, [0, 1, 0]);
     currentViewMatrix = view;
 
