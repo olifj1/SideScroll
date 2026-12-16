@@ -56,9 +56,12 @@ ok('route: none to an unconnected line', W.route([...all, { id: 'island', from: 
     store.v = JSON.stringify({ lines: [], pads: [], objects: { house: { lines: [{ id: 'in', from: P(0, 0, 0), to: P(3, 0, -3) }], pads: [{ id: 'd', label: 'Go in', x: 0, half: 1, line: 'in', end: 'from' }] } } });
     let hx = 40, px = 40;
     const h = G.create({ x: () => px, setX: v => { px = v; }, speed: () => 1, active: () => true, placed: () => [{ id: 'h1', asset: 'house', x: hx, z: 0 }, { id: 'h2', asset: 'house', x: 100, z: 2 }, { id: 'o', asset: 'tree', x: 5, z: 0 }] });
-    ok('game: an object\'s pad is where its copy stands', h.actionLabel(40) === 'Go in' && h.actionLabel(100.5) === 'Go in' && h.actionLabel(0) === null);
-    ok('game: Action puts her on the copy\'s line, at its depth', h.act(40.2) === true && h.onLine() === 'h1:in' && (h.update(0.016, 40), true));
-    px = 41.5; for (let i = 0; i < 10; i++) h.update(0.1, px);
+    ok('game: an object\'s pad is where its copy stands', h.actionLabel(40) === 'Go in' && h.actionLabel(0) === null);
+    ok('game: a copy set 2 m back has its pad on the 2 m layer, not the path', h.actionLabel(100.5) === null);
+    ok('game: Action at the copy\'s pad walks her to its line', h.act(40.2) === true && h.entering() && h.forced().dir === -1);
+    px = 40; h.update(0.016, px);
+    ok('game: …and puts her on it at the end', h.onLine() === 'h1:in');
+    px = 41.5; h.update(0.1, px);
     ok('game: the object line runs from the copy (depth from its floor point)', Math.abs(h.view.z + 1.5) < 0.2, String(h.view.z));
     store.v = saved;
   }
@@ -77,49 +80,73 @@ ok('route: none to an unconnected line', W.route([...all, { id: 'island', from: 
       pads: [{ id: 'p', label: 'Go', x: 10, half: 1, line: 'a', end: 'from' }, { id: 'q', label: 'Go', x: 30, half: 1, line: 'c', end: 'from' }] });
     let hx = 10;
     const h = G.create({ x: () => hx, setX: v => { hx = v; }, speed: () => 1, active: () => true });
-    h.act(10); hx = 9.9; h.update(0.016, hx);
+    h.act(10); hx = 9.9; h.update(0.016, hx, -1);
     ok('game: an open start lets her step straight back off the end she was put on', h.onLine() === null);
+    ok('game: …and she stays on the layer of that end (depth 0 here)', h.view.z === 0 && h.depth() === 0);
     hx = 30; const c = G.create({ x: () => hx, setX: v => { hx = v; }, speed: () => 1, active: () => true });
     c.act(30); hx = 29.9; const o = c.update(0.016, hx);
     ok('game: a closed start still holds her there', c.onLine() === 'c' && o.clampX === 30);
     store.v = saved;
   }
-  ok('game: Action puts her on the line without moving her', g.act(9.5) === true && g.onLine() === 'in' && x === 9.5, 'x ' + x); // no jump: she walks onto the line from where she stood
+  ok('game: Action at the pad walks her to the line (no snap)', g.act(9.5) === true && g.onLine() === null && x === 9.5 && g.forced() && g.forced().dir === 1);
+  ok('game: no pad label while she walks to it', g.actionLabel(9.6) === null);
+  x = 9.8; g.update(0.05, x, 0);
+  ok('game: still walking to the end', g.onLine() === null && g.forced().dir === 1);
+  x = 10.01; g.update(0.05, x, 0);
+  ok('game: reaching the end puts her on the line', g.onLine() === 'in');
   g.update(0.05, x); // still at the start end: no junction yet
   ok('game: not thrown off the line she was put on', g.onLine() === 'in');
-  x = 10.2; for (let i = 0; i < 4; i++) g.update(0.05, x);
-  ok('game: she is not thrown to the start: x is hers', x === 10.2);
-  x = 12; for (let i = 0; i < 14; i++) g.update(0.05, x); // her depth eases in over under half a second
+  x = 12; g.update(0.05, x);
   ok('game: depth and camera follow the line', Math.abs(g.view.z + 1.5) < 1e-9 && g.view.cam && Math.abs(g.view.cam.dz + 1.5) < 1e-9);
   ok('game: not forced to walk on a normal line', g.forced() === null);
+  ok('game: slower across the screen where the line goes back (same speed along it)', Math.abs(g.speedScale() - 1 / Math.hypot(1, 0.75)) < 1e-3, String(g.speedScale()));
   x = 14.2; const r = g.update(0.05, x);
   ok('game: one way on at the end is taken at once (the stairs)', g.onLine() === 'up' && r.clampX === undefined);
   ok('game: stairs walk her on their own, to the right', g.forced() && g.forced().dir === 1);
-  x = 15.5; g.update(0.05, x);
-  ok('game: height rises along the stairs', Math.abs(g.view.y - 1.5) < 1e-9 && g.support(15.5).offset > 1.4);
+  ok('game: a line has no floor of its own (height is the ground / collision under her)', g.support === undefined && g.view.y === 0);
   x = 17.2; g.update(0.05, x);
-  ok('game: the open end lets her off the line, at the end\'s level (no jump)', g.onLine() === null && Math.abs(g.view.z + 3) < 1e-9 && g.levelZ() !== null, String(g.view.z));
-  x = 17.9; g.update(0.05, x);
-  ok('game: …then eases back to the path as she walks on', g.view.z > -3 && g.view.z < 0 && g.support(17.9) && g.support(17.9).offset > 0);
-  x = 19.3; g.update(0.05, x);
-  ok('game: …and is on the path after a step or two', g.view.z === 0 && g.levelZ() === null && g.support(19.3) === null);
+  ok('game: the open end lets her off the line', g.onLine() === null);
+  ok('game: …and she stays at that end\'s depth (a layer), no pop back to 0', g.view.z === -3 && g.depth() === -3);
+  x = 25; g.update(0.05, x, 1);
+  ok('game: walking on along the layer keeps the depth', g.view.z === -3);
+  ok('game: pads on the 0 m layer are not offered at -3 m', g.actionLabel(9.5) === null && g.act(9.5) === false);
+  ok('game: her layer is saved', JSON.stringify(g.saved()) === JSON.stringify({ z: -3 }), JSON.stringify(g.saved()));
+  {
+    let rx = 25; const re = G.create({ x: () => rx, setX: v => { rx = v; }, speed: () => 1, active: () => true });
+    re.restore({ z: -3 }); re.update(0.016, rx);
+    ok('game: …and restored on reload', re.depth() === -3 && re.view.z === -3);
+    rx = 12; const ro = G.create({ x: () => rx, setX: v => { rx = v; }, speed: () => 1, active: () => true });
+    ro.restore({ line: 'in', z: -1.5 }); ro.update(0.016, rx);
+    ok('game: on a line when saved = back on that line', ro.onLine() === 'in' && Math.abs(ro.view.z + 1.5) < 1e-9);
+  }
   {
     const saved = store.v;
-    store.v = JSON.stringify({ lines: [{ id: 'r', from: P(10, 0, 0), to: P(14, 0, -3), exitTo: true, exitStay: true }, { id: 'q', from: P(30, 0, 0), to: P(34, 0, -3) }],
-      pads: [{ id: 'p', label: 'Go', x: 9.4, half: 1, line: 'r', end: 'from' }] });
-    let hx = 9.4;
-    const h = G.create({ x: () => hx, setX: v => { hx = v; }, speed: () => 1, active: () => true });
-    h.act(9.4);
-    ok('game: pressed a little before the line\'s start: she stays put, then walks to it', h.onLine() === 'r' && hx === 9.4);
-    for (let x = 9.4; x < 10; x += 0.1) { hx = x; h.update(0.05, hx); }
-    ok('game: …no end rules or holding while she approaches', h.onLine() === 'r' && Math.abs(h.view.z) < 0.5);
-    hx = 14.2; for (let i = 0; i < 12; i++) h.update(0.05, hx);
-    ok('game: a line set to stay at its depth keeps it after the end', h.onLine() === null && Math.abs(h.view.z + 3) < 1e-9 && h.levelZ() === -3);
-    hx = 20; h.update(0.05, hx);
-    ok('game: …however far she walks on', h.levelZ() === -3 && h.view.z === -3);
-    hx = 9.4; const h2 = G.create({ x: () => hx, setX: v => { hx = v; }, speed: () => 1, active: () => true });
-    h2.act(9.4); hx = 8.5; h2.update(0.05, hx);
-    ok('game: walking away from the line before reaching it cancels the step on', h2.onLine() === null && h2.levelZ() === null);
+    // a pad on the -3 m layer: leads from the line end that is at -3 m
+    store.v = JSON.stringify({ lines: [{ id: 'out', from: P(30, 0, -3), to: P(34, 0, 0), exitTo: true }], pads: [{ id: 'b', label: 'Back', x: 30, half: 1, line: 'out', end: 'from' }] });
+    let lx = 30; const h = G.create({ x: () => lx, setX: v => { lx = v; }, speed: () => 1, active: () => true });
+    h.update(0.016, lx);
+    ok('game: a pad whose line end is at -3 m is not offered on the 0 m layer', h.actionLabel(30) === null);
+    h.restore({ z: -3 }); h.update(0.016, lx);
+    ok('game: …but is on the -3 m layer', h.actionLabel(30) === 'Back');
+    store.v = saved;
+  }
+  {
+    const saved = store.v;
+    // a line running to the left with an open start: she walks right onto its pad, still holding Right
+    store.v = JSON.stringify({ lines: [{ id: 'L', from: P(20, 0, 0), to: P(16, 0, -3), exitFrom: true }], pads: [{ id: 'p', label: 'Go', x: 19.6, half: 1, line: 'L', end: 'from' }] });
+    let lx = 19; const h = G.create({ x: () => lx, setX: v => { lx = v; }, speed: () => 1, active: () => true });
+    ok('left-running line: pad offered approaching from the left', h.actionLabel(lx) === 'Go');
+    h.act(lx); lx = 20.02; h.update(0.05, lx, 1);
+    ok('left-running line: she gets on while still holding Right (not stepped straight off)', h.onLine() === 'L', String(h.onLine()));
+    lx = 20.1; const o = h.update(0.05, lx, 1);
+    ok('left-running line: holding Right on keeps her at the start', h.onLine() === 'L' && o.clampX === 20);
+    lx = 19; h.update(0.05, lx, -1);
+    ok('left-running line: Left walks her along it', h.onLine() === 'L' && h.view.z < 0);
+    lx = 15.9; h.update(0.05, lx, -1);
+    ok('left-running line: the far end holds her (closed)', h.onLine() === 'L');
+    // let go and walk out of the open start after coming back
+    lx = 20.1; h.update(0.05, lx, 1);
+    ok('left-running line: she can walk back to the start and off it', h.onLine() === null && h.depth() === 0);
     store.v = saved;
   }
   ok('game: not active (editing) = no line', (() => { const h = G.create({ x: () => 10, setX() {}, speed: () => 1, active: () => false }); return h.act(9.5) === false && h.actionLabel(9.5) === null; })());

@@ -135,7 +135,7 @@
 
     "sidescroll.walking-lines.v1":                       { "area": "World", "scope": "content", "lab": "Game editor", "what": "Walking lines {lines, pads}: depth / height / camera along a line, Action pads and junctions" },
     "sidescroll.world.player-start.v1":                  { "area": "World", "scope": "content", "lab": "World Lab", "what": "Player start: where a new game begins (x, facing)" },
-    "sidescroll.player.position.v1":                     { "area": "Progress", "scope": "progress", "lab": "Game", "what": "Player position" },
+    "sidescroll.player.position.v1":                     { "area": "Progress", "scope": "progress", "lab": "Game", "what": "Player position (x, facing; z / line / cam = her walking-line layer, only when off the main layer)" },
     "sidescroll.player.puzzle-state.v1":                 { "area": "Progress", "scope": "progress", "lab": "Game", "what": "Puzzle progress" },
     "sidescroll.player.inventory.v1":                    { "area": "Progress", "scope": "progress", "lab": "Game", "what": "Inventory" },
     "sidescroll.player.collected.v1":                    { "area": "Progress", "scope": "progress", "lab": "Game", "what": "Placed assets the player has picked up (object id: asset), what she wears, the thing in her hand (held) and the held things she put down (dropped)" },
