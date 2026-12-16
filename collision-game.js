@@ -47,6 +47,14 @@
       const f = world.floorAt(x, z, worldY, 0, 0.2);
       return f && f.source === 'piece' ? { y: f.y, obj: f.key } : null;
     }
+    // The terrain (the same height the terrain mesh is built from, on the path strip) as one more surface of the world.
+    // setTerrain(fn(x, z) → world y | null); null = no terrain collision there (a river gap, collision off).
+    function setTerrain(fn) { world.setTerrain(fn); }
+    // The highest surface under (x, z) at or below worldY, terrain or piece: {y, obj (null for terrain), source}.
+    function surfaceAt(x, z, worldY) {
+      const f = world.floorAt(x, z, worldY, 0, 0.2);
+      return f ? { y: f.y, obj: f.source === 'piece' ? f.key : null, source: f.source } : null;
+    }
     // How far a body moving from x0 to x1 at depth z with its feet at feetY gets before a wall.
     function blocked(x0, x1, z, feetY, body) {
       if (!tracked.size) return x1;
@@ -54,7 +62,7 @@
     }
     // Wire pieces near the view, as screen lines: draw(ctx, project(x, y, z) → {x, y}|null).
     function draw(ctx, project) {
-      if (!tracked.size) return;
+      if (!tracked.size && !api.terrainLine) return;
       ctx.save(); ctx.lineWidth = 1.4; ctx.strokeStyle = 'rgba(80,255,220,.95)'; ctx.fillStyle = 'rgba(80,255,220,.07)';
       for (const p of world.pieces()) {
         if (p.max[0] < lastX - 20 || p.min[0] > lastX + 20) continue;
@@ -63,9 +71,19 @@
         for (const [i, j] of C.edges(p)) { const a = pts[i], b = pts[j]; if (a && b) { ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); } }
         ctx.stroke();
       }
+      if (api.terrainLine) { // the terrain's walking surface (path strip) as a mint line
+        ctx.strokeStyle = 'rgba(150,255,190,.9)'; ctx.lineWidth = 2; ctx.beginPath();
+        let open = false;
+        for (let x = lastX - 14; x <= lastX + 14; x += 0.25) {
+          const y = world.floorAt(x, 0, 1e4, 0, 0.2);
+          const p = y && y.source === 'terrain' ? project(x, y.y + 0.02, 0) : null;
+          if (p) { open ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); open = true; } else open = false;
+        }
+        ctx.stroke();
+      }
       ctx.restore();
     }
-    return { sync, floorAt, blocked, draw, world, count: () => world.count() };
+    return { sync, floorAt, surfaceAt, setTerrain, blocked, draw, world, count: () => world.count() };
   }
   root.SideScrollCollisionGame = Object.freeze({ create });
   if (typeof module !== 'undefined' && module.exports) module.exports = root.SideScrollCollisionGame;

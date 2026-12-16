@@ -4,6 +4,7 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 `docs/patch-notes/`; history before that is in `docs/archive/SIDESCROLL_TASKS.md`.
 
 ## Unreleased
+- **3D collision: terrain in the same world (stage 3).** The terrain's walking height is registered with the collision world as its terrain surface (`setTerrain` / `surfaceAt`), so terrain and object pieces are answered by one system. No change you can see.
 - **3D collision in the game (stage 2).** A 3D object's collision file is made into pieces when loaded (Asset Lab → Collision; *Make pieces* for older ones) and kept in `art.collision.hulls`. `collision-game.js` keeps one world of the pieces of every placed copy (moved, turned and mirrored with it); the player stands on the highest piece she can step onto (any height, so floors can be stacked) and is stopped by walls. Wire pieces are drawn in Asset Lab and by Menu → Collision. Objects without pieces cost nothing.
 - **3D collision core (stage 1).** `collision3d.js` (`SideScrollCollision3D`, pure, not used by the game yet) and `tools/test_collision3d.js`: convex pieces, extruding a side-on polygon, a grid by x, and `floorAt` / `ceilingAt` / `blocked` / `move` with floors at several heights, ramps and stairs. Nothing visible changes.
 - **Collision plan (3D).** `docs/COLLISION_PLAN.md`: one 3D collision world (imported 3D objects and terrain first, the old
