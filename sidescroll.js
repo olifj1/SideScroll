@@ -15177,7 +15177,36 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     return true;
   }
 
+  // A node (Thought / Camera / Light) replaces the editor menu when selected, so its panel
+  // carries a Group choice: put it in a standalone World Group, or take it out.
+  let nodeGroupField=null,nodeGroupSig='';
+  function syncNodeGroupField(){
+    const node=editMode&&selectedObject&&!selectedObject.deleted&&selectedObject.userAdded&&!selectedObject.puzzleInstanceId&&!worldGroupEditSession&&!puzzleEditSession?selectedObject:null;
+    const host=!node?null:selectedIsThoughtTrigger()?thoughtEditorEl:selectedIsCameraTrigger()?cameraNodeEditorEl:selectedIsLightNode()?lightNodeEditorEl:null;
+    if(!host){if(nodeGroupField&&nodeGroupField.parentNode)nodeGroupField.remove();nodeGroupSig='';return;}
+    if(!nodeGroupField){
+      nodeGroupField=document.createElement('label');nodeGroupField.className='sidescroll-thought-radius-label sidescroll-node-group-field';
+      const span=document.createElement('span');span.textContent='GROUP';const sel=document.createElement('select');sel.setAttribute('aria-label','World Group');
+      nodeGroupField.append(span,sel);
+      sel.addEventListener('change',()=>{
+        const obj=selectedObject;if(!obj||!obj.userAdded||obj.puzzleInstanceId)return;
+        const id=sel.value||null;
+        runEditorTransaction(id?'Add node to group':'Take node out of group',()=>{setObjectWorldGroup(obj,id);});
+        nodeGroupSig='';syncNodeGroupField();
+      });
+    }
+    if(nodeGroupField.parentNode!==host)host.insertBefore(nodeGroupField,host.children[1]||null);
+    const groups=worldGroups().filter(g=>worldGroupRelationship(g)==='standalone'||g.id===node.worldGroupId);
+    const sig=`${node.id}|${node.worldGroupId||''}|`+groups.map(g=>g.id+':'+g.label).join('|');
+    if(sig===nodeGroupSig)return;nodeGroupSig=sig;
+    const sel=nodeGroupField.querySelector('select');sel.innerHTML='';
+    const none=document.createElement('option');none.value='';none.textContent='None (on its own)';sel.appendChild(none);
+    for(const g of groups){const o=document.createElement('option');o.value=g.id;o.textContent=g.label||'World Group';sel.appendChild(o);}
+    sel.value=node.worldGroupId||'';
+  }
+
   function syncThoughtEditor(){
+    syncNodeGroupField();
     const active=!!(editMode && selectedIsThoughtTrigger() && focusedNodeInspectorAllowed());
     if(thoughtEditorEl) thoughtEditorEl.hidden=!active;
     if(!active)return;
@@ -15232,6 +15261,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
 
   function syncCameraNodeEditor(){
     syncLightNodeEditor();
+    syncNodeGroupField();
     const active=!!(editMode && selectedIsCameraTrigger() && focusedNodeInspectorAllowed());
     if(cameraNodeEditorEl) cameraNodeEditorEl.hidden=!active;
     if(!active)return;
