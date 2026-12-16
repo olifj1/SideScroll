@@ -46,7 +46,7 @@
       if (!r) return null;
       const geometry = host.rig.geometry(pose, host.restRig(id));
       const now = performance.now ? performance.now() : Date.now();
-      const state = S.turn(turns.get(key), facing, b.toward, now);
+      const state = S.turn(turns.get(key), facing, b.toward, now, undefined, body.yaw);
       turns.set(key, state);
       const items = S.pose(b, geometry, S.nearIsLeft(state.heading));
       const z = body.z + host.zBias;

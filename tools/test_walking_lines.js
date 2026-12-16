@@ -99,5 +99,21 @@ ok('route: none to an unconnected line', W.route([...all, { id: 'island', from: 
   ok('game: the open end lets her off the line', g.onLine() === null && g.view.z === 0);
   ok('game: not active (editing) = no line', (() => { const h = G.create({ x: () => 10, setX() {}, speed: () => 1, active: () => false }); return h.act(9.5) === false && h.actionLabel(9.5) === null; })());
 }
+// Curves: points along a line and Bezier handles
+{
+  const bend = { id: 'bend', from: P(0, 0, 0), to: P(8, 0, 0), via: [{ x: 4, y: 0, z: -4, hx: 1.5 }] };
+  const straight = { id: 's', from: P(0, 0, 0), to: P(8, 0, -4) };
+  ok('curve: a line with no points or handles is straight and as before', !W.hasCurve(straight) && W.pointAt(straight, 0.5).z === -2 && Math.abs(W.length(straight) - Math.hypot(8, 4)) < 1e-9);
+  ok('curve: a via point makes it a curve; ends and the point are on it', W.hasCurve(bend) && W.pointAt(bend, 0).z === 0 && W.pointAt(bend, 1).x === 8 && Math.abs(W.pointAt(bend, 0.5).z + 4) < 0.05, JSON.stringify(W.pointAt(bend, 0.5)));
+  ok('curve: x is still the position along it', Math.abs(W.pointAt(bend, 0.25).x - 2) < 1e-9 && Math.abs(W.pointAt(bend, 0.75).x - 6) < 1e-9);
+  ok('curve: it is longer than the straight way', W.length(bend) > 8);
+  ok('curve: it goes back, then returns: slope changes sign', W.slopeAt(bend, 0.2) < 0 && W.slopeAt(bend, 0.8) > 0, W.slopeAt(bend, 0.2) + ' ' + W.slopeAt(bend, 0.8));
+  ok('curve: handles that overshoot are held between the points (x never runs back)', (() => { const l = { from: P(0, 0, 0), to: P(8, 0, 0), via: [{ x: 4, y: 0, z: -3, hx: 20 }] }; let last = -1; for (let i = 0; i <= 40; i++) { const x = W.pointAt(l, i / 40).x; if (x < last - 1e-9) return false; last = x; } return true; })());
+  ok('curve: a handle alone bends a line', W.hasCurve({ from: { ...P(0, 0, 0), hz: -2 }, to: P(8, 0, 0) }) && W.slopeAt({ from: { ...P(0, 0, 0), hz: -3 }, to: P(8, 0, 0) }, 0.05) < 0);
+  ok('curve: outline is a polyline through it', W.outline(bend).length > 10 && W.outline(straight).length === 2);
+  const Gm = require(require('path').join(__dirname, '..', 'walking-lines-game.js'));
+  const c = Gm.clean({ lines: [{ id: 'a', from: { x: 0, y: 0, z: 0, hx: 1 }, to: { x: 8, y: 0, z: 0 }, via: [{ x: 4, y: 0, z: -4, hz: 0.5 }, null] }], pads: [] });
+  ok('curve: saved data keeps points and handles', c.lines[0].via.length === 2 && c.lines[0].from.hx === 1 && c.lines[0].via[0].hz === 0.5 && !('hx' in c.lines[0].to));
+}
 console.log((failed ? '✗' : '✓') + ' walking lines: ' + passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);

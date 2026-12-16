@@ -18801,7 +18801,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     if (!isQuadruped && body3dGame()?.has(currentCharacterVariant)) {
       const carrying = carriedObject || interactionState;
       const held3d = carrying ? [{ layer: 'hand', draw: z => { meshCarryZ = z; drawCarriedCrate(view, facing, pose); meshCarryZ = null; } }] : heldProps;
-      if (body3dGame().draw(currentCharacterVariant, 'player', view, pose, facing, { ...playerBody(), ...playerShadowGround() }, held3d) !== null) return;
+      if (body3dGame().draw(currentCharacterVariant, 'player', view, pose, facing, { ...playerBody(), ...playerShadowGround(), yaw: walkLines && !editLocked() ? walkLines.yaw(facing) : 0 }, held3d) !== null) return;
     }
     if(local?.parts?.length){
       // Painter order, as with the original parts: body, carried object, near arm.
