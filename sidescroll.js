@@ -17939,8 +17939,10 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
         objects: () => allSceneObjects(),
         hullsFor: collisionHullsFor,
         matrixFor: objectCollisionMatrix,
-        hasAny: () => { for (const a of object3dAssets.values()) if (a.collision) return true; return false; }
+        hasAny: () => { for (const a of object3dAssets.values()) if (a.collision) return true; return false; },
+        terrainLine: false
       }) : null;
+      collision3dGame?.setTerrain((x, z) => terrainCollisionAvailableAt(x, z) ? playSurfaceYAt(x) : null); // the walking surface the terrain mesh is built from
     }
     if (collision3dGame && collision3dSyncFrame !== renderFrameSerial) { collision3dSyncFrame = renderFrameSerial; collision3dGame.sync(camera.x + character.screenOffsetX); }
     return collision3dGame;

@@ -146,6 +146,8 @@ function house() {
   ok('game: the pieces move with the copy', g.floorAt(10, 0, 5) === null && near(g.floorAt(30, 0, 5).y, 1));
   g.sync(200);
   ok('game: far copies are dropped', g.count() === 0);
+  g.sync(30); g.setTerrain((x, z) => x < 100 ? 0.01 * x : null);
+  ok('game: terrain and piece are one surface', g.surfaceAt(5, 0, 50).source === 'terrain' && near(g.surfaceAt(5, 0, 50).y, 0.05) && g.surfaceAt(30, 0, 50).source === 'piece' && g.surfaceAt(150, 0, 50) === null);
   any = false; g.sync(30);
   ok('game: with no pieces anywhere it does nothing', g.count() === 0 && g.floorAt(30, 0, 5) === null && g.blocked(0, 5, 0, 0, body) === 5);
 }
