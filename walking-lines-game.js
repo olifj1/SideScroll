@@ -133,18 +133,20 @@
       const z = depthNow();
       return all.pads.find(p => !p.auto && padOn(p, x, z)) || null;
     }
+    // A set button pad on an auto line or a route walks her to the line's start by itself (a little left or right), then along it.
+    const walksTo = p => { const l = p && by(p.line); return !!l && !!(l.auto || l.route); };
     // The switch: a set pad (or an auto pad) puts her on its line where she crosses the line's end. dir: her move this frame.
     function switchAt(x, prev, input) {
       if (prev === null) return false;
       const z = depthNow();
-      if (armed && !padOn(armed, x, z)) armed = null; // walked out of the pad (or off its layer): the route is cleared
+      if (armed && !padOn(armed, x, z) && !walksTo(armed)) armed = null; // walked out of the pad (or off its layer): the route is cleared
       const cand = armed ? [armed] : [];
       for (const p of all.pads) if (p.auto && padOn(p, x, z)) cand.push(p);
       for (const p of cand) {
         const l = by(p.line);
         if (!l) continue;
         const ex = l[p.end].x;
-        const crossed = (prev - ex) * (x - ex) <= 0 && prev !== x;
+        const crossed = (prev - ex) * (x - ex) <= 0 && prev !== x || (p === armed && walksTo(p) && Math.abs(x - ex) < 0.03);
         if (!crossed) continue;
         // An auto pad only catches her walking into the line from that end (so she can still walk past it the other way).
         const inward = (p.end === 'from' ? 1 : -1) * (Math.sign(l.to.x - l.from.x) || 0);
@@ -222,7 +224,11 @@
     // or in place (0 with `inPlace`) on a line straight back.
     function forced() {
       if (!api.active()) return null;
-      if (!line) return null;
+      if (!line) {
+        if (!armed || !walksTo(armed) || !api.x) return null;
+        const d = by(armed.line)[armed.end].x - api.x();
+        return Math.abs(d) < 0.02 ? null : { dir: Math.sign(d) };
+      }
       if (walkT) return line.route && view.face ? { dir: 0, inPlace: true, face: view.face } : { dir: 0, inPlace: true };
       if (line.auto) return menu ? null : { dir: heading * (Math.sign(line.to.x - line.from.x) || 1) };
       return null;
