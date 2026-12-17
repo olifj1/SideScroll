@@ -161,6 +161,8 @@ mesh parts and skin are the character's own; abilities come from a shared list.
 
 ## Needs iPhone testing
 
+- [ ] **Fade node and depth.** Walk behind a faded house front: you should be fully visible through it, with no hard cut-off at the edge of the front (a 3D house in particular). While easing in and out the front should change smoothly; tell me if it still snaps.
+
 - [ ] **Box volumes.** Select a Thought, Camera or Fade node, tick *Box volume*: the radius slider is replaced by Width / Height / Depth / Turn and the editor draws a dashed box. ▶ Play and walk in and out: the thought fires, the camera moves, the object fades only inside the box (height counts too: jump above it and it stops). Untick: the radius comes back. Reopen the game and check the box is kept.
 
 - [ ] **Fade node.** Editor → Environment → + Add → FADE → tap to place. Select it, *Pick object*, tap the house front. Press ▶ Play and walk in and out of the circle: the house should ease to the inside opacity and back; try the sliders (radius, opacity inside / outside, ease in / out) and tap the node again to retune. A tap on another node while picking should be ignored.
