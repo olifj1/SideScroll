@@ -160,6 +160,7 @@
 
 ## 25 November 2026 — Point lights slider
 - `sidescroll.render.light.v1` and each look's `light` gain `points` (0–2, scale for every point light); absent = 1. No migration.
+- A Player Start is the built-in `player-start` placed in the game editor; its object record saves `playerStart: {facing, line?, cam?}` (carried by `pointLightField`) beside x / z / y; no new storage key. World Lab's `sidescroll.world.player-start.v1` is the fallback when no node is placed.
 - A fade node is the built-in `fade-node` placed in the game editor; each copy saves `fadeNode: {target, radius, min, max, easeIn, easeOut}` on its object record (carried by `pointLightField`). No new storage key.
 - A Thought, Camera or Fade node may also save `volume: {box, w, h, d, yaw}` on its object record (carried by `pointLightField`); absent = the node's radius. No new storage key.
 

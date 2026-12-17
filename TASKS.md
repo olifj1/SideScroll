@@ -161,6 +161,7 @@ mesh parts and skin are the character's own; abilities come from a shared list.
 
 ## Needs iPhone testing
 
+- [ ] **Player Start node.** In the editor walk somewhere (a layer, if you have walking lines) and tap TEST → 📍 Start here: a green marker appears. Select it: panel shows position, layer and facing; flip Facing, *Go to start*, *Move start here*. Reload / open Play with no saved game (Progress → Delete save): she begins there, same layer and facing. Delete the node: World Lab's START applies again.
 - [ ] **Box volumes.** Select a Thought, Camera or Fade node, tick *Box volume*: the radius slider is replaced by Width / Height / Depth / Turn and the editor draws a dashed box. ▶ Play and walk in and out: the thought fires, the camera moves, the object fades only inside the box (height counts too: jump above it and it stops). Untick: the radius comes back. Reopen the game and check the box is kept.
 
 - [ ] **Fade node.** Editor → Environment → + Add → FADE → tap to place. Select it, *Pick object*, tap the house front. Press ▶ Play and walk in and out of the circle: the house should ease to the inside opacity and back; try the sliders (radius, opacity inside / outside, ease in / out) and tap the node again to retune. A tap on another node while picking should be ignored.

@@ -16071,7 +16071,7 @@ html{
 }
 /* The dock: every panel you edit in sits in one place on the left. */
 body[data-game-id="game-16"] :is(#sidescroll-editor-palette,#sidescroll-transform-editor,#sidescroll-ground-line-editor,
-  #sidescroll-thought-editor,#sidescroll-camera-node-editor,#sidescroll-light-node-editor,#sidescroll-fade-node-editor,#sidescroll-camera-editor,
+  #sidescroll-thought-editor,#sidescroll-camera-node-editor,#sidescroll-light-node-editor,#sidescroll-fade-node-editor,#sidescroll-player-start-editor,#sidescroll-camera-editor,
   #sidescroll-quick-nav-panel,#sidescroll-light-panel,#sidescroll-fog-panel,#sidescroll-post-panel,#sidescroll-looks-panel,
   #sidescroll-sound-panel).ss-docked:not([hidden]){
   position:fixed!important;left:var(--ss-edge-l)!important;right:auto!important;top:var(--ss-top)!important;
@@ -16080,13 +16080,13 @@ body[data-game-id="game-16"] :is(#sidescroll-editor-palette,#sidescroll-transfor
   z-index:1006!important;
 }
 body[data-game-id="game-16"] :is(#sidescroll-transform-editor,#sidescroll-ground-line-editor,#sidescroll-thought-editor,
-  #sidescroll-camera-node-editor,#sidescroll-light-node-editor,#sidescroll-fade-node-editor,#sidescroll-camera-editor,#sidescroll-quick-nav-panel,
+  #sidescroll-camera-node-editor,#sidescroll-light-node-editor,#sidescroll-fade-node-editor,#sidescroll-player-start-editor,#sidescroll-camera-editor,#sidescroll-quick-nav-panel,
   #sidescroll-light-panel,#sidescroll-fog-panel,#sidescroll-post-panel,#sidescroll-looks-panel,#sidescroll-sound-panel).ss-docked:not([hidden]){
   overflow-x:hidden!important;overflow-y:auto!important;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;
   background:rgba(9,17,20,.96)!important;
 }
 body[data-game-id="game-16"] :is(#sidescroll-transform-editor,#sidescroll-thought-editor,#sidescroll-camera-node-editor,
-  #sidescroll-light-node-editor,#sidescroll-fade-node-editor,#sidescroll-ground-line-editor).ss-docked p{display:block!important;}
+  #sidescroll-light-node-editor,#sidescroll-fade-node-editor,#sidescroll-player-start-editor,#sidescroll-ground-line-editor).ss-docked p{display:block!important;}
 body[data-game-id="game-16"] .ss-docked.ss-dock-top{z-index:1008!important;}
 /* The drawer is the bottom of the dock and has the dock's size. */
 body[data-game-id="game-16"]:not(.sidescroll-puzzle-testing) #sidescroll-puzzle-panel.sidescroll-editor-drawer:not(.sidescroll-drawer-collapsed){
@@ -16223,12 +16223,12 @@ body[data-game-id="game-16"].sidescroll-editing:not(.sidescroll-puzzle-testing) 
 /* Tucked dock (zones step 4): while placing or using the move pad the dock slides off the left edge
    (editor-layout.js `ss-dock-tucked`) and a tab brings it back. */
 body[data-game-id="game-16"] :is(#sidescroll-puzzle-panel,#sidescroll-editor-palette,#sidescroll-transform-editor,#sidescroll-ground-line-editor,
-  #sidescroll-thought-editor,#sidescroll-camera-node-editor,#sidescroll-light-node-editor,#sidescroll-fade-node-editor,#sidescroll-camera-editor,#sidescroll-quick-nav-panel,
+  #sidescroll-thought-editor,#sidescroll-camera-node-editor,#sidescroll-light-node-editor,#sidescroll-fade-node-editor,#sidescroll-player-start-editor,#sidescroll-camera-editor,#sidescroll-quick-nav-panel,
   #sidescroll-light-panel,#sidescroll-fog-panel,#sidescroll-post-panel,#sidescroll-looks-panel,#sidescroll-sound-panel){
   transition:left .22s ease, opacity .22s ease, width .2s ease!important;
 }
 body[data-game-id="game-16"].ss-dock-tucked.ss-dock-tucked.ss-dock-tucked.ss-dock-tucked :is(#sidescroll-puzzle-panel,#sidescroll-editor-palette,#sidescroll-transform-editor,#sidescroll-ground-line-editor,
-  #sidescroll-thought-editor,#sidescroll-camera-node-editor,#sidescroll-light-node-editor,#sidescroll-fade-node-editor,#sidescroll-camera-editor,#sidescroll-quick-nav-panel,
+  #sidescroll-thought-editor,#sidescroll-camera-node-editor,#sidescroll-light-node-editor,#sidescroll-fade-node-editor,#sidescroll-player-start-editor,#sidescroll-camera-editor,#sidescroll-quick-nav-panel,
   #sidescroll-light-panel,#sidescroll-fog-panel,#sidescroll-post-panel,#sidescroll-looks-panel,#sidescroll-sound-panel){
   left:calc(-1 * var(--ss-dock-w) - 24px)!important;opacity:0!important;pointer-events:none!important;
 }

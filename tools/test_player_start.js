@@ -1,0 +1,14 @@
+const P = require('../player-start.js');
+let pass = 0, fail = 0;
+const ok = (n, c) => { if (c) pass++; else { fail++; console.log('✗', n); } };
+ok('clean defaults', JSON.stringify(P.clean(null)) === '{"facing":1}');
+ok('clean keeps facing -1, line, cam', JSON.stringify(P.clean({ facing: -1, line: 'ln-1', cam: 1.23456 })) === '{"facing":-1,"line":"ln-1","cam":1.235}');
+ok('clean drops a bad cam', P.clean({ cam: 'x' }).cam === undefined && P.clean({ cam: null }).cam === undefined);
+const a = { assetName: 'player-start', x: 5, z: 0 }, b = { assetName: 'player-start', x: 9, z: 2, playerStart: { facing: -1, line: 'L' } };
+ok('pick none', P.pick([{ assetName: 'tree' }]) === null && P.pick(null) === null);
+ok('pick the last placed', P.pick([a, { assetName: 'tree' }, b]) === b);
+ok('pick skips deleted and puzzle-owned', P.pick([a, { ...b, deleted: true }, { ...b, puzzleInstanceId: 'p' }]) === a);
+ok('position on the main path has no z', JSON.stringify(P.position(a, 0)) === '{"x":5,"facing":1}');
+ok('position on a layer', JSON.stringify(P.position(b, 0)) === '{"x":9,"facing":-1,"z":2,"line":"L"}');
+ok('position relative to pathZ', P.position(b, 0.5).z === 1.5);
+console.log(`${fail ? '✗' : '✓'} player start: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
