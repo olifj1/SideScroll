@@ -24,6 +24,7 @@
   const W = root.SideScrollWalkingLines || (typeof require === 'function' ? require('./walking-lines.js') : null);
   const L = root.SideScrollLogic || (typeof require === 'function' ? (() => { try { return require('./logic-core.js'); } catch (_) { return null; } })() : null);
   const KEY = 'sidescroll.walking-lines.v1';
+  const HEIGHT_MATCH = 1.0;    // metres: a pad is also on her floor only when her height above the path is this close to its line end's
   const LAYER_MATCH = 0.6;     // metres: a pad is on her layer when its line end is this close in depth
   const MIN_SPEED_SCALE = 0.3; // a line almost straight back still moves her across the screen at least this fast
   const JOIN_M = 0.25;         // metres of walking over which a switch onto a line eases in her turn (and any small depth gap); her speed is never eased
@@ -126,7 +127,12 @@
     // A pad belongs to the layer of the line end it leads from: it is only offered at that depth.
     const padZ = p => { const l = by(p.line); return l ? (l[p.end].z || 0) : null; };
     const depthNow = () => line ? view.z : layer;
-    const padOn = (p, x, z) => Math.abs(x - p.x) <= p.half && padZ(p) !== null && Math.abs(padZ(p) - z) <= LAYER_MATCH
+    // Stairs put pads at the same x and depth on different floors: a pad is only offered on the floor it is on.
+    function padHeightOk(p, x) {
+      const l = by(p.line), y = l && l[p.end].y, mine = api.y ? api.y(x) : null;
+      return !Number.isFinite(y) || !Number.isFinite(mine) || Math.abs(y - mine) <= HEIGHT_MATCH;
+    }
+    const padOn = (p, x, z) => Math.abs(x - p.x) <= p.half && padZ(p) !== null && Math.abs(padZ(p) - z) <= LAYER_MATCH && padHeightOk(p, x)
       && (!p.condition || !L?.conditionMet || L.conditionMet(p.condition, api.flags?.() || {}));
     function padHere(x) { // a pad with a button (not an auto pad) where she stands, on her layer
       refresh();
