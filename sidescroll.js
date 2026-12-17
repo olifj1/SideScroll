@@ -22603,7 +22603,11 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       const wl = walkLines.update(dt, camera.x + character.screenOffsetX, lineInput);
       if (Number.isFinite(wl.clampX)) camera.x = wl.clampX - character.screenOffsetX;
       character.z = pathZ + walkLines.view.z; // her layer: the line's depth, or the end she stepped off
-    } else if (character.z !== pathZ) character.z = pathZ;
+    } else {
+      // Editing keeps her on the layer she was on (so Player Start / nodes can be set there); no walking lines = the main path.
+      const keepZ = pathZ + (walkLines && Number.isFinite(walkLines.view.z) ? walkLines.view.z : 0);
+      if (character.z !== keepZ) character.z = keepZ;
+    }
     fadeNodes?.update(dt);
     const inPlaceWalk = !!(lineForce && lineForce.inPlace && !climbState);
     const cameraDelta = camera.x - previousCameraX;
