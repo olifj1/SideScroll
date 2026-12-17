@@ -14847,6 +14847,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   }
   function movePadMode() {
     const mode = movePadPrefs.mode;
+    if (movePadTarget()?.path) return mode === 'xz' ? 'xz' : 'xy'; // a walking-line point: across and depth only
     return MOVE_PAD_MECH_MODES.includes(mode) && !mechPadPart() ? 'xy' : mode;
   }
   const MOVE_PAD_DEG_PER_PX = 0.5, MOVE_PAD_FINE_DEG_PER_PX = 0.1, MOVE_PAD_SIZE_PER_PX = 0.005, MOVE_PAD_FINE_SIZE_PER_PX = 0.001;
@@ -14854,16 +14855,20 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   let movePadDrag = null;
   const saveMovePadPrefs = () => { try { sessionStorage.setItem(MOVE_PAD_KEY, JSON.stringify(movePadPrefs)); } catch (_) {} };
   function movePadTarget() {
+    const path = editMode && editorScope === 'paths' ? window.SideScrollPathsEditor?.padTarget?.() : null; // the Paths tab's chosen point / handle
+    if (path) return { path };
     if (selectedObject && !selectedObject.deleted) return { object:selectedObject };
     const group = selectedLockedWorldGroupForEditor();
     return group ? { group } : null;
   }
   function movePadAvailable() {
-    return !!(editMode && !puzzleTestMode && !editorPlayTest && editorControls && !editorControls.hidden
-      && movePadTarget() && !collisionEditMode && !socketPlacementPiece);
+    const t = movePadTarget();
+    return !!(editMode && !puzzleTestMode && !editorPlayTest && t && (t.path || (editorControls && !editorControls.hidden))
+      && !collisionEditMode && !socketPlacementPiece);
   }
   function movePadReadoutText() {
     const t = movePadTarget(); if (!t) return '';
+    if (t.path) return t.path.readout();
     const f = v => (Number(v) || 0).toFixed(2);
     if (t.group) return `x ${f(t.group.x)}  z ${f(t.group.z ?? pathZ)}`;
     const mode = movePadMode();
@@ -14895,21 +14900,25 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     for (const b of movePadEl.querySelectorAll('[data-pad-mode]')) {
       const on = b.dataset.padMode === movePadMode();
       if (b.classList.contains('active') !== on) { b.classList.toggle('active', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }
-      if (b.hasAttribute('data-pad-mech') && b.hidden !== !mechPart) b.hidden = !mechPart;
+      const hide = b.hasAttribute('data-pad-mech') ? !mechPart || !!t.path : (!!t.path && b.dataset.padMode !== 'xy' && b.dataset.padMode !== 'xz');
+      if (b.hidden !== hide) b.hidden = hide;
     }
     if (movePadFineBtn) { movePadFineBtn.classList.toggle('active', movePadPrefs.fine); movePadFineBtn.setAttribute('aria-pressed', movePadPrefs.fine ? 'true' : 'false'); }
     const mode = movePadMode();
     const mechMv = MOVE_PAD_MECH_MODES.includes(mode) ? (mechPart?.part.move || { kind:'turn' }) : null;
-    const hText = mechMv ? (mode === 'pivot' ? (mechMv.kind === 'turn' ? '← PIVOT →' : '') : (mechMv.kind === 'turn' ? '↺ TURN ↻' : '← ACROSS →'))
+    const hText = t.path ? '← X →' : mechMv ? (mode === 'pivot' ? (mechMv.kind === 'turn' ? '← PIVOT →' : '') : (mechMv.kind === 'turn' ? '↺ TURN ↻' : '← ACROSS →'))
       : mode === 'turn' ? (t.group ? '' : '↺ TURN ↻') : (mode === 'size' ? '' : '← X →');
-    const vText = mechMv ? (mode === 'pivot' ? (mechMv.kind === 'turn' ? '↑ PIVOT ↓' : 'SLIDES HAVE NO PIVOT') : (mechMv.kind === 'turn' ? `${mode.toUpperCase()} ANGLE` : '↑ UP · DOWN ↓'))
+    const vText = t.path ? t.path.vText(mode) : mechMv ? (mode === 'pivot' ? (mechMv.kind === 'turn' ? '↑ PIVOT ↓' : 'SLIDES HAVE NO PIVOT') : (mechMv.kind === 'turn' ? `${mode.toUpperCase()} ANGLE` : '↑ UP · DOWN ↓'))
       : mode === 'turn' ? (t.group ? 'GROUPS DON’T TURN' : '')
       : mode === 'size' ? (t.group ? 'GROUPS DON’T SIZE' : '↑ BIGGER · SMALLER ↓')
       : mode === 'xz' ? (depthLocked ? 'DEPTH LOCKED · TURN OFF GAME LAYER' : '↑ FURTHER · NEARER ↓')
       : (t.group ? 'GROUPS MOVE IN X·DEPTH' : '↑ UP · DOWN ↓');
     if (movePadHLabel && movePadHLabel.textContent !== hText) movePadHLabel.textContent = hText;
     if (movePadVLabel && movePadVLabel.textContent !== vText) movePadVLabel.textContent = vText;
-    if (movePadGroundBtn) {
+    if (movePadGroundBtn && t.path) {
+      if (movePadGroundBtn.textContent !== t.path.groundText) movePadGroundBtn.textContent = t.path.groundText;
+      movePadGroundBtn.disabled = false;
+    } else if (movePadGroundBtn) {
       const reset = (mode === 'turn' || mode === 'size') && !t.group;
       const text = mechMv ? (mode === 'pivot' ? 'BASE CENTRE' : 'AS PLACED') : reset ? (mode === 'turn' ? 'NO TURN' : 'ASSET SIZE') : (t.group ? 'TO PATH' : 'TO GROUND');
       if (movePadGroundBtn.textContent !== text) movePadGroundBtn.textContent = text;
@@ -14931,6 +14940,12 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     const k = movePadPrefs.fine ? MOVE_PAD_FINE_M_PER_PX : MOVE_PAD_M_PER_PX;
     const dx = d.dx, dy = d.dy; d.dx = d.dy = 0;
     const padMode = movePadMode();
+    if (t.path) { // a walking-line point / handle (paths-editor.js does the moving and saving)
+      if (!d.vertical) { d.vy += dy; if (Math.abs(d.vy) >= MOVE_PAD_DEAD_PX) d.vertical = true; }
+      if (dx || d.vertical) { t.path.apply(dx * k, d.vertical ? -dy * k : 0, padMode); d.moved = true; }
+      if (movePadReadout) movePadReadout.textContent = movePadReadoutText();
+      return;
+    }
     if (MOVE_PAD_MECH_MODES.includes(padMode)) {
       const mp = mechPadPart(); if (!mp || (!dx && !dy)) return;
       if (!mp.part.move) mp.part.move = { kind:'turn', px:0, py:0, from:0, to:90 };
@@ -15002,6 +15017,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       return;
     }
     const t = movePadTarget();
+    if (t?.path) { if (d.tx && editorTransaction) commitEditorTransaction(); t.path.commit(); syncMovePad(); return; }
     if (t?.object) {
       if (movePadPrefs.mode === 'size' && t.object.category === 'gameplay') settleGameplayCrates();
       recordObjectEdit(t.object); updatePuzzleObjectList(); updateEditorButtons();
@@ -15039,6 +15055,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   bindEditorPress(movePadFineBtn, () => { movePadPrefs.fine = !movePadPrefs.fine; saveMovePadPrefs(); syncMovePad(); });
   bindEditorPress(movePadGroundBtn, () => {
     const t = movePadTarget(); if (!t) return;
+    if (t.path) { t.path.ground(); syncMovePad(); return; }
     const padMode = movePadMode();
     if (MOVE_PAD_MECH_MODES.includes(padMode)) {
       const mp = mechPadPart(); if (!mp) return;
@@ -20495,6 +20512,11 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       return [...by.values()].filter(a => object3dAssets.has(a.asset)).sort((p, q) => p.label.localeCompare(q.label));
     },
     groundY: x => playSurfaceYAt(x),
+    playerY: () => character.y,
+    surfaceY: (x, z, fromY) => walkSurfaceYAt(x, pathZ + (Number(z) || 0), fromY), // what she would stand on there (world y) or null
+    movePad: open => setMovePadOpen(open),
+    movePadOpen: () => !!movePadOpen,
+    syncPad: () => syncMovePad(),
     project: (x, y, z) => projectWorldPoint(x, y, z),
     reload: () => walkLines?.reload()
   });
