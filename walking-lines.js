@@ -8,7 +8,10 @@
  *  - An Action prompt exists only at a junction with a real choice (2+ other ways on). A single way on is taken
  *    automatically; no way on is just the end of the line.
  *  - The camera follows a line's depth and height when its `camera` is 'follow'.
- * Positions on a line are t = 0…1 from `from` to `to`. */
+ * Positions on a line are t = 0…1 from `from` to `to`.
+ *  - ROUTE lines (`route: true`, 19 Dec): any shape in x, y and z (a U-shaped stair, a loop): x may run back, t is the fraction of
+ *    the path's length (not x), she is walked end to end by the game, and `screenDir` is 0 (no left / right). `tangentAt` gives
+ *    the way she is heading. Everything else about a line (ends, junctions, pads, camera) is the same. */
 (function (root) {
   'use strict';
   const MIN_SCREEN_RUN = 0.15; // metres of x a line needs to count as left / right
@@ -21,34 +24,47 @@
   const clampBetween = (v, a, b) => Math.max(Math.min(a, b), Math.min(Math.max(a, b), v));
   function anchors(l) {
     const out = [l.from, ...((l.via) || []), l.to].map(p => ({ x: p.x, y: p.y || 0, z: p.z || 0, hx: p.hx || 0, hy: p.hy || 0, hz: p.hz || 0 }));
-    for (let i = 1; i < out.length - 1; i++) out[i].x = clampBetween(out[i].x, out[i - 1].x, out[out.length - 1].x);
+    if (!l.route) for (let i = 1; i < out.length - 1; i++) out[i].x = clampBetween(out[i].x, out[i - 1].x, out[out.length - 1].x);
     return out;
   }
   // The four Bezier points of segment i (between anchors i and i + 1).
-  function segment(a, i) {
+  function segment(a, i, route) {
     const p = a[i], q = a[i + 1];
-    return [{ x: p.x, y: p.y, z: p.z }, { x: clampBetween(p.x + p.hx, p.x, q.x), y: p.y + p.hy, z: p.z + p.hz },
-      { x: clampBetween(q.x - q.hx, p.x, q.x), y: q.y - q.hy, z: q.z - q.hz }, { x: q.x, y: q.y, z: q.z }];
+    const cx = (v, lo, hi) => route ? v : clampBetween(v, lo, hi);
+    return [{ x: p.x, y: p.y, z: p.z }, { x: cx(p.x + p.hx, p.x, q.x), y: p.y + p.hy, z: p.z + p.hz },
+      { x: cx(q.x - q.hx, p.x, q.x), y: q.y - q.hy, z: q.z - q.hz }, { x: q.x, y: q.y, z: q.z }];
   }
   const bez = (P, u) => { const m = 1 - u, a = m * m * m, b = 3 * m * m * u, c = 3 * m * u * u, d = u * u * u; return { x: a * P[0].x + b * P[1].x + c * P[2].x + d * P[3].x, y: a * P[0].y + b * P[1].y + c * P[2].y + d * P[3].y, z: a * P[0].z + b * P[1].z + c * P[2].z + d * P[3].z }; };
   const SAMPLES = 24, tables = new WeakMap();
   // Points along the curve, x running one way: [{x, y, z}], and its length.
   function table(l) {
-    const sig = JSON.stringify([l.from, l.via, l.to]);
+    const sig = JSON.stringify([l.from, l.via, l.to, !!l.route]);
     const hit = tables.get(l);
     if (hit && hit.sig === sig) return hit;
     const a = anchors(l), pts = [];
-    for (let i = 0; i < a.length - 1; i++) { const P = segment(a, i); for (let k = i ? 1 : 0; k <= SAMPLES; k++) pts.push(bez(P, k / SAMPLES)); }
+    for (let i = 0; i < a.length - 1; i++) { const P = segment(a, i, l.route); for (let k = i ? 1 : 0; k <= SAMPLES; k++) pts.push(bez(P, k / SAMPLES)); }
     let len = 0;
-    for (let i = 1; i < pts.length; i++) len += dist(pts[i - 1], pts[i]);
-    const t = { sig, pts, len };
+    const cum = [0];
+    for (let i = 1; i < pts.length; i++) { len += dist(pts[i - 1], pts[i]); cum.push(len); }
+    const t = { sig, pts, len, cum };
     tables.set(l, t);
     return t;
   }
-  const length = l => hasCurve(l) ? table(l).len : dist(l.from, l.to);
+  const length = l => (l.route || hasCurve(l)) ? table(l).len : dist(l.from, l.to);
   // +1 = runs to the right, -1 = to the left, 0 = toward / away from the camera (arrow line)
-  function screenDir(l) { const dx = l.to.x - l.from.x; return Math.abs(dx) < MIN_SCREEN_RUN ? 0 : Math.sign(dx); }
+  function screenDir(l) { if (l.route) return 0; const dx = l.to.x - l.from.x; return Math.abs(dx) < MIN_SCREEN_RUN ? 0 : Math.sign(dx); }
+  // A route line: t is the fraction of its length. Returns {x, y, z, tx, tz} (the way she heads, unit in x / depth, 0 when straight up).
+  function routeAt(l, t) {
+    const T = table(l), pts = T.pts;
+    const d = Math.max(0, Math.min(1, t)) * T.len;
+    let lo = 0, hi = pts.length - 1;
+    while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (T.cum[mid] <= d) lo = mid; else hi = mid; }
+    const a = pts[lo], b = pts[hi], seg = T.cum[hi] - T.cum[lo], f = seg < 1e-9 ? 0 : (d - T.cum[lo]) / seg;
+    const dx = b.x - a.x, dz = (b.z || 0) - (a.z || 0), h = Math.hypot(dx, dz);
+    return { x: a.x + dx * f, y: (a.y || 0) + ((b.y || 0) - (a.y || 0)) * f, z: (a.z || 0) + dz * f, tx: h > 1e-9 ? dx / h : 0, tz: h > 1e-9 ? dz / h : 0 };
+  }
   function pointAt(l, t) {
+    if (l.route) return routeAt(l, t);
     t = Math.max(0, Math.min(1, t));
     const span = l.to.x - l.from.x;
     if (hasCurve(l) && Math.abs(span) >= MIN_SCREEN_RUN) {
@@ -66,7 +82,7 @@
     return Math.abs(dx) < 1e-6 ? 0 : (b.z - a.z) / dx;
   }
   // The curve as a polyline for drawing: [{x, y, z}].
-  const outline = l => hasCurve(l) ? table(l).pts : [l.from, l.to];
+  const outline = l => (l.route || hasCurve(l)) ? table(l).pts : [l.from, l.to];
   // The change of t for one step: `input` = -1 (Left), +1 (Right), `forward` = Action / Up held on an arrow line or an auto line.
   function stepT(l, input, forward, dt, speed) {
     const len = length(l);
@@ -112,6 +128,6 @@
     }
     return null;
   }
-  root.SideScrollWalkingLines = Object.freeze({ screenDir, pointAt, stepT, endOf, waysOn, atJunction, enter, cameraFor, route, length, hasCurve, anchors, segment, slopeAt, outline });
+  root.SideScrollWalkingLines = Object.freeze({ screenDir, pointAt, stepT, endOf, waysOn, atJunction, enter, cameraFor, route, length, hasCurve, anchors, segment, slopeAt, outline, routeAt });
   if (typeof module !== 'undefined' && module.exports) module.exports = root.SideScrollWalkingLines;
 })(typeof window !== 'undefined' ? window : globalThis);

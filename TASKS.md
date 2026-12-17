@@ -160,6 +160,7 @@ mesh parts and skin are the character's own; abilities come from a shared list.
 ---
 
 ## Needs iPhone testing
+- [ ] **Route lines.** Paths → + Line → tick *Route*. Add points and set x, depth and height (✛ pad: X·Y moves height, X·Depth moves depth; *Drop to the floor* snaps to stairs). Build a U: out along one flight, a bend, back along the other. Add an *Always set* pad at its start: walking in sets her going on her own, facing turns round at the bend, the camera follows if ticked, and she steps onto the floor under her (check stairs). End: junction / *Open end* as before.
 
 - [ ] **Player Start node.** In the editor walk somewhere (a layer, if you have walking lines) and tap TEST → 📍 Start here: a green marker appears. Select it: panel shows position, layer and facing; flip Facing, *Go to start*, *Move start here*. Reload / open Play with no saved game (Progress → Delete save): she begins there, same layer and facing. Delete the node: World Lab's START applies again.
 - [ ] **Fade node and depth.** Walk behind a faded house front: you should be fully visible through it, with no hard cut-off at the edge of the front (a 3D house in particular). While easing in and out the front should change smoothly; tell me if it still snaps.

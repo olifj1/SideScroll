@@ -123,7 +123,7 @@
     if (!bag().lines.length) out.push(help('No lines yet.'));
     for (const l of bag().lines) {
       const dir = W.screenDir(l);
-      out.push(btn(`${lineName(l)} · ${dir === 0 ? 'toward / away from camera' : dir > 0 ? 'runs right' : 'runs left'}${l.auto ? ' · auto' : ''}`, () => go('line', l.id), 'sidescroll-story-listbtn'));
+      out.push(btn(`${lineName(l)} · ${l.route ? 'route' : dir === 0 ? 'toward / away from camera' : dir > 0 ? 'runs right' : 'runs left'}${l.auto ? ' · auto' : ''}`, () => go('line', l.id), 'sidescroll-story-listbtn'));
     }
     out.push(row(el('h4', { text: 'Pads' }), btn('+ Pad here', () => {
       if (!bag().lines.length) return;
@@ -157,7 +157,7 @@
     const P = W.segment(a, s), m = k => r2((P[0][k] + 3 * P[1][k] + 3 * P[2][k] + P[3][k]) / 8);
     (l.via ||= []).splice(s, 0, { x: m('x'), y: m('y'), z: m('z') });
     view.pt = s + 1; view.handle = false;
-    snap(l.via[s]);
+    if (!l.route) snap(l.via[s]);
     smoothHandle(l, view.pt);
     save();
   }
@@ -184,13 +184,14 @@
     const g = k => r2(view.handle ? (p['h' + k] || 0) : (p[k] || 0));
     return {
       readout: () => view.handle ? `${name} handle · x ${g('x')}  z ${g('z')}` : `${name} · x ${g('x')}  z ${g('z')}${surfaceOf(p).y === null ? '  · no ground' : ''}`,
-      vText: mode => mode === 'xz' ? '↑ FURTHER · NEARER ↓' : 'HEIGHT FOLLOWS THE GROUND · USE X·DEPTH',
+      vText: mode => mode === 'xz' ? '↑ FURTHER · NEARER ↓' : l.route ? '↑ HIGHER · LOWER ↓' : 'HEIGHT FOLLOWS THE GROUND · USE X·DEPTH',
       groundText: view.handle ? 'STRAIGHTEN' : 'ON THE PATH',
       apply(mx, my, mode) {
         const kx = view.handle ? 'hx' : 'x', kz = view.handle ? 'hz' : 'z';
         if (mx) p[kx] = r3((p[kx] || 0) + mx * sign);
         if (my && mode === 'xz') p[kz] = r3((p[kz] || 0) - my * sign); // up on the pad = further away (smaller z)
-        if (!view.handle) snap(p);
+        if (my && mode !== 'xz' && l.route && !view.handle) p.y = r3((p.y || 0) + my); // a route's height is its own
+        if (!view.handle && !l.route) snap(p);
         save(false);
       },
       commit() { tidyLine(l); snapLine(l); save(); },
@@ -204,7 +205,7 @@
   function pointControls(l) {
     const a = anchorsOf(l), p = a[view.pt] || a[0];
     if (!a[view.pt]) view.pt = 0;
-    const set = (key, v) => { p[key] = v; if (key === 'x' || key === 'z') snap(p); tidyLine(l); save(); };
+    const set = (key, v) => { p[key] = v; if ((key === 'x' || key === 'z') && !l.route) snap(p); tidyLine(l); save(); };
     const pick = (i, handle) => { view.pt = i; view.handle = handle; render(); host.syncPad(); };
     const chooser = row(...a.map((_, i) => btn(pointName(l, i), () => pick(i, false), i === view.pt ? 'active' : '')));
     const name = pointName(l, view.pt), ground = surfaceOf(p);
@@ -214,7 +215,8 @@
       row(btn('Move the point', () => pick(view.pt, false), !view.handle ? 'active' : ''), btn('Move its handle', () => pick(view.pt, true), view.handle ? 'active' : ''),
         btn('✛ Transform pad', () => { host.movePad(!host.movePadOpen()); render(); }, host.movePadOpen() ? 'active' : '')),
       row(field('Across x', num(p.x, 0.5, v => set('x', v))), field('Depth z', num(p.z, 0.5, v => set('z', v)))),
-      help(ground.y === null ? `No ground under ${name.toLowerCase()}: she would fall here.` : `Height: on what she stands on there (${r2(p.y || 0)} m above the path).`),
+      l.route ? row(field('Height y', num(p.y || 0, 0.25, v => set('y', v))), btn('Drop this point to the floor', () => { snap(p); save(); }), btn('Drop all', () => { snapLine(l); save(); })) : null,
+      l.route ? help('A route keeps the heights you set (they only draw the path and measure its length); she always stands on the floor under her. Drop points to the floor to lay it over stairs or a ramp.') : help(ground.y === null ? `No ground under ${name.toLowerCase()}: she would fall here.` : `Height: on what she stands on there (${r2(p.y || 0)} m above the path).`),
       row(field('Handle x', num(p.hx || 0, 0.25, v => set('hx', v))), field('z', num(p.hz || 0, 0.25, v => set('hz', v)))),
       row(btn('Smooth handle', () => { smoothHandle(l, view.pt); save(); }), btn('Straighten', () => { delete p.hx; delete p.hy; delete p.hz; save(); })),
       row(tapButton(`Set ${name.toLowerCase()} by tap`, x => { p.x = r2(toEdit(x)); snap(p); save(); }), btn('Here', () => { p.x = r2(toEdit(host.playerX())); snap(p, host.playerY()); save(); })));
@@ -230,7 +232,8 @@
       pointControls(l),
       help('A line takes her across and in depth; each end is a layer she can stay on. Height is never set: every point sits on what she stands on there (the ground at that depth, or a 3D object\'s floor — lay stairs over the stair pieces). Depth: negative away from the camera, positive toward it. Move points with the transform pad (X·Depth). Add points to bend the line; a handle (the dot on a yellow stalk) curves it, and 3D characters turn to follow it. A line must keep running one way across the screen.'),
       check('Camera follows its depth', l.camera === 'follow', v => { l.camera = v ? 'follow' : 'fixed'; save(false); }),
-      check('Walks her along by itself (stairs)', l.auto, v => { l.auto = v; save(false); }),
+      check('Route: walks her end to end by itself, any shape (x, y and z free: a U-shaped stair)', !!l.route, v => { if (v) l.route = true; else delete l.route; save(); }),
+      l.route ? null : check('Walks her along by itself (stairs)', l.auto, v => { l.auto = v; save(false); }),
       check('Open start: she can step off here and stays at its depth', l.exitFrom, v => { l.exitFrom = v; save(false); }),
       check('Open end: she can step off here and stays at its depth', l.exitTo, v => { l.exitTo = v; save(false); }),
       row(btn('Reverse', () => reverseLine(l)),
@@ -310,7 +313,7 @@
         const a = at(shift(l.from)), b = at(shift(l.to));
         if (!a || !b) continue;
         const open = openOwner && view.page === 'line' && view.id === l.id;
-        ctx.strokeStyle = open ? '#ffd166' : 'rgba(255,214,120,.75)'; ctx.lineWidth = open ? 4 : 2.5; ctx.setLineDash(l.auto ? [8, 6] : []);
+        ctx.strokeStyle = open ? '#ffd166' : 'rgba(255,214,120,.75)'; ctx.lineWidth = open ? 4 : 2.5; ctx.setLineDash(l.auto || l.route ? [8, 6] : []);
         ctx.beginPath();
         outline(l).forEach((p, i) => { const q = at(shift(p)); if (!q) return; if (i) ctx.lineTo(q.x, q.y); else ctx.moveTo(q.x, q.y); });
         ctx.stroke();

@@ -222,5 +222,29 @@ ok('route: none to an unconnected line', W.route([...all, { id: 'island', from: 
   const c = Gm.clean({ lines: [{ id: 'a', from: { x: 0, y: 0, z: 0, hx: 1 }, to: { x: 8, y: 0, z: 0 }, via: [{ x: 4, y: 0, z: -4, hz: 0.5 }, null] }], pads: [] });
   ok('curve: saved data keeps points and handles', c.lines[0].via.length === 2 && c.lines[0].from.hx === 1 && c.lines[0].via[0].hz === 0.5 && !('hx' in c.lines[0].to));
 }
+{ // route lines (19 Dec): free shape, walked end to end
+  const U = { id: 'u', route: true, camera: 'follow', from: P(0, 0, 0), via: [P(6, 2, 0), P(6, 3, -2)], to: P(0, 5, -2) };
+  ok('route: no screen direction (never left / right)', W.screenDir(U) === 0 && W.screenDir({ from: P(0, 0, 0), to: P(5, 0, 0) }) === 1);
+  ok('route: it is longer than the straight way', W.length(U) > 6);
+  const a = W.pointAt(U, 0), b = W.pointAt(U, 1), mid = W.pointAt(U, 0.5);
+  ok('route: ends are the end points', Math.abs(a.x) < 1e-9 && Math.abs(b.x) < 1e-9 && Math.abs(b.z + 2) < 1e-9 && Math.abs(b.y - 5) < 1e-9);
+  let maxX = -1, xs = []; for (let i = 0; i <= 40; i++) { const q = W.pointAt(U, i / 40); xs.push(q.x); maxX = Math.max(maxX, q.x); }
+  ok('route: x runs out and back (a U)', maxX > 5 && xs[40] < xs[20] && xs[20] > xs[0]);
+  let steps = []; for (let i = 1; i <= 40; i++) { const p = W.pointAt(U, (i - 1) / 40), q = W.pointAt(U, i / 40); steps.push(Math.hypot(q.x - p.x, q.y - p.y, q.z - p.z)); }
+  ok('route: equal steps in t are about equal distance (walked at one speed)', Math.max(...steps) / Math.min(...steps) < 2.2, steps.map(v => v.toFixed(2)).join(' '));
+  ok('route: heading is a unit step, forward then back', Math.abs(Math.hypot(W.pointAt(U, 0.1).tx, W.pointAt(U, 0.1).tz) - 1) < 1e-9 && W.pointAt(U, 0.05).tx > 0 && W.pointAt(U, 0.95).tx < 0);
+  ok('route: outline is the curve', W.outline(U).length > 10 && W.outline({ id: 's', route: true, from: P(0, 0, 0), to: P(5, 0, 0) }).length >= 2);
+  const Gm = require(require('path').join(__dirname, '..', 'walking-lines-game.js'));
+  ok('route: saved data keeps the flag, other lines gain nothing', Gm.clean({ lines: [{ id: 'r', route: true, from: P(0, 0, 0), to: P(1, 0, 1) }, { id: 'n', from: P(0, 0, 0), to: P(1, 0, 1) }] }).lines.map(l => !!l.route).join() === 'true,false' && !('route' in Gm.clean({ lines: [{ id: 'n', from: P(0, 0, 0), to: P(1, 0, 1) }] }).lines[0]));
+  // the game walks her along it: her x comes from the path
+  let x = 0;
+  global.localStorage = { getItem: () => JSON.stringify({ lines: [U], pads: [{ id: 'p', label: 'Up', x: 0, half: 1, line: 'u', end: 'from', auto: true }] }), setItem() {} };
+  const h = Gm.create({ x: () => x, setX() {}, speed: () => 1, active: () => true });
+  x = -0.5; h.update(0.016, x, 0); x = 0.5; h.update(0.016, x, 1); // across the pad's line end: switched on
+  let seen = [], xmax = 0, guard = 0, faces = new Set();
+  while (guard++ < 4000) { const o = h.update(0.05, x, 0); if (o.clampX !== undefined) { x = o.clampX; xmax = Math.max(xmax, x); seen.push(x); const f = h.forced(); if (f && f.face) faces.add(f.face); } if (!h.onLine?.() && guard > 5) break; if (o.clampX === undefined && guard > 5) break; if (guard > 3000) break; }
+  ok('route: it faces right going out and left coming back', faces.has(1) && faces.has(-1), [...faces].join());
+  ok('route: in the game x goes out and comes back', xmax > 5 && Math.abs(x) < 1.5, 'xmax ' + xmax + ' x ' + x);
+}
 console.log((failed ? '✗' : '✓') + ' walking lines: ' + passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);

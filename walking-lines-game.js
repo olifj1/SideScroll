@@ -37,7 +37,7 @@
       if (!l || typeof l.id !== 'string' || seen.has(l.id) || !l.from || !l.to) continue;
       seen.add(l.id);
       lines.push({ id: l.id, name: String(l.name || '').slice(0, 40), label: String(l.label || '').slice(0, 40), from: pt(l.from), to: pt(l.to), ...(Array.isArray(l.via) && l.via.length ? { via: l.via.slice(0, 12).map(pt) } : {}),
-        camera: l.camera === 'follow' ? 'follow' : 'fixed', auto: !!l.auto, exitFrom: !!l.exitFrom, exitTo: !!l.exitTo });
+        camera: l.camera === 'follow' ? 'follow' : 'fixed', auto: !!l.auto, ...(l.route ? { route: true } : {}), exitFrom: !!l.exitFrom, exitTo: !!l.exitTo });
     }
     for (const p of Array.isArray(raw?.pads) ? raw.pads : []) {
       if (!p || typeof p.id !== 'string' || !seen.has(p.line)) continue;
@@ -88,14 +88,14 @@
     let armed = null;    // the pad whose switch is set (Action), or null
     let lastX = null, lastZ = 0, moved = 0; // her x / depth last frame; metres she moved on a line this frame (for the walk cycle)
     let join = null;     // {x, dz}: where she was switched on and how far her depth was off the line then (eased out over JOIN_M)
-    const view = { z: 0, y: 0, cam: null };
+    const view = { z: 0, y: 0, cam: null, face: 0 }; // face: the way a route walks her across the screen (±1), 0 = keep hers
     const outwardOf = (l, end) => (end === 'from' ? -1 : 1) * (Math.sign(l.to.x - l.from.x) || 0);
     // On a line at one of its ends (or at `at` = t along it, joining from a pad where she stands); `ease`: her depth and turn
     // come onto the line gradually as she walks (from a pad), instead of at once (a junction, where the lines meet).
     function put(l, end, input = 0, at = null, ease = false) {
       line = l; t = t0 = at === null ? (end === 'from' ? 0 : 1) : at; heading = end === 'from' ? 1 : -1; ready = false; walkT = W.screenDir(l) === 0; armed = null; closeMenu();
       latch = at === null && input && input === outwardOf(l, end) ? input : 0;
-      join = null;
+      join = null; view.face = 0;
       if (ease && !walkT) {
         const x = l.from.x + t * (l.to.x - l.from.x);
         join = { x, dz: depthBefore - W.pointAt(l, t).z };
@@ -198,6 +198,13 @@
       } else if (menu) closeMenu();
       const p = W.pointAt(line, t), e = joinEase();
       view.z = p.z + (join ? join.dz * (1 - e) : 0); view.y = 0;
+      if (line.route) { // a route walks her itself: her x comes from the path (it may run back), facing from where it heads
+        out.clampX = p.x;
+        if (Math.abs(p.tx) > 0.05) view.face = Math.sign(p.tx) * heading;
+        view.cam = line.camera === 'follow' ? { dz: view.z, dy: 0 } : (camDz !== null ? { dz: camDz, dy: 0 } : null);
+        moved = Math.min(0.5, Math.hypot(p.x - x, view.z - prevZ)); lastZ = view.z;
+        return out;
+      }
       if (join && e >= 1) join = null;
       moved = prev === null ? 0 : Math.min(0.5, Math.hypot(x - prev, view.z - prevZ)); lastZ = view.z;
       view.cam = line.camera === 'follow' ? { dz: view.z, dy: 0 } : (camDz !== null ? { dz: camDz, dy: 0 } : null);
@@ -216,7 +223,7 @@
     function forced() {
       if (!api.active()) return null;
       if (!line) return null;
-      if (walkT) return { dir: 0, inPlace: true };
+      if (walkT) return line.route && view.face ? { dir: 0, inPlace: true, face: view.face } : { dir: 0, inPlace: true };
       if (line.auto) return menu ? null : { dir: heading * (Math.sign(line.to.x - line.from.x) || 1) };
       return null;
     }
@@ -254,6 +261,7 @@
     // The extra turn (radians, added to a body's heading) that makes a 3D body follow the line she is on.
     function yaw(facing) {
       if (!line || !api.active()) return 0;
+      if (line.route) { const q = W.pointAt(line, t), tx = q.tx * heading, tz = q.tz * heading; return Math.atan2(tz * (facing >= 0 ? 1 : -1), Math.max(Math.abs(tx), 1e-6)); }
       if (walkT) { const dz = (W.pointAt(line, 1).z - W.pointAt(line, 0).z) * heading; return (dz >= 0 ? 1 : -1) * Math.PI / 2 - (facing >= 0 ? 0 : Math.PI); }
       return Math.atan(W.slopeAt(line, t)) * joinEase(); // turns onto the line gradually after joining from a pad
     }
