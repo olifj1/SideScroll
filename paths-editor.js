@@ -232,6 +232,7 @@
       check('Walks her along by itself (stairs)', l.auto, v => { l.auto = v; save(false); }),
       check('Open start: she steps off onto the path', l.exitFrom, v => { l.exitFrom = v; save(false); }),
       check('Open end: she steps off onto the path', l.exitTo, v => { l.exitTo = v; save(false); }),
+      (l.exitFrom || l.exitTo) ? check('After stepping off, stay at its depth (a road behind the path)', l.exitStay, v => { if (v) l.exitStay = true; else delete l.exitStay; save(false); }) : null,
       row(btn('Reverse', () => reverseLine(l)),
         btn('Add a pad at its start', () => {
           const p = { id: newId('wp'), label: l.label || 'Go', x: r2(l.from.x), half: 0.8, line: l.id, end: 'from' };

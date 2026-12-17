@@ -58,7 +58,7 @@ ok('route: none to an unconnected line', W.route([...all, { id: 'island', from: 
     const h = G.create({ x: () => px, setX: v => { px = v; }, speed: () => 1, active: () => true, placed: () => [{ id: 'h1', asset: 'house', x: hx, z: 0 }, { id: 'h2', asset: 'house', x: 100, z: 2 }, { id: 'o', asset: 'tree', x: 5, z: 0 }] });
     ok('game: an object\'s pad is where its copy stands', h.actionLabel(40) === 'Go in' && h.actionLabel(100.5) === 'Go in' && h.actionLabel(0) === null);
     ok('game: Action puts her on the copy\'s line, at its depth', h.act(40.2) === true && h.onLine() === 'h1:in' && (h.update(0.016, 40), true));
-    px = 41.5; h.update(0.1, px);
+    px = 41.5; for (let i = 0; i < 10; i++) h.update(0.1, px);
     ok('game: the object line runs from the copy (depth from its floor point)', Math.abs(h.view.z + 1.5) < 0.2, String(h.view.z));
     store.v = saved;
   }
@@ -84,10 +84,12 @@ ok('route: none to an unconnected line', W.route([...all, { id: 'island', from: 
     ok('game: a closed start still holds her there', c.onLine() === 'c' && o.clampX === 30);
     store.v = saved;
   }
-  ok('game: Action puts her on the line, at its end', g.act(9.5) === true && g.onLine() === 'in' && x === 10);
+  ok('game: Action puts her on the line without moving her', g.act(9.5) === true && g.onLine() === 'in' && x === 9.5, 'x ' + x); // no jump: she walks onto the line from where she stood
   g.update(0.05, x); // still at the start end: no junction yet
   ok('game: not thrown off the line she was put on', g.onLine() === 'in');
-  x = 12; g.update(0.05, x);
+  x = 10.2; for (let i = 0; i < 4; i++) g.update(0.05, x);
+  ok('game: she is not thrown to the start: x is hers', x === 10.2);
+  x = 12; for (let i = 0; i < 14; i++) g.update(0.05, x); // her depth eases in over under half a second
   ok('game: depth and camera follow the line', Math.abs(g.view.z + 1.5) < 1e-9 && g.view.cam && Math.abs(g.view.cam.dz + 1.5) < 1e-9);
   ok('game: not forced to walk on a normal line', g.forced() === null);
   x = 14.2; const r = g.update(0.05, x);
@@ -96,7 +98,30 @@ ok('route: none to an unconnected line', W.route([...all, { id: 'island', from: 
   x = 15.5; g.update(0.05, x);
   ok('game: height rises along the stairs', Math.abs(g.view.y - 1.5) < 1e-9 && g.support(15.5).offset > 1.4);
   x = 17.2; g.update(0.05, x);
-  ok('game: the open end lets her off the line', g.onLine() === null && g.view.z === 0);
+  ok('game: the open end lets her off the line, at the end\'s level (no jump)', g.onLine() === null && Math.abs(g.view.z + 3) < 1e-9 && g.levelZ() !== null, String(g.view.z));
+  x = 17.9; g.update(0.05, x);
+  ok('game: …then eases back to the path as she walks on', g.view.z > -3 && g.view.z < 0 && g.support(17.9) && g.support(17.9).offset > 0);
+  x = 19.3; g.update(0.05, x);
+  ok('game: …and is on the path after a step or two', g.view.z === 0 && g.levelZ() === null && g.support(19.3) === null);
+  {
+    const saved = store.v;
+    store.v = JSON.stringify({ lines: [{ id: 'r', from: P(10, 0, 0), to: P(14, 0, -3), exitTo: true, exitStay: true }, { id: 'q', from: P(30, 0, 0), to: P(34, 0, -3) }],
+      pads: [{ id: 'p', label: 'Go', x: 9.4, half: 1, line: 'r', end: 'from' }] });
+    let hx = 9.4;
+    const h = G.create({ x: () => hx, setX: v => { hx = v; }, speed: () => 1, active: () => true });
+    h.act(9.4);
+    ok('game: pressed a little before the line\'s start: she stays put, then walks to it', h.onLine() === 'r' && hx === 9.4);
+    for (let x = 9.4; x < 10; x += 0.1) { hx = x; h.update(0.05, hx); }
+    ok('game: …no end rules or holding while she approaches', h.onLine() === 'r' && Math.abs(h.view.z) < 0.5);
+    hx = 14.2; for (let i = 0; i < 12; i++) h.update(0.05, hx);
+    ok('game: a line set to stay at its depth keeps it after the end', h.onLine() === null && Math.abs(h.view.z + 3) < 1e-9 && h.levelZ() === -3);
+    hx = 20; h.update(0.05, hx);
+    ok('game: …however far she walks on', h.levelZ() === -3 && h.view.z === -3);
+    hx = 9.4; const h2 = G.create({ x: () => hx, setX: v => { hx = v; }, speed: () => 1, active: () => true });
+    h2.act(9.4); hx = 8.5; h2.update(0.05, hx);
+    ok('game: walking away from the line before reaching it cancels the step on', h2.onLine() === null && h2.levelZ() === null);
+    store.v = saved;
+  }
   ok('game: not active (editing) = no line', (() => { const h = G.create({ x: () => 10, setX() {}, speed: () => 1, active: () => false }); return h.act(9.5) === false && h.actionLabel(9.5) === null; })());
 }
 // Curves: points along a line and Bezier handles

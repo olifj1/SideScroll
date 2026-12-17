@@ -161,6 +161,8 @@ mesh parts and skin are the character's own; abilities come from a shared list.
 
 ## Needs iPhone testing
 
+- [ ] **Smooth on / off a line (17 Dec).** Press a pad a little away from the line's start: she should not jump, but walk onto the line, her depth easing in. Walk off an open end: she should stay at the end's level and ease back to the path over a couple of metres, no jump. Tick *After stepping off, stay at its depth* on a line with an open end: she should keep that depth after stepping off (until she takes another pad).
+
 - [ ] **Curved lines, move pad, turning (17 Dec).** Paths → a line → **+ Add point** (a yellow point appears mid-line). Drag the move pad (X·Y, X·Depth, Fine) to place Start / End / the point; **Move its handle** and drag to bend the line. Walk it: she follows the curve (height and depth). With a **3D-body** character she should turn along the line as it goes back and forth; a flat-picture character just walks. Check Reverse keeps the curve, and a short bend looks right in the editor overlay.
 
 - [ ] **Add placed objects to a group (16 Dec).** place a crate and a log outside any group, make a group (or pick one), select the crate, tap the group in the list, then **Add Selected Object**: the crate should become part of the group (Edit Group lists it; moving the group moves it). Then select the log and try **Group From Selected**: a new group with just the log. Undo should take each back.
