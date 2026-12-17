@@ -259,9 +259,10 @@
     endSel.addEventListener('change', () => { p.end = endSel.value; save(); });
     return [
       btn('‹ Back', () => go('list')),
-      check('Takes her on by itself when she walks into it (no button)', !!p.auto, v => { if (v) p.auto = true; else delete p.auto; save(); }),
-      p.auto ? help('She is taken onto the line as she walks into the pad, wherever she comes from on its layer — e.g. coming out of a house, she follows the garden path back to the road. Stepping off the line onto the pad does not take her straight back: she has to walk out of it first.')
+      check('Always set: takes her on by itself (no button)', !!p.auto, v => { if (v) p.auto = true; else delete p.auto; save(); }),
+      p.auto ? help('Like a railway switch that is always set: walking into the line from this end (across the line end inside the pad) puts her on it — e.g. coming out of a house, she follows the garden path back to the road. Walking past the end the other way, or stepping off the line here, leaves her where she is.')
         : field('Action button says', text(p.label, 24, v => { p.label = v || 'Go'; save(false); }, 'Go in')),
+      p.auto ? null : help('Like a railway switch: Action sets the route (the button shows ✓; press again, or walk out of the pad, to clear it). She keeps walking, and where she reaches the line end she is switched onto it. A wider pad lets her choose earlier.'),
       field('Puts her on', sel),
       field('At its', endSel),
       (() => { const l = lineById(p.line); return l ? help(`This pad is on the layer at depth ${r2(l[p.end].z || 0)} m (where that end is): it only works while she is at that depth.`) : null; })(),
