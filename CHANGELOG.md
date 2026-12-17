@@ -5,6 +5,7 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 
 ## Unreleased
 
+- **Editor opens on the Player Start's layer.** The editor now opens on the start node's layer (not just its x). Also undoes an accidental change in the last PR that left walking lines live while editing; only Fade nodes should run in Edit.
 - **Edit keeps the view.** Tapping Edit no longer eases the camera back out of a Camera node's framing (it frames her as in play unless a Camera node is selected), and Fade nodes keep working while editing, so a faded house stays faded and you can work inside it.
 - **Edit keeps her layer.** Tapping Edit while off the main path no longer drops her back to 0 m depth, and the camera stays with her, so Player Start (and nodes) can be set on that layer.
 - **Player Start node.** The player start is now a placeable node (WORLD OBJECTS → PLAYER START, `player-start.js`): it keeps her x, layer depth, floor, facing, walking line and camera offset. Walk to where a new game should begin and tap **📍 Start here** in the TEST bar (or *Move start here* in the node's panel; *Go to start* and a Facing toggle sit there too). The last placed node is used for a new game and where the editor opens; with none, World Lab's START still applies.
