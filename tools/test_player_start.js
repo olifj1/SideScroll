@@ -11,4 +11,5 @@ ok('pick skips deleted and puzzle-owned', P.pick([a, { ...b, deleted: true }, { 
 ok('position on the main path has no z', JSON.stringify(P.position(a, 0)) === '{"x":5,"facing":1}');
 ok('position on a layer', JSON.stringify(P.position(b, 0)) === '{"x":9,"facing":-1,"z":2,"line":"L"}');
 ok('position relative to pathZ', P.position(b, 0.5).z === 1.5);
+ok('position carries a floor height only when upstairs', P.position(a, 0, 3.2).y === 3.2 && P.position(a, 0, 0.01).y === undefined && P.position(a, 0).y === undefined);
 console.log(`${fail ? '✗' : '✓'} player start: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
