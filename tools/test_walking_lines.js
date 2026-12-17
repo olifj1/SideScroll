@@ -97,6 +97,8 @@ ok('route: none to an unconnected line', W.route([...all, { id: 'island', from: 
   x = 10.03; g.update(0.05, x, 1);
   ok('game: crossing the start switches her onto the line', g.onLine() === 'in');
   ok('…her turn eases in (none yet)', Math.abs(g.yaw(1)) < 0.05 && g.towardScale() > 0.95);
+  ok('…but her speed along the line is her walking speed from the first step (no speed-up as she joins)', Math.abs(g.speedScale() * Math.hypot(1, 0.75) - 1) < 1e-6, String(g.speedScale()));
+  { const before = g.moved(); x = 10.23; g.update(0.05, x, 1); ok('…and the walk cycle counts the same metres per metre walked', Math.abs(g.moved() - 0.2 * Math.hypot(1, 0.75)) < 1e-3, String(g.moved())); }
   g.update(0.05, x); // still at the start end: no junction yet
   ok('game: not thrown off the line she was put on', g.onLine() === 'in');
   x = 12; g.update(0.05, x);
