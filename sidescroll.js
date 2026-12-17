@@ -18834,7 +18834,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     if (!isQuadruped && body3dGame()?.has(currentCharacterVariant)) {
       const carrying = carriedObject || interactionState;
       const held3d = carrying ? [{ layer: 'hand', draw: z => { meshCarryZ = z; drawCarriedCrate(view, facing, pose); meshCarryZ = null; } }] : heldProps;
-      if (body3dGame().draw(currentCharacterVariant, 'player', view, pose, facing, { ...playerBody(), ...playerShadowGround(), yaw: walkLines && !editLocked() ? walkLines.yaw(facing) : 0 }, held3d) !== null) return;
+      if (body3dGame().draw(currentCharacterVariant, 'player', view, pose, facing, { ...playerBody(), ...playerShadowGround(), yaw: walkLines && !editLocked() ? walkLines.yaw(facing) : 0, towardScale: walkLines && !editLocked() ? walkLines.towardScale() : 1 }, held3d) !== null) return;
     }
     if(local?.parts?.length){
       // Painter order, as with the original parts: body, carried object, near arm.
@@ -22458,7 +22458,8 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     const isWalking = !climbState && (Math.abs(cameraDelta) > 0.0001 || inPlaceWalk);
     if (moveDir) character.lastFacing = pushingObject ? pushingSide : moveDir;
     if (isWalking) {
-      const travel = Math.abs(cameraDelta) / lineSpeedScale || (inPlaceWalk ? activeWalkSpeed * dt : 0); // distance along the line
+      const lineMoved = walkLines && !editLocked() ? walkLines.moved() : null; // metres moved along a walking line (across and in depth)
+      const travel = (lineMoved !== null ? lineMoved : Math.abs(cameraDelta)) || (inPlaceWalk ? activeWalkSpeed * dt : 0);
       const charRig = activeCharacterRig();
       if (charRig === QuadrupedRig) {
         // quadruped ground speed remains analogue, but gait selection is discrete.

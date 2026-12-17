@@ -58,9 +58,11 @@ ok('route: none to an unconnected line', W.route([...all, { id: 'island', from: 
     const h = G.create({ x: () => px, setX: v => { px = v; }, speed: () => 1, active: () => true, placed: () => [{ id: 'h1', asset: 'house', x: hx, z: 0 }, { id: 'h2', asset: 'house', x: 100, z: 2 }, { id: 'o', asset: 'tree', x: 5, z: 0 }] });
     ok('game: an object\'s pad is where its copy stands', h.actionLabel(40) === 'Go in' && h.actionLabel(0) === null);
     ok('game: a copy set 2 m back has its pad on the 2 m layer, not the path', h.actionLabel(100.5) === null);
-    px = 40.2;
-    ok('game: Action at the copy\'s pad, along its line, puts her on it where she stands', h.act(40.2) === true && h.onLine() === 'h1:in' && px === 40.2);
-    px = 41.5; h.update(0.1, px);
+    px = 40.2; h.update(0.016, px);
+    ok('game: Action at the copy\'s pad sets its switch (she is not moved)', h.act(40.2) === true && h.armed() === 'h1:d' && h.onLine() === null && px === 40.2);
+    px = 39.9; const held = h.update(0.016, px, -1);
+    ok('game: …crossing the line\'s start puts her on; from the far side she is held at its start', h.onLine() === 'h1:in' && held.clampX === 40);
+    px = 40.5; h.update(0.1, px, 1); px = 41.5; h.update(0.1, px, 1);
     ok('game: the object line runs from the copy (depth from its floor point)', Math.abs(h.view.z + 1.5) < 0.2, String(h.view.z));
     store.v = saved;
   }
@@ -79,25 +81,31 @@ ok('route: none to an unconnected line', W.route([...all, { id: 'island', from: 
       pads: [{ id: 'p', label: 'Go', x: 10, half: 1, line: 'a', end: 'from' }, { id: 'q', label: 'Go', x: 30, half: 1, line: 'c', end: 'from' }] });
     let hx = 10;
     const h = G.create({ x: () => hx, setX: v => { hx = v; }, speed: () => 1, active: () => true });
-    h.act(10); hx = 9.9; h.update(0.016, hx, -1);
+    hx = 9.8; h.update(0.016, hx); h.act(hx); hx = 10.05; h.update(0.016, hx, 1); hx = 9.9; h.update(0.016, hx, -1);
     ok('game: an open start lets her step straight back off the end she was put on', h.onLine() === null);
     ok('game: …and she stays on the layer of that end (depth 0 here)', h.view.z === 0 && h.depth() === 0);
     hx = 30; const c = G.create({ x: () => hx, setX: v => { hx = v; }, speed: () => 1, active: () => true });
-    c.act(30); hx = 29.9; const o = c.update(0.016, hx);
+    hx = 29.8; c.update(0.016, hx); c.act(hx); hx = 30.05; c.update(0.016, hx, 1); hx = 29.9; const o = c.update(0.016, hx);
     ok('game: a closed start still holds her there', c.onLine() === 'c' && o.clampX === 30);
     store.v = saved;
   }
-  ok('game: Action at the pad walks her to the line (no snap)', g.act(9.5) === true && g.onLine() === null && x === 9.5 && g.forced() && g.forced().dir === 1);
-  ok('game: no pad label while she walks to it', g.actionLabel(9.6) === null);
-  x = 9.8; g.update(0.05, x, 0);
-  ok('game: still walking to the end', g.onLine() === null && g.forced().dir === 1);
-  x = 10.01; g.update(0.05, x, 0);
-  ok('game: reaching the end puts her on the line', g.onLine() === 'in');
+  g.update(0.05, x);
+  ok('game: Action at the pad sets the switch: she is not moved or walked', g.act(9.5) === true && g.onLine() === null && x === 9.5 && g.forced() === null);
+  ok('game: the button shows the switch is set', g.actionLabel(9.6) === '✓ Go in');
+  x = 9.8; g.update(0.05, x, 1);
+  ok('game: still on the path until she reaches the line\'s start', g.onLine() === null);
+  x = 10.03; g.update(0.05, x, 1);
+  ok('game: crossing the start switches her onto the line', g.onLine() === 'in');
+  ok('…her turn eases in (none yet)', Math.abs(g.yaw(1)) < 0.05 && g.towardScale() > 0.95);
   g.update(0.05, x); // still at the start end: no junction yet
   ok('game: not thrown off the line she was put on', g.onLine() === 'in');
   x = 12; g.update(0.05, x);
   ok('game: depth and camera follow the line', Math.abs(g.view.z + 1.5) < 1e-9 && g.view.cam && Math.abs(g.view.cam.dz + 1.5) < 1e-9);
   ok('game: not forced to walk on a normal line', g.forced() === null);
+  ok('game: on the line her body faces along it, the turn toward the camera faded (cos² of the line\'s angle)', Math.abs(g.towardScale() - 0.64) < 1e-3 && Math.abs(Math.abs(g.yaw(1)) - Math.atan(0.75)) < 1e-6, String(g.towardScale()));
+  x = 12.4; g.update(0.05, x);
+  ok('game: the walk cycle counts real metres along the line (across and in depth)', Math.abs(g.moved() - 0.5) < 1e-6, String(g.moved()));
+  x = 12; g.update(0.05, x);
   ok('game: slower across the screen where the line goes back (same speed along it)', Math.abs(g.speedScale() - 1 / Math.hypot(1, 0.75)) < 1e-3, String(g.speedScale()));
   x = 14.2; const r = g.update(0.05, x);
   ok('game: one way on at the end is taken at once (the stairs)', g.onLine() === 'up' && r.clampX === undefined);
@@ -131,21 +139,37 @@ ok('route: none to an unconnected line', W.route([...all, { id: 'island', from: 
   }
   {
     const saved = store.v;
-    // a line running to the left with an open start: she walks right onto its pad, still holding Right
-    store.v = JSON.stringify({ lines: [{ id: 'L', from: P(20, 0, 0), to: P(16, 0, -3), exitFrom: true }], pads: [{ id: 'p', label: 'Go', x: 19.6, half: 1, line: 'L', end: 'from' }] });
-    let lx = 19; const h = G.create({ x: () => lx, setX: v => { lx = v; }, speed: () => 1, active: () => true });
+    // a line running to the left with an open start: she comes at it from the left, walking right
+    store.v = JSON.stringify({ lines: [{ id: 'L', from: P(20, 0, 0), to: P(16, 0, -3), exitFrom: true }], pads: [{ id: 'p', label: 'Go', x: 20, half: 1.5, line: 'L', end: 'from' }] });
+    let lx = 18.7; const h = G.create({ x: () => lx, setX: v => { lx = v; }, speed: () => 1, active: () => true });
+    h.update(0.05, lx);
     ok('left-running line: pad offered approaching from the left', h.actionLabel(lx) === 'Go');
-    h.act(lx); h.update(0.05, lx, 1);
-    ok('left-running line: Action puts her on it where she stands (no step, no snap)', h.onLine() === 'L' && lx === 19, String(h.onLine()));
-    ok('…her depth starts where she was and eases in', Math.abs(h.view.z) < 1e-6 && Math.abs(h.yaw(1)) < 1e-6 && Math.abs(h.speedScale() - 1) < 1e-6);
-    lx = 18.4; h.update(0.05, lx, -1);
-    ok('…half way through the ease, part way onto the line', h.view.z < 0 && h.view.z > -1.5 * 0.75, String(h.view.z));
+    h.act(lx); lx = 19.5; h.update(0.05, lx, 1);
+    ok('left-running line: set, still walking the path', h.onLine() === null && h.armed() === 'p');
+    lx = 20.04; const o = h.update(0.05, lx, 1);
+    ok('left-running line: crossing its start from the far side switches her on and holds her there', h.onLine() === 'L' && o.clampX === 20, String(h.onLine()));
+    lx = 20.1; const o2 = h.update(0.05, lx, 1);
+    ok('left-running line: still holding Right keeps her held (no stepping off)', h.onLine() === 'L' && o2.clampX === 20);
+    lx = 19; h.update(0.05, lx, -1);
+    ok('left-running line: Left walks her along it', h.onLine() === 'L' && h.view.z < 0);
     lx = 17.6; h.update(0.05, lx, -1);
-    ok('…and fully on it after walking 1.2 m', Math.abs(h.view.z + 1.8) < 1e-6 && Math.abs(h.yaw(-1)) > 0.1, String(h.view.z));
+    ok('…fully on the line after the short ease', Math.abs(h.view.z + 1.8) < 1e-6 && Math.abs(Math.abs(h.yaw(-1)) - Math.atan(0.75)) < 1e-6, String(h.view.z));
     lx = 15.9; h.update(0.05, lx, -1);
     ok('left-running line: the far end holds her (closed)', h.onLine() === 'L');
     lx = 20.1; h.update(0.05, lx, 1);
     ok('left-running line: she can walk back to the start and off it', h.onLine() === null && h.depth() === 0);
+    store.v = saved;
+  }
+  {
+    const saved = store.v;
+    store.v = JSON.stringify({ lines: [{ id: 'a', from: P(10, 0, 0), to: P(14, 0, -3) }], pads: [{ id: 'p', label: 'Go', x: 10, half: 1, line: 'a', end: 'from' }] });
+    let sx = 9.2; const h = G.create({ x: () => sx, setX: v => { sx = v; }, speed: () => 1, active: () => true });
+    h.update(0.05, sx); h.act(sx);
+    ok('switch: Action again clears it', h.armed() === 'p' && (h.act(sx), h.armed() === null) && h.actionLabel(sx) === 'Go');
+    h.act(sx); sx = 8; h.update(0.05, sx, -1);
+    ok('switch: walking out of the pad clears it', h.armed() === null);
+    sx = 9.5; h.update(0.05, sx, 1); sx = 10.2; h.update(0.05, sx, 1);
+    ok('switch: …so walking past the line\'s start stays on the path', h.onLine() === null && h.depth() === 0);
     store.v = saved;
   }
   {
@@ -158,16 +182,22 @@ ok('route: none to an unconnected line', W.route([...all, { id: 'island', from: 
     ok('auto pad: no button for it', h.actionLabel(14) === null);
     gx = 14.5; h.update(0.05, gx); gx = 13.5; h.update(0.05, gx);
     ok('auto pad: walking past it on the road (0 m) does nothing', h.onLine() === null && h.depth() === 0);
-    gx = 10; h.act(gx); gx = 12; h.update(0.05, gx, 1); gx = 14.3; h.update(0.05, gx, 1);
+    gx = 9.5; h.update(0.05, gx); h.act(gx); gx = 10.2; h.update(0.05, gx, 1); gx = 12; h.update(0.05, gx, 1); gx = 14.3; h.update(0.05, gx, 1);
     ok('auto pad: walks the line to the house layer and steps off there', h.onLine() === null && h.depth() === -6);
     gx = 14.6; h.update(0.05, gx, 1);
     ok('auto pad: stepping off onto it does not take her straight back', h.onLine() === null && h.depth() === -6);
     gx = 15.5; h.update(0.05, gx, 1); gx = 17; h.update(0.05, gx, 1);
     ok('auto pad: walking on along the house layer', h.onLine() === null && h.depth() === -6);
+    { // the reported case: on the house layer, walking past the end pad towards the house (the line's own way out) — no slow-down, no snag
+      let wx = 12; const w = G.create({ x: () => wx, setX: v => { wx = v; }, speed: () => 1, active: () => true });
+      w.restore({ z: -6 }); w.update(0.05, wx);
+      let caught = false, slowed = false;
+      for (wx = 12.2; wx <= 16; wx += 0.2) { w.update(0.05, wx, 1); if (w.onLine()) caught = true; if (w.speedScale() < 1) slowed = true; }
+      ok('auto pad: walking past it towards the house on the 6 m layer never catches or slows her', !caught && !slowed && w.depth() === -6);
+    }
     gx = 14.7; h.update(0.05, gx, -1);
-    ok('auto pad: walking back into it (out of the house) takes her onto the line (walking on to its end)', h.entering() && h.forced().dir === -1);
     gx = 13.98; h.update(0.05, gx, -1);
-    ok('auto pad: …on the line', h.onLine() === 'g', String(h.onLine()));
+    ok('auto pad: walking back across the line\'s end (out of the house) switches her onto it', h.onLine() === 'g', String(h.onLine()));
     gx = 13.5; h.update(0.05, gx, -1); gx = 11; h.update(0.05, gx, -1); gx = 9.9; h.update(0.05, gx, -1);
     ok('auto pad: …back to the road', h.onLine() === null && h.depth() === 0);
     store.v = saved;

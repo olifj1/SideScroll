@@ -7,8 +7,11 @@
  *   object's collision floor — never the line's y).
  * Layers (18 Dec): depth 0 is the main layer and each end of a line is a layer. A line moves her across and in depth; stepping
  * off an open end leaves her on that end's depth (no easing back), where she walks left / right until another line takes her on.
- * A pad belongs to the layer of the line end it leads from (only offered at that depth); Action walks her from where she stands
- * to the line's end, then onto it. Her layer (and the line she is on) is saved with her position (`saved()` / `restore()`).
+ * A pad belongs to the layer of the line end it leads from (only offered at that depth) and works like a railway switch: Action
+ * sets the route (pressed again, or walking out of the pad, clears it); she keeps walking as usual, and where she crosses the
+ * line's end (the pad's line end x) she is switched onto the line, her turn easing in over JOIN_M. An auto pad is a switch that is
+ * always set, but only catches her walking into the line from its end. Coming at a line from its far side she is held at its end
+ * until she walks the line's way. Her layer (and the line she is on) is saved with her position (`saved()` / `restore()`).
  * On a line: Left / Right walk along it in its on-screen direction (x decides where she is, the line her depth), at the same
  * speed along the line (`speedScale()`). A line that `auto`-walks, or runs straight at the camera (no screen direction), walks her
  * from end to end by itself. At an end: one way on = taken at once; several = an Action menu; none = `exitFrom` / `exitTo` lets
@@ -22,8 +25,8 @@
   const L = root.SideScrollLogic || (typeof require === 'function' ? (() => { try { return require('./logic-core.js'); } catch (_) { return null; } })() : null);
   const KEY = 'sidescroll.walking-lines.v1';
   const LAYER_MATCH = 0.6;     // metres: a pad is on her layer when its line end is this close in depth
-  const MIN_SPEED_SCALE = 0.3;
-  const JOIN_M = 1.2;          // metres of walking over which joining a line from a pad eases in her depth, turn and speed // a line almost straight back still moves her across the screen at least this fast
+  const MIN_SPEED_SCALE = 0.3; // a line almost straight back still moves her across the screen at least this fast
+  const JOIN_M = 0.8;          // metres of walking over which a switch onto a line eases in her turn (and any small depth gap)
   const num = (v, d = 0) => Number.isFinite(Number(v)) ? Number(v) : d;
   const r3 = v => Math.round(v * 1000) / 1000;
   // A point; an anchor of a curve may also carry a smooth Bezier handle (hx, hy, hz: the offset to its next control point).
@@ -82,15 +85,15 @@
     let layer = 0, camDz = null, pending = null; // pending: a saved {z, line} to put back once the lines are in
     let line = null, t = 0, t0 = 0, heading = 1, ready = false, menu = null, menuFor = null, walkT = false; // walkT: a straight-at-the-camera line, walked by time
     let latch = 0;       // the outward direction (±1 in x) she was holding when put on an open end: no stepping straight off until she lets go
-    let entering = null; // {line, end, x, still}: walking from the pad to the line's end before she is put on it
-    let join = null;     // {x, dz}: where she joined from a pad and how far her depth was off the line then (eased out over JOIN_M)
-    const padWasIn = new Map(); // auto pads: was she standing in it last frame (on its layer)? It takes her on as she walks into it
+    let armed = null;    // the pad whose switch is set (Action), or null
+    let lastX = null, lastZ = 0, moved = 0; // her x / depth last frame; metres she moved on a line this frame (for the walk cycle)
+    let join = null;     // {x, dz}: where she was switched on and how far her depth was off the line then (eased out over JOIN_M)
     const view = { z: 0, y: 0, cam: null };
     const outwardOf = (l, end) => (end === 'from' ? -1 : 1) * (Math.sign(l.to.x - l.from.x) || 0);
     // On a line at one of its ends (or at `at` = t along it, joining from a pad where she stands); `ease`: her depth and turn
     // come onto the line gradually as she walks (from a pad), instead of at once (a junction, where the lines meet).
     function put(l, end, input = 0, at = null, ease = false) {
-      line = l; t = t0 = at === null ? (end === 'from' ? 0 : 1) : at; heading = end === 'from' ? 1 : -1; ready = false; walkT = W.screenDir(l) === 0; entering = null; closeMenu();
+      line = l; t = t0 = at === null ? (end === 'from' ? 0 : 1) : at; heading = end === 'from' ? 1 : -1; ready = false; walkT = W.screenDir(l) === 0; armed = null; closeMenu();
       latch = at === null && input && input === outwardOf(l, end) ? input : 0;
       join = null;
       if (ease && !walkT) {
@@ -101,7 +104,7 @@
     let depthBefore = 0; // her depth the moment before a put (layer, or the line she was on)
     const smooth = v => { const k = Math.max(0, Math.min(1, v)); return k * k * (3 - 2 * k); };
     const joinEase = () => join && line ? smooth(Math.abs(api.x ? api.x() - join.x : 0) / JOIN_M) : 1; // 0 where she joined → 1 after JOIN_M
-    function leaveAt(z) { line = null; walkT = false; entering = null; join = null; closeMenu(); layer = z; }
+    function leaveAt(z) { line = null; walkT = false; armed = null; join = null; closeMenu(); layer = z; }
     function closeMenu() { if (menu) { menu.remove(); menu = null; menuFor = null; } }
     function showMenu(options) {
       const key = options.map(o => o.line.id).join('|');
@@ -130,36 +133,34 @@
       const z = depthNow();
       return all.pads.find(p => !p.auto && padOn(p, x, z)) || null;
     }
-    // Auto pads: note which she stands in now; returns one she has just walked into (was outside it last frame), else null.
-    function autoPads(x, fire) {
+    // The switch: a set pad (or an auto pad) puts her on its line where she crosses the line's end. dir: her move this frame.
+    function switchAt(x, prev, input) {
+      if (prev === null) return false;
       const z = depthNow();
-      let hit = null;
-      for (const p of all.pads) {
-        if (!p.auto) continue;
-        const inside = padOn(p, x, z);
-        if (fire && inside && padWasIn.get(p.id) === false && !hit) hit = p;
-        padWasIn.set(p.id, inside);
+      if (armed && !padOn(armed, x, z)) armed = null; // walked out of the pad (or off its layer): the route is cleared
+      const cand = armed ? [armed] : [];
+      for (const p of all.pads) if (p.auto && padOn(p, x, z)) cand.push(p);
+      for (const p of cand) {
+        const l = by(p.line);
+        if (!l) continue;
+        const ex = l[p.end].x;
+        const crossed = (prev - ex) * (x - ex) <= 0 && prev !== x;
+        if (!crossed) continue;
+        // An auto pad only catches her walking into the line from that end (so she can still walk past it the other way).
+        const inward = (p.end === 'from' ? 1 : -1) * (Math.sign(l.to.x - l.from.x) || 0);
+        if (p.auto && p !== armed && W.screenDir(l) !== 0 && Math.sign(x - prev) !== inward) continue;
+        depthBefore = z;
+        put(l, p.end, input, null, true); // coming from the far side and still walking outward = held at the end (latch)
+        return true;
       }
-      return hit;
-    }
-    // Onto a pad's line: where she stands if that is along the line (no step, she eases on as she walks), else she walks to its end.
-    function joinFrom(p, x, input = 0) {
-      const l = by(p.line);
-      if (!l) return false;
-      depthBefore = depthNow();
-      const ex = l[p.end].x, lo = Math.min(l.from.x, l.to.x), hi = Math.max(l.from.x, l.to.x);
-      if (W.screenDir(l) === 0) { if (Math.abs(ex - x) > 0.02) api.setX?.(ex); put(l, p.end); return true; }
-      if (x > lo + 0.01 && x < hi - 0.01) { put(l, p.end, input, (x - l.from.x) / (l.to.x - l.from.x), true); return true; }
-      if (Math.abs(ex - x) <= 0.03) { put(l, p.end, input, null, true); return true; }
-      entering = { line: l, end: p.end, x: ex, dir: Math.sign(ex - x), lastX: x, still: 0 }; // she walks there, then onto it
-      return true;
+      return false;
     }
     function settle() { view.z = line ? view.z : layer; view.y = 0; view.cam = line ? view.cam : (camDz !== null ? { dz: camDz, dy: 0 } : null); }
     // Called each frame after her move. dt s, x her world x, input = the player's own Left / Right (-1, 0, +1).
     // Returns {clampX?}; fills view {z (her depth), cam}.
     function update(dt, x, input = 0) {
       load(); refresh();
-      if (!all.lines.length) { line = null; entering = null; pending = null; closeMenu(); layer = 0; camDz = null; view.z = 0; view.y = 0; view.cam = null; return {}; }
+      if (!all.lines.length) { line = null; armed = null; pending = null; closeMenu(); layer = 0; camDz = null; view.z = 0; view.y = 0; view.cam = null; return {}; }
       if (pending) { // a saved position: back on the same line, else on the saved layer
         const p = pending, l = p.line && by(p.line); pending = null;
         if (l && W.screenDir(l) !== 0 && x >= Math.min(l.from.x, l.to.x) - 0.01 && x <= Math.max(l.from.x, l.to.x) + 0.01) {
@@ -167,19 +168,11 @@
         } else layer = Number.isFinite(p.z) ? p.z : 0;
         if (Number.isFinite(p.cam)) camDz = p.cam;
       }
-      if (!api.active()) { closeMenu(); entering = null; settle(); return {}; } // editing: everything holds
+      if (!api.active()) { closeMenu(); armed = null; lastX = null; settle(); return {}; } // editing: everything holds
       let out = {};
-      if (entering) { // walking from the pad onto the line's end
-        const e = entering, d = e.x - x;
-        if (Math.abs(d) <= 0.03 || Math.sign(d) !== e.dir) put(e.line, e.end, input, null, true);
-        else if ((e.still = Math.abs(x - e.lastX) < 1e-4 ? e.still + dt : 0) > 0.4) { api.setX?.(e.x); put(e.line, e.end, input, null, true); } // blocked: a short slide
-        else { e.lastX = x; settle(); return out; }
-      }
-      if (!line) {
-        const auto = autoPads(x, !entering); // walking into an auto pad takes her onto its line, no button
-        if (auto && !entering) joinFrom(auto, x, input);
-        if (!line) { settle(); return out; }
-      }
+      const prev = lastX, prevZ = lastZ;
+      lastX = x;
+      if (!line && !switchAt(x, prev, input)) { settle(); lastZ = view.z; moved = 0; return out; }
       if (walkT) t += heading * api.speed() * dt / Math.max(0.01, W.length(line)); // no x change: the line is walked by time
       else t = (x - line.from.x) / (line.to.x - line.from.x);
       if (latch && input !== latch) latch = 0;
@@ -206,6 +199,7 @@
       const p = W.pointAt(line, t), e = joinEase();
       view.z = p.z + (join ? join.dz * (1 - e) : 0); view.y = 0;
       if (join && e >= 1) join = null;
+      moved = prev === null ? 0 : Math.min(0.5, Math.hypot(x - prev, view.z - prevZ)); lastZ = view.z;
       view.cam = line.camera === 'follow' ? { dz: view.z, dy: 0 } : (camDz !== null ? { dz: camDz, dy: 0 } : null);
       return out;
     }
@@ -215,13 +209,12 @@
       camDz = line.camera === 'follow' ? (Math.abs(z) > 1e-6 ? z : null) : camDz;
       leaveAt(z);
       settle();
-      autoPads(api.x ? api.x() : 0, false); // she is standing in the end's auto pad: it waits until she has walked out of it
+      lastZ = view.z; moved = 0;
     }
     // While set the game walks her on its own: toward the line's end from a pad, along an auto line (±1 in x),
     // or in place (0 with `inPlace`) on a line straight back.
     function forced() {
       if (!api.active()) return null;
-      if (entering) return { dir: entering.dir };
       if (!line) return null;
       if (walkT) return { dir: 0, inPlace: true };
       if (line.auto) return menu ? null : { dir: heading * (Math.sign(line.to.x - line.from.x) || 1) };
@@ -236,13 +229,15 @@
     }
     // Action: a pad's label while standing on one on its layer (not on a line), else null.
     function actionLabel(x) {
-      if (!api.active() || line || entering) return null;
-      const p = padHere(x); return p ? p.label : null;
+      if (!api.active() || line) return null;
+      const p = padHere(x); return p ? (armed && armed.id === p.id ? `✓ ${p.label}` : p.label) : null;
     }
     function act(x) {
-      if (line || entering || !api.active()) return false;
+      if (line || !api.active()) return false;
       const p = padHere(x);
-      return p ? joinFrom(p, x) : false;
+      if (!p) return false;
+      armed = armed && armed.id === p.id ? null : p; // Action sets the switch, or clears it
+      return true;
     }
     // The extra turn (radians, added to a body's heading) that makes a 3D body follow the line she is on.
     function yaw(facing) {
@@ -261,7 +256,11 @@
     }
     function restore(s) { if (s && (Number.isFinite(s.z) || s.line || Number.isFinite(s.cam))) pending = { z: Number(s.z) || 0, line: s.line ? String(s.line) : null, cam: Number.isFinite(s.cam) ? s.cam : undefined }; }
     return { update, forced, yaw, speedScale, actionLabel, act, view, saved, restore, depth: depthNow,
-      hasAny: () => data.lines.length > 0 || !!data.objects, onLine: () => line ? line.id : null, entering: () => !!entering,
+      hasAny: () => data.lines.length > 0 || !!data.objects, onLine: () => line ? line.id : null, armed: () => armed ? armed.id : null,
+      // Metres she moved along the line this frame (across and in depth), for the walk cycle; null when not on a line.
+      moved: () => line && api.active() ? moved : null,
+      // How much of a 3D body's turn toward the camera to keep: all of it walking left / right, none on a line straight back.
+      towardScale: () => { if (!line || !api.active()) return 1; const y = walkT ? Math.PI / 2 : Math.atan(W.slopeAt(line, Math.max(0, Math.min(1, t)))) * joinEase(); return Math.cos(y) ** 2; },
       reload: () => { readStamp = null; load(); } };
   }
   const api = { create, clean, KEY };

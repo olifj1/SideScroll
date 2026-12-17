@@ -46,7 +46,8 @@
       if (!r) return null;
       const geometry = host.rig.geometry(pose, host.restRig(id));
       const now = performance.now ? performance.now() : Date.now();
-      const state = S.turn(turns.get(key), facing, b.toward, now, undefined, body.yaw);
+      const toward = b.toward * (Number.isFinite(body.towardScale) ? body.towardScale : 1); // less turn toward the camera on a walking line heading into the scene
+      const state = S.turn(turns.get(key), facing, toward, now, undefined, body.yaw);
       turns.set(key, state);
       const items = S.pose(b, geometry, S.nearIsLeft(state.heading));
       const z = body.z + host.zBias;
