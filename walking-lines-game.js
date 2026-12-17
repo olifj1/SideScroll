@@ -37,7 +37,7 @@
       if (!l || typeof l.id !== 'string' || seen.has(l.id) || !l.from || !l.to) continue;
       seen.add(l.id);
       lines.push({ id: l.id, name: String(l.name || '').slice(0, 40), label: String(l.label || '').slice(0, 40), from: pt(l.from), to: pt(l.to), ...(Array.isArray(l.via) && l.via.length ? { via: l.via.slice(0, 12).map(pt) } : {}),
-        camera: l.camera === 'follow' ? 'follow' : 'fixed', auto: !!l.auto, ...(l.route ? { route: true } : {}), exitFrom: !!l.exitFrom, exitTo: !!l.exitTo });
+        camera: l.camera === 'follow' ? 'follow' : 'fixed', auto: !!l.auto, ...(l.route ? { route: true, ...(num(l.seconds) > 0 ? { seconds: Math.min(300, Math.max(0.5, num(l.seconds))) } : {}) } : {}), exitFrom: !!l.exitFrom, exitTo: !!l.exitTo });
     }
     for (const p of Array.isArray(raw?.pads) ? raw.pads : []) {
       if (!p || typeof p.id !== 'string' || !seen.has(p.line)) continue;
@@ -173,7 +173,7 @@
       const prev = lastX, prevZ = lastZ;
       lastX = x;
       if (!line && !switchAt(x, prev, input)) { settle(); lastZ = view.z; moved = 0; return out; }
-      if (walkT) t += heading * api.speed() * dt / Math.max(0.01, W.length(line)); // no x change: the line is walked by time
+      if (walkT) t += heading * (line.route && line.seconds > 0 ? dt / line.seconds : api.speed() * dt / Math.max(0.01, W.length(line))); // a route may set its own time // no x change: the line is walked by time
       else t = (x - line.from.x) / (line.to.x - line.from.x);
       if (latch && input !== latch) latch = 0;
       if (!ready && Math.abs(t - t0) > 0.03) ready = true;

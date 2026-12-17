@@ -233,6 +233,7 @@
       help('A line takes her across and in depth; each end is a layer she can stay on. Height is never set: every point sits on what she stands on there (the ground at that depth, or a 3D object\'s floor — lay stairs over the stair pieces). Depth: negative away from the camera, positive toward it. Move points with the transform pad (X·Depth). Add points to bend the line; a handle (the dot on a yellow stalk) curves it, and 3D characters turn to follow it. A line must keep running one way across the screen.'),
       check('Camera follows its depth', l.camera === 'follow', v => { l.camera = v ? 'follow' : 'fixed'; save(false); }),
       check('Route: walks her end to end by itself, any shape (x, y and z free: a U-shaped stair)', !!l.route, v => { if (v) l.route = true; else delete l.route; save(); }),
+      l.route ? field('Time to walk it (seconds; 0 = her walking speed)', num(l.seconds || 0, 1, v => { if (v > 0) l.seconds = Math.min(300, Math.max(0.5, v)); else delete l.seconds; save(false); })) : null,
       l.route ? null : check('Walks her along by itself (stairs)', l.auto, v => { l.auto = v; save(false); }),
       check('Open start: she can step off here and stays at its depth', l.exitFrom, v => { l.exitFrom = v; save(false); }),
       check('Open end: she can step off here and stays at its depth', l.exitTo, v => { l.exitTo = v; save(false); }),
