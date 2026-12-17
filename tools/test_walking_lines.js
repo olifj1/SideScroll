@@ -188,6 +188,13 @@ ok('route: none to an unconnected line', W.route([...all, { id: 'island', from: 
     ok('auto pad: stepping off onto it does not take her straight back', h.onLine() === null && h.depth() === -6);
     gx = 15.5; h.update(0.05, gx, 1); gx = 17; h.update(0.05, gx, 1);
     ok('auto pad: walking on along the house layer', h.onLine() === null && h.depth() === -6);
+    { // the reported case: on the house layer, walking past the end pad towards the house (the line's own way out) — no slow-down, no snag
+      let wx = 12; const w = G.create({ x: () => wx, setX: v => { wx = v; }, speed: () => 1, active: () => true });
+      w.restore({ z: -6 }); w.update(0.05, wx);
+      let caught = false, slowed = false;
+      for (wx = 12.2; wx <= 16; wx += 0.2) { w.update(0.05, wx, 1); if (w.onLine()) caught = true; if (w.speedScale() < 1) slowed = true; }
+      ok('auto pad: walking past it towards the house on the 6 m layer never catches or slows her', !caught && !slowed && w.depth() === -6);
+    }
     gx = 14.7; h.update(0.05, gx, -1);
     gx = 13.98; h.update(0.05, gx, -1);
     ok('auto pad: walking back across the line\'s end (out of the house) switches her onto it', h.onLine() === 'g', String(h.onLine()));
