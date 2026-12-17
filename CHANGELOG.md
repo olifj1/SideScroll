@@ -4,6 +4,7 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 `docs/patch-notes/`; history before that is in `docs/archive/SIDESCROLL_TASKS.md`.
 
 ## Unreleased
+- **Fade node: fade times up front.** The two ease sliders are now FADE IN TIME and FADE OUT TIME, straight under the radius, and the Box volume controls sit below the opacity rows, so the times are no longer pushed off the screen.
 - **Fade node no longer hides the player.** An object a Fade node is easing out stops writing depth, so the player (and anything behind it) is no longer cut off by the faded front.
 - **Box volumes for nodes.** Thought, Camera and Fade nodes each have a *Box volume* tick: instead of the radius they react inside a box with its own width, height, depth and turn (standing on the node's floor level; the editor draws the box). Ticked off, a node keeps its radius exactly as before. Shared by all three through `trigger-volume.js`; stored on the node as `volume`, so no new storage key.
 - **Fade node.** A new WORLD OBJECTS item, FADE, placed like a camera node: bind it to one object (Pick object, then tap it) and set a radius, opacity inside / outside and ease in / out. In ▶ Play, as she comes within the radius (across and depth) that object eases to its inside opacity and back when she leaves. Several nodes on one object: the lowest opacity wins. Settings sit on the node (`fadeNode`), so no new storage key.
