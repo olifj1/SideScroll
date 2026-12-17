@@ -239,6 +239,18 @@
       armed = armed && armed.id === p.id ? null : p; // Action sets the switch, or clears it
       return true;
     }
+    // For the route display (route-hint.js): off a line, standing on a pad: {z (her layer), switchX (where the line starts),
+    // set (the switch is set, or an auto pad), pts: the first `reach` metres of the line from that end [{x, z}]}.
+    function hint(x, reach = 4) {
+      if (line || !api.active()) return null;
+      refresh();
+      const z = depthNow(), p = all.pads.find(q => padOn(q, x, z));
+      const l = p && by(p.line);
+      if (!l) return null;
+      const len = Math.max(0.01, W.length(l)), dir = p.end === 'from' ? 1 : -1, t1 = Math.min(1, reach / len), n = 12, pts = [];
+      for (let i = 0; i <= n; i++) { const q = W.pointAt(l, (p.end === 'from' ? 0 : 1) + dir * t1 * i / n); pts.push({ x: q.x, z: q.z }); }
+      return { z, switchX: pts[0].x, set: !!p.auto || (!!armed && armed.id === p.id), auto: !!p.auto, pts };
+    }
     // The extra turn (radians, added to a body's heading) that makes a 3D body follow the line she is on.
     function yaw(facing) {
       if (!line || !api.active()) return 0;
@@ -255,7 +267,7 @@
       return o;
     }
     function restore(s) { if (s && (Number.isFinite(s.z) || s.line || Number.isFinite(s.cam))) pending = { z: Number(s.z) || 0, line: s.line ? String(s.line) : null, cam: Number.isFinite(s.cam) ? s.cam : undefined }; }
-    return { update, forced, yaw, speedScale, actionLabel, act, view, saved, restore, depth: depthNow,
+    return { update, forced, yaw, speedScale, hint, actionLabel, act, view, saved, restore, depth: depthNow,
       hasAny: () => data.lines.length > 0 || !!data.objects, onLine: () => line ? line.id : null, armed: () => armed ? armed.id : null,
       // Metres she moved along the line this frame (across and in depth), for the walk cycle; null when not on a line.
       moved: () => line && api.active() ? moved : null,
