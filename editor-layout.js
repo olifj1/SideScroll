@@ -18,7 +18,7 @@
   const BASE_ID = 'sidescroll-puzzle-panel'; // the editor drawer: always the bottom of the stack
   const DOCK_IDS = [
     'sidescroll-editor-palette', 'sidescroll-transform-editor', 'sidescroll-ground-line-editor',
-    'sidescroll-thought-editor', 'sidescroll-camera-node-editor', 'sidescroll-light-node-editor', 'sidescroll-fade-node-editor',
+    'sidescroll-thought-editor', 'sidescroll-camera-node-editor', 'sidescroll-light-node-editor', 'sidescroll-fade-node-editor', 'sidescroll-player-start-editor',
     'sidescroll-camera-editor', 'sidescroll-quick-nav-panel',
     'sidescroll-light-panel', 'sidescroll-fog-panel', 'sidescroll-post-panel', 'sidescroll-looks-panel',
     'sidescroll-sound-panel'
