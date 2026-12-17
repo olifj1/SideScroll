@@ -18461,8 +18461,11 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     const art3d = object3dAssets.size && !extra?.mesh ? object3dAssets.get(obj.assetName) : null;
     if (art3d && objects3dGame()) { // a 3D object: its shapes at the copy's floor point, turn, mirror and height
       const k = drawSy / Objects3D.naturalHeight(art3d);
+      const fadeA = fadeNodes ? fadeNodes.alphaFor(obj.id) : 1;
+      if (fadeA < 0.999) gl.depthMask(false); // a Fade node is easing it out: it must not hide what is behind it (the player)
       objects3dGame().draw(art3d, mat4ModelRotated(modelX, drawY, drawZ, k, k, k, objectRotation, visualFlip), view,
-        { tint:tintFor(obj), opacity:(obj.opacity ?? 1) * (fadeNodes ? fadeNodes.alphaFor(obj.id) : 1), highlight:editMode && obj === selectedObject ? 1 : 0, fogOff:!fogSettings.enabled || !!obj.noFog });
+        { tint:tintFor(obj), opacity:(obj.opacity ?? 1) * fadeA, highlight:editMode && obj === selectedObject ? 1 : 0, fogOff:!fogSettings.enabled || !!obj.noFog });
+      if (fadeA < 0.999) gl.depthMask(true);
       return;
     }
     gl.uniformMatrix4fv(loc.model, false, objectRotation ? mat4ModelRotated(modelX, drawY, drawZ, drawSx, drawSy, drawSz, objectRotation, visualFlip) : mat4Model(modelX, drawY, drawZ, drawSx, drawSy, drawSz, visualFlip));
@@ -18482,10 +18485,13 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     // Keep the scene fully opaque in Edit mode. Transparency made overlapping
     // foliage impossible to read; selection is now communicated by a bright
     // tint + screen-space frame instead.
-    gl.uniform1f(loc.opacity, fadeNodes && !extra ? obj.opacity * fadeNodes.alphaFor(obj.id) : obj.opacity); // a Fade node may be easing this object out (fade-node.js)
+    const fadeA2 = fadeNodes && !extra ? fadeNodes.alphaFor(obj.id) : 1;
+    gl.uniform1f(loc.opacity, obj.opacity * fadeA2); // a Fade node may be easing this object out (fade-node.js)
+    if (fadeA2 < 0.999) gl.depthMask(false); // …and then it must not hide what is behind it
     gl.uniform2f(loc.uvScale, extra?.uvScale?.[0] ?? obj.uvScale?.[0] ?? 1, extra?.uvScale?.[1] ?? obj.uvScale?.[1] ?? 1);
     gl.uniform2f(loc.uvOffset, extra?.uvOffset?.[0] ?? obj.uvOffset?.[0] ?? 0, extra?.uvOffset?.[1] ?? obj.uvOffset?.[1] ?? 0);
     gl.drawElements(gl.TRIANGLES, drawMesh.count, gl.UNSIGNED_SHORT, 0);
+    if (fadeA2 < 0.999) gl.depthMask(true);
     if(surfaceBlend?.texture2)gl.uniform1f(loc.surfaceBlendEnabled,0);
     gl.activeTexture(gl.TEXTURE0);
 
@@ -24236,13 +24242,13 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     thoughtTextInput.addEventListener('blur',commitThoughtText);
   }
   if(window.SideScrollVolumeControls){
-    const mountVolume=(key,panel,radiusInput,isSel)=>{
-      const row=radiusInput?.closest('label'); if(!panel||!row)return;
-      volumeControls[key]=window.SideScrollVolumeControls.mount({panel,after:row,radiusRow:row,node:()=>isSel()?selectedObject:null,changed:()=>{},commit:n=>recordObjectEdit(n)});
+    const mountVolume=(key,panel,radiusInput,isSel,afterInput)=>{
+      const row=radiusInput?.closest('label'), after=afterInput?.closest('label')||row; if(!panel||!row)return;
+      volumeControls[key]=window.SideScrollVolumeControls.mount({panel,after,radiusRow:row,node:()=>isSel()?selectedObject:null,changed:()=>{},commit:n=>recordObjectEdit(n)});
     };
     mountVolume('thought',thoughtEditorEl,thoughtRadiusInput,selectedIsThoughtTrigger);
     mountVolume('camera',cameraNodeEditorEl,cameraNodeRadiusInput,selectedIsCameraTrigger);
-    mountVolume('fade',fadeNodeEditorEl,fadeNodeInputs.radius,selectedIsFadeNode);
+    mountVolume('fade',fadeNodeEditorEl,fadeNodeInputs.radius,selectedIsFadeNode,fadeNodeInputs.max); // after the opacity rows, so the fade times stay in view
   }
   if(thoughtRadiusInput){
     thoughtRadiusInput.addEventListener('pointerdown',e=>e.stopPropagation(),{passive:true});
