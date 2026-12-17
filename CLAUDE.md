@@ -895,6 +895,7 @@ restores anchors). **Player start** (`sidescroll.world.player-start.v1`, content
 position (`restorePlayerPosition`, player mode); the editor opens there too (`editorOpenStart`)
 unless World Lab sent a `worldX`.
 
+**Fade node** (`fade-node.js`, `window.SideScrollFadeNode`, pure, `tools/test_fade_node.js`; built-in `fade-node`, WORLD OBJECTS → FADE, an editor node like Light / Camera): each placed copy keeps `obj.fadeNode` `{target (object id string), radius m, min, max, easeIn s, easeOut s}` (`clean`; carried by `pointLightField`, so every save / copy / group path keeps it). `create({nodes, playerX, playerZ, active})` → `update(dt)` each frame (sidescroll.js, after the walking-lines update; only while `!editLocked() && !introLocked`, so tune with ▶ Play) and `alphaFor(id)`, which `drawObject` multiplies into the object's opacity (also 3D objects). Distance = across + depth from the node; lowest alpha wins. Panel `#sidescroll-fade-node-editor` (`syncFadeNodeEditor`, `fadePicking`: the next tapped non-node object in `selectObject` is bound; test hook `window.SideScrollFadeAlpha(id)`). World-level objects only for now.
 **Looks** (`looks.js`, `window.SideScrollLooks`, key `sidescroll.looks.v1`, World area):
 `{looks:[{id look-…, name, fog:{enabled, color, near, far, amount, curve}, post:{brightness,
 contrast, saturation, tintColor, tintAmount}, light:{color, strength}}]}`. The saved Fog / Post /
