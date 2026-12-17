@@ -18118,6 +18118,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     placed: () => allSceneObjects().filter(o => o && !o.deleted && o.assetName && Number.isFinite(o.x)).map(o => ({ id: String(o.id ?? `${o.assetName}@${o.x}`), asset: o.assetName, x: o.x, z: Number.isFinite(o.z) ? o.z : 0 })),
     setX: x => { camera.x = x - character.screenOffsetX; previousCameraX = camera.x; },
     speed: () => characterMotionSettings().walk,
+    y: x => character.y - playSurfaceYAt(x), // her height above the path ground (pads on other floors of a stair aren't offered)
     active: () => !editLocked() && !introLocked
   }) : null;
   // The editor opens on the start's layer too (not just its x).
