@@ -4,6 +4,8 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 `docs/patch-notes/`; history before that is in `docs/archive/SIDESCROLL_TASKS.md`.
 
 ## Unreleased
+
+- **Edit keeps her layer.** Tapping Edit while off the main path no longer drops her back to 0 m depth, so Player Start (and nodes) can be set on that layer.
 - **Player Start node.** The player start is now a placeable node (WORLD OBJECTS → PLAYER START, `player-start.js`): it keeps her x, layer depth, floor, facing, walking line and camera offset. Walk to where a new game should begin and tap **📍 Start here** in the TEST bar (or *Move start here* in the node's panel; *Go to start* and a Facing toggle sit there too). The last placed node is used for a new game and where the editor opens; with none, World Lab's START still applies.
 - **Fade node: fade times up front.** The two ease sliders are now FADE IN TIME and FADE OUT TIME, straight under the radius, and the Box volume controls sit below the opacity rows, so the times are no longer pushed off the screen.
 - **Fade node no longer hides the player.** An object a Fade node is easing out stops writing depth, so the player (and anything behind it) is no longer cut off by the faded front.
