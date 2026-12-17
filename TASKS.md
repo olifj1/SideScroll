@@ -161,6 +161,8 @@ mesh parts and skin are the character's own; abilities come from a shared list.
 
 ## Needs iPhone testing
 
+- [ ] **Box volumes.** Select a Thought, Camera or Fade node, tick *Box volume*: the radius slider is replaced by Width / Height / Depth / Turn and the editor draws a dashed box. ▶ Play and walk in and out: the thought fires, the camera moves, the object fades only inside the box (height counts too: jump above it and it stops). Untick: the radius comes back. Reopen the game and check the box is kept.
+
 - [ ] **Fade node.** Editor → Environment → + Add → FADE → tap to place. Select it, *Pick object*, tap the house front. Press ▶ Play and walk in and out of the circle: the house should ease to the inside opacity and back; try the sliders (radius, opacity inside / outside, ease in / out) and tap the node again to retune. A tap on another node while picking should be ignored.
 
 - **Route display at pads:** on a pad, a short double-ended arrow shows along the road (faint dashed branch; nothing on an auto pad); press Action and the track turns down the path and ends in an arrow a few metres along; press again and it goes back. Check it follows her floor height, is easy to see on grass and pavement, and fades out when she leaves the pad.

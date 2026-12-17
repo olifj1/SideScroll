@@ -4,6 +4,7 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 `docs/patch-notes/`; history before that is in `docs/archive/SIDESCROLL_TASKS.md`.
 
 ## Unreleased
+- **Box volumes for nodes.** Thought, Camera and Fade nodes each have a *Box volume* tick: instead of the radius they react inside a box with its own width, height, depth and turn (standing on the node's floor level; the editor draws the box). Ticked off, a node keeps its radius exactly as before. Shared by all three through `trigger-volume.js`; stored on the node as `volume`, so no new storage key.
 - **Fade node.** A new WORLD OBJECTS item, FADE, placed like a camera node: bind it to one object (Pick object, then tap it) and set a radius, opacity inside / outside and ease in / out. In ▶ Play, as she comes within the radius (across and depth) that object eases to its inside opacity and back when she leaves. Several nodes on one object: the lowest opacity wins. Settings sit on the node (`fadeNode`), so no new storage key.
 - **Route display, tweaked.** The arrow along her own path is now short and double-ended (it can go either way), the route shows only 2 m along the new path, and an auto pad (no choice) shows nothing.
 - **Route display at pads.** Standing on a walking-line pad now draws the route on the ground like a railway signal: not set, a bright arrow straight on along her path and a faint dashed branch; set (Action, or an auto pad), her track runs to the start of the line and turns down it, ending in an arrow a few metres along. New file `route-hint.js`.

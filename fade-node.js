@@ -7,7 +7,7 @@
  * to min over easeIn seconds on the way in and back over easeOut on the way out (smoothstep, so it starts and stops softly).
  * Several nodes may fade the same object: the lowest opacity wins. Runs in play and in the editor's ▶ Play only; nothing is
  * stored but the node's own settings, which travel with the node on every save path (sidescroll.js `pointLightField`).
- *   api: {nodes() → [{id, x, z, fade}], playerX(), playerZ(), active()} */
+ *   api: {nodes() → [{id, x, y, z, fade, volume?}], playerX(), playerZ(), playerY?(), active()} */
 (function (root) {
   'use strict';
   const DEFAULT = Object.freeze({ target: '', radius: 4, min: 0.15, max: 1, easeIn: 0.4, easeOut: 0.6 });
@@ -31,7 +31,12 @@
     return inside ? Math.min(1, t + dt / secs) : Math.max(0, t - dt / secs);
   }
   const alpha = (t, fade) => fade.max + (fade.min - fade.max) * smooth(t);
-  const insideOf = (node, px, pz, fade) => Math.hypot(node.x - px, node.z - pz) <= fade.radius;
+  const Vol = root.SideScrollVolume || (typeof require !== 'undefined' ? require('./trigger-volume.js') : null);
+  // A node may carry a box volume (trigger-volume.js) instead of the radius; py = her feet's world height.
+  const insideOf = (node, px, pz, fade, py) => {
+    const vol = Vol && Vol.clean(node.volume);
+    return Vol ? Vol.inside(vol, fade.radius, node, { x: px, y: py, z: pz }) : Math.hypot(node.x - px, node.z - pz) <= fade.radius;
+  };
 
   function create(api) {
     const state = new Map();   // node id → t
@@ -39,19 +44,20 @@
     function update(dt) {
       alphas.clear();
       if (!api.active()) { state.clear(); return; }
-      const px = api.playerX(), pz = api.playerZ(), seen = new Set();
+      const px = api.playerX(), pz = api.playerZ(), py = api.playerY ? api.playerY() : undefined, seen = new Set();
       for (const n of api.nodes()) {
         const fade = clean(n.fade);
         if (!fade || !fade.target) continue;
         seen.add(n.id);
-        const t = step(state.get(n.id) ?? (insideOf(n, px, pz, fade) ? 1 : 0), insideOf(n, px, pz, fade), dt, fade);
+        const inNow = insideOf(n, px, pz, fade, py);
+        const t = step(state.get(n.id) ?? (inNow ? 1 : 0), inNow, dt, fade);
         state.set(n.id, t);
         const a = alpha(t, fade), prior = alphas.get(fade.target);
         alphas.set(fade.target, prior === undefined ? a : Math.min(prior, a));
       }
       for (const id of [...state.keys()]) if (!seen.has(id)) state.delete(id);
     }
-    return { update, alphaFor: id => (alphas.size ? (alphas.get(id) ?? 1) : 1), any: () => alphas.size > 0 };
+    return { update, alphaFor: id => (alphas.size ? (alphas.get(id) ?? 1) : 1), any: () => alphas.size > 0, alphaList: () => [...alphas.values()] };
   }
   const exported = Object.freeze({ DEFAULT, clean, step, alpha, insideOf, create });
   root.SideScrollFadeNode = exported;
