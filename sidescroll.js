@@ -22662,6 +22662,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     const cameraDelta = camera.x - previousCameraX;
     const isWalking = !climbState && (Math.abs(cameraDelta) > 0.0001 || inPlaceWalk);
     if (moveDir) character.lastFacing = pushingObject ? pushingSide : moveDir;
+    if (lineForce?.face) character.lastFacing = lineForce.face; // a route line turns her to the way it heads
     if (isWalking) {
       const lineMoved = walkLines && !editLocked() ? walkLines.moved() : null; // metres moved along a walking line (across and in depth)
       const travel = (lineMoved !== null ? lineMoved : Math.abs(cameraDelta)) || (inPlaceWalk ? activeWalkSpeed * dt : 0);

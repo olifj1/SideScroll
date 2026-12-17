@@ -5,6 +5,7 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 
 ## Unreleased
 
+- **Route lines.** A new kind of walking line (Paths → line → *Route*): any shape in x, y and z (a U-shaped stair, a loop), walked end to end by itself at walking speed, with x free to run back and her facing following the path. Heights you set only draw it (she stands on the floor under her); *Drop to the floor* lays points over stairs. Joins, pads, camera and open ends work as for other lines; lines without the tick are unchanged.
 - **No camera ease at the start.** A new game (and the editor opening) takes the Camera node framing she starts inside straight away, instead of easing in from the normal view.
 - **Player Start keeps its camera and facing.** A saved Player Start lost its camera offset and facing when the scene loaded, so she started on the right layer with the main-path camera. Re-tap 📍 Start here on an existing node once.
 - **Editor opens on the Player Start's layer.** The editor now opens on the start node's layer (not just its x). Also undoes an accidental change in the last PR that left walking lines live while editing; only Fade nodes should run in Edit.
