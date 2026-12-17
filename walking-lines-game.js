@@ -241,10 +241,10 @@
     }
     // For the route display (route-hint.js): off a line, standing on a pad: {z (her layer), switchX (where the line starts),
     // set (the switch is set, or an auto pad), pts: the first `reach` metres of the line from that end [{x, z}]}.
-    function hint(x, reach = 4) {
+    function hint(x, reach = 2) {
       if (line || !api.active()) return null;
       refresh();
-      const z = depthNow(), p = all.pads.find(q => padOn(q, x, z));
+      const z = depthNow(), p = all.pads.find(q => !q.auto && padOn(q, x, z)); // an auto pad shows nothing: there is no choice to make
       const l = p && by(p.line);
       if (!l) return null;
       const len = Math.max(0.01, W.length(l)), dir = p.end === 'from' ? 1 : -1, t1 = Math.min(1, reach / len), n = 12, pts = [];

@@ -161,7 +161,7 @@ mesh parts and skin are the character's own; abilities come from a shared list.
 
 ## Needs iPhone testing
 
-- **Route display at pads:** on a pad, an arrow shows straight on along the road (faint dashed branch); press Action and the track turns down the path and ends in an arrow a few metres along; press again and it goes back. Check it follows her floor height, is easy to see on grass and pavement, and fades out when she leaves the pad.
+- **Route display at pads:** on a pad, a short double-ended arrow shows along the road (faint dashed branch; nothing on an auto pad); press Action and the track turns down the path and ends in an arrow a few metres along; press again and it goes back. Check it follows her floor height, is easy to see on grass and pavement, and fades out when she leaves the pad.
 
 - [ ] **Flat ground (18 Dec).** Editor → Terrain → a section → Depth layers → tick *Flat ground*. The path, the near strip and the far strips sit at one level (no step at the path's edges, no lower ground behind). Trees and scenery stay standing on the ground. Walk a line to the 6 m layer: her feet are at the same height as on the path. Untick: the old shaping comes back.
 
