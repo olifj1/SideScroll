@@ -24201,13 +24201,13 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     thoughtTextInput.addEventListener('blur',commitThoughtText);
   }
   if(window.SideScrollVolumeControls){
-    const mountVolume=(key,panel,radiusInput,isSel)=>{
-      const row=radiusInput?.closest('label'); if(!panel||!row)return;
-      volumeControls[key]=window.SideScrollVolumeControls.mount({panel,after:row,radiusRow:row,node:()=>isSel()?selectedObject:null,changed:()=>{},commit:n=>recordObjectEdit(n)});
+    const mountVolume=(key,panel,radiusInput,isSel,afterInput)=>{
+      const row=radiusInput?.closest('label'), after=afterInput?.closest('label')||row; if(!panel||!row)return;
+      volumeControls[key]=window.SideScrollVolumeControls.mount({panel,after,radiusRow:row,node:()=>isSel()?selectedObject:null,changed:()=>{},commit:n=>recordObjectEdit(n)});
     };
     mountVolume('thought',thoughtEditorEl,thoughtRadiusInput,selectedIsThoughtTrigger);
     mountVolume('camera',cameraNodeEditorEl,cameraNodeRadiusInput,selectedIsCameraTrigger);
-    mountVolume('fade',fadeNodeEditorEl,fadeNodeInputs.radius,selectedIsFadeNode);
+    mountVolume('fade',fadeNodeEditorEl,fadeNodeInputs.radius,selectedIsFadeNode,fadeNodeInputs.max); // after the opacity rows, so the fade times stay in view
   }
   if(thoughtRadiusInput){
     thoughtRadiusInput.addEventListener('pointerdown',e=>e.stopPropagation(),{passive:true});
