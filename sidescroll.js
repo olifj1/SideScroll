@@ -9806,7 +9806,21 @@ document.addEventListener('keydown',event=>{
   // The placed Player Start node (player-start.js), as a saved position, else null.
   function placedPlayerStart() {
     const node = window.SideScrollPlayerStart?.pick(allSceneObjects());
-    return node ? window.SideScrollPlayerStart.position(node, pathZ) : null;
+    return node ? window.SideScrollPlayerStart.position(node, pathZ, objectFloorWorldY(node) - playSurfaceYAt(Number(node.x))) : null;
+  }
+  // A start upstairs: stand her on the floor at the start's height (the floor under it may only be ready a few frames in, so keep trying).
+  let startSettle = null;
+  function applyStartHeight(s) {
+    const support = walkableSupportAt(character.x + colliderWorld().offsetX, s.y + 0.15, 0);
+    if (!support || support.offset < s.y - 0.5) return false;
+    jumpOffset = support.offset; standingOnObject = support.obj || null;
+    character.y = playSurfaceYAt(character.x) + jumpOffset;
+    return true;
+  }
+  function settleStartHeight(from, now = true) {
+    if (!from || !Number.isFinite(from.y) || from.y < 0.3) return;
+    startSettle = { x: from.x, y: from.y, left: 120 };
+    if (now && applyStartHeight(startSettle)) startSettle = null;
   }
   function restorePlayerPosition() {
     if (!PLAYER_MODE) return;
@@ -9858,6 +9872,7 @@ document.addEventListener('keydown',event=>{
       jumpOffset = support?.offset ?? 0;
       standingOnObject = support?.obj || null;
       character.y = playSurfaceYAt(character.x) + jumpOffset;
+      settleStartHeight(from);
     } catch (_) {}
   }
 
@@ -10868,6 +10883,7 @@ document.addEventListener('keydown',event=>{
     camera.x = character.x - character.screenOffsetX;
     previousCameraX = camera.x;
     updatePuzzleStreaming(character.x);
+    if (editorOpenStart) settleStartHeight(editorOpenStart, false); // applied on the first frames (the support code isn't ready yet)
   }
   let hintTimer = window.setTimeout(() => hintEl.classList.add('hidden'), 4200);
 
@@ -22648,6 +22664,9 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       camera.x = resolveSequenceBarriers(camera.x, previousCameraX);
     }
 
+    if (startSettle) { // see applyStartHeight: until she is on the start's floor, or has moved
+      if (--startSettle.left <= 0 || jumping || Math.abs(character.x - startSettle.x) > 0.05 || applyStartHeight(startSettle)) startSettle = null;
+    }
     // Walking lines: depth, height and camera from the line she is on; a line ends where its x ends.
     if (walkLines && !editLocked()) {
       const wl = walkLines.update(dt, camera.x + character.screenOffsetX, lineInput);
@@ -24338,9 +24357,10 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   }
   function goToStart(){
     const node=playerStartNode(); if(!node)return;
-    const pos=window.SideScrollPlayerStart.position(node,pathZ);
+    const pos=window.SideScrollPlayerStart.position(node,pathZ,objectFloorWorldY(node)-playSurfaceYAt(Number(node.x)));
     placePlayerAt(pos.x); character.lastFacing=pos.facing;
     if(walkLines&&(Number.isFinite(pos.z)||pos.line)){walkLines.restore(pos);character.z=pathZ+(Number.isFinite(pos.z)?pos.z:0);}
+    settleStartHeight(pos);
     updatePuzzleStreaming(character.x);
   }
   bindEditorPress(playerStartHereBtn,()=>{ if(selectedIsPlayerStart())moveStartHere(); });

@@ -7,7 +7,7 @@
  * The older World Lab START (`sidescroll.world.player-start.v1`, x and facing only) is used when there is no node.
  *   clean(raw) → {facing, line?, cam?}
  *   pick(objects) → the node to use, or null
- *   position(node, pathZ) → {x, facing, z (depth from the main path, only when not 0), line?, cam?} as saved with her position */
+ *   position(node, pathZ, rise?) → {x, facing, z (depth from the main path, only when not 0), y (floor above the ground, only when not 0), line?, cam?} as saved with her position */
 (function (root) {
   'use strict';
   const NAME = 'player-start';
@@ -23,9 +23,10 @@
     for (const o of objects || []) if (o && !o.deleted && o.assetName === NAME && !o.puzzleInstanceId && Number.isFinite(Number(o.x))) found = o;
     return found;
   }
-  function position(node, pathZ) {
+  function position(node, pathZ, rise) {
     const s = clean(node.playerStart), out = { x: Number(node.x), facing: s.facing }, z = (Number(node.z) || 0) - (pathZ || 0);
     if (Math.abs(z) > 1e-6) out.z = round(z);
+    if (Number.isFinite(rise) && Math.abs(rise) > 0.05) out.y = round(rise); // her floor above the ground there (a start upstairs)
     if (s.line) out.line = s.line;
     if (s.cam !== undefined) out.cam = s.cam;
     return out;
