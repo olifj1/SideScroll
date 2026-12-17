@@ -161,6 +161,8 @@ mesh parts and skin are the character's own; abilities come from a shared list.
 
 ## Needs iPhone testing
 
+- **Route display at pads:** on a pad, an arrow shows straight on along the road (faint dashed branch); press Action and the track turns down the path and ends in an arrow a few metres along; press again and it goes back. Check it follows her floor height, is easy to see on grass and pavement, and fades out when she leaves the pad.
+
 - [ ] **Flat ground (18 Dec).** Editor → Terrain → a section → Depth layers → tick *Flat ground*. The path, the near strip and the far strips sit at one level (no step at the path's edges, no lower ground behind). Trees and scenery stay standing on the ground. Walk a line to the 6 m layer: her feet are at the same height as on the path. Untick: the old shaping comes back.
 
 - [ ] **Pads as switches (18 Dec).** Garden path (road 0 m → house 6 m, both ends open), a road pad at the line's start (*At the line end*, make it wide, e.g. half width 2 m) and an end pad with *Always set*. Walk past the road pad without pressing: nothing happens. Walking towards the start, press Action: the button shows ✓ and she keeps walking normally; where she reaches the path she turns onto it smoothly (no stop, no pop). Press again before the start: the ✓ goes and she walks past. Walk out of the pad: cleared. A path that runs left, approached from its left: she's held at its start until you press Left. On the path, a 3D character faces along it (no sideways crab) and her feet don't slip, even on a steep path. At the house she stays at 6 m; walking back past the end pad towards the path takes her down to the road. Joining from the road: no brief speed-up of the walk as she turns onto the path.

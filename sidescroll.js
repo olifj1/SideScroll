@@ -17128,6 +17128,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     ctx.clearRect(0, 0, w, h);
     if (collisionDebugView) drawCollisionDebugOverlay(ctx);
     drawPlayerInteractionHints(ctx);
+    if (routeHint && !editLocked()) routeHint.draw(ctx);
     drawTerrainSectionOverlay(ctx);
     drawTerrainSurfaceOverlay(ctx);
     if (!editMode || editorScope==='terrain') return;
@@ -17975,6 +17976,17 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     setX: x => { camera.x = x - character.screenOffsetX; previousCameraX = camera.x; },
     speed: () => characterMotionSettings().walk,
     active: () => !editLocked() && !introLocked
+  }) : null;
+  // The route she will take from a pad, drawn on the overlay (route-hint.js).
+  const routeHint = walkLines && window.SideScrollRouteHint ? window.SideScrollRouteHint.create({
+    hint: x => walkLines.hint(x),
+    x: () => camera.x + character.screenOffsetX,
+    facing: () => character.facing,
+    project: (x, y, z) => projectWorldPoint(x, y, z),
+    worldZ: z => pathZ + z,
+    layerZ: () => walkLines.depth(),
+    surfaceY: (x, z) => walkSurfaceYAt(x, pathZ + z, character.y),
+    y: () => character.y
   }) : null;
   let collision3dGame = undefined, collision3dSyncFrame = -1;
   function collisionHullsFor(name) {
