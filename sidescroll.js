@@ -2434,7 +2434,7 @@
   function objectTurnRad(obj) { return -objectTurnDeg(obj) * Math.PI / 180; }
   function pointLightField(src) {
     const p = cleanPointLight(src?.pointLight), secs = Number(src?.cameraNodeSeconds), turn = objectTurnDeg(src), fade = window.SideScrollFadeNode?.clean(src?.fadeNode), vol = window.SideScrollVolume?.clean(src?.volume); // a Fade node's settings; a node's box volume (fade-node.js) travel here too
-    return { ...(p ? { pointLight:p } : {}), ...(fade ? { fadeNode:fade } : {}), ...(vol ? { volume:vol } : {}), ...(src?.assetName === 'player-start' ? { playerStart:window.SideScrollPlayerStart.clean(src.playerStart) } : {}), ...(src?.cameraNodeOnce ? { cameraNodeOnce:true } : {}),
+    return { ...(p ? { pointLight:p } : {}), ...(fade ? { fadeNode:fade } : {}), ...(vol ? { volume:vol } : {}), ...(src?.playerStart || src?.assetName === 'player-start' ? { playerStart:window.SideScrollPlayerStart.clean(src.playerStart) } : {}), ...(src?.cameraNodeOnce ? { cameraNodeOnce:true } : {}),
       ...(Math.abs(turn) > 0.0001 ? { rotate: Math.round(turn * 10) / 10 } : {}),
       ...(Number.isFinite(secs) && secs > 0 && Math.abs(secs - CAMERA_NODE_DEFAULT_SECONDS) > 0.001 ? { cameraNodeSeconds: Math.round(Math.min(10, Math.max(0.2, secs)) * 10) / 10 } : {}) };
   }
@@ -18181,7 +18181,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     return collision3dGame;
   }
 
-  window.SideScrollPlayerState = () => ({ x: camera.x + character.screenOffsetX, offset: jumpOffset, surface: playSurfaceYAt(camera.x + character.screenOffsetX), frame: renderFrameSerial, pieces: collision3dGame?.count?.() || 0, z: character.z, line: walkLines?.onLine?.() || null }); // read-only test hook
+  window.SideScrollPlayerState = () => ({ x: camera.x + character.screenOffsetX, offset: jumpOffset, surface: playSurfaceYAt(camera.x + character.screenOffsetX), frame: renderFrameSerial, pieces: collision3dGame?.count?.() || 0, z: character.z, line: walkLines?.onLine?.() || null, cam: walkLines?.view.cam || null }); // read-only test hook
 
   // The terrain under (x, z) above the path's height at x: 0 on the main layer (exactly as before), the ground's own height
   // at other depths (walking-line layers).
