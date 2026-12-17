@@ -5,6 +5,7 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 
 ## Unreleased
 
+- **No camera ease at the start.** A new game (and the editor opening) takes the Camera node framing she starts inside straight away, instead of easing in from the normal view.
 - **Player Start keeps its camera and facing.** A saved Player Start lost its camera offset and facing when the scene loaded, so she started on the right layer with the main-path camera. Re-tap 📍 Start here on an existing node once.
 - **Editor opens on the Player Start's layer.** The editor now opens on the start node's layer (not just its x). Also undoes an accidental change in the last PR that left walking lines live while editing; only Fade nodes should run in Edit.
 - **Edit keeps the view.** Tapping Edit no longer eases the camera back out of a Camera node's framing (it frames her as in play unless a Camera node is selected), and Fade nodes keep working while editing, so a faded house stays faded and you can work inside it.

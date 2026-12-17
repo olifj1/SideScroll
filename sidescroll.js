@@ -9981,6 +9981,7 @@ document.addEventListener('keydown',event=>{
     return Rig.clamp((u3-2*u2+u)*m0 + (-2*u3+3*u2) + (u3-u2)*m1,0,1);
   }
 
+  let cameraNodeSnapStart = true;
   function cameraNodeTargetForPlayer() {
     if (introLocked) return null;
     // While authoring, selecting a Camera Node previews its framing live so the
@@ -10036,8 +10037,11 @@ document.addEventListener('keydown',event=>{
       || Math.abs(cameraNodeTween.to.y-ty)>.0005
       || Math.abs(cameraNodeTween.to.z-tz)>.0005;
 
+    // The first frame she is in control (a new game, the editor opening) takes the framing she starts in at once: no ease in.
+    const snapStart=cameraNodeSnapStart && !introLocked;
+    if(snapStart) cameraNodeSnapStart=false;
     if(targetChanged){
-      cameraNodeTween.from={...cameraNodeCurrentOffset};
+      cameraNodeTween.from=snapStart ? {x:tx,y:ty,z:tz} : {...cameraNodeCurrentOffset};
       cameraNodeTween.to={x:tx,y:ty,z:tz};
       cameraNodeTween.elapsed=0;
       cameraNodeTween.targetKey=targetKey;
@@ -18181,7 +18185,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     return collision3dGame;
   }
 
-  window.SideScrollPlayerState = () => ({ x: camera.x + character.screenOffsetX, offset: jumpOffset, surface: playSurfaceYAt(camera.x + character.screenOffsetX), frame: renderFrameSerial, pieces: collision3dGame?.count?.() || 0, z: character.z, line: walkLines?.onLine?.() || null, cam: walkLines?.view.cam || null }); // read-only test hook
+  window.SideScrollPlayerState = () => ({ x: camera.x + character.screenOffsetX, offset: jumpOffset, surface: playSurfaceYAt(camera.x + character.screenOffsetX), frame: renderFrameSerial, pieces: collision3dGame?.count?.() || 0, z: character.z, line: walkLines?.onLine?.() || null, cam: walkLines?.view.cam || null, camNodeZ: cameraNodeCurrentOffset.z }); // read-only test hook
 
   // The terrain under (x, z) above the path's height at x: 0 on the main layer (exactly as before), the ground's own height
   // at other depths (walking-line layers).
