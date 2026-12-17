@@ -541,6 +541,13 @@
   };
   const fadeNodeEditorEl = document.getElementById('sidescroll-fade-node-editor');
   const fadeNodeCloseBtn = document.getElementById('sidescroll-fade-node-close');
+  const playerStartEl = document.getElementById('sidescroll-player-start-editor');
+  const playerStartInfoEl = document.getElementById('sidescroll-player-start-info');
+  const playerStartFaceBtn = document.getElementById('sidescroll-player-start-face');
+  const playerStartHereBtn = document.getElementById('sidescroll-player-start-here');
+  const playerStartGoBtn = document.getElementById('sidescroll-player-start-go');
+  const playerStartCloseBtn = document.getElementById('sidescroll-player-start-close');
+  const testStartBtn = document.getElementById('sidescroll-test-start');
   const fadeNodePickBtn = document.getElementById('sidescroll-fade-node-pick');
   const fadeNodeTargetEl = document.getElementById('sidescroll-fade-node-target');
   const fadeNodeInputs = {
@@ -800,7 +807,7 @@
   const editorSocketBtn = document.getElementById('sidescroll-editor-socket');
   const editorSocketClearBtn = document.getElementById('sidescroll-editor-socket-clear');
   const editorDeleteBtn = document.getElementById('sidescroll-editor-delete');
-  const editorUiElements = () => [puzzlePanel, editorPalette, editorControls, transformEditor, groundLineEditor, thoughtEditorEl, cameraNodeEditorEl, lightNodeEditorEl, fadeNodeEditorEl, cameraEditorPanel, quickNavPanel, stageMenuPanel, soundPanel, sectionPanel, fogPanel, postPanel, document.getElementById('sidescroll-light-panel'), inventoryPanel].filter(el => el && !el.hidden);
+  const editorUiElements = () => [puzzlePanel, editorPalette, editorControls, transformEditor, groundLineEditor, thoughtEditorEl, cameraNodeEditorEl, lightNodeEditorEl, fadeNodeEditorEl, playerStartEl, cameraEditorPanel, quickNavPanel, stageMenuPanel, soundPanel, sectionPanel, fogPanel, postPanel, document.getElementById('sidescroll-light-panel'), inventoryPanel].filter(el => el && !el.hidden);
 
   function pointInsideElement(el, clientX, clientY) {
     if (!el || el.hidden) return false;
@@ -2427,7 +2434,7 @@
   function objectTurnRad(obj) { return -objectTurnDeg(obj) * Math.PI / 180; }
   function pointLightField(src) {
     const p = cleanPointLight(src?.pointLight), secs = Number(src?.cameraNodeSeconds), turn = objectTurnDeg(src), fade = window.SideScrollFadeNode?.clean(src?.fadeNode), vol = window.SideScrollVolume?.clean(src?.volume); // a Fade node's settings; a node's box volume (fade-node.js) travel here too
-    return { ...(p ? { pointLight:p } : {}), ...(fade ? { fadeNode:fade } : {}), ...(vol ? { volume:vol } : {}), ...(src?.cameraNodeOnce ? { cameraNodeOnce:true } : {}),
+    return { ...(p ? { pointLight:p } : {}), ...(fade ? { fadeNode:fade } : {}), ...(vol ? { volume:vol } : {}), ...(src?.assetName === 'player-start' ? { playerStart:window.SideScrollPlayerStart.clean(src.playerStart) } : {}), ...(src?.cameraNodeOnce ? { cameraNodeOnce:true } : {}),
       ...(Math.abs(turn) > 0.0001 ? { rotate: Math.round(turn * 10) / 10 } : {}),
       ...(Number.isFinite(secs) && secs > 0 && Math.abs(secs - CAMERA_NODE_DEFAULT_SECONDS) > 0.001 ? { cameraNodeSeconds: Math.round(Math.min(10, Math.max(0.2, secs)) * 10) / 10 } : {}) };
   }
@@ -2565,6 +2572,14 @@
     ctx.strokeStyle = '#9fe0ff'; ctx.lineWidth = 9;
     ctx.beginPath(); ctx.arc(0, 0, w * .30, 0, Math.PI * 2); ctx.stroke();
     ctx.fillStyle = '#e8f8ff'; ctx.beginPath(); ctx.arc(0, 0, w * .30, Math.PI / 2, Math.PI * 1.5); ctx.fill(); // half filled: half see-through
+  }, 256, 256, false);
+  assetAspect['player-start'] = 1;
+  textures['player-start'] = createTexture((ctx, w, h) => {
+    ctx.clearRect(0, 0, w, h);
+    ctx.translate(w * 0.5, h * 0.5);
+    ctx.fillStyle = 'rgba(120,240,160,.22)'; ctx.beginPath(); ctx.arc(0, 0, w * .44, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#8ff5b0'; ctx.lineWidth = 10; ctx.beginPath(); ctx.arc(0, 0, w * .36, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = '#d8ffe4'; ctx.beginPath(); ctx.moveTo(-w * .10, -w * .20); ctx.lineTo(w * .22, 0); ctx.lineTo(-w * .10, w * .20); ctx.closePath(); ctx.fill();
   }, 256, 256, false);
   assetAspect['camera-trigger'] = 1;
   textures['camera-trigger'] = createTexture((ctx, w, h) => {
@@ -4640,6 +4655,7 @@ document.addEventListener('keydown',event=>{
     'thought-trigger': {},
     'light-node': {},
     'fade-node': {},
+    'player-start': {},
     'bridge-left': { solid:true, supportSurface:true, socketHost:true },
     'bridge-right': { solid:true, supportSurface:true, socketHost:true },
     'counterweight-plank': { solid:true, carryable:true, placeable:true, supportSurface:true, socketPiece:true },
@@ -8964,7 +8980,7 @@ document.addEventListener('keydown',event=>{
   // one step. Undo writes the old fields back and saves them through recordObjectEdit, so nothing else is stored.
   const SCENE_UNDO_FIELDS = ['assetName','assetState','x','y','z','sx','sy','baseSx','baseSy','flip','rotate','deleted','collision',
     'collisionOverride','category','gameplayType','gameplayLayerLocked','freePlacement','groundLine','worldFloorY','worldGroupId',
-    'thoughtText','thoughtRadius','thoughtOnce','pointLight','fadeNode','volume','cameraNodeRadius','cameraNodeOffsetX','cameraNodeOffsetY',
+    'thoughtText','thoughtRadius','thoughtOnce','pointLight','fadeNode','playerStart','volume','cameraNodeRadius','cameraNodeOffsetX','cameraNodeOffsetY',
     'cameraNodeOffsetZ','cameraNodeCurveStart','cameraNodeCurveEnd','cameraNodeSeconds','cameraNodeOnce'];
   const SCENE_UNDO_LIMIT = 60, SCENE_UNDO_MERGE_MS = 350;
   const sceneUndoStack = [], sceneRedoStack = [];
@@ -9787,6 +9803,11 @@ document.addEventListener('keydown',event=>{
     playerHintsEnabled = localStorage.getItem(PLAYER_HINT_STORAGE_KEY) !== '0';
   } catch (_) {}
 
+  // The placed Player Start node (player-start.js), as a saved position, else null.
+  function placedPlayerStart() {
+    const node = window.SideScrollPlayerStart?.pick(allSceneObjects());
+    return node ? window.SideScrollPlayerStart.position(node, pathZ) : null;
+  }
   function restorePlayerPosition() {
     if (!PLAYER_MODE) return;
     try {
@@ -9814,6 +9835,7 @@ document.addEventListener('keydown',event=>{
       // No save yet (a new game, or after Delete save): begin at the authored
       // player start (World Lab → START), if there is one.
       let from = saved && Number.isFinite(saved.x) ? saved : null;
+      if (!from) from = placedPlayerStart();
       if (!from) {
         const start = JSON.parse(localStorage.getItem(PLAYER_START_STORAGE_KEY) || 'null');
         if (start && Number.isFinite(Number(start.x))) from = { x:Number(start.x), facing:start.facing === -1 ? -1 : 1 };
@@ -10480,6 +10502,7 @@ document.addEventListener('keydown',event=>{
     { scope:'both', title: 'WORLD OBJECTS', selectionKey:'world-objects', selectionLabel:'World Objects', items: [
       { name:'thought-trigger', label:'THOUGHT NODE', selectionKey:'thought-nodes', selectionLabel:'Thought Nodes', category:'gameplay', gameplayType:'thought-trigger', thumb:'T', defaultHeight:0.52, gameplayLayerLocked:false, defaultThoughtText:'Enter thought text…', defaultThoughtRadius:1.4, defaultThoughtOnce:true, wrap:false },
       { name:'light-node', label:'LIGHT', selectionKey:'lights', selectionLabel:'Lights', category:'gameplay', gameplayType:'light', thumb:'☀', defaultHeight:0.5, gameplayLayerLocked:true, wrap:false, defaultPointLight:DEFAULT_POINT_LIGHT },
+      { name:'player-start', label:'PLAYER START', selectionKey:'starts', selectionLabel:'Player start', category:'gameplay', gameplayType:'player-start', thumb:'📍', defaultHeight:0.5, gameplayLayerLocked:false, wrap:false, defaultPlayerStart:{} },
       { name:'fade-node', label:'FADE', selectionKey:'fades', selectionLabel:'Fades', category:'gameplay', gameplayType:'fade', thumb:'◐', defaultHeight:0.5, gameplayLayerLocked:true, wrap:false, defaultFadeNode:{} },
       { name:'camera-trigger', label:'CAMERA NODE', selectionKey:'camera-nodes', selectionLabel:'Camera Nodes', category:'gameplay', gameplayType:'camera-trigger', thumb:'C', defaultHeight:0.52, gameplayLayerLocked:true, wrap:false, defaultCameraRadius:4.0, defaultCameraOffsetX:0, defaultCameraOffsetY:0, defaultCameraOffsetZ:0, defaultCameraCurveStart:0, defaultCameraCurveEnd:0 }
     ]},
@@ -10827,6 +10850,8 @@ document.addEventListener('keydown',event=>{
   const editorOpenStart = (() => {
     if (PLAYER_MODE || PUZZLE_LAB_MODE || Number.isFinite(WORLD_LAB_JUMP_X)) return null;
     try {
+      const placed = placedPlayerStart();
+      if (placed) return placed;
       const start = JSON.parse(localStorage.getItem(PLAYER_START_STORAGE_KEY) || 'null');
       return start && Number.isFinite(Number(start.x)) ? { x:Number(start.x), facing:start.facing === -1 ? -1 : 1 } : null;
     } catch (_) { return null; }
@@ -11081,7 +11106,7 @@ document.addEventListener('keydown',event=>{
   }
 
   // Thought / camera nodes: invisible in play, drawn as small editor markers.
-  const isEditorNodeObject = obj => obj?.assetName === 'thought-trigger' || obj?.assetName === 'camera-trigger' || obj?.assetName === 'light-node' || obj?.assetName === 'fade-node';
+  const isEditorNodeObject = obj => obj?.assetName === 'thought-trigger' || obj?.assetName === 'camera-trigger' || obj?.assetName === 'light-node' || obj?.assetName === 'fade-node' || obj?.assetName === 'player-start';
   function selectionCategoryForObject(obj) {
     return editorAssetSelectionMeta.get(obj?.assetName)?.key || 'other';
   }
@@ -11794,6 +11819,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     if(obj.assetName==='camera-trigger')return'Camera Node';
     if(obj.assetName==='light-node')return'Light';
     if(obj.assetName==='fade-node')return'Fade';
+    if(obj.assetName==='player-start')return'Player start';
     if(objectHasBehaviour(obj,'socketPiece'))return'Socket Piece';
     if(objectHasBehaviour(obj,'socketHost'))return'Socket Host';
     return editorAssetInfo.get(obj.assetName)?.label||obj.assetName||'Puzzle Asset';
@@ -12190,6 +12216,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     if(obj.assetName==='camera-trigger')return'Camera';
     if(obj.assetName==='light-node')return'Light';
     if(obj.assetName==='fade-node')return'Fade';
+    if(obj.assetName==='player-start')return'Player start';
     return editorAssetInfo.get(obj.assetName)?.label||obj.assetName||'Asset';
   }
 
@@ -15288,6 +15315,17 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   function selectedIsCameraTrigger(){ return !!selectedObject && !selectedObject.deleted && selectedObject.assetName === 'camera-trigger'; }
 
   const setElText = (el, text) => { if (el && el.textContent !== text) el.textContent = text; };
+  function selectedIsPlayerStart(){ return !!selectedObject && !selectedObject.deleted && selectedObject.assetName === 'player-start'; }
+  function syncPlayerStartEditor(){
+    const active=!!(editMode && selectedIsPlayerStart() && focusedNodeInspectorAllowed());
+    if(playerStartEl) playerStartEl.hidden=!active;
+    if(!active)return;
+    const ps=window.SideScrollPlayerStart.clean(selectedObject.playerStart);
+    const layer=Math.abs((Number(selectedObject.z)||0)-pathZ)>1e-6;
+    setElText(playerStartInfoEl, `${selectedObject.x.toFixed(1)} m · ${layer?`layer ${(selectedObject.z-pathZ).toFixed(1)} m`:'main path'}${ps.line?' · on a walking line':''} · facing ${ps.facing===-1?'left':'right'}`);
+    setElText(playerStartFaceBtn, ps.facing===-1?'Facing: left':'Facing: right');
+    setElText(playerStartCloseBtn, ((puzzleEditSession&&puzzleNodeInspectorOpen)||(worldGroupEditSession&&worldGroupNodeInspectorOpen))?'‹ Back':'×');
+  }
   function selectedIsFadeNode(){ return !!selectedObject && !selectedObject.deleted && selectedObject.assetName === 'fade-node'; }
   function fadeNodeLabel(key, v) { return key === 'radius' ? `${v.toFixed(1)} m` : (key === 'easeIn' || key === 'easeOut') ? `${v.toFixed(2)} s` : v.toFixed(2); }
   const fadeTargetOf = node => { const id = node?.fadeNode?.target; return id ? allSceneObjects().find(o => o && !o.deleted && String(o.id) === id) || null : null; };
@@ -15335,6 +15373,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   function syncCameraNodeEditor(){
     syncLightNodeEditor();
     syncFadeNodeEditor();
+    syncPlayerStartEditor();
     const active=!!(editMode && selectedIsCameraTrigger() && focusedNodeInspectorAllowed());
     if(cameraNodeEditorEl) cameraNodeEditorEl.hidden=!active;
     if(active) volumeControls.camera?.sync();
@@ -15469,6 +15508,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     if(cameraNodeEditorEl) cameraNodeEditorEl.classList.toggle('sidescroll-workspace-replacement', focused && selectedIsCameraTrigger());
     if(lightNodeEditorEl) lightNodeEditorEl.classList.toggle('sidescroll-workspace-replacement', focused && selectedIsLightNode());
     if(fadeNodeEditorEl) fadeNodeEditorEl.classList.toggle('sidescroll-workspace-replacement', focused && selectedIsFadeNode());
+    if(playerStartEl) playerStartEl.classList.toggle('sidescroll-workspace-replacement', focused && selectedIsPlayerStart());
   }
 
   function selectObject(obj, preserveCycle = false, options = {}) {
@@ -16056,6 +16096,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       worldGroupId:(!puzzleInstance && worldGroupEditSession && worldGroupById(worldGroupEditSession.groupId)) ? worldGroupEditSession.groupId : null,
       wrap:false, puzzleInstanceId:puzzleInstance?.id || null, puzzleObjectId,
       thoughtText: info.defaultThoughtText || '', thoughtRadius: info.defaultThoughtRadius || 1.4, thoughtOnce: info.defaultThoughtOnce !== false,
+      ...(info.defaultPlayerStart ? { playerStart: window.SideScrollPlayerStart.clean({ facing:character.lastFacing }) } : {}),
       ...(info.defaultFadeNode ? { fadeNode: window.SideScrollFadeNode?.clean(info.defaultFadeNode) } : {}),
       ...(info.defaultPointLight ? { pointLight: cleanPointLight(info.defaultPointLight) } : {}), cameraNodeRadius: info.defaultCameraRadius || 4.0, cameraNodeOffsetX: info.defaultCameraOffsetX || 0,
       cameraNodeOffsetY: info.defaultCameraOffsetY || 0, cameraNodeOffsetZ: info.defaultCameraOffsetZ || 0,
@@ -18369,7 +18410,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
 
   function drawObject(obj, view, extra = null) {
     if (obj.deleted || (obj.carried && !extra?.force)) return;
-    if (!extra?.force && (obj.assetName === 'thought-trigger' || obj.assetName === 'camera-trigger' || obj.assetName === 'light-node' || obj.assetName === 'fade-node' || lightAssets.has(obj.assetName)) && (!editMode || puzzleTestMode)) return;
+    if (!extra?.force && (obj.assetName === 'thought-trigger' || obj.assetName === 'camera-trigger' || obj.assetName === 'light-node' || obj.assetName === 'fade-node' || obj.assetName === 'player-start' || lightAssets.has(obj.assetName)) && (!editMode || puzzleTestMode)) return;
     const baseDrawX = extra?.x ?? (obj.wrap ? wrapX(obj.x, camera.x) : obj.x);
     if (!extra?.force && !proceduralBiomeVisibleAt(obj, baseDrawX)) return;
     const visual = !extra?.force ? assetVisualTransform(obj.assetName,obj.assetState) : { offsetX:0, offsetY:0, rotationDeg:0 };
@@ -20771,7 +20812,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       const seen = new Set(), out = [];
       for (const group of editorAssetGroups) for (const item of group.items) {
         if (!group.imported && window.SideScrollProjectStyle?.woodlandArt() === false) continue; // project-style.js
-        if (seen.has(item.name) || !textures[item.name] || effectAssets.has(item.name) || item.name === 'thought-trigger' || item.name === 'camera-trigger' || item.name === 'light-node' || item.name === 'fade-node') continue;
+        if (seen.has(item.name) || !textures[item.name] || effectAssets.has(item.name) || item.name === 'thought-trigger' || item.name === 'camera-trigger' || item.name === 'light-node' || item.name === 'fade-node' || item.name === 'player-start') continue;
         seen.add(item.name);
         out.push({ id: item.name, name: AssetLib?.get(item.name)?.label || title(item.label || item.name), group: title(group.title), held: held.has(item.name) });
       }
@@ -24260,6 +24301,48 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   // the change event records one Undo step.
   bindEditorPress(fadeNodeCloseBtn,()=>{
     fadePicking=null;
+    if(puzzleEditSession&&puzzleNodeInspectorOpen){puzzleNodeInspectorOpen=false;syncCameraNodeEditor();syncFocusedObjectEditorWorkspace();renderPuzzleWorkspaceV2({force:true});return;}
+    if(worldGroupEditSession&&worldGroupNodeInspectorOpen){worldGroupNodeInspectorOpen=false;syncCameraNodeEditor();syncFocusedObjectEditorWorkspace();renderWorldGroupEditor({force:true});return;}
+    selectObject(null);
+  });
+  // Player Start node (player-start.js): the node is where a new game begins. "Move start here" puts it (or makes it) where the
+  // player stands now: her x, layer depth, floor, facing and walking line; Go to start puts her there.
+  const playerStartNode = () => window.SideScrollPlayerStart.pick(allSceneObjects());
+  function moveStartHere(){
+    if(!editMode||jumping)return false;
+    const saved=walkLines?walkLines.saved():{};
+    let node=playerStartNode();
+    if(!node){
+      node=createUserObject('player-start',{x:character.x,z:character.z},{selectAfter:false});
+      if(!node)return false;
+    }
+    node.x=character.x; node.z=character.z; node.layer=classifyLayer(node.z);
+    setObjectFloorWorldY(node,character.y);
+    node.playerStart=window.SideScrollPlayerStart.clean({facing:character.lastFacing,line:saved.line,cam:saved.cam});
+    moveObjectToCorrectCollection(node);
+    sortSceneCollections();
+    recordObjectEdit(node);
+    if(selectedObject===node)syncPlayerStartEditor();
+    setStatusText('Start set here');
+    return true;
+  }
+  function goToStart(){
+    const node=playerStartNode(); if(!node)return;
+    const pos=window.SideScrollPlayerStart.position(node,pathZ);
+    placePlayerAt(pos.x); character.lastFacing=pos.facing;
+    if(walkLines&&(Number.isFinite(pos.z)||pos.line)){walkLines.restore(pos);character.z=pathZ+(Number.isFinite(pos.z)?pos.z:0);}
+    updatePuzzleStreaming(character.x);
+  }
+  bindEditorPress(playerStartHereBtn,()=>{ if(selectedIsPlayerStart())moveStartHere(); });
+  bindEditorPress(testStartBtn,moveStartHere);
+  bindEditorPress(playerStartGoBtn,goToStart);
+  bindEditorPress(playerStartFaceBtn,()=>{
+    if(!selectedIsPlayerStart())return;
+    const ps=window.SideScrollPlayerStart.clean(selectedObject.playerStart);
+    selectedObject.playerStart=window.SideScrollPlayerStart.clean({...ps,facing:-ps.facing});
+    recordObjectEdit(selectedObject); syncPlayerStartEditor();
+  });
+  bindEditorPress(playerStartCloseBtn,()=>{
     if(puzzleEditSession&&puzzleNodeInspectorOpen){puzzleNodeInspectorOpen=false;syncCameraNodeEditor();syncFocusedObjectEditorWorkspace();renderPuzzleWorkspaceV2({force:true});return;}
     if(worldGroupEditSession&&worldGroupNodeInspectorOpen){worldGroupNodeInspectorOpen=false;syncCameraNodeEditor();syncFocusedObjectEditorWorkspace();renderWorldGroupEditor({force:true});return;}
     selectObject(null);
