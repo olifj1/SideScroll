@@ -55,5 +55,12 @@ ok('inactive (editing): nothing is faded', run.alphaFor('house') === 1 && !run.a
 active = true; px = 10; run.update(0.016);
 ok('starting inside begins already faded in (no pop when the game starts there)', run.alphaFor('house') < 0.25, run.alphaFor('house'));
 
+// box volume: fades by the box, not the radius
+{
+  const F2 = F.create({ nodes: () => [{ id: 'n', x: 10, y: 0, z: 0, fade: { target: 'h', radius: 1, min: 0.2, max: 1, easeIn: 0, easeOut: 0 }, volume: { box: true, w: 10, h: 2, d: 2, yaw: 0 } }], playerX: () => 14, playerZ: () => 0.5, playerY: () => 0, active: () => true });
+  F2.update(0.1); ok('inside a wide box beyond the radius fades', Math.abs(F2.alphaFor('h') - 0.2) < 1e-9);
+  const F3 = F.create({ nodes: () => [{ id: 'n', x: 10, y: 0, z: 0, fade: { target: 'h', radius: 1, min: 0.2, max: 1, easeIn: 0, easeOut: 0 }, volume: { box: true, w: 10, h: 2, d: 2, yaw: 0 } }], playerX: () => 14, playerZ: () => 0.5, playerY: () => 5, active: () => true });
+  F3.update(0.1); ok('above the box does not fade', F3.alphaFor('h') === 1);
+}
 console.log(`${fail ? '✗' : '✓'} fade node: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

@@ -553,6 +553,7 @@
     max: document.getElementById('sidescroll-fade-node-max-value'), easeIn: document.getElementById('sidescroll-fade-node-easein-value'),
     easeOut: document.getElementById('sidescroll-fade-node-easeout-value')
   };
+  const volumeControls = {}; // 'Box volume' controls of the Thought / Camera / Fade panels (volume-controls.js)
   let fadePicking = null; // the Fade node waiting for a tap on the object it should fade (selectObject binds it)
   const collectibleNameInput = document.getElementById('sidescroll-collectible-name');
   const collectibleScaleInput = document.getElementById('sidescroll-collectible-scale');
@@ -2425,8 +2426,8 @@
   function objectTurnDeg(obj) { const v = Number(obj?.rotate); return Number.isFinite(v) ? Math.max(-180, Math.min(180, v)) : 0; }
   function objectTurnRad(obj) { return -objectTurnDeg(obj) * Math.PI / 180; }
   function pointLightField(src) {
-    const p = cleanPointLight(src?.pointLight), secs = Number(src?.cameraNodeSeconds), turn = objectTurnDeg(src), fade = window.SideScrollFadeNode?.clean(src?.fadeNode); // a Fade node's settings (fade-node.js) travel here too
-    return { ...(p ? { pointLight:p } : {}), ...(fade ? { fadeNode:fade } : {}), ...(src?.cameraNodeOnce ? { cameraNodeOnce:true } : {}),
+    const p = cleanPointLight(src?.pointLight), secs = Number(src?.cameraNodeSeconds), turn = objectTurnDeg(src), fade = window.SideScrollFadeNode?.clean(src?.fadeNode), vol = window.SideScrollVolume?.clean(src?.volume); // a Fade node's settings; a node's box volume (fade-node.js) travel here too
+    return { ...(p ? { pointLight:p } : {}), ...(fade ? { fadeNode:fade } : {}), ...(vol ? { volume:vol } : {}), ...(src?.cameraNodeOnce ? { cameraNodeOnce:true } : {}),
       ...(Math.abs(turn) > 0.0001 ? { rotate: Math.round(turn * 10) / 10 } : {}),
       ...(Number.isFinite(secs) && secs > 0 && Math.abs(secs - CAMERA_NODE_DEFAULT_SECONDS) > 0.001 ? { cameraNodeSeconds: Math.round(Math.min(10, Math.max(0.2, secs)) * 10) / 10 } : {}) };
   }
@@ -8963,7 +8964,7 @@ document.addEventListener('keydown',event=>{
   // one step. Undo writes the old fields back and saves them through recordObjectEdit, so nothing else is stored.
   const SCENE_UNDO_FIELDS = ['assetName','assetState','x','y','z','sx','sy','baseSx','baseSy','flip','rotate','deleted','collision',
     'collisionOverride','category','gameplayType','gameplayLayerLocked','freePlacement','groundLine','worldFloorY','worldGroupId',
-    'thoughtText','thoughtRadius','thoughtOnce','pointLight','cameraNodeRadius','cameraNodeOffsetX','cameraNodeOffsetY',
+    'thoughtText','thoughtRadius','thoughtOnce','pointLight','fadeNode','volume','cameraNodeRadius','cameraNodeOffsetX','cameraNodeOffsetY',
     'cameraNodeOffsetZ','cameraNodeCurveStart','cameraNodeCurveEnd','cameraNodeSeconds','cameraNodeOnce'];
   const SCENE_UNDO_LIMIT = 60, SCENE_UNDO_MERGE_MS = 350;
   const sceneUndoStack = [], sceneRedoStack = [];
@@ -9971,11 +9972,10 @@ document.addEventListener('keydown',event=>{
       // One shot: spent once the player has been through it (it stays on while she is still inside).
       if(obj.cameraNodeOnce && spentCameraNodes.has(cameraNodeKey(obj)) && activeCameraNodeId!==obj.id)continue;
       const radius=Rig.clamp(Number(obj.cameraNodeRadius)||4,.5,20);
-      const dx=objectXNear(obj,playerX)-playerX;
-      const dz=(Number(obj.z)||pathZ)-playerZ;
-      const distance=Math.hypot(dx,dz);
-      if(distance>radius)continue;
-      const score=distance/Math.max(.001,radius);
+      const volume=window.SideScrollVolume, vol=volume.clean(obj.volume);
+      const here={x:objectXNear(obj,playerX),y:objectFloorWorldY(obj),z:Number(obj.z)||pathZ}, me={x:playerX,y:character.y,z:playerZ};
+      if(!volume.inside(vol,radius,here,me))continue;
+      const score=volume.score(vol,radius,here,me);
       if(!best || score<best.score)best={obj,score};
     }
     if(best?.obj?.cameraNodeOnce)spentCameraNodes.add(cameraNodeKey(best.obj));
@@ -15257,6 +15257,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     const active=!!(editMode && selectedIsThoughtTrigger() && focusedNodeInspectorAllowed());
     if(thoughtEditorEl) thoughtEditorEl.hidden=!active;
     if(!active)return;
+    volumeControls.thought?.sync();
     if(thoughtTextInput && document.activeElement!==thoughtTextInput) thoughtTextInput.value=selectedObject.thoughtText || '';
     // Say where the node lives: a puzzle, a World Group, or the scene on its own.
     const owner = selectedObject.puzzleInstanceId ? 'puzzle' : (selectedObject.worldGroupId ? 'group' : 'scene');
@@ -15294,6 +15295,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     const active=!!(editMode && selectedIsFadeNode() && focusedNodeInspectorAllowed());
     if(fadeNodeEditorEl) fadeNodeEditorEl.hidden=!active;
     if(!active)return;
+    volumeControls.fade?.sync();
     const f=window.SideScrollFadeNode.clean(selectedObject.fadeNode)||window.SideScrollFadeNode.DEFAULT;
     for(const key of Object.keys(fadeNodeInputs)){
       const input=fadeNodeInputs[key]; if(input && document.activeElement!==input) input.value=String(f[key]);
@@ -15335,6 +15337,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     syncFadeNodeEditor();
     const active=!!(editMode && selectedIsCameraTrigger() && focusedNodeInspectorAllowed());
     if(cameraNodeEditorEl) cameraNodeEditorEl.hidden=!active;
+    if(active) volumeControls.camera?.sync();
     if(!active)return;
     const radius=Rig.clamp(Number(selectedObject.cameraNodeRadius)||4,.5,20);
     const ox=Rig.clamp(Number(selectedObject.cameraNodeOffsetX)||0,-8,8);
@@ -17187,6 +17190,12 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     }
   }
 
+  // A node with a box volume (trigger-volume.js) draws the box in place of its reach circle.
+  function drawNodeVolume(ctx,obj,stroke,fill){
+    const vol=window.SideScrollVolume?.clean(obj.volume); if(!vol)return false;
+    window.SideScrollVolume.draw(ctx,(x,y,z)=>projectWorldPoint(x,y,z),vol,{x:objectXNear(obj,camera.x),y:objectFloorWorldY(obj),z:Number(obj.z)||0},{stroke,fill,selected:obj===selectedObject});
+    return true;
+  }
   function drawEditorOverlay() {
     if (!editorOverlayCtx || !editorOverlay) return;
     const ctx = editorOverlayCtx;
@@ -17218,7 +17227,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       ctx.strokeStyle=obj===selectedObject?'rgba(121,241,223,.95)':'rgba(121,241,223,.48)';
       ctx.fillStyle=obj===selectedObject?'rgba(70,210,190,.10)':'rgba(70,210,190,.05)';
       ctx.lineWidth=obj===selectedObject?2.5:1.5;ctx.setLineDash([6,5]);
-      ctx.beginPath();ctx.arc(centre.x,centre.y,r,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.setLineDash([]);
+      if(!drawNodeVolume(ctx,obj,ctx.strokeStyle,ctx.fillStyle)){ctx.beginPath();ctx.arc(centre.x,centre.y,r,0,Math.PI*2);ctx.fill();ctx.stroke();}ctx.setLineDash([]);
       ctx.beginPath();ctx.arc(centre.x,centre.y,5,0,Math.PI*2);ctx.fillStyle=obj===selectedObject?'#dffff9':'rgba(121,241,223,.82)';ctx.fill();
       const label=(obj.thoughtText||'Thought').slice(0,34);
       ctx.font='800 10px -apple-system, BlinkMacSystemFont, sans-serif';
@@ -17256,7 +17265,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       ctx.save();
       ctx.strokeStyle=`rgba(159,224,255,${sel?.95:.45})`;ctx.fillStyle=`rgba(159,224,255,${sel?.08:.03})`;
       ctx.lineWidth=sel?2.5:1.5;ctx.setLineDash([7,5]);
-      ctx.beginPath();ctx.arc(centre.x,centre.y,r,0,Math.PI*2);ctx.fill();ctx.stroke();
+      if(!drawNodeVolume(ctx,obj,ctx.strokeStyle,ctx.fillStyle)){ctx.beginPath();ctx.arc(centre.x,centre.y,r,0,Math.PI*2);ctx.fill();ctx.stroke();}
       const target=fadeTargetOf(obj);
       if(target){
         const tx=objectXNear(target,camera.x), top=projectWorldPoint(tx,objectFloorWorldY(target)+(Number(target.sy)||0)*0.5,target.z);
@@ -17278,7 +17287,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       ctx.strokeStyle=obj===selectedObject?'rgba(184,171,255,.98)':'rgba(184,171,255,.52)';
       ctx.fillStyle=obj===selectedObject?'rgba(142,121,244,.10)':'rgba(142,121,244,.05)';
       ctx.lineWidth=obj===selectedObject?2.5:1.5;ctx.setLineDash([7,5]);
-      ctx.beginPath();ctx.arc(centre.x,centre.y,r,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.setLineDash([]);
+      if(!drawNodeVolume(ctx,obj,ctx.strokeStyle,ctx.fillStyle)){ctx.beginPath();ctx.arc(centre.x,centre.y,r,0,Math.PI*2);ctx.fill();ctx.stroke();}ctx.setLineDash([]);
       ctx.beginPath();ctx.arc(centre.x,centre.y,5,0,Math.PI*2);ctx.fillStyle=obj===selectedObject?'#f2edff':'rgba(184,171,255,.86)';ctx.fill();
       const ox=Number(obj.cameraNodeOffsetX)||0,oy=Number(obj.cameraNodeOffsetY)||0,oz=Number(obj.cameraNodeOffsetZ)||0;
       const label=`CAM · X ${ox>=0?'+':''}${ox.toFixed(1)} · Y ${oy>=0?'+':''}${oy.toFixed(1)} · Z ${oz>=0?'+':''}${oz.toFixed(1)}`;
@@ -17744,11 +17753,11 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     for (const obj of allSceneObjects()) {
       if (!obj || obj.deleted || obj.assetName !== 'thought-trigger' || !obj.thoughtText) continue;
       const radius=Rig.clamp(Number(obj.thoughtRadius)||1.4,.25,8);
-      const dx=objectXNear(obj,character.x)-character.x;
-      const dz=(Number(obj.z)||0)-(Number(character.z)||pathZ);
-      const distance=Math.hypot(dx,dz);
+      const volume=window.SideScrollVolume, vol=volume.clean(obj.volume);
+      const here={x:objectXNear(obj,character.x),y:objectFloorWorldY(obj),z:Number(obj.z)||0}, me={x:character.x,y:character.y,z:Number(character.z)||pathZ};
+      const distance=volume.score(vol,radius,here,me)*radius;
       const key=thoughtTriggerKey(obj);
-      if(distance>radius){thoughtTriggerInside.delete(key);continue;}
+      if(!volume.inside(vol,radius,here,me)){thoughtTriggerInside.delete(key);continue;}
       if(thoughtTriggerInside.has(key))continue;
       thoughtTriggerInside.add(key);
       if(obj.thoughtOnce!==false && shownPuzzleThoughts.has(key))continue;
@@ -18078,12 +18087,15 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   // Fade nodes (fade-node.js): ease a bound object's opacity as she comes near.
   const fadeNodes = window.SideScrollFadeNode ? window.SideScrollFadeNode.create({
     nodes: () => allSceneObjects().filter(o => o && !o.deleted && o.assetName === 'fade-node' && o.fadeNode)
-      .map(o => ({ id: String(o.id), x: o.x, z: Number(o.z) || 0, fade: o.fadeNode })),
+      .map(o => ({ id: String(o.id), x: objectXNear(o, camera.x + character.screenOffsetX), y: objectFloorWorldY(o), z: Number(o.z) || 0, fade: o.fadeNode, volume: o.volume })),
     playerX: () => camera.x + character.screenOffsetX,
+    playerY: () => character.y,
     playerZ: () => character.z ?? pathZ,
     active: () => !editLocked() && !introLocked
   }) : null;
   window.SideScrollFadeAlpha = id => (fadeNodes ? fadeNodes.alphaFor(id) : 1); // test hook
+  window.SideScrollFadeAlpha.debug = () => allSceneObjects().filter(o => o && o.assetName === 'fade-node').map(o => ({ node: { x: objectXNear(o, camera.x), y: objectFloorWorldY(o), z: Number(o.z) || 0, vol: o.volume }, me: { x: camera.x + character.screenOffsetX, y: character.y, z: character.z ?? pathZ } }));
+  window.SideScrollFadeAlpha.list = () => (fadeNodes ? fadeNodes.alphaList() : []);
   let collision3dGame = undefined, collision3dSyncFrame = -1;
   function collisionHullsFor(name) {
     if (collisionHullCache.has(name)) return collisionHullCache.get(name);
@@ -24181,6 +24193,15 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     thoughtTextInput.addEventListener('pointerdown',e=>e.stopPropagation(),{passive:true});
     thoughtTextInput.addEventListener('change',commitThoughtText);
     thoughtTextInput.addEventListener('blur',commitThoughtText);
+  }
+  if(window.SideScrollVolumeControls){
+    const mountVolume=(key,panel,radiusInput,isSel)=>{
+      const row=radiusInput?.closest('label'); if(!panel||!row)return;
+      volumeControls[key]=window.SideScrollVolumeControls.mount({panel,after:row,radiusRow:row,node:()=>isSel()?selectedObject:null,changed:()=>{},commit:n=>recordObjectEdit(n)});
+    };
+    mountVolume('thought',thoughtEditorEl,thoughtRadiusInput,selectedIsThoughtTrigger);
+    mountVolume('camera',cameraNodeEditorEl,cameraNodeRadiusInput,selectedIsCameraTrigger);
+    mountVolume('fade',fadeNodeEditorEl,fadeNodeInputs.radius,selectedIsFadeNode);
   }
   if(thoughtRadiusInput){
     thoughtRadiusInput.addEventListener('pointerdown',e=>e.stopPropagation(),{passive:true});
