@@ -10944,8 +10944,9 @@ document.addEventListener('keydown',event=>{
     const nx = ((clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1;
     const ny = 1 - ((clientY - rect.top) / Math.max(1, rect.height)) * 2;
     const free = freeViewActive() ? freeView : { dy: 0, dz: 0 };
-    const eye = [camera.x, camera.y + free.dy, camera.z + free.dz];
-    const forward = vec3Normalize([camera.x - eye[0], camera.targetY + free.dy - eye[1], camera.targetZ - eye[2]]);
+    const lc = walkLines?.view.cam || { dy: 0, dz: 0 }; // matches render(): the camera a layer / line gives her
+    const eye = [camera.x, camera.y + free.dy + lc.dy, camera.z + free.dz + lc.dz];
+    const forward = vec3Normalize([camera.x - eye[0], camera.targetY + free.dy + lc.dy - eye[1], camera.targetZ + lc.dz - eye[2]]);
     const right = vec3Normalize(vec3Cross(forward, [0, 1, 0]));
     const up = vec3Normalize(vec3Cross(right, forward));
     const tan = Math.tan((31 * Math.PI / 180) * 0.5);
@@ -22717,7 +22718,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     const shot = updateSequenceCamera(storyNow());
     const free = freeViewActive() ? freeView : null; // the editor's free view: height and distance on top
     const viewCameraX = camera.x + cameraNodeCurrentOffset.x + shot.dx;
-    const lineCam = editLocked() ? null : walkLines?.view.cam; // a line that the camera follows: its depth and height
+    const lineCam = walkLines?.view.cam; // a line that the camera follows: its depth and height (kept while editing, with her layer)
     const viewCameraY = camera.y + cameraNodeCurrentOffset.y + shot.dy + (free ? free.dy : 0) + (lineCam ? lineCam.dy : 0);
     const eye = [viewCameraX, viewCameraY, camera.z + cameraNodeCurrentOffset.z + shot.dz + (free ? free.dz : 0) + (lineCam ? lineCam.dz : 0)];
     // X/Y offsets pan the framing while preserving the normal camera tilt. Z
