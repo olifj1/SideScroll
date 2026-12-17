@@ -58,9 +58,8 @@ ok('route: none to an unconnected line', W.route([...all, { id: 'island', from: 
     const h = G.create({ x: () => px, setX: v => { px = v; }, speed: () => 1, active: () => true, placed: () => [{ id: 'h1', asset: 'house', x: hx, z: 0 }, { id: 'h2', asset: 'house', x: 100, z: 2 }, { id: 'o', asset: 'tree', x: 5, z: 0 }] });
     ok('game: an object\'s pad is where its copy stands', h.actionLabel(40) === 'Go in' && h.actionLabel(0) === null);
     ok('game: a copy set 2 m back has its pad on the 2 m layer, not the path', h.actionLabel(100.5) === null);
-    ok('game: Action at the copy\'s pad walks her to its line', h.act(40.2) === true && h.entering() && h.forced().dir === -1);
-    px = 40; h.update(0.016, px);
-    ok('game: …and puts her on it at the end', h.onLine() === 'h1:in');
+    px = 40.2;
+    ok('game: Action at the copy\'s pad, along its line, puts her on it where she stands', h.act(40.2) === true && h.onLine() === 'h1:in' && px === 40.2);
     px = 41.5; h.update(0.1, px);
     ok('game: the object line runs from the copy (depth from its floor point)', Math.abs(h.view.z + 1.5) < 0.2, String(h.view.z));
     store.v = saved;
@@ -136,17 +135,41 @@ ok('route: none to an unconnected line', W.route([...all, { id: 'island', from: 
     store.v = JSON.stringify({ lines: [{ id: 'L', from: P(20, 0, 0), to: P(16, 0, -3), exitFrom: true }], pads: [{ id: 'p', label: 'Go', x: 19.6, half: 1, line: 'L', end: 'from' }] });
     let lx = 19; const h = G.create({ x: () => lx, setX: v => { lx = v; }, speed: () => 1, active: () => true });
     ok('left-running line: pad offered approaching from the left', h.actionLabel(lx) === 'Go');
-    h.act(lx); lx = 20.02; h.update(0.05, lx, 1);
-    ok('left-running line: she gets on while still holding Right (not stepped straight off)', h.onLine() === 'L', String(h.onLine()));
-    lx = 20.1; const o = h.update(0.05, lx, 1);
-    ok('left-running line: holding Right on keeps her at the start', h.onLine() === 'L' && o.clampX === 20);
-    lx = 19; h.update(0.05, lx, -1);
-    ok('left-running line: Left walks her along it', h.onLine() === 'L' && h.view.z < 0);
+    h.act(lx); h.update(0.05, lx, 1);
+    ok('left-running line: Action puts her on it where she stands (no step, no snap)', h.onLine() === 'L' && lx === 19, String(h.onLine()));
+    ok('…her depth starts where she was and eases in', Math.abs(h.view.z) < 1e-6 && Math.abs(h.yaw(1)) < 1e-6 && Math.abs(h.speedScale() - 1) < 1e-6);
+    lx = 18.4; h.update(0.05, lx, -1);
+    ok('…half way through the ease, part way onto the line', h.view.z < 0 && h.view.z > -1.5 * 0.75, String(h.view.z));
+    lx = 17.6; h.update(0.05, lx, -1);
+    ok('…and fully on it after walking 1.2 m', Math.abs(h.view.z + 1.8) < 1e-6 && Math.abs(h.yaw(-1)) > 0.1, String(h.view.z));
     lx = 15.9; h.update(0.05, lx, -1);
     ok('left-running line: the far end holds her (closed)', h.onLine() === 'L');
-    // let go and walk out of the open start after coming back
     lx = 20.1; h.update(0.05, lx, 1);
     ok('left-running line: she can walk back to the start and off it', h.onLine() === null && h.depth() === 0);
+    store.v = saved;
+  }
+  {
+    const saved = store.v;
+    // road at 0, house at -6: a Go pad on the road, an auto pad at the house end that takes her back
+    store.v = JSON.stringify({ lines: [{ id: 'g', from: P(10, 0, 0), to: P(14, 0, -6), camera: 'follow', exitFrom: true, exitTo: true }],
+      pads: [{ id: 'go', label: 'Garden', x: 10, half: 0.8, line: 'g', end: 'from' }, { id: 'back', label: '', x: 14, half: 0.8, line: 'g', end: 'to', auto: true }] });
+    let gx = 9; const h = G.create({ x: () => gx, setX: v => { gx = v; }, speed: () => 1, active: () => true });
+    h.update(0.05, gx);
+    ok('auto pad: no button for it', h.actionLabel(14) === null);
+    gx = 14.5; h.update(0.05, gx); gx = 13.5; h.update(0.05, gx);
+    ok('auto pad: walking past it on the road (0 m) does nothing', h.onLine() === null && h.depth() === 0);
+    gx = 10; h.act(gx); gx = 12; h.update(0.05, gx, 1); gx = 14.3; h.update(0.05, gx, 1);
+    ok('auto pad: walks the line to the house layer and steps off there', h.onLine() === null && h.depth() === -6);
+    gx = 14.6; h.update(0.05, gx, 1);
+    ok('auto pad: stepping off onto it does not take her straight back', h.onLine() === null && h.depth() === -6);
+    gx = 15.5; h.update(0.05, gx, 1); gx = 17; h.update(0.05, gx, 1);
+    ok('auto pad: walking on along the house layer', h.onLine() === null && h.depth() === -6);
+    gx = 14.7; h.update(0.05, gx, -1);
+    ok('auto pad: walking back into it (out of the house) takes her onto the line (walking on to its end)', h.entering() && h.forced().dir === -1);
+    gx = 13.98; h.update(0.05, gx, -1);
+    ok('auto pad: …on the line', h.onLine() === 'g', String(h.onLine()));
+    gx = 13.5; h.update(0.05, gx, -1); gx = 11; h.update(0.05, gx, -1); gx = 9.9; h.update(0.05, gx, -1);
+    ok('auto pad: …back to the road', h.onLine() === null && h.depth() === 0);
     store.v = saved;
   }
   ok('game: not active (editing) = no line', (() => { const h = G.create({ x: () => 10, setX() {}, speed: () => 1, active: () => false }); return h.act(9.5) === false && h.actionLabel(9.5) === null; })());
