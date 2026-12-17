@@ -314,6 +314,7 @@
               <details class="sidescroll-section-depth-layers">
                 <summary>DEPTH LAYERS</summary>
                 <p>Linked uses an offset from Path. Explicit holds its own world height from this section onward until linked again.</p>
+                <label class="sidescroll-terrain-flat-ground"><input id="sidescroll-section-flat-ground" type="checkbox"> <span><b>FLAT GROUND</b> · every strip at the Path's height, the whole depth one level (for walking-line layers). Global; strips keep their settings for when it's off.</span></label>
                 <div class="sidescroll-terrain-depth-falloff">
                   <label for="sidescroll-section-depth-falloff"><span>DEPTH DETAIL FALLOFF <b id="sidescroll-section-depth-falloff-value">100%</b></span><input id="sidescroll-section-depth-falloff" type="range" min="0" max="100" step="5" value="100"></label>
                   <small>Global. 100% preserves the previous Far A/Far B smoothing; 0% keeps linked depth strips on the authored Path profile.</small>

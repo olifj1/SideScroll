@@ -410,6 +410,7 @@
     farB:{ mode:document.getElementById('sidescroll-section-layer-far-b-mode'), value:document.getElementById('sidescroll-section-layer-far-b-value'), summary:document.getElementById('sidescroll-section-layer-far-b-summary') }
   };
   const sectionDepthFalloffInput = document.getElementById('sidescroll-section-depth-falloff');
+  const sectionFlatGroundInput = document.getElementById('sidescroll-section-flat-ground');
   const sectionDepthFalloffValue = document.getElementById('sidescroll-section-depth-falloff-value');
   const sectionFlattenDepthBtns = [...document.querySelectorAll('[data-terrain-flatten-depth]')];
   const sectionSurfaceCurrentEl = document.getElementById('sidescroll-terrain-surface-current');
@@ -1236,7 +1237,7 @@
       const featureRise = typeId === 'testHill' ? testHillRiseAtLocalT(t) : 0;
       const rise = pathUndulationAtX(worldX) + featureRise + terrainLayerElevationAt(worldX, 'path') + TERRAIN_VISUAL_LAYER_OFFSETS.path;
       const u = terrainSectionWorldU(worldX);
-      for (const row of rows) vertices.push(localX, row.y + rise, row.z, u, row.v * 1.8);
+      for (const row of rows) vertices.push(localX, (terrainFlatGround ? PATH_TOP_RISE : row.y) + rise, row.z, u, row.v * 1.8); // flat ground: no sloped path edges
     }
     const rowCount = rows.length;
     for (let ix = 0; ix < segments; ix++) {
@@ -1263,8 +1264,8 @@
       const sectionT = Rig.clamp((worldX - bounds.minX) / TERRAIN_SECTION_LENGTH, 0, 1);
       const featureRise = typeId === 'testHill' ? testHillRiseAtLocalT(sectionT) : 0;
       const common = pathUndulationAtX(worldX) + featureRise;
-      const frontY = common + terrainLayerElevationAt(worldX, frontLayerId) + (TERRAIN_VISUAL_LAYER_OFFSETS[frontLayerId] || 0);
-      const backY = common + terrainLayerElevationAt(worldX, backLayerId) + (TERRAIN_VISUAL_LAYER_OFFSETS[backLayerId] || 0);
+      const frontY = common + terrainLayerElevationAt(worldX, frontLayerId) + visualLayerOffset(frontLayerId);
+      const backY = common + terrainLayerElevationAt(worldX, backLayerId) + visualLayerOffset(backLayerId);
       const localX = (worldX - centre) / width;
       vertices.push(localX, frontY,  0.0, t, 0.0);
       vertices.push(localX, backY,  -1.0, t, 1.0);
@@ -1585,7 +1586,7 @@
       const rise = pathUndulationAtX(worldX) + featureRise + terrainLayerElevationAt(worldX, 'path') + TERRAIN_VISUAL_LAYER_OFFSETS.path;
       const localX = (worldX - centre) / width;
       const u = terrainSectionWorldU(worldX);
-      for (const row of rows) vertices.push(localX, row.y + rise, row.z, u, row.v * 1.8);
+      for (const row of rows) vertices.push(localX, (terrainFlatGround ? PATH_TOP_RISE : row.y) + rise, row.z, u, row.v * 1.8); // flat ground: no sloped path edges
     }
     const rowCount = rows.length;
     for (let ix=0; ix<segments; ix++) for (let iz=0; iz<rowCount-1; iz++) {
@@ -3170,6 +3171,11 @@ document.addEventListener('keydown',event=>{
   // preserves the pre-v1.0.137 Far A/Far B behaviour; 0.0 keeps linked depth
   // layers on the authored Path profile (before their authored offsets).
   let terrainDepthDetailFalloff = 1;
+  // Flat ground (18 Dec; terrain sections key `flatGround`, stored only when on): every depth strip takes the Path's height and the
+  // path's raised top runs out across the whole depth, so the ground is one level at any depth (walking-line layers). Off = as before.
+  let terrainFlatGround = false;
+  const FLAT_BAND_LIFT = () => terrainFlatGround ? PATH_TOP_RISE - TERRAIN_GROUND_BAND_Y_OFFSET - 0.008 : 0; // bands just under the path strip
+  const visualLayerOffset = id => terrainFlatGround ? 0 : (TERRAIN_VISUAL_LAYER_OFFSETS[id] || 0);
   const TERRAIN_SURFACE_DEFS = Object.freeze({
     'woodland-dirt':Object.freeze({id:'woodland-dirt',label:'Woodland Dirt',colour:'#7f6b54',asset:null}),
     'woodland-soil':Object.freeze({id:'woodland-soil',label:'Woodland Soil',colour:'#8b7355',asset:'terrain-surface-woodland-soil.png?v=1.0.139'}),
@@ -3377,6 +3383,19 @@ document.addEventListener('keydown',event=>{
     invalidateTerrainHeightCache();
     invalidateTerrainElevationMeshes();
     restoreTerrainHeightBoundObjectAnchors(supportAnchors);
+    if (save) saveTerrainSectionState();
+    updateTerrainSectionUi(true);
+    return true;
+  }
+
+  function setTerrainFlatGround(on, { save = true } = {}) {
+    const next = !!on;
+    if (next === terrainFlatGround) { updateTerrainSectionUi(true); return false; }
+    const anchors = terrainHeightBoundObjectAnchors(); // objects keep standing on the ground
+    terrainFlatGround = next;
+    invalidateTerrainHeightCache();
+    invalidateTerrainElevationMeshes();
+    restoreTerrainHeightBoundObjectAnchors(anchors);
     if (save) saveTerrainSectionState();
     updateTerrainSectionUi(true);
     return true;
@@ -3642,6 +3661,7 @@ document.addEventListener('keydown',event=>{
   }
 
   function terrainLayerElevationAt(x, layerId = 'path') {
+    if (terrainFlatGround) layerId = 'path'; // flat ground: every strip at the Path's height
     return terrainSmoothSectionProfileAt(x, index => terrainLayerSectionHeight(index, layerId)) + terrainDetailOffsetAt(x, layerId);
   }
 
@@ -3920,6 +3940,7 @@ document.addEventListener('keydown',event=>{
       terrainDepthDetailFalloff = Number.isFinite(Number(saved.depthDetailFalloff))
         ? Rig.clamp(Number(saved.depthDetailFalloff), 0, 1)
         : 1; // migration: missing means preserve the legacy pre-v1.0.137 look
+      terrainFlatGround = saved.flatGround === true;
       terrainHeightLinkSubsequent = saved.linkSubsequent !== false;
       terrainFollowPlayer = saved.followPlayer !== false;
       if (saved.heights && typeof saved.heights === 'object') {
@@ -3966,6 +3987,7 @@ document.addEventListener('keydown',event=>{
         heights:Object.fromEntries([...terrainSectionHeights.entries()].sort((a,b)=>a[0]-b[0]).map(([i,h])=>[String(i),Number(h.toFixed(3))])),
         layers:normaliseTerrainDepthLayerSettings(terrainDepthLayerSettings),
         depthDetailFalloff:Number(terrainDepthDetailFalloff.toFixed(3)),
+        ...(terrainFlatGround ? { flatGround:true } : {}),
         types:Object.fromEntries([...terrainSectionTypes.entries()].sort((a,b)=>a[0]-b[0])),
         settings:Object.fromEntries([...terrainSectionSettings.entries()].sort((a,b)=>a[0]-b[0])),
         ...(terrainSectionDetail.size ? { detail:terrainDetailSnapshot() } : {}),
@@ -4157,6 +4179,7 @@ document.addEventListener('keydown',event=>{
   }
 
   function pathProfileHeight(z) {
+    if (terrainFlatGround) return PATH_TOP_RISE; // flat ground: the path's top level runs across the whole depth
     const az = Math.abs(z);
     if (az <= PATH_BERM_HALF) return PATH_TOP_RISE; // flat to the shoulders (no raised edges)
     if (az <= PATH_OUTER_HALF) {
@@ -4221,23 +4244,23 @@ document.addEventListener('keydown',event=>{
     }
 
     const bandEdge = Math.max(PATH_BERM_HALF + 0.02, PATH_OUTER_HALF - TERRAIN_PATH_BAND_OVERLAP);
-    const pathHeight = terrainLayerElevationAt(worldX, 'path') + (TERRAIN_VISUAL_LAYER_OFFSETS.path || 0);
+    const pathHeight = terrainLayerElevationAt(worldX, 'path') + visualLayerOffset('path');
     let visibleElevation = pathHeight;
     if (depth > PATH_OUTER_HALF) {
-      const nearHeight = terrainLayerElevationAt(worldX, 'near') + (TERRAIN_VISUAL_LAYER_OFFSETS.near || 0);
+      const nearHeight = terrainLayerElevationAt(worldX, 'near') + visualLayerOffset('near');
       const t = Rig.clamp((depth - bandEdge) / Math.max(0.001, GROUND_NEAR_Z - bandEdge), 0, 1);
       visibleElevation = Rig.lerp(pathHeight, nearHeight, t);
     } else if (depth >= TERRAIN_FAR_A_BACK_Z) {
-      const farAHeight = terrainLayerElevationAt(worldX, 'farA') + (TERRAIN_VISUAL_LAYER_OFFSETS.farA || 0);
+      const farAHeight = terrainLayerElevationAt(worldX, 'farA') + visualLayerOffset('farA');
       const t = Rig.clamp((-depth - bandEdge) / Math.max(0.001, -TERRAIN_FAR_A_BACK_Z - bandEdge), 0, 1);
       visibleElevation = Rig.lerp(pathHeight, farAHeight, t);
     } else {
-      const farAHeight = terrainLayerElevationAt(worldX, 'farA') + (TERRAIN_VISUAL_LAYER_OFFSETS.farA || 0);
-      const farBHeight = terrainLayerElevationAt(worldX, 'farB') + (TERRAIN_VISUAL_LAYER_OFFSETS.farB || 0);
+      const farAHeight = terrainLayerElevationAt(worldX, 'farA') + visualLayerOffset('farA');
+      const farBHeight = terrainLayerElevationAt(worldX, 'farB') + visualLayerOffset('farB');
       const t = Rig.clamp((TERRAIN_FAR_A_BACK_Z - depth) / Math.max(0.001, TERRAIN_FAR_A_BACK_Z - WORLD.farZ), 0, 1);
       visibleElevation = Rig.lerp(farAHeight, farBHeight, t);
     }
-    return groundY + TERRAIN_GROUND_BAND_Y_OFFSET + pathUndulationAtX(worldX)
+    return groundY + TERRAIN_GROUND_BAND_Y_OFFSET + FLAT_BAND_LIFT() + pathUndulationAtX(worldX)
       + terrainSectionFeatureRiseForTypeAtX(worldX, typeId, index)
       + visibleElevation;
   }
@@ -11259,6 +11282,7 @@ document.addEventListener('keydown',event=>{
       heights:Object.fromEntries([...terrainSectionHeights.entries()].sort((a,b)=>a[0]-b[0]).map(([i,h])=>[String(i),Number(h.toFixed(3))])),
       layers:deepCopy(normaliseTerrainDepthLayerSettings(terrainDepthLayerSettings)),
       depthDetailFalloff:Number(terrainDepthDetailFalloff.toFixed(3)),
+      flatGround:terrainFlatGround,
       surfaces:deepCopy(normaliseTerrainSurfaceState(terrainSurfaceState)),
       types:Object.fromEntries([...terrainSectionTypes.entries()].sort((a,b)=>a[0]-b[0])),
       settings:deepCopy(Object.fromEntries([...terrainSectionSettings.entries()].sort((a,b)=>a[0]-b[0]))),
@@ -11291,6 +11315,7 @@ document.addEventListener('keydown',event=>{
     terrainDepthDetailFalloff=Number.isFinite(Number(snapshot.depthDetailFalloff))
       ? Rig.clamp(Number(snapshot.depthDetailFalloff),0,1)
       : 1;
+    terrainFlatGround=snapshot.flatGround===true;
     terrainSurfaceState=normaliseTerrainSurfaceState(snapshot.surfaces||terrainSurfaceState||defaultTerrainSurfaceState());
     terrainSurfaceUiListSignature='';
     if(terrainSelectedSurfaceTransitionId&&!terrainSurfaceTransitionById(terrainSelectedSurfaceTransitionId))terrainSelectedSurfaceTransitionId=null;
@@ -22142,7 +22167,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
             const whole = a === segMin && b === segMax;
             drawObject(ground, view, {
               ...surfaceStyle,
-              x:whole?centre:(a+b)*.5, y:groundY + TERRAIN_GROUND_BAND_Y_OFFSET - drop, z:band.frontZ, sx:whole?width:b-a, sy:1, sz:deep,
+              x:whole?centre:(a+b)*.5, y:groundY + TERRAIN_GROUND_BAND_Y_OFFSET + FLAT_BAND_LIFT() - drop, z:band.frontZ, sx:whole?width:b-a, sy:1, sz:deep,
               mesh:terrainBandMesh(sectionIndex,typeId,band.frontLayer,band.backLayer,a,b),
               uvScale:[whole?uScale:((b-a)/TILE_WIDTH)*24.0, Math.max(0.1, deep / Math.max(0.001, GROUND_NEAR_Z - WORLD.farZ) * (ground.uvScale?.[1] ?? 11))],
               uvOffset:[whole?u0:terrainSectionWorldU(a),0]
@@ -22719,6 +22744,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     const falloffPercent = Math.round(Rig.clamp(Number(terrainDepthDetailFalloff) || 0, 0, 1) * 100);
     if (sectionDepthFalloffInput && document.activeElement !== sectionDepthFalloffInput) sectionDepthFalloffInput.value = String(falloffPercent);
     if (sectionDepthFalloffValue) sectionDepthFalloffValue.textContent = `${falloffPercent}%`;
+    if (sectionFlatGroundInput && sectionFlatGroundInput.checked !== terrainFlatGround) sectionFlatGroundInput.checked = terrainFlatGround;
     const surfaceX=Number(character?.x ?? selectedBounds.center);
     const surfaceBlend=terrainSurfaceBlendAt(surfaceX);
     if(sectionSurfaceCurrentEl)sectionSurfaceCurrentEl.textContent=surfaceBlend.transition
@@ -24427,6 +24453,12 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     updateTerrainSectionUi(true);
   });
   sectionDepthFalloffInput?.addEventListener('pointerup', finishDepthDetailFalloffGesture);
+  sectionFlatGroundInput?.addEventListener('change', () => {
+    const on = sectionFlatGroundInput.checked;
+    runEditorTransaction(on ? 'Flat ground' : 'Shaped ground (strips by depth)', () => setTerrainFlatGround(on, { save:false }));
+    saveTerrainSectionState();
+    updateTerrainSectionUi(true);
+  });
   sectionDepthFalloffInput?.addEventListener('pointercancel', finishDepthDetailFalloffGesture);
   for (const button of sectionFlattenDepthBtns) {
     bindEditorPress(button, () => {
