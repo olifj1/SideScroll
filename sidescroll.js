@@ -9772,6 +9772,10 @@ document.addEventListener('keydown',event=>{
       previousCameraX = camera.x;
       character.x = from.x;
       character.lastFacing = from.facing === -1 ? -1 : 1;
+      if (walkLines && (Number.isFinite(from.z) || from.line)) { // her walking-line layer (depth), and the line she was on
+        walkLines.restore(from);
+        if (Number.isFinite(from.z)) character.z = pathZ + from.z;
+      }
       updatePuzzleStreaming(character.x);
       // Restore directly onto the real walk/support surface rather than first
       // drawing at terrain height and waiting for the gameplay loop to lift the
@@ -9791,7 +9795,7 @@ document.addEventListener('keydown',event=>{
     if (!force && now - lastPlayerPositionSave < 1200) return;
     lastPlayerPositionSave = now;
     try {
-      localStorage.setItem(PLAYER_POSITION_STORAGE_KEY, JSON.stringify({ x:character.x, facing:character.lastFacing, savedAt:Date.now() }));
+      localStorage.setItem(PLAYER_POSITION_STORAGE_KEY, JSON.stringify({ x:character.x, facing:character.lastFacing, ...(walkLines?.saved() || {}), savedAt:Date.now() }));
     } catch (_) {}
   }
 
@@ -17964,13 +17968,26 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
         hasAny: () => { for (const a of object3dAssets.values()) if (a.collision) return true; return false; },
         terrainLine: false
       }) : null;
-      collision3dGame?.setTerrain((x, z) => terrainCollisionAvailableAt(x, z) ? playSurfaceYAt(x) : null); // the walking surface the terrain mesh is built from
+      collision3dGame?.setTerrain((x, z) => terrainCollisionAvailableAt(x, z) ? playSurfaceYAt(x) + layerGroundOffset(x, z) : null); // the walking surface the terrain mesh is built from (at any depth)
     }
     if (collision3dGame && collision3dSyncFrame !== renderFrameSerial) { collision3dSyncFrame = renderFrameSerial; collision3dGame.sync(camera.x + character.screenOffsetX); }
     return collision3dGame;
   }
 
   window.SideScrollPlayerState = () => ({ x: camera.x + character.screenOffsetX, offset: jumpOffset, surface: playSurfaceYAt(camera.x + character.screenOffsetX), frame: renderFrameSerial, pieces: collision3dGame?.count?.() || 0, z: character.z, line: walkLines?.onLine?.() || null }); // read-only test hook
+
+  // The terrain under (x, z) above the path's height at x: 0 on the main layer (exactly as before), the ground's own height
+  // at other depths (walking-line layers).
+  function layerGroundOffset(x, z) {
+    return Math.abs(z - pathZ) < 1e-4 ? 0 : terrainGroundYAt(x, z) - playSurfaceYAt(x);
+  }
+  // The world height of what she would stand on at (x, z): terrain or the highest 3D collision floor at or below `fromY` +
+  // a step (Paths editor: points sit on the walkable surface). null = nothing there.
+  function walkSurfaceYAt(x, z, fromY = Infinity) {
+    const ground = terrainCollisionAvailableAt(x, z) ? playSurfaceYAt(x) + layerGroundOffset(x, z) : null;
+    const f = collisionPieces()?.floorAt(x, z, Number.isFinite(fromY) ? fromY + colliderWorld().stepUp + 0.08 : 1e6);
+    return f && (ground === null || f.y > ground) ? f.y : ground;
+  }
 
   function walkableSupportAt(characterX, ceiling = Infinity, direction = 0) {
     // Three clean layers only:
@@ -17979,8 +17996,9 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     // 3) river water as the lowest safety floor if nothing spans the gap.
     const capsule = colliderWorld();
     const rootX = characterX - capsule.offsetX;
-    let best = terrainCollisionAvailableAt(rootX, pathZ)
-      ? { obj:null, offset:0, source:'terrain' }
+    const depth = character.z ?? pathZ; // on another layer (walking lines) the ground there, at her depth
+    let best = terrainCollisionAvailableAt(rootX, depth)
+      ? { obj:null, offset:layerGroundOffset(rootX, depth), source:'terrain' }
       : waterSafetySupportAt(rootX);
     const probe = direction ? direction * capsule.footProbe : 0;
     const sampleXs = direction ? [characterX, characterX + probe] : [characterX];
@@ -17994,8 +18012,6 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
         if (!best || offset > best.offset) best = { obj, offset, source:'platform' };
       }
     }
-    const lineFloor = walkLines?.support(rootX); // a walking line is a floor too (its height above the path)
-    if (lineFloor && (!best || lineFloor.offset > best.offset)) best = { obj:null, offset:lineFloor.offset, source:'line' };
     const pieces = collisionPieces();
     if (pieces) { // floors of 3D objects, at any height: the highest one at or below the ceiling
       const refY = playSurfaceYAt(rootX), room = Number.isFinite(ceiling) ? ceiling : jumpOffset + capsule.stepUp + 0.025; // no ceiling given (ground following, spawn): what she can step onto from where she stands, so stacked floors are told apart
@@ -22221,6 +22237,9 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       }
     }
     if (lineForce?.dir) { analogSpeed = activeWalkSpeed; walkEffort = 1; targetRun = 0; }
+    const lineInput = axisMag > DRIVE_DEADZONE ? Math.sign(rawAxis) : 0; // the player's own Left / Right (walking lines)
+    const lineSpeedScale = walkLines && !editLocked() ? walkLines.speedScale() : 1; // same speed along a line that goes back
+    analogSpeed *= lineSpeedScale;
     if (carriedObject) {
       targetRun = 0;
       analogSpeed = Math.min(analogSpeed, activeWalkSpeed * 0.92);
@@ -22408,17 +22427,16 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
 
     // Walking lines: depth, height and camera from the line she is on; a line ends where its x ends.
     if (walkLines && !editLocked()) {
-      const wl = walkLines.update(dt, camera.x + character.screenOffsetX);
+      const wl = walkLines.update(dt, camera.x + character.screenOffsetX, lineInput);
       if (Number.isFinite(wl.clampX)) camera.x = wl.clampX - character.screenOffsetX;
-      const lineZ = walkLines.levelZ(); // on a line, easing off one, or keeping the depth of a line's end
-      character.z = lineZ !== null ? lineZ : pathZ;
+      character.z = pathZ + walkLines.view.z; // her layer: the line's depth, or the end she stepped off
     } else if (character.z !== pathZ) character.z = pathZ;
     const inPlaceWalk = !!(lineForce && lineForce.inPlace && !climbState);
     const cameraDelta = camera.x - previousCameraX;
     const isWalking = !climbState && (Math.abs(cameraDelta) > 0.0001 || inPlaceWalk);
     if (moveDir) character.lastFacing = pushingObject ? pushingSide : moveDir;
     if (isWalking) {
-      const travel = Math.abs(cameraDelta) || (inPlaceWalk ? activeWalkSpeed * dt : 0);
+      const travel = Math.abs(cameraDelta) / lineSpeedScale || (inPlaceWalk ? activeWalkSpeed * dt : 0); // distance along the line
       const charRig = activeCharacterRig();
       if (charRig === QuadrupedRig) {
         // quadruped ground speed remains analogue, but gait selection is discrete.
@@ -22479,7 +22497,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     const shot = updateSequenceCamera(storyNow());
     const free = freeViewActive() ? freeView : null; // the editor's free view: height and distance on top
     const viewCameraX = camera.x + cameraNodeCurrentOffset.x + shot.dx;
-    const lineCam = walkLines?.view.cam; // a line that the camera follows: its depth and height
+    const lineCam = editLocked() ? null : walkLines?.view.cam; // a line that the camera follows: its depth and height
     const viewCameraY = camera.y + cameraNodeCurrentOffset.y + shot.dy + (free ? free.dy : 0) + (lineCam ? lineCam.dy : 0);
     const eye = [viewCameraX, viewCameraY, camera.z + cameraNodeCurrentOffset.z + shot.dz + (free ? free.dz : 0) + (lineCam ? lineCam.dz : 0)];
     // X/Y offsets pan the framing while preserving the normal camera tilt. Z
