@@ -9985,7 +9985,8 @@ document.addEventListener('keydown',event=>{
     if (introLocked) return null;
     // While authoring, selecting a Camera Node previews its framing live so the
     // composition can be tuned without bouncing in and out of Edit mode.
-    if (editMode) return selectedIsCameraTrigger() ? selectedObject : null;
+    // Otherwise it frames her exactly as in play, so tapping Edit doesn't move the camera back.
+    if (editMode && selectedIsCameraTrigger()) return selectedObject;
     const playerX=Number(character.x)||0;
     const playerZ=Number(character.z)||pathZ;
     let best=null;
@@ -18113,7 +18114,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     placed: () => allSceneObjects().filter(o => o && !o.deleted && o.assetName && Number.isFinite(o.x)).map(o => ({ id: String(o.id ?? `${o.assetName}@${o.x}`), asset: o.assetName, x: o.x, z: Number.isFinite(o.z) ? o.z : 0 })),
     setX: x => { camera.x = x - character.screenOffsetX; previousCameraX = camera.x; },
     speed: () => characterMotionSettings().walk,
-    active: () => !editLocked() && !introLocked
+    active: () => !introLocked // also while editing: a faded house stays faded, so you can work inside it
   }) : null;
   // The route she will take from a pad, drawn on the overlay (route-hint.js).
   const routeHint = walkLines && window.SideScrollRouteHint ? window.SideScrollRouteHint.create({
@@ -18133,7 +18134,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     playerX: () => camera.x + character.screenOffsetX,
     playerY: () => character.y,
     playerZ: () => character.z ?? pathZ,
-    active: () => !editLocked() && !introLocked
+    active: () => !introLocked // also while editing: a faded house stays faded, so you can work inside it
   }) : null;
   window.SideScrollFadeAlpha = id => (fadeNodes ? fadeNodes.alphaFor(id) : 1); // test hook
   window.SideScrollFadeAlpha.debug = () => allSceneObjects().filter(o => o && o.assetName === 'fade-node').map(o => ({ node: { x: objectXNear(o, camera.x), y: objectFloorWorldY(o), z: Number(o.z) || 0, vol: o.volume }, me: { x: camera.x + character.screenOffsetX, y: character.y, z: character.z ?? pathZ } }));
