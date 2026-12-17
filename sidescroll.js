@@ -539,6 +539,21 @@
     flicker: document.getElementById('sidescroll-light-node-flicker-value'),
     flickerSpeed: document.getElementById('sidescroll-light-node-speed-value')
   };
+  const fadeNodeEditorEl = document.getElementById('sidescroll-fade-node-editor');
+  const fadeNodeCloseBtn = document.getElementById('sidescroll-fade-node-close');
+  const fadeNodePickBtn = document.getElementById('sidescroll-fade-node-pick');
+  const fadeNodeTargetEl = document.getElementById('sidescroll-fade-node-target');
+  const fadeNodeInputs = {
+    radius: document.getElementById('sidescroll-fade-node-radius'), min: document.getElementById('sidescroll-fade-node-min'),
+    max: document.getElementById('sidescroll-fade-node-max'), easeIn: document.getElementById('sidescroll-fade-node-easein'),
+    easeOut: document.getElementById('sidescroll-fade-node-easeout')
+  };
+  const fadeNodeValues = {
+    radius: document.getElementById('sidescroll-fade-node-radius-value'), min: document.getElementById('sidescroll-fade-node-min-value'),
+    max: document.getElementById('sidescroll-fade-node-max-value'), easeIn: document.getElementById('sidescroll-fade-node-easein-value'),
+    easeOut: document.getElementById('sidescroll-fade-node-easeout-value')
+  };
+  let fadePicking = null; // the Fade node waiting for a tap on the object it should fade (selectObject binds it)
   const collectibleNameInput = document.getElementById('sidescroll-collectible-name');
   const collectibleScaleInput = document.getElementById('sidescroll-collectible-scale');
   const collectibleScaleValueEl = document.getElementById('sidescroll-collectible-scale-value');
@@ -784,7 +799,7 @@
   const editorSocketBtn = document.getElementById('sidescroll-editor-socket');
   const editorSocketClearBtn = document.getElementById('sidescroll-editor-socket-clear');
   const editorDeleteBtn = document.getElementById('sidescroll-editor-delete');
-  const editorUiElements = () => [puzzlePanel, editorPalette, editorControls, transformEditor, groundLineEditor, thoughtEditorEl, cameraNodeEditorEl, lightNodeEditorEl, cameraEditorPanel, quickNavPanel, stageMenuPanel, soundPanel, sectionPanel, fogPanel, postPanel, document.getElementById('sidescroll-light-panel'), inventoryPanel].filter(el => el && !el.hidden);
+  const editorUiElements = () => [puzzlePanel, editorPalette, editorControls, transformEditor, groundLineEditor, thoughtEditorEl, cameraNodeEditorEl, lightNodeEditorEl, fadeNodeEditorEl, cameraEditorPanel, quickNavPanel, stageMenuPanel, soundPanel, sectionPanel, fogPanel, postPanel, document.getElementById('sidescroll-light-panel'), inventoryPanel].filter(el => el && !el.hidden);
 
   function pointInsideElement(el, clientX, clientY) {
     if (!el || el.hidden) return false;
@@ -2410,8 +2425,8 @@
   function objectTurnDeg(obj) { const v = Number(obj?.rotate); return Number.isFinite(v) ? Math.max(-180, Math.min(180, v)) : 0; }
   function objectTurnRad(obj) { return -objectTurnDeg(obj) * Math.PI / 180; }
   function pointLightField(src) {
-    const p = cleanPointLight(src?.pointLight), secs = Number(src?.cameraNodeSeconds), turn = objectTurnDeg(src);
-    return { ...(p ? { pointLight:p } : {}), ...(src?.cameraNodeOnce ? { cameraNodeOnce:true } : {}),
+    const p = cleanPointLight(src?.pointLight), secs = Number(src?.cameraNodeSeconds), turn = objectTurnDeg(src), fade = window.SideScrollFadeNode?.clean(src?.fadeNode); // a Fade node's settings (fade-node.js) travel here too
+    return { ...(p ? { pointLight:p } : {}), ...(fade ? { fadeNode:fade } : {}), ...(src?.cameraNodeOnce ? { cameraNodeOnce:true } : {}),
       ...(Math.abs(turn) > 0.0001 ? { rotate: Math.round(turn * 10) / 10 } : {}),
       ...(Number.isFinite(secs) && secs > 0 && Math.abs(secs - CAMERA_NODE_DEFAULT_SECONDS) > 0.001 ? { cameraNodeSeconds: Math.round(Math.min(10, Math.max(0.2, secs)) * 10) / 10 } : {}) };
   }
@@ -2538,6 +2553,17 @@
     ctx.strokeStyle = '#ffd88a'; ctx.lineWidth = 9;
     ctx.beginPath(); ctx.arc(0, 0, w * .30, 0, Math.PI * 2); ctx.stroke();
     ctx.fillStyle = '#fff6dc'; ctx.beginPath(); ctx.arc(0, 0, w * .12, 0, Math.PI * 2); ctx.fill();
+  }, 256, 256, false);
+  assetAspect['fade-node'] = 1;
+  textures['fade-node'] = createTexture((ctx, w, h) => {
+    ctx.clearRect(0, 0, w, h);
+    ctx.translate(w * 0.5, h * 0.5);
+    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, w * .46);
+    g.addColorStop(0, 'rgba(150,230,255,.80)'); g.addColorStop(.5, 'rgba(120,200,255,.28)'); g.addColorStop(1, 'rgba(110,190,255,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, w * .46, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#9fe0ff'; ctx.lineWidth = 9;
+    ctx.beginPath(); ctx.arc(0, 0, w * .30, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = '#e8f8ff'; ctx.beginPath(); ctx.arc(0, 0, w * .30, Math.PI / 2, Math.PI * 1.5); ctx.fill(); // half filled: half see-through
   }, 256, 256, false);
   assetAspect['camera-trigger'] = 1;
   textures['camera-trigger'] = createTexture((ctx, w, h) => {
@@ -4612,6 +4638,7 @@ document.addEventListener('keydown',event=>{
     'mountain-grass-03': { followSurfaceNormal:true },
     'thought-trigger': {},
     'light-node': {},
+    'fade-node': {},
     'bridge-left': { solid:true, supportSurface:true, socketHost:true },
     'bridge-right': { solid:true, supportSurface:true, socketHost:true },
     'counterweight-plank': { solid:true, carryable:true, placeable:true, supportSurface:true, socketPiece:true },
@@ -10453,6 +10480,7 @@ document.addEventListener('keydown',event=>{
     { scope:'both', title: 'WORLD OBJECTS', selectionKey:'world-objects', selectionLabel:'World Objects', items: [
       { name:'thought-trigger', label:'THOUGHT NODE', selectionKey:'thought-nodes', selectionLabel:'Thought Nodes', category:'gameplay', gameplayType:'thought-trigger', thumb:'T', defaultHeight:0.52, gameplayLayerLocked:false, defaultThoughtText:'Enter thought text…', defaultThoughtRadius:1.4, defaultThoughtOnce:true, wrap:false },
       { name:'light-node', label:'LIGHT', selectionKey:'lights', selectionLabel:'Lights', category:'gameplay', gameplayType:'light', thumb:'☀', defaultHeight:0.5, gameplayLayerLocked:true, wrap:false, defaultPointLight:DEFAULT_POINT_LIGHT },
+      { name:'fade-node', label:'FADE', selectionKey:'fades', selectionLabel:'Fades', category:'gameplay', gameplayType:'fade', thumb:'◐', defaultHeight:0.5, gameplayLayerLocked:true, wrap:false, defaultFadeNode:{} },
       { name:'camera-trigger', label:'CAMERA NODE', selectionKey:'camera-nodes', selectionLabel:'Camera Nodes', category:'gameplay', gameplayType:'camera-trigger', thumb:'C', defaultHeight:0.52, gameplayLayerLocked:true, wrap:false, defaultCameraRadius:4.0, defaultCameraOffsetX:0, defaultCameraOffsetY:0, defaultCameraOffsetZ:0, defaultCameraCurveStart:0, defaultCameraCurveEnd:0 }
     ]},
     { scope:'environment', title: 'SETTLEMENT · BUILDINGS', selectionKey:'settlement-buildings', selectionLabel:'Settlement Buildings', items: [
@@ -11053,7 +11081,7 @@ document.addEventListener('keydown',event=>{
   }
 
   // Thought / camera nodes: invisible in play, drawn as small editor markers.
-  const isEditorNodeObject = obj => obj?.assetName === 'thought-trigger' || obj?.assetName === 'camera-trigger' || obj?.assetName === 'light-node';
+  const isEditorNodeObject = obj => obj?.assetName === 'thought-trigger' || obj?.assetName === 'camera-trigger' || obj?.assetName === 'light-node' || obj?.assetName === 'fade-node';
   function selectionCategoryForObject(obj) {
     return editorAssetSelectionMeta.get(obj?.assetName)?.key || 'other';
   }
@@ -11765,6 +11793,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     if(obj.assetName==='thought-trigger')return'Thought Node';
     if(obj.assetName==='camera-trigger')return'Camera Node';
     if(obj.assetName==='light-node')return'Light';
+    if(obj.assetName==='fade-node')return'Fade';
     if(objectHasBehaviour(obj,'socketPiece'))return'Socket Piece';
     if(objectHasBehaviour(obj,'socketHost'))return'Socket Host';
     return editorAssetInfo.get(obj.assetName)?.label||obj.assetName||'Puzzle Asset';
@@ -12160,6 +12189,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     if(obj.assetName==='thought-trigger')return'Thought';
     if(obj.assetName==='camera-trigger')return'Camera';
     if(obj.assetName==='light-node')return'Light';
+    if(obj.assetName==='fade-node')return'Fade';
     return editorAssetInfo.get(obj.assetName)?.label||obj.assetName||'Asset';
   }
 
@@ -15256,6 +15286,30 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
 
   function selectedIsCameraTrigger(){ return !!selectedObject && !selectedObject.deleted && selectedObject.assetName === 'camera-trigger'; }
 
+  const setElText = (el, text) => { if (el && el.textContent !== text) el.textContent = text; };
+  function selectedIsFadeNode(){ return !!selectedObject && !selectedObject.deleted && selectedObject.assetName === 'fade-node'; }
+  function fadeNodeLabel(key, v) { return key === 'radius' ? `${v.toFixed(1)} m` : (key === 'easeIn' || key === 'easeOut') ? `${v.toFixed(2)} s` : v.toFixed(2); }
+  const fadeTargetOf = node => { const id = node?.fadeNode?.target; return id ? allSceneObjects().find(o => o && !o.deleted && String(o.id) === id) || null : null; };
+  function syncFadeNodeEditor(){
+    const active=!!(editMode && selectedIsFadeNode() && focusedNodeInspectorAllowed());
+    if(fadeNodeEditorEl) fadeNodeEditorEl.hidden=!active;
+    if(!active)return;
+    const f=window.SideScrollFadeNode.clean(selectedObject.fadeNode)||window.SideScrollFadeNode.DEFAULT;
+    for(const key of Object.keys(fadeNodeInputs)){
+      const input=fadeNodeInputs[key]; if(input && document.activeElement!==input) input.value=String(f[key]);
+      if(fadeNodeValues[key]) fadeNodeValues[key].textContent=fadeNodeLabel(key,f[key]);
+    }
+    const target=fadeTargetOf(selectedObject), picking=fadePicking===selectedObject;
+    setElText(fadeNodeTargetEl, picking ? 'Tap the object to fade…' : target ? `Fades: ${assetDisplayName(target.assetName)}` : f.target ? 'Its object is not in the scene here (streamed out or deleted).' : 'No object yet. Pick the one this node should fade.');
+    if(fadeNodePickBtn){
+      setElText(fadeNodePickBtn, picking ? 'Cancel' : f.target ? 'Pick a different object' : 'Pick object');
+      if(fadeNodePickBtn.getAttribute('aria-pressed')!==String(picking)) fadeNodePickBtn.setAttribute('aria-pressed',String(picking));
+    }
+    if(fadeNodeCloseBtn){
+      const back=!!((puzzleEditSession&&puzzleNodeInspectorOpen)||(worldGroupEditSession&&worldGroupNodeInspectorOpen));
+      setElText(fadeNodeCloseBtn, back?'‹ Back':'×');
+    }
+  }
   function selectedIsLightNode(){ return !!selectedObject && !selectedObject.deleted && selectedObject.assetName === 'light-node'; }
   const lightHex = rgb => '#' + rgb.map(c => Math.round(Rig.clamp(c, 0, 1) * 255).toString(16).padStart(2, '0')).join('');
   const hexLight = hex => { const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '')); if (!m) return null; const v = parseInt(m[1], 16); return [(v >> 16) / 255, ((v >> 8) & 255) / 255, (v & 255) / 255]; };
@@ -15278,6 +15332,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
 
   function syncCameraNodeEditor(){
     syncLightNodeEditor();
+    syncFadeNodeEditor();
     const active=!!(editMode && selectedIsCameraTrigger() && focusedNodeInspectorAllowed());
     if(cameraNodeEditorEl) cameraNodeEditorEl.hidden=!active;
     if(!active)return;
@@ -15404,15 +15459,26 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   // CSS and the focused editor occupies the same left-hand workspace. Closing
   // the focused editor clears the selection and the parent panel returns.
   function syncFocusedObjectEditorWorkspace(){
-    const nodeSelected=selectedIsThoughtTrigger() || selectedIsCameraTrigger() || selectedIsLightNode();
+    const nodeSelected=selectedIsThoughtTrigger() || selectedIsCameraTrigger() || selectedIsLightNode() || selectedIsFadeNode();
     const focused = !!(editMode && nodeSelected && focusedNodeInspectorAllowed());
     document.body.classList.toggle('sidescroll-focused-object-editor', focused);
     if(thoughtEditorEl) thoughtEditorEl.classList.toggle('sidescroll-workspace-replacement', focused && selectedIsThoughtTrigger());
     if(cameraNodeEditorEl) cameraNodeEditorEl.classList.toggle('sidescroll-workspace-replacement', focused && selectedIsCameraTrigger());
     if(lightNodeEditorEl) lightNodeEditorEl.classList.toggle('sidescroll-workspace-replacement', focused && selectedIsLightNode());
+    if(fadeNodeEditorEl) fadeNodeEditorEl.classList.toggle('sidescroll-workspace-replacement', focused && selectedIsFadeNode());
   }
 
   function selectObject(obj, preserveCycle = false, options = {}) {
+    if (fadePicking) { // a Fade node is waiting for the object it should fade: the next other object tapped is it
+      const node = fadePicking;
+      if (!obj) fadePicking = null;
+      else if (obj !== node && !isEditorNodeObject(obj) && !obj.deleted) {
+        node.fadeNode = { ...(window.SideScrollFadeNode.clean(node.fadeNode) || window.SideScrollFadeNode.DEFAULT), target: String(obj.id) };
+        fadePicking = null;
+        recordObjectEdit(node);
+        obj = node;
+      } else if (obj === node || isEditorNodeObject(obj)) return syncFadeNodeEditor(); // tapping the node itself keeps waiting (tap again to cycle to what is behind it)
+    }
     if (socketPlacementPiece && obj !== socketPlacementPiece) socketPlacementPiece = null;
     const previousSelectedObject=selectedObject;
     selectedObject = obj && !obj.deleted ? obj : null;
@@ -15987,6 +16053,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       worldGroupId:(!puzzleInstance && worldGroupEditSession && worldGroupById(worldGroupEditSession.groupId)) ? worldGroupEditSession.groupId : null,
       wrap:false, puzzleInstanceId:puzzleInstance?.id || null, puzzleObjectId,
       thoughtText: info.defaultThoughtText || '', thoughtRadius: info.defaultThoughtRadius || 1.4, thoughtOnce: info.defaultThoughtOnce !== false,
+      ...(info.defaultFadeNode ? { fadeNode: window.SideScrollFadeNode?.clean(info.defaultFadeNode) } : {}),
       ...(info.defaultPointLight ? { pointLight: cleanPointLight(info.defaultPointLight) } : {}), cameraNodeRadius: info.defaultCameraRadius || 4.0, cameraNodeOffsetX: info.defaultCameraOffsetX || 0,
       cameraNodeOffsetY: info.defaultCameraOffsetY || 0, cameraNodeOffsetZ: info.defaultCameraOffsetZ || 0,
       cameraNodeCurveStart: cameraNodeCurveSetting(info.defaultCameraCurveStart), cameraNodeCurveEnd: cameraNodeCurveSetting(info.defaultCameraCurveEnd)
@@ -17178,6 +17245,26 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       ctx.restore();
     }
 
+    // Fade nodes: the reach circle, and a line to the object each one fades.
+    for(const obj of allSceneObjects()){
+      if(!obj || obj.deleted || obj.assetName!=='fade-node')continue;
+      const f=window.SideScrollFadeNode.clean(obj.fadeNode)||window.SideScrollFadeNode.DEFAULT;
+      const wy=objectFloorWorldY(obj)+(Number(obj.sy)||0)*0.5, nx=objectXNear(obj,camera.x);
+      const centre=projectWorldPoint(nx,wy,obj.z), edge=projectWorldPoint(nx+f.radius,wy,obj.z);
+      if(!centre||!edge)continue;
+      const r=Math.max(14,Math.abs(edge.x-centre.x)), sel=obj===selectedObject;
+      ctx.save();
+      ctx.strokeStyle=`rgba(159,224,255,${sel?.95:.45})`;ctx.fillStyle=`rgba(159,224,255,${sel?.08:.03})`;
+      ctx.lineWidth=sel?2.5:1.5;ctx.setLineDash([7,5]);
+      ctx.beginPath();ctx.arc(centre.x,centre.y,r,0,Math.PI*2);ctx.fill();ctx.stroke();
+      const target=fadeTargetOf(obj);
+      if(target){
+        const tx=objectXNear(target,camera.x), top=projectWorldPoint(tx,objectFloorWorldY(target)+(Number(target.sy)||0)*0.5,target.z);
+        if(top){ctx.setLineDash([3,5]);ctx.beginPath();ctx.moveTo(centre.x,centre.y);ctx.lineTo(top.x,top.y);ctx.stroke();ctx.setLineDash([]);ctx.beginPath();ctx.arc(top.x,top.y,5,0,Math.PI*2);ctx.fillStyle='rgba(159,224,255,.9)';ctx.fill();}
+      }
+      ctx.restore();
+    }
+
     // Camera Nodes are world-level authoring controls. They are invisible in
     // play, but the editor shows the trigger radius and the authored offsets.
     for(const obj of allSceneObjects()){
@@ -17988,6 +18075,15 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     surfaceY: (x, z) => walkSurfaceYAt(x, pathZ + z, character.y),
     y: () => character.y
   }) : null;
+  // Fade nodes (fade-node.js): ease a bound object's opacity as she comes near.
+  const fadeNodes = window.SideScrollFadeNode ? window.SideScrollFadeNode.create({
+    nodes: () => allSceneObjects().filter(o => o && !o.deleted && o.assetName === 'fade-node' && o.fadeNode)
+      .map(o => ({ id: String(o.id), x: o.x, z: Number(o.z) || 0, fade: o.fadeNode })),
+    playerX: () => camera.x + character.screenOffsetX,
+    playerZ: () => character.z ?? pathZ,
+    active: () => !editLocked() && !introLocked
+  }) : null;
+  window.SideScrollFadeAlpha = id => (fadeNodes ? fadeNodes.alphaFor(id) : 1); // test hook
   let collision3dGame = undefined, collision3dSyncFrame = -1;
   function collisionHullsFor(name) {
     if (collisionHullCache.has(name)) return collisionHullCache.get(name);
@@ -18261,7 +18357,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
 
   function drawObject(obj, view, extra = null) {
     if (obj.deleted || (obj.carried && !extra?.force)) return;
-    if (!extra?.force && (obj.assetName === 'thought-trigger' || obj.assetName === 'camera-trigger' || obj.assetName === 'light-node' || lightAssets.has(obj.assetName)) && (!editMode || puzzleTestMode)) return;
+    if (!extra?.force && (obj.assetName === 'thought-trigger' || obj.assetName === 'camera-trigger' || obj.assetName === 'light-node' || obj.assetName === 'fade-node' || lightAssets.has(obj.assetName)) && (!editMode || puzzleTestMode)) return;
     const baseDrawX = extra?.x ?? (obj.wrap ? wrapX(obj.x, camera.x) : obj.x);
     if (!extra?.force && !proceduralBiomeVisibleAt(obj, baseDrawX)) return;
     const visual = !extra?.force ? assetVisualTransform(obj.assetName,obj.assetState) : { offsetX:0, offsetY:0, rotationDeg:0 };
@@ -18313,7 +18409,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     if (art3d && objects3dGame()) { // a 3D object: its shapes at the copy's floor point, turn, mirror and height
       const k = drawSy / Objects3D.naturalHeight(art3d);
       objects3dGame().draw(art3d, mat4ModelRotated(modelX, drawY, drawZ, k, k, k, objectRotation, visualFlip), view,
-        { tint:tintFor(obj), opacity:obj.opacity ?? 1, highlight:editMode && obj === selectedObject ? 1 : 0, fogOff:!fogSettings.enabled || !!obj.noFog });
+        { tint:tintFor(obj), opacity:(obj.opacity ?? 1) * (fadeNodes ? fadeNodes.alphaFor(obj.id) : 1), highlight:editMode && obj === selectedObject ? 1 : 0, fogOff:!fogSettings.enabled || !!obj.noFog });
       return;
     }
     gl.uniformMatrix4fv(loc.model, false, objectRotation ? mat4ModelRotated(modelX, drawY, drawZ, drawSx, drawSy, drawSz, objectRotation, visualFlip) : mat4Model(modelX, drawY, drawZ, drawSx, drawSy, drawSz, visualFlip));
@@ -18333,7 +18429,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     // Keep the scene fully opaque in Edit mode. Transparency made overlapping
     // foliage impossible to read; selection is now communicated by a bright
     // tint + screen-space frame instead.
-    gl.uniform1f(loc.opacity, obj.opacity);
+    gl.uniform1f(loc.opacity, fadeNodes && !extra ? obj.opacity * fadeNodes.alphaFor(obj.id) : obj.opacity); // a Fade node may be easing this object out (fade-node.js)
     gl.uniform2f(loc.uvScale, extra?.uvScale?.[0] ?? obj.uvScale?.[0] ?? 1, extra?.uvScale?.[1] ?? obj.uvScale?.[1] ?? 1);
     gl.uniform2f(loc.uvOffset, extra?.uvOffset?.[0] ?? obj.uvOffset?.[0] ?? 0, extra?.uvOffset?.[1] ?? obj.uvOffset?.[1] ?? 0);
     gl.drawElements(gl.TRIANGLES, drawMesh.count, gl.UNSIGNED_SHORT, 0);
@@ -20657,7 +20753,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       const seen = new Set(), out = [];
       for (const group of editorAssetGroups) for (const item of group.items) {
         if (!group.imported && window.SideScrollProjectStyle?.woodlandArt() === false) continue; // project-style.js
-        if (seen.has(item.name) || !textures[item.name] || effectAssets.has(item.name) || item.name === 'thought-trigger' || item.name === 'camera-trigger' || item.name === 'light-node') continue;
+        if (seen.has(item.name) || !textures[item.name] || effectAssets.has(item.name) || item.name === 'thought-trigger' || item.name === 'camera-trigger' || item.name === 'light-node' || item.name === 'fade-node') continue;
         seen.add(item.name);
         out.push({ id: item.name, name: AssetLib?.get(item.name)?.label || title(item.label || item.name), group: title(group.title), held: held.has(item.name) });
       }
@@ -22490,6 +22586,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       if (Number.isFinite(wl.clampX)) camera.x = wl.clampX - character.screenOffsetX;
       character.z = pathZ + walkLines.view.z; // her layer: the line's depth, or the end she stepped off
     } else if (character.z !== pathZ) character.z = pathZ;
+    fadeNodes?.update(dt);
     const inPlaceWalk = !!(lineForce && lineForce.inPlace && !climbState);
     const cameraDelta = camera.x - previousCameraX;
     const isWalking = !climbState && (Math.abs(cameraDelta) > 0.0001 || inPlaceWalk);
@@ -24128,6 +24225,30 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     });
     input.addEventListener('change',()=>{if(selectedIsLightNode())recordObjectEdit(selectedObject);});
   }
+  // Fade node panel: sliders are live (fadeNodes reads obj.fadeNode each frame, so ▶ Play shows the feel at once);
+  // the change event records one Undo step.
+  bindEditorPress(fadeNodeCloseBtn,()=>{
+    fadePicking=null;
+    if(puzzleEditSession&&puzzleNodeInspectorOpen){puzzleNodeInspectorOpen=false;syncCameraNodeEditor();syncFocusedObjectEditorWorkspace();renderPuzzleWorkspaceV2({force:true});return;}
+    if(worldGroupEditSession&&worldGroupNodeInspectorOpen){worldGroupNodeInspectorOpen=false;syncCameraNodeEditor();syncFocusedObjectEditorWorkspace();renderWorldGroupEditor({force:true});return;}
+    selectObject(null);
+  });
+  bindEditorPress(fadeNodePickBtn,()=>{
+    if(!selectedIsFadeNode())return;
+    fadePicking=fadePicking===selectedObject?null:selectedObject;
+    syncFadeNodeEditor();
+  });
+  for(const [key,input] of Object.entries(fadeNodeInputs)){
+    if(!input)continue;
+    input.addEventListener('pointerdown',e=>e.stopPropagation(),{passive:true});
+    input.addEventListener('input',()=>{
+      if(!selectedIsFadeNode())return;
+      const f={...(window.SideScrollFadeNode.clean(selectedObject.fadeNode)||window.SideScrollFadeNode.DEFAULT),[key]:Number(input.value)};
+      selectedObject.fadeNode=window.SideScrollFadeNode.clean(f);
+      if(fadeNodeValues[key])fadeNodeValues[key].textContent=fadeNodeLabel(key,selectedObject.fadeNode[key]);
+    });
+    input.addEventListener('change',()=>{if(selectedIsFadeNode())recordObjectEdit(selectedObject);});
+  }
   const bindCameraNodeRange=(input,valueEl,key,min,max,decimals=1)=>{
     if(!input)return;
     input.addEventListener('pointerdown',e=>e.stopPropagation(),{passive:true});
@@ -25411,7 +25532,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
           } else if(hit){
             selectObject(hit,true);
             selectionCycleInfo=cycleInfoFor(selectedObject,candidates);
-            hintEl.textContent=candidates.length>1
+            hintEl.textContent=candidates.length>1&&selectionCycleInfo
               ? `Selected · tap the same spot again to cycle ${selectionCycleInfo.index+1}/${candidates.length}`
               : 'Selected · drag the asset to move · horizontal follows screen X · vertical controls depth';
             hintEl.classList.remove('hidden');

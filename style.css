@@ -16071,7 +16071,7 @@ html{
 }
 /* The dock: every panel you edit in sits in one place on the left. */
 body[data-game-id="game-16"] :is(#sidescroll-editor-palette,#sidescroll-transform-editor,#sidescroll-ground-line-editor,
-  #sidescroll-thought-editor,#sidescroll-camera-node-editor,#sidescroll-light-node-editor,#sidescroll-camera-editor,
+  #sidescroll-thought-editor,#sidescroll-camera-node-editor,#sidescroll-light-node-editor,#sidescroll-fade-node-editor,#sidescroll-camera-editor,
   #sidescroll-quick-nav-panel,#sidescroll-light-panel,#sidescroll-fog-panel,#sidescroll-post-panel,#sidescroll-looks-panel,
   #sidescroll-sound-panel).ss-docked:not([hidden]){
   position:fixed!important;left:var(--ss-edge-l)!important;right:auto!important;top:var(--ss-top)!important;
@@ -16080,13 +16080,13 @@ body[data-game-id="game-16"] :is(#sidescroll-editor-palette,#sidescroll-transfor
   z-index:1006!important;
 }
 body[data-game-id="game-16"] :is(#sidescroll-transform-editor,#sidescroll-ground-line-editor,#sidescroll-thought-editor,
-  #sidescroll-camera-node-editor,#sidescroll-light-node-editor,#sidescroll-camera-editor,#sidescroll-quick-nav-panel,
+  #sidescroll-camera-node-editor,#sidescroll-light-node-editor,#sidescroll-fade-node-editor,#sidescroll-camera-editor,#sidescroll-quick-nav-panel,
   #sidescroll-light-panel,#sidescroll-fog-panel,#sidescroll-post-panel,#sidescroll-looks-panel,#sidescroll-sound-panel).ss-docked:not([hidden]){
   overflow-x:hidden!important;overflow-y:auto!important;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;
   background:rgba(9,17,20,.96)!important;
 }
 body[data-game-id="game-16"] :is(#sidescroll-transform-editor,#sidescroll-thought-editor,#sidescroll-camera-node-editor,
-  #sidescroll-light-node-editor,#sidescroll-ground-line-editor).ss-docked p{display:block!important;}
+  #sidescroll-light-node-editor,#sidescroll-fade-node-editor,#sidescroll-ground-line-editor).ss-docked p{display:block!important;}
 body[data-game-id="game-16"] .ss-docked.ss-dock-top{z-index:1008!important;}
 /* The drawer is the bottom of the dock and has the dock's size. */
 body[data-game-id="game-16"]:not(.sidescroll-puzzle-testing) #sidescroll-puzzle-panel.sidescroll-editor-drawer:not(.sidescroll-drawer-collapsed){
@@ -16223,12 +16223,12 @@ body[data-game-id="game-16"].sidescroll-editing:not(.sidescroll-puzzle-testing) 
 /* Tucked dock (zones step 4): while placing or using the move pad the dock slides off the left edge
    (editor-layout.js `ss-dock-tucked`) and a tab brings it back. */
 body[data-game-id="game-16"] :is(#sidescroll-puzzle-panel,#sidescroll-editor-palette,#sidescroll-transform-editor,#sidescroll-ground-line-editor,
-  #sidescroll-thought-editor,#sidescroll-camera-node-editor,#sidescroll-light-node-editor,#sidescroll-camera-editor,#sidescroll-quick-nav-panel,
+  #sidescroll-thought-editor,#sidescroll-camera-node-editor,#sidescroll-light-node-editor,#sidescroll-fade-node-editor,#sidescroll-camera-editor,#sidescroll-quick-nav-panel,
   #sidescroll-light-panel,#sidescroll-fog-panel,#sidescroll-post-panel,#sidescroll-looks-panel,#sidescroll-sound-panel){
   transition:left .22s ease, opacity .22s ease, width .2s ease!important;
 }
 body[data-game-id="game-16"].ss-dock-tucked.ss-dock-tucked.ss-dock-tucked.ss-dock-tucked :is(#sidescroll-puzzle-panel,#sidescroll-editor-palette,#sidescroll-transform-editor,#sidescroll-ground-line-editor,
-  #sidescroll-thought-editor,#sidescroll-camera-node-editor,#sidescroll-light-node-editor,#sidescroll-camera-editor,#sidescroll-quick-nav-panel,
+  #sidescroll-thought-editor,#sidescroll-camera-node-editor,#sidescroll-light-node-editor,#sidescroll-fade-node-editor,#sidescroll-camera-editor,#sidescroll-quick-nav-panel,
   #sidescroll-light-panel,#sidescroll-fog-panel,#sidescroll-post-panel,#sidescroll-looks-panel,#sidescroll-sound-panel){
   left:calc(-1 * var(--ss-dock-w) - 24px)!important;opacity:0!important;pointer-events:none!important;
 }
@@ -16671,3 +16671,7 @@ body[data-game-id="game-16"] #sidescroll-front-ground details>:not(summary){marg
 body[data-game-id="game-16"] #sidescroll-front-ground small{display:block;margin-top:6px;margin-bottom:2px;font-size:9px;line-height:1.35;opacity:.82;}
 body[data-game-id="game-16"] #sidescroll-front-ground [data-help-anchor]{display:flex;align-items:center;gap:6px;}
 body[data-game-id="game-16"] #sidescroll-front-ground .sidescroll-section-wide{margin:8px;width:calc(100% - 16px);}
+
+/* Fade node panel: its Pick / Clear button. */
+body[data-game-id="game-16"] .sidescroll-fade-node-button{width:100%;min-height:31px;margin:4px 0 6px;border:1px solid rgba(121,241,223,.22);border-radius:9px;background:rgba(83,146,135,.18);color:#e9fff9;font-size:10px;font-weight:850;}
+body[data-game-id="game-16"] .sidescroll-fade-node-button[aria-pressed="true"]{background:rgba(121,241,223,.38);color:#06201c;}

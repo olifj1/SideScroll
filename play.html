@@ -820,6 +820,21 @@
           <p>Changes show straight away. The light reaches as far as the dashed circle and fades to nothing at its edge. Lights are invisible in play.</p>
         </div>
 
+        <div class="sidescroll-thought-editor sidescroll-light-node-editor sidescroll-fade-node-editor" id="sidescroll-fade-node-editor" hidden aria-label="Fade editor">
+          <div class="sidescroll-thought-head">
+            <span><small>WORLD NODE</small><strong>FADE</strong></span>
+            <button id="sidescroll-fade-node-close" type="button" aria-label="Close fade editor">×</button>
+          </div>
+          <p id="sidescroll-fade-node-target">No object yet.</p>
+          <button id="sidescroll-fade-node-pick" type="button" class="sidescroll-fade-node-button">Pick object</button>
+          <label class="sidescroll-thought-radius-label"><span>RADIUS <b id="sidescroll-fade-node-radius-value">4.0 m</b></span><input id="sidescroll-fade-node-radius" type="range" min="0.5" max="20" step="0.1" value="4"></label>
+          <label class="sidescroll-thought-radius-label"><span>OPACITY INSIDE <b id="sidescroll-fade-node-min-value">0.15</b></span><input id="sidescroll-fade-node-min" type="range" min="0" max="1" step="0.01" value="0.15"></label>
+          <label class="sidescroll-thought-radius-label"><span>OPACITY OUTSIDE <b id="sidescroll-fade-node-max-value">1.00</b></span><input id="sidescroll-fade-node-max" type="range" min="0" max="1" step="0.01" value="1"></label>
+          <label class="sidescroll-thought-radius-label"><span>EASE IN <b id="sidescroll-fade-node-easein-value">0.40 s</b></span><input id="sidescroll-fade-node-easein" type="range" min="0" max="5" step="0.05" value="0.4"></label>
+          <label class="sidescroll-thought-radius-label"><span>EASE OUT <b id="sidescroll-fade-node-easeout-value">0.60 s</b></span><input id="sidescroll-fade-node-easeout" type="range" min="0" max="5" step="0.05" value="0.6"></label>
+          <p>Fades the object you pick as the player comes within the dashed circle (across and in depth), and brings it back as she leaves. Tune it by feel: press ▶ Play and walk in and out. Invisible in play.</p>
+        </div>
+
         <div class="sidescroll-thought-editor" id="sidescroll-camera-node-editor" hidden aria-label="Camera node editor">
           <div class="sidescroll-thought-head">
             <span><small>WORLD NODE</small><strong>CAMERA NODE</strong></span>
@@ -916,6 +931,7 @@
   <script src="walking-lines.js?v=1.1.186"></script>
   <script src="walking-lines-game.js?v=1.1.186"></script>
   <script src="route-hint.js?v=1.1.186"></script>
+  <script src="fade-node.js?v=1.1.186"></script>
   <script src="sidescroll.js?v=1.1.186"></script>
   <script src="editor-help.js?v=1.1.181"></script>
   <script src="logic-editor-kit.js?v=1.1.162"></script>

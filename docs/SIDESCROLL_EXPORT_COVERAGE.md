@@ -160,6 +160,7 @@
 
 ## 25 November 2026 — Point lights slider
 - `sidescroll.render.light.v1` and each look's `light` gain `points` (0–2, scale for every point light); absent = 1. No migration.
+- A fade node is the built-in `fade-node` placed in the game editor; each copy saves `fadeNode: {target, radius, min, max, easeIn, easeOut}` on its object record (carried by `pointLightField`). No new storage key.
 
 ## 25 November 2026 — Point lights
 - A light is the built-in `light-node` placed in the game editor; each placed copy saves `pointLight: {color, strength, radius, flicker, flickerSpeed}` in its scene / puzzle / World Group object record (only Light nodes carry the field). No new key or migration; published, exported and backed up with the scene, puzzles and groups.
