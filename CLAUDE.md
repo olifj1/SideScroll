@@ -883,7 +883,7 @@ knots at the ends, so it is smooth across section lines) is added in
 `terrainLayerElevationAt` / `terrainPathElevationAt`, so meshes, collision and footing follow. Panel *Detail · Sculpt this
 section* (`syncTerrainDetailUi` from `updateTerrainSectionUi`, profile canvas `drawTerrainDetailCanvas`, drag = one
 `beginEditorTransaction` / `commitEditorTransaction`; `setTerrainSectionDetail` keeps terrain-bound objects' footing;
-`resampleTerrainDetail` when the steps change). **Flat effects:** `SHADERS[s].flat` (`water`, `Effects.isFlat`) — `drawObject`
+`resampleTerrainDetail` when the steps change). **Flat ground** (18 Dec, `terrainFlatGround`, terrain key field `flatGround` only when on, Depth layers → *Flat ground*, `setTerrainFlatGround` re-anchors terrain-bound objects): `terrainLayerElevationAt` gives every layer the Path's height, `pathProfileHeight` = `PATH_TOP_RISE` at any depth, the path strip has no sloped edges, ground bands are lifted to just under it (`FLAT_BAND_LIFT`) and the render-only layer offsets are 0 (`visualLayerOffset`). Off = unchanged. **Flat effects:** `SHADERS[s].flat` (`water`, `Effects.isFlat`) — `drawObject`
 draws such a copy with `flatPlaneMesh()` (width sx × depth sy, at its y), not standing up.
 
 **World Lab sequences and player start:** the SEQUENCES track (`renderSequences`,
