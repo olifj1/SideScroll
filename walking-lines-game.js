@@ -26,7 +26,7 @@
   const KEY = 'sidescroll.walking-lines.v1';
   const LAYER_MATCH = 0.6;     // metres: a pad is on her layer when its line end is this close in depth
   const MIN_SPEED_SCALE = 0.3; // a line almost straight back still moves her across the screen at least this fast
-  const JOIN_M = 0.8;          // metres of walking over which a switch onto a line eases in her turn (and any small depth gap); her speed is never eased
+  const JOIN_M = 0.25;         // metres of walking over which a switch onto a line eases in her turn (and any small depth gap); her speed is never eased
   const num = (v, d = 0) => Number.isFinite(Number(v)) ? Number(v) : d;
   const r3 = v => Math.round(v * 1000) / 1000;
   // A point; an anchor of a curve may also carry a smooth Bezier handle (hx, hy, hz: the offset to its next control point).
