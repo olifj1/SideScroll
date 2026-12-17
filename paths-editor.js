@@ -135,7 +135,7 @@
     else if (!bag().pads.length) out.push(help('No pads yet.'));
     for (const p of bag().pads) {
       const l = lineById(p.line);
-      out.push(btn(`${p.label} · x ${r2(p.x)} → ${l ? lineName(l) : '?'}`, () => go('pad', p.id), 'sidescroll-story-listbtn'));
+      out.push(btn(`${p.auto ? '⇢ by itself' : p.label} · x ${r2(p.x)} → ${l ? lineName(l) : '?'}`, () => go('pad', p.id), 'sidescroll-story-listbtn'));
     }
     return out;
   }
@@ -238,6 +238,10 @@
           const p = { id: newId('wp'), label: l.label || 'Go', x: r2(l.from.x), half: 0.8, line: l.id, end: 'from' };
           bag().pads.push(p); save(false); go('pad', p.id);
         }),
+        btn('Add a pad at its end', () => {
+          const p = { id: newId('wp'), label: l.label || 'Go', x: r2(l.to.x), half: 0.8, line: l.id, end: 'to' };
+          bag().pads.push(p); save(false); go('pad', p.id);
+        }),
         btn('Delete line', () => {
           const n = bag().pads.filter(p => p.line === l.id).length;
           if (!window.confirm(`Delete ${lineName(l)}${n ? ` and its ${n} pad${n === 1 ? '' : 's'}` : ''}?`)) return;
@@ -255,7 +259,9 @@
     endSel.addEventListener('change', () => { p.end = endSel.value; save(); });
     return [
       btn('‹ Back', () => go('list')),
-      field('Action button says', text(p.label, 24, v => { p.label = v || 'Go'; save(false); }, 'Go in')),
+      check('Takes her on by itself when she walks into it (no button)', !!p.auto, v => { if (v) p.auto = true; else delete p.auto; save(); }),
+      p.auto ? help('She is taken onto the line as she walks into the pad, wherever she comes from on its layer — e.g. coming out of a house, she follows the garden path back to the road. Stepping off the line onto the pad does not take her straight back: she has to walk out of it first.')
+        : field('Action button says', text(p.label, 24, v => { p.label = v || 'Go'; save(false); }, 'Go in')),
       field('Puts her on', sel),
       field('At its', endSel),
       (() => { const l = lineById(p.line); return l ? help(`This pad is on the layer at depth ${r2(l[p.end].z || 0)} m (where that end is): it only works while she is at that depth.`) : null; })(),
@@ -343,7 +349,7 @@
         const open = openOwner && view.page === 'pad' && view.id === p.id;
         ctx.strokeStyle = open ? '#9ff0c8' : 'rgba(159,240,200,.8)'; ctx.lineWidth = open ? 6 : 4;
         ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
-        tag(`▣ ${p.label}`, (a.x + b.x) / 2, a.y - 4, '#d9ffec');
+        tag(p.auto ? '⇢ by itself' : `▣ ${p.label}`, (a.x + b.x) / 2, a.y - 4, '#d9ffec');
       }
       ctx.globalAlpha = 1;
     };
