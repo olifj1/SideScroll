@@ -22161,7 +22161,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
             // Under and in front of a piece: the near ground, kept below its lowest point (no hole under a sunken road)
             // and run 0.6 m under its neighbours (no hole seen at the step where they meet).
             const backZ = piece ? -pathBandEdge : band.backZ, deep = band.frontZ - backZ;
-            const drop = piece ? Rig.clamp(TERRAIN_GROUND_BAND_Y_OFFSET + TERRAIN_VISUAL_LAYER_OFFSETS.near - PATH_TOP_RISE - (piece.bottom - 0.02), 0, 0.5) : 0;
+            const drop = piece ? Rig.clamp(TERRAIN_GROUND_BAND_Y_OFFSET + FLAT_BAND_LIFT() + visualLayerOffset('near') - PATH_TOP_RISE - (piece.bottom - 0.02), 0, 0.5) : 0;
             if (piece) { a -= 0.6; b += 0.6; }
             if (deep <= 0.01) continue;
             const whole = a === segMin && b === segMax;
