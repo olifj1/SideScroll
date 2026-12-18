@@ -66,19 +66,32 @@
     c.drawImage(img, m, m, w, h); // the picture itself is cut out: only the ring is left
     Object.assign(entry, { state: 'ready', canvas: ring, w, h, m });
   }
+  const pictures = new Map(); // asset → {state 'loading'|'ready'|'none', img}: loaded once, whatever the colour
+  function pictureFor(asset, urlPromise) {
+    let pic = pictures.get(asset);
+    if (pic) return pic;
+    pic = { state: 'loading', img: null };
+    pictures.set(asset, pic);
+    Promise.resolve(urlPromise).then(url => {
+      if (!url) { pic.state = 'none'; return; }
+      const img = new Image();
+      img.onload = () => { pic.img = img; pic.state = 'ready'; };
+      img.onerror = () => { pic.state = 'none'; };
+      img.src = url;
+    }).catch(() => { pic.state = 'none'; });
+    return pic;
+  }
+  // The ring for this picture in this colour: built the moment the picture is there (a colour change rebuilds it at once).
   function ringFor(asset, urlPromise, colour) {
+    const pic = pictureFor(asset, urlPromise);
+    if (pic.state !== 'ready') return { state: pic.state };
     const key = `${asset}|${colour}`;
     let entry = rings.get(key);
-    if (entry) return entry;
-    entry = { state: 'loading' };
-    rings.set(key, entry);
-    Promise.resolve(urlPromise).then(url => {
-      if (!url) { entry.state = 'none'; return; }
-      const img = new Image();
-      img.onload = () => { try { buildRing(entry, img, colour); } catch (_) { entry.state = 'none'; } };
-      img.onerror = () => { entry.state = 'none'; };
-      img.src = url;
-    }).catch(() => { entry.state = 'none'; });
+    if (!entry) {
+      entry = { state: 'none' };
+      try { buildRing(entry, pic.img, colour); } catch (_) { entry.state = 'none'; }
+      rings.set(key, entry);
+    }
     return entry;
   }
 
@@ -106,8 +119,8 @@
       ctx.translate(b.left + b.width / 2, 0);
       if (spec.flip) ctx.scale(-1, 1);
       ctx.drawImage(ring.canvas, -b.width / 2 - m, b.top - m, ring.canvas.width * k, ring.canvas.height * k);
-    } else {
-      // No picture to trace yet (or none, e.g. an effect): a rounded box round it.
+    } else if (ring.state === 'none') {
+      // No picture to trace (e.g. an effect): a rounded box round it. (While the picture is still loading, nothing: no flash.)
       ctx.strokeStyle = colour;
       ctx.lineWidth = 4;
       ctx.setLineDash([10, 6]);
