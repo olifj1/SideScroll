@@ -72,6 +72,21 @@
     const a = rgb(item.colour), b = item.part && item.part.shape !== 'model' ? rgb(item.part.colour) : [1, 1, 1];
     return [0, 1, 2].map(k => Math.max(0.02, Math.min(0.95, a[k] * b[k])));
   }
+  // A model's picture, shrunk to at most 128 px, so a bounce can pick up its colours.
+  const texCache = new Map();
+  async function textureOf(ref) {
+    if (!ref || ref.kind !== 'model-image' || !window.SideScrollModels3D) return null;
+    const key = (ref.model.id || ref.model.file || '') + '#' + ref.index;
+    if (texCache.has(key)) return texCache.get(key);
+    let out = null;
+    try {
+      const img = new Image(); img.src = await window.SideScrollModels3D.imageUrl(ref.model, ref.index); await img.decode();
+      const k = Math.min(1, 128 / Math.max(img.naturalWidth, img.naturalHeight)), w = Math.max(1, Math.round(img.naturalWidth * k)), h = Math.max(1, Math.round(img.naturalHeight * k));
+      const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0, w, h);
+      out = { w, h, data: x.getImageData(0, 0, w, h).data };
+    } catch (e) { out = null; }
+    texCache.set(key, out); return out;
+  }
   const hexRgb = h => [1, 3, 5].map(k => parseInt(h.slice(k, k + 2), 16) / 255);
 
   const QUALITY = [[8, 24, 16], [32, 64, 48], [96, 192, 128]]; // shadow, occlusion and bounce rays per texel
@@ -86,7 +101,14 @@
     running = true; cancelled = false; $('ll-bake').disabled = true; $('ll-bake-cancel').hidden = false;
     const status = $('ll-bake-status');
     try {
-      const all = H.items(), occluders = all.concat(H.casterItems()).filter(i => !i.cut).map(i => ({ positions: i.mesh.positions, indices: i.mesh.indices, matrix: i.matrix, albedo: albedoOf(i) }));
+      const all = H.items(), occluders = [];
+      status.textContent = 'Reading surface colours…';
+      for (const i of all.concat(H.casterItems()).filter(i => !i.cut)) {
+        const oc = { positions: i.mesh.positions, indices: i.mesh.indices, matrix: i.matrix, albedo: albedoOf(i) };
+        const tex = await textureOf(i.image); if (tex && i.mesh.uvs) { oc.tex = tex; oc.uvs = i.mesh.uvs; }
+        if (i.mesh.colours) { oc.colourSize = 3; oc.colours = i.linear ? i.mesh.colours.map(c => Math.pow(Math.max(0, c), 1 / 2.2)) : i.mesh.colours; }
+        occluders.push(oc);
+      }
       const size = Number($('ll-bake-size').value) || 256, aoStrength = Number($('ll-ao').value), exposure = Number($('ll-expo').value);
       const [shadowSamples, aoSamples, giSamples] = QUALITY[Number($('ll-bake-q').value)] || QUALITY[1];
       const parts = partsChosen();

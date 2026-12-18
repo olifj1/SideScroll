@@ -77,6 +77,15 @@ ok('bottom row is the front edge', sp.pos[(15 * 16) * 3 + 2] > 2.7);
   const aoTint = await B.bake({ receivers: [floor], occluders: [floor, crate], setup: aoSet, size: 32, aoSamples: 48, aoRadius: 3, giSamples: 0, aoColour: [0.6, 0.3, 0.7], parts: { direct: false, ambient: true, ao: true, gi: false } });
   const nearC = (Math.floor(0 / 6 * 32 + 16) + 16 * 32) * 3 + 0; const k2 = (16 * 32 + 22) * 3;
   ok('occlusion colour tints the dark corners', aoTint.light[k2 + 2] > aoPlain.light[k2 + 2] + 0.05 && aoTint.light[k2 + 1] < aoTint.light[k2 + 2], `${aoPlain.light[k2 + 2]} → ${aoTint.light[k2 + 2]}`); void nearC;
+  // Bounce with a picture: a wall textured half red / half blue (uv), bounce colour follows the picture.
+  const T = { w: 2, h: 1, data: new Uint8ClampedArray([255, 0, 0, 255, 0, 0, 255, 255]) };
+  const tw = { positions: wall.positions, indices: wall.indices, albedo: [1, 1, 1], tex: T, uvs: new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]) };
+  const gt = await B.bake({ receivers: [floor], occluders: [flr, tw], setup: gset, size: 32, shadowSamples: 1, aoSamples: 0, giSamples: 96, parts: { direct: false, ambient: false, ao: false, gi: true } });
+  const kl = (Math.floor((-2.5 + 3) / 6 * 0 + 0) , (Math.floor((-0.8 + 3) / 6 * 32) * 32 + Math.floor((-2 + 3) / 6 * 32)) * 3), kr = (Math.floor((-0.8 + 3) / 6 * 32) * 32 + Math.floor((2 + 3) / 6 * 32)) * 3;
+  ok('bounce picks up the wall picture: red on one side, blue on the other', gt.light[kl] > gt.light[kl + 2] * 2 && gt.light[kr + 2] > gt.light[kr] * 2, JSON.stringify([[gt.light[kl], gt.light[kl + 2]], [gt.light[kr], gt.light[kr + 2]]]));
+  // Ambient fill alone must not make a bounce.
+  const amb = await B.bake({ receivers: [floor], occluders: [flr, wall], setup: { ...gset, lights: [] }, size: 32, shadowSamples: 1, aoSamples: 0, giSamples: 32, parts: { direct: false, ambient: false, ao: false, gi: true } });
+  ok('no lights, no bounce', amb.light[(10 * 32 + 16) * 3] === 0);
   console.log(`${passed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);
 })();
