@@ -65,6 +65,7 @@ const CORE_SHELL = [
   "./asset-library.js",
   "./builtin-assets.js",
   "./asset-interactions.js",
+  "./interact-reach.js",
   "./editor-help.js",
   "./logic-editor-kit.js",
   "./story-flow.js",

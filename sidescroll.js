@@ -809,7 +809,7 @@
   const editorSocketBtn = document.getElementById('sidescroll-editor-socket');
   const editorSocketClearBtn = document.getElementById('sidescroll-editor-socket-clear');
   const editorDeleteBtn = document.getElementById('sidescroll-editor-delete');
-  const editorUiElements = () => [puzzlePanel, editorPalette, editorControls, transformEditor, groundLineEditor, thoughtEditorEl, cameraNodeEditorEl, lightNodeEditorEl, fadeNodeEditorEl, playerStartEl, cameraEditorPanel, quickNavPanel, stageMenuPanel, soundPanel, sectionPanel, fogPanel, postPanel, document.getElementById('sidescroll-light-panel'), inventoryPanel].filter(el => el && !el.hidden);
+  const editorUiElements = () => [puzzlePanel, editorPalette, editorControls, transformEditor, groundLineEditor, thoughtEditorEl, cameraNodeEditorEl, lightNodeEditorEl, fadeNodeEditorEl, playerStartEl, cameraEditorPanel, quickNavPanel, stageMenuPanel, soundPanel, sectionPanel, fogPanel, postPanel, document.getElementById('sidescroll-light-panel'), document.getElementById('sidescroll-reach-panel'), inventoryPanel].filter(el => el && !el.hidden);
 
   function pointInsideElement(el, clientX, clientY) {
     if (!el || el.hidden) return false;
@@ -17042,8 +17042,23 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     ctx.restore();
   }
 
+  // While Menu → Reach is open: a cross on the floor where Inspect / Pick up look from.
+  function drawReachGuide(ctx) {
+    const panel = reachPanelEl;
+    if (!Reach || !panel || panel.hidden) return;
+    const x = Reach.reachX(camera.x + character.screenOffsetX, character.lastFacing), z = character.z ?? pathZ;
+    const feet = (Number(character.y) || 0) + 0.03; // her feet's height: the cross is on her floor
+    const p = projectWorldPoint(x, feet, z), me = projectWorldPoint(camera.x + character.screenOffsetX, feet, z);
+    if (!p) return;
+    ctx.save();
+    ctx.strokeStyle = Reach.get().colour; ctx.fillStyle = 'rgba(9,17,20,.55)'; ctx.lineWidth = 3;
+    if (me && Math.abs(me.x - p.x) > 4) { ctx.setLineDash([5, 5]); ctx.beginPath(); ctx.moveTo(me.x, me.y); ctx.lineTo(p.x, p.y); ctx.stroke(); ctx.setLineDash([]); }
+    ctx.beginPath(); ctx.arc(p.x, p.y, 13, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(p.x - 20, p.y); ctx.lineTo(p.x + 20, p.y); ctx.moveTo(p.x, p.y - 20); ctx.lineTo(p.x, p.y + 20); ctx.stroke();
+    ctx.restore();
+  }
   function drawPlayerInteractionHints(ctx) {
-    if (!playerHintsEnabled || editMode || puzzleTestMode && false) return;
+    if (!playerHintsEnabled || (editMode && !editorPlayTest)) return; // also in the editor's ▶ Play, so the highlight can be tuned there
     ctx.save();
     const dot = (point, strong=false) => {
       if (!point) return;
@@ -17066,7 +17081,13 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
 
     if (!carriedObject && !interactionState && !contextHintObject) {
       const inspectable = nearestInspectable();
-      if (inspectable) dot(projectWorldPoint(inspectable.x, inspectable.y, inspectable.z), true);
+      if (inspectable) {
+        // A whole-object outline for a placed copy (Menu → Reach → Highlight), else the dot.
+        const b = Reach && Reach.get().style === 'outline' && inspectable.obj ? objectScreenBounds(inspectable.obj) : null;
+        if (!(b && Reach.outline(ctx, { asset: inspectable.asset, url: assetPictureUrl(inspectable.asset), bounds: b, flip: !!inspectable.obj.flip, now: performance.now() }))) {
+          dot(projectWorldPoint(inspectable.x, inspectable.y, inspectable.z), true);
+        }
+      }
     }
 
     if (!carriedObject && !interactionState && !climbState) {
@@ -17284,6 +17305,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     ctx.clearRect(0, 0, w, h);
     if (collisionDebugView) drawCollisionDebugOverlay(ctx);
     drawPlayerInteractionHints(ctx);
+    drawReachGuide(ctx);
     if (routeHint && !editLocked()) routeHint.draw(ctx);
     drawTerrainSectionOverlay(ctx);
     drawTerrainSurfaceOverlay(ctx);
@@ -21555,6 +21577,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   // Any placed copy of an asset with an action, or a visible sequence object, shows
   // the dot when the player is near; Action opens the Inspect view (title, text and,
   // with Show large, the picture big on screen). Inspecting holds the player still.
+  const Reach = window.SideScrollReach || null; // interact-reach.js
   const INSPECT_REACH = 0.45, INSPECT_DEPTH = 2.5; // metres beyond the player's body; how far off the path
   const assetHasAction = name => !!(assetInspect(name) || assetCollect(name) || assetWear(name) || assetHold(name));
   // The nearest thing the player can inspect or pick up: {asset, x, y, z, obj?} for a
@@ -21569,7 +21592,8 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   // The nearest thing in reach whose asset passes `test`: placed copies, sequence objects, props
   // story characters left, and things the player put down.
   function nearestTargetWhere(test) {
-    const px = camera.x + character.screenOffsetX, reach = colliderWorld().radius + INSPECT_REACH;
+    // Measured from the reach point (Menu → Reach: on her, or ahead of / behind her), not always her middle.
+    const px = Reach ? Reach.reachX(camera.x + character.screenOffsetX, character.lastFacing) : camera.x + character.screenOffsetX, reach = colliderWorld().radius + INSPECT_REACH;
     let best = null, bestD = Infinity;
     const consider = (target, halfWidth) => {
       if (Math.abs((target.z ?? pathZ) - (character.z ?? pathZ)) > INSPECT_DEPTH) return; // her own depth: on a shop layer, things there are in reach
@@ -23242,7 +23266,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     lightBtn.setAttribute('aria-expanded', String(open));
     if (open) {
       setStageMenuOpen(false); setTerrainSectionPanelOpen(false); setFogPanelOpen(false); setPostPanelOpen(false);
-      setSoundPanelOpen(false); setLooksPanelOpen(false); syncLookUi(); syncLightUi();
+      setSoundPanelOpen(false); setLooksPanelOpen(false); setReachPanelOpen?.(false); syncLookUi(); syncLightUi();
     }
   }
   bindEditorPress(lightBtn, () => setLightPanelOpen(lightPanel?.hidden !== false));
@@ -23254,6 +23278,22 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     lightSettings.strength = DEFAULT_LIGHT.strength; lightSettings.points = DEFAULT_LIGHT.points; lightSettings.color.splice(0, 3, ...DEFAULT_LIGHT.color);
     saveLightSettings(); syncLightUi();
   });
+  // ---- Reach panel (Menu → Reach): where Inspect / Pick up look from, and how the thing is shown ------
+  var reachBtn = document.getElementById('sidescroll-reach');
+  var reachPanelEl = document.getElementById('sidescroll-reach-panel');
+  const reachUi = Reach?.bind(reachPanelEl);
+  function setReachPanelOpen(open) {
+    if (!reachPanelEl || !reachBtn) return;
+    reachPanelEl.hidden = !open;
+    reachBtn.setAttribute('aria-expanded', String(open));
+    if (open) {
+      setStageMenuOpen(false); setTerrainSectionPanelOpen(false); setFogPanelOpen(false); setPostPanelOpen(false);
+      setSoundPanelOpen(false); setLooksPanelOpen(false); setLightPanelOpen(false); reachUi?.sync();
+    }
+  }
+  if (PLAYER_MODE && reachBtn) reachBtn.hidden = true; // authoring only
+  bindEditorPress(reachBtn, () => setReachPanelOpen(reachPanelEl?.hidden !== false));
+  bindEditorPress(document.getElementById('sidescroll-reach-close'), () => setReachPanelOpen(false));
   // The active 3D character's ground shadow settings (shadow-panel.js), shown in this panel.
   shadowPanel = window.SideScrollShadowPanel?.create({
     root: document.getElementById('sidescroll-shadow-settings'),

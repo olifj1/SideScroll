@@ -16072,7 +16072,7 @@ html{
 /* The dock: every panel you edit in sits in one place on the left. */
 body[data-game-id="game-16"] :is(#sidescroll-editor-palette,#sidescroll-transform-editor,#sidescroll-ground-line-editor,
   #sidescroll-thought-editor,#sidescroll-camera-node-editor,#sidescroll-light-node-editor,#sidescroll-fade-node-editor,#sidescroll-player-start-editor,#sidescroll-camera-editor,
-  #sidescroll-quick-nav-panel,#sidescroll-light-panel,#sidescroll-fog-panel,#sidescroll-post-panel,#sidescroll-looks-panel,
+  #sidescroll-quick-nav-panel,#sidescroll-light-panel,#sidescroll-reach-panel,#sidescroll-fog-panel,#sidescroll-post-panel,#sidescroll-looks-panel,
   #sidescroll-sound-panel).ss-docked:not([hidden]){
   position:fixed!important;left:var(--ss-edge-l)!important;right:auto!important;top:var(--ss-top)!important;
   bottom:var(--ss-edge-b)!important;width:var(--ss-dock-w)!important;max-width:none!important;height:auto!important;
@@ -16081,7 +16081,7 @@ body[data-game-id="game-16"] :is(#sidescroll-editor-palette,#sidescroll-transfor
 }
 body[data-game-id="game-16"] :is(#sidescroll-transform-editor,#sidescroll-ground-line-editor,#sidescroll-thought-editor,
   #sidescroll-camera-node-editor,#sidescroll-light-node-editor,#sidescroll-fade-node-editor,#sidescroll-player-start-editor,#sidescroll-camera-editor,#sidescroll-quick-nav-panel,
-  #sidescroll-light-panel,#sidescroll-fog-panel,#sidescroll-post-panel,#sidescroll-looks-panel,#sidescroll-sound-panel).ss-docked:not([hidden]){
+  #sidescroll-light-panel,#sidescroll-reach-panel,#sidescroll-fog-panel,#sidescroll-post-panel,#sidescroll-looks-panel,#sidescroll-sound-panel).ss-docked:not([hidden]){
   overflow-x:hidden!important;overflow-y:auto!important;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;
   background:rgba(9,17,20,.96)!important;
 }
