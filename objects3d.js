@@ -39,7 +39,8 @@
   function cleanModelPart(p) {
     const model = cleanModel(p.model);
     if (!model) return null;
-    return {
+    const lightmap = S.cleanTexture(p.lightmap);
+    const out = {
       id: /^pt-[a-z0-9-]{3,40}$/.test(String(p.id)) ? String(p.id) : S.newPartId(),
       name: String(p.name ?? '').replace(/\s+/g, ' ').trim().slice(0, 40) || 'Model',
       shape: 'model', model, colour: COLOUR.test(String(p.colour)) ? String(p.colour).toLowerCase() : '#ffffff',
@@ -51,6 +52,9 @@
       ox: num(p.ox, 0, -1e4, 1e4), oy: num(p.oy, 0, -1e4, 1e4), oz: num(p.oz, 0, -1e4, 1e4),
       tris: Math.round(num(p.tris, 0, 0, 1e8))
     };
+    // A baked light map (Light Lab): a picture laid out by the model's second UV set; strength 0 = off … 1 = as baked.
+    if (lightmap) { out.lightmap = lightmap; out.lightmapStrength = num(p.lightmapStrength, 1, 0, 1); }
+    return out;
   }
   // A new part for a model, from models3d.js summary(): standing on the object's floor point.
   function modelPart(ref, name, info) {
@@ -155,6 +159,7 @@
       for (const nd of X.sceneryNodes(model)) {
         const matrix = M.mul(base, nd.world);
         nd.prims.forEach((prim, i) => out.push({ part: p, key: `M${p.id}:${nd.index}:${i}`, mesh: prim.mesh, mirrored: c > 0, matrix,
+          ...(p.lightmap && prim.mesh.uvs2 && c === 0 ? { lightmap: p.lightmap, lightmapStrength: p.lightmapStrength ?? 1 } : {}),
           colour: prim.colour, linear: true, cut: prim.cut || 0,
           image: prim.image >= 0 ? { kind: 'model-image', model: p.model, index: prim.image, repeat: !!prim.repeat } : null }));
       }

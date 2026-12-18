@@ -109,6 +109,9 @@
       let normals = p.attributes.NORMAL != null ? accessor(p.attributes.NORMAL) : null;
       if (!normals) normals = smoothNormals(pos, indices);
       const uv = p.attributes.TEXCOORD_0 != null ? accessor(p.attributes.TEXCOORD_0) : new Float32Array(n * 2);
+      // A second UV set (TEXCOORD_1) is where a baked light map is laid out (Light Lab); glTF's v runs down the picture here too.
+      let uv2 = null;
+      if (p.attributes.TEXCOORD_1 != null) { uv2 = Float32Array.from(accessor(p.attributes.TEXCOORD_1)); for (let k = 1; k < uv2.length; k += 2) uv2[k] = 1 - uv2[k]; }
       const mat = material(p.material);
       // A picture scaled, turned or moved on the model (Blender's Mapping node) is worked into the UVs.
       if (mat.transform) {
@@ -129,7 +132,7 @@
         colours = new Float32Array(n * 3);
         for (let k = 0; k < n; k++) for (let c = 0; c < 3; c++) colours[k * 3 + c] = raw[k * size + c];
       }
-      return { mesh: { positions: pos, normals, uvs: uv, indices, ...(colours ? { colours } : {}) }, colour: mat.colour, image: mat.image, cut: mat.cut, repeat };
+      return { mesh: { positions: pos, normals, uvs: uv, indices, ...(colours ? { colours } : {}), ...(uv2 && uv2.length === n * 2 ? { uvs2: uv2 } : {}) }, colour: mat.colour, image: mat.image, cut: mat.cut, repeat };
     }
     // Node world matrices from the scene's roots.
     const nodes = json.nodes || [];
@@ -223,9 +226,10 @@
   // What is drawn, in glTF space (Y up, front at +Z): its box in metres, triangle count and collision shapes.
   function summary(model) {
     const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
-    let triangles = 0;
+    let triangles = 0, uv2 = false;
     for (const nd of sceneryNodes(model)) {
       for (const prim of nd.prims) {
+        if (prim.mesh.uvs2) uv2 = true;
         const P = prim.mesh.positions;
         triangles += prim.mesh.indices.length / 3;
         for (let i = 0; i < P.length; i += 3) {
@@ -235,7 +239,7 @@
       }
     }
     if (!triangles) fail('The model has only collision shapes (col_…), nothing to draw.');
-    return { min, max, triangles, collisionShapes: model.nodes.length - sceneryNodes(model).length };
+    return { min, max, triangles, uv2, collisionShapes: model.nodes.length - sceneryNodes(model).length };
   }
 
   // ---- Which bone a node name means -----------------------------------------------------------------------

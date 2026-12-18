@@ -79,10 +79,10 @@
       if (typeof v === 'number' && Number.isFinite(v)) out[k] = v;
       else if (typeof v === 'string') out[k] = v.slice(0, 160);
       else if (typeof v === 'boolean') out[k] = v;
-      else if (k === 'texture' && v && typeof v === 'object') {
+      else if ((k === 'texture' || k === 'lightmap') && v && typeof v === 'object') {
         const t = {};
         for (const tk of ['kind', 'id', 'file']) if (typeof v[tk] === 'string') t[tk] = v[tk].slice(0, 160);
-        out.texture = t;
+        out[k] = t;
       }
       else if (k === 'model' && v && typeof v === 'object') {
         const t = {};

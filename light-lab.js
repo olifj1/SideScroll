@@ -295,7 +295,7 @@
   window.addEventListener('storage', () => { if (!state.dirty && state.name) fillPicker(state.name); });
   // Test hook (read-only view of the state, plus a way to draw and pick).
   window.SideScrollLightLab = { state: () => ({ name: state.name, lights: state.setup.lights, ambient: state.setup.ambient, shadows: state.setup.shadows, lit: state.lit, items: items.length }), open: openObject, flush, draw,
-    pixel: (x, y) => { const px = new Uint8Array(4); draw(); gl.readPixels(x, y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return Array.from(px); }, size: () => [glCanvas.width, glCanvas.height], gl: () => gl, setShadows: on => { state.setup.shadows = on; draw(); } };
+    pixel: (x, y) => { const px = new Uint8Array(4); draw(); gl.readPixels(x, y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return Array.from(px); }, size: () => [glCanvas.width, glCanvas.height], gl: () => gl, setView: (yaw, pitch) => { state.yaw = yaw; state.pitch = pitch; draw(); }, setShadows: on => { state.setup.shadows = on; draw(); } };
 
   const wanted = new URLSearchParams(location.search).get('asset');
   fillPicker(wanted);

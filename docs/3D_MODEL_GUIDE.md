@@ -72,7 +72,7 @@ made to, and the model stays in the pose it was made in.
 
 ## What is used
 
-- **Triangles:** each object's triangles, normals (worked out if missing), first UV set and vertex colours.
+- **Triangles:** each object's triangles, normals (worked out if missing), first UV set and vertex colours. A second UV set (`TEXCOORD_1`, Blender: a second UV map) is read too and is the layout for a baked light map (Light Lab); keep it non-overlapping, 0–1.
 - **Material:** its base colour, and its base colour texture if embedded (PNG or JPEG). Everything is lit flat, like
   the painted scenery; *Shade* adds light and shadow.
 - **Rigid parts:** each part turns about its joint, so give elbows, knees, shoulders and hips rounded, overlapping ends.
