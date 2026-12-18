@@ -59,6 +59,7 @@
     "sidescroll.asset-behaviours.v1":                    { "area": "Assets", "scope": "content", "lab": "Asset Lab", "what": "Asset behaviours (push, climb...)" },
     "sidescroll.asset-climb-paths.v1":                   { "area": "Assets", "scope": "content", "lab": "Asset Lab", "what": "Climb paths" },
     "sidescroll.asset-collisions.v1":                    { "area": "Assets", "scope": "content", "lab": "Asset Lab", "what": "Collision shapes" },
+    "sidescroll.interaction.v1":                         { "area": "Assets", "scope": "content", "lab": "Game editor", "what": "Reach point (how far ahead of / behind the player Inspect and Pick up look from) and how the thing in reach is highlighted (Menu → Reach)" },
     "sidescroll.asset-interactions.v1":                  { "area": "Assets", "scope": "content", "lab": "Asset Lab", "what": "What the player can do to each asset (Inspect, Collect)" },
     "sidescroll.asset-layout.v1":                        { "area": "Assets", "scope": "content", "lab": "Asset Lab", "what": "Asset layout" },
     "sidescroll.asset-mechanisms.v3":                    { "area": "Assets", "scope": "content", "lab": "Asset Lab", "what": "Mechanisms" },

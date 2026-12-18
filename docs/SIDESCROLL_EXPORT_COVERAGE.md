@@ -578,3 +578,5 @@ The Save panel names the built-in Fox-specific export **Export legacy Fox handof
 - Per-character Static Reference preferences are editor-only, stored in `sidescroll.animlab.static-reference.v1` under `character:<id>`; not currently part of portable character handoff, nor expected to affect in-game size. Legacy family keys remain read-compatible.
 - Character scale from 0.55–8 is carried in existing `setup.scale`; game runtime now permits the matching range. No schema bump required. The game still requires same-origin local character data and imported PNG bytes in IndexedDB.
 - Still **missing**: true one-file portable character export with embedded PNG bytes, generalized rig topology/attachment data and action-asset mappings, reliable cross-device restore with verification. Fox Handoff is still legacy only, not a replacement.
+
+- `sidescroll.interaction.v1` (18 Dec 2026, content, Assets area): `{ahead m, style 'outline'|'dot', colour}` — Menu → Reach. Written only when changed; published, exported and backed up like other content keys. No migration.

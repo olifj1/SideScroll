@@ -20,7 +20,7 @@
     'sidescroll-editor-palette', 'sidescroll-transform-editor', 'sidescroll-ground-line-editor',
     'sidescroll-thought-editor', 'sidescroll-camera-node-editor', 'sidescroll-light-node-editor', 'sidescroll-fade-node-editor', 'sidescroll-player-start-editor',
     'sidescroll-camera-editor', 'sidescroll-quick-nav-panel',
-    'sidescroll-light-panel', 'sidescroll-fog-panel', 'sidescroll-post-panel', 'sidescroll-looks-panel',
+    'sidescroll-light-panel', 'sidescroll-reach-panel', 'sidescroll-fog-panel', 'sidescroll-post-panel', 'sidescroll-looks-panel',
     'sidescroll-sound-panel'
   ];
   const byId = id => document.getElementById(id);

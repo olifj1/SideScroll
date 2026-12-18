@@ -45,6 +45,7 @@
               <button id="sidescroll-fog" class="sidescroll-tools-item" type="button" aria-expanded="false">Fog</button>
               <button id="sidescroll-post" class="sidescroll-tools-item" type="button" aria-expanded="false">Post</button>
               <button id="sidescroll-light" class="sidescroll-tools-item" type="button" aria-expanded="false">Light</button>
+              <button id="sidescroll-reach" class="sidescroll-tools-item" type="button" aria-expanded="false">Reach</button>
               <button id="sidescroll-looks" class="sidescroll-tools-item" type="button" aria-expanded="false">Looks</button>
               <button id="sidescroll-collision-view" class="sidescroll-tools-item" type="button" aria-pressed="false">Collision</button>
               <button id="sidescroll-player-hints" class="sidescroll-tools-item" type="button" aria-pressed="true">Hints on</button>
@@ -107,6 +108,15 @@
             <div class="sidescroll-post-future">Lights everything evenly before fog. White at 100% = as painted. Point lights scales every placed Light (0% = off), so a day look can fade them out.</div>
             <div class="sidescroll-shadow-settings" id="sidescroll-shadow-settings" hidden></div>
             <button id="sidescroll-light-reset" type="button">RESET</button>
+          </aside>
+
+          <aside class="sidescroll-post-panel sidescroll-reach-panel" id="sidescroll-reach-panel" hidden aria-label="Reach and highlight">
+            <div class="sidescroll-post-head"><strong>REACH &amp; HIGHLIGHT</strong><button id="sidescroll-reach-close" type="button" aria-label="Close reach editor">×</button></div>
+            <label><span>REACH POINT <b data-reach-ahead-value>ON HER</b></span><input data-reach-ahead type="range" min="-3" max="3" step="0.05" value="0"></label>
+            <label><span>HIGHLIGHT</span><select data-reach-style><option value="outline">Outline and arrow</option><option value="dot">Small dot</option></select></label>
+            <label><span>COLOUR</span><input data-reach-colour type="color" value="#ffd93b"></label>
+            <div class="sidescroll-post-future">Inspect, Pick up and Use look for things round the reach point, not round her middle: slide it ahead of her (the way she faces) so shelf items in front light up, or behind. The cross on the floor shows where it is.</div>
+            <button data-reach-reset type="button">RESET</button>
           </aside>
 
           <aside class="sidescroll-post-panel sidescroll-looks-panel" id="sidescroll-looks-panel" hidden aria-label="Looks">
@@ -926,6 +936,7 @@
   <script src="logic-areas.js?v=1.1.158"></script>
   <script src="mechanism-paths.js?v=1.1.164"></script>
   <script src="asset-interactions.js?v=1.1.133"></script>
+  <script src="interact-reach.js?v=1.1.187"></script>
   <script src="character-props.js?v=1.1.134"></script>
   <script src="looks.js?v=1.1.113"></script>
   <script src="effects.js?v=1.1.141"></script>
