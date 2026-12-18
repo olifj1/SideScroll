@@ -54,7 +54,7 @@ const server = http.createServer((req, res) => {
   });
 });
 const PAGES = ['index.html', 'play.html?mode=player', 'play.html', 'walk-lab.html', 'asset-lab.html', 'puzzle-lab.html', 'world-lab.html',
-  'design-lab.html', 'concept-lab.html', 'publish-lab.html', 'project-snapshot.html'];
+  'design-lab.html', 'concept-lab.html', 'publish-lab.html', 'project-snapshot.html', 'light-lab.html'];
 
 (async () => {
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));

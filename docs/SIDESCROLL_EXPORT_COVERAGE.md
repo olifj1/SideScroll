@@ -580,3 +580,5 @@ The Save panel names the built-in Fox-specific export **Export legacy Fox handof
 - Still **missing**: true one-file portable character export with embedded PNG bytes, generalized rig topology/attachment data and action-asset mappings, reliable cross-device restore with verification. Fox Handoff is still legacy only, not a replacement.
 
 - `sidescroll.interaction.v1` (18 Dec 2026, content, Assets area): `{ahead m, style 'outline'|'dot', colour}` — Menu → Reach. Written only when changed; published, exported and backed up like other content keys. No migration.
+
+- (18 Dec) New local key `sidescroll.light-lab.v1` (Assets area, Light Lab; `{objects:{<asset name>:{ambient:{colour,strength}, lights:[{id,type,colour,strength, yaw/elev | x/y/z/radius}]}}}`): the lights placed round each 3D object. Per project (in `PER_PROJECT_LOCAL`), never published; Project Backup carries it with every other `sidescroll.` key. The light map it will bake lives in the object's `.glb` (not built yet).

@@ -48,6 +48,7 @@ const PAGES = [
   { name: 'player', url: 'play.html?mode=player', wait: 6000 },
   { name: 'walk-lab', url: 'walk-lab.html', wait: 5000 },
   { name: 'asset-lab', url: 'asset-lab.html', wait: 4000 },
+  { name: 'light-lab', url: 'light-lab.html', wait: 2500 },
   { name: 'puzzle-lab', url: 'puzzle-lab.html', wait: 2500 },
   { name: 'world-lab', url: 'world-lab.html', wait: 3000 },
   { name: 'design-lab', url: 'design-lab.html', wait: 2500 },

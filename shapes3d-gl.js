@@ -9,7 +9,7 @@
  *   items  from SideScrollShapes3D.pose(...) (or a 3D object's parts), each {part, mesh, key, matrix}
  *   world  4×4 (Float32Array): character / object space → world
  *   scene  {view, projection, fogColor[3], fogNear, fogFar, fogAmount, fogCurve, light[3], pointPos, pointCol, pointCount}
- *   style  {tint[3], opacity, highlight, highlightColor[3], shade}
+ *   style  {tint[3], opacity, highlight, highlightColor[3], shade, lit?: {dir[3], col[3]}}  (lit = Light Lab only)
  * The renderer leaves the context's program, culling and attribute arrays as it found them, apart from the
  * program in use (the caller switches back) and texture unit 0's binding.
  */
@@ -60,6 +60,8 @@
     uniform vec4 uPointPos[8];
     uniform vec4 uPointCol[8];
     uniform float uPointCount, uFogNear, uFogFar, uFogAmount, uFogCurve, uOpacity, uHighlight, uShade;
+    uniform float uLit; // Light Lab only: 1 = lights shade by the surface's normal; 0 (the game) = as before
+    uniform vec3 uSunDir, uSunCol;
     varying vec2 vUV;
     varying float vDepth;
     varying vec3 vWorld;
@@ -82,10 +84,14 @@
       float fogT = smoothstep(uFogNear, uFogFar, vDepth);
       float fog = pow(fogT, uFogCurve) * uFogAmount;
       vec3 light = uLight;
+      vec3 lit = normalize(vNormal);
+      if (!gl_FrontFacing) lit = -lit;
+      if (uLit > 0.5) light += uSunCol * max(dot(lit, uSunDir), 0.0);
       for (int i = 0; i < 8; i++) {
         if (float(i) >= uPointCount) break;
         float reach = 1.0 - clamp(distance(vWorld, uPointPos[i].xyz) / max(uPointPos[i].w, 0.01), 0.0, 1.0);
-        light += uPointCol[i].rgb * reach * reach;
+        float facing = uLit > 0.5 ? max(dot(lit, normalize(uPointPos[i].xyz - vWorld)), 0.0) : 1.0;
+        light += uPointCol[i].rgb * reach * reach * facing;
       }
       float shade = 1.0;
       if (uShade > 0.0) {
@@ -153,7 +159,7 @@
     const U = {};
     const uintIndices = gl.getExtension('OES_element_index_uint');
     for (const name of ['uModel', 'uView', 'uProjection', 'uMap', 'uFront', 'uTexture', 'uHasTexture', 'uTexMul', 'uCut', 'uVcLinear', 'uColour', 'uTint', 'uLight', 'uFogColor',
-      'uHighlightColor', 'uPointPos', 'uPointCol', 'uPointCount', 'uFogNear', 'uFogFar', 'uFogAmount', 'uFogCurve', 'uOpacity', 'uHighlight', 'uShade']) {
+      'uHighlightColor', 'uPointPos', 'uPointCol', 'uPointCount', 'uFogNear', 'uFogFar', 'uFogAmount', 'uFogCurve', 'uOpacity', 'uHighlight', 'uShade', 'uLit', 'uSunDir', 'uSunCol']) {
       U[name] = gl.getUniformLocation(program, name);
     }
 
@@ -243,6 +249,10 @@
       gl.uniform1f(U.uHighlight, style.highlight || 0);
       gl.uniform1f(U.uOpacity, style.opacity ?? 1);
       gl.uniform1f(U.uShade, style.shade || 0);
+      const sun = style.lit; // {dir[3], col[3]}: Light Lab's sun and normal-shaded lights (the game never sets it)
+      gl.uniform1f(U.uLit, sun ? 1 : 0);
+      gl.uniform3f(U.uSunDir, sun ? sun.dir[0] : 0, sun ? sun.dir[1] : 1, sun ? sun.dir[2] : 0);
+      gl.uniform3f(U.uSunCol, sun ? sun.col[0] : 0, sun ? sun.col[1] : 0, sun ? sun.col[2] : 0);
       gl.uniform1i(U.uTexture, 0);
       gl.activeTexture(gl.TEXTURE0);
       // A mirrored placement (a flipped scene object, a mirrored model part) turns triangles inside out: swap
