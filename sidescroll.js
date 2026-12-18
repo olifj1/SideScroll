@@ -21572,7 +21572,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     const px = camera.x + character.screenOffsetX, reach = colliderWorld().radius + INSPECT_REACH;
     let best = null, bestD = Infinity;
     const consider = (target, halfWidth) => {
-      if (Math.abs((target.z ?? pathZ) - pathZ) > INSPECT_DEPTH) return;
+      if (Math.abs((target.z ?? pathZ) - (character.z ?? pathZ)) > INSPECT_DEPTH) return; // her own depth: on a shop layer, things there are in reach
       const d = Math.max(0, Math.abs(target.x - px) - halfWidth);
       if (d <= reach && d < bestD) { bestD = d; best = target; }
     };
