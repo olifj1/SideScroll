@@ -1,12 +1,11 @@
 /* SideScroll route display (window.SideScrollRouteHint): like a railway signal, shows where she will go when she stands on a
- * walking-line pad. Not set: a short double-ended arrow along her path and a faint dashed branch. An auto pad shows nothing. Set (Action, or an auto pad):
+ * walking-line pad. Not set: a solid line down the route ending in an arrow (her own path is not drawn). An auto pad shows nothing. Set (Action, or an auto pad):
  * the track runs on to where the line starts and turns down it, ending in an arrow a few metres along the new path.
  * Drawn on the 2D overlay each frame; stores nothing.
  *   api: {hint(): walkLines.hint at her x or null, x(), project(x, y, z) → {x, y} | null (world z),
  *         worldZ(z) (a layer depth → world z), layerZ() (her layer depth), surfaceY(x, z) → y | null (what she stands on there), y() (her y)} */
 (function (root) {
   'use strict';
-  const LEAD = 1;       // metres of arrow shown each way along her path when the switch is not set
   const FADE_S = 0.25;
   function create(api) {
     let alpha = 0, last = null, t0 = 0;
@@ -59,10 +58,7 @@
         const run = [{ x, z: f.z }, { x: f.switchX, z: f.z }, ...f.pts.slice(1)];
         track(ctx, run, true, false, true);
       } else {
-        track(ctx, f.pts, false, true, false);
-        const n = 8, ahead = [];
-        for (let i = 0; i <= n; i++) ahead.push({ x: x - LEAD + 2 * LEAD * i / n, z: f.z });
-        track(ctx, ahead, true, false, 'both');
+        track(ctx, f.pts, true, false, true); // only the other way is shown: a solid line down the route, ending in an arrow
       }
       ctx.restore();
     }
