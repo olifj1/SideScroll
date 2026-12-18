@@ -5,6 +5,8 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 
 ## Unreleased
 
+- **Select several: minus numbers and the Transform pad.** Each X / Y / Z (and Gap) field has a **±** button, since the iPhone number pad has no minus key (a comma works as a point). With assets selected, the Transform pad moves (X·Y, X·Depth), turns and sizes all of them together, and *NO TURN* / *ASSET SIZE* reset all; one Undo step.
+
 - **Select several: pick from a list.** The panel now has a searchable list of placed assets (selected ones first, then nearest the view; tap a row to tick it, *Add all* adds everything shown), so you don't depend on tapping them on screen.
 - **Outline no longer flashes a dashed box.** The dashed rounded box was only meant for things with no picture to trace (effects); it also showed for a frame or two while a picture loaded, and after a colour change. Now nothing but the traced outline shows while it loads, and a colour change rebuilds it at once.
 - **Select several (editor).** New *☑ Select several* tool (Environment scope): tap assets to add or remove them (yellow numbered boxes), then *Set or move together* X, Y (floor height) or Z (depth), or *Space in a row* along X or Z with a gap between middles or edges. Uses the single-asset move, so floor, gameplay-layer and group rules still apply; one Undo step. New `multi-select.js`; session only, no new storage.

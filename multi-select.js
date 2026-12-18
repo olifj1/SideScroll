@@ -28,9 +28,9 @@
   }
 
   const CSS = `
-  #sidescroll-multi-panel .multi-row{display:grid;grid-template-columns:34px minmax(0,1fr) 62px;gap:6px;align-items:center;margin:6px 0}
+  #sidescroll-multi-panel .multi-row{display:grid;grid-template-columns:34px minmax(0,1fr) 38px 62px;gap:6px;align-items:center;margin:6px 0}
   #sidescroll-multi-panel .multi-row>b{font-size:13px;color:#b9cbc8;letter-spacing:.05em}
-  #sidescroll-multi-panel input[type=number],#sidescroll-multi-panel select{width:100%;min-height:32px;box-sizing:border-box;border:1px solid rgba(237,244,244,.22);border-radius:8px;background:rgba(255,255,255,.08);color:#f2f7f8;font-size:13px;padding:0 8px}
+  #sidescroll-multi-panel input[type=number],#sidescroll-multi-panel input[type=text],#sidescroll-multi-panel select{width:100%;min-height:32px;box-sizing:border-box;border:1px solid rgba(237,244,244,.22);border-radius:8px;background:rgba(255,255,255,.08);color:#f2f7f8;font-size:13px;padding:0 8px}
   #sidescroll-multi-panel button.multi-btn{min-height:32px;border:1px solid rgba(237,244,244,.22);border-radius:8px;background:rgba(255,255,255,.1);color:#f2f7f8;font-size:12.5px;font-weight:800}
   #sidescroll-multi-panel button.multi-btn.wide{width:100%;margin:5px 0}
   #sidescroll-multi-panel h4{margin:12px 0 4px;font-size:13px;letter-spacing:.04em;color:#e6f2f0}
@@ -64,12 +64,13 @@
       <div class="multi-list" data-multi-list></div>
       <h4>Set or move together</h4>
       <label class="multi-row" style="grid-template-columns:1fr"><select data-multi-how><option value="set">Set to a position</option><option value="add">Move by an amount</option></select></label>
-      ${['x', 'y', 'z'].map(a => `<div class="multi-row"><b>${a.toUpperCase()}</b><input type="number" step="0.05" inputmode="decimal" data-multi-value="${a}" placeholder="metres"><button type="button" class="multi-btn" data-multi-apply="${a}">Apply</button></div>`).join('')}
+      ${['x', 'y', 'z'].map(a => `<div class="multi-row"><b>${a.toUpperCase()}</b><input type="text" inputmode="decimal" autocomplete="off" data-multi-value="${a}" placeholder="metres"><button type="button" class="multi-btn" data-multi-sign="[data-multi-value=${a}]" aria-label="Plus or minus">±</button><button type="button" class="multi-btn" data-multi-apply="${a}">Apply</button></div>`).join('')}
       <h4>Space in a row</h4>
       <div class="multi-sp"><select data-multi-axis><option value="x">Along X</option><option value="z">Along Z (depth)</option></select><select data-multi-mode><option value="centres">Gap between middles</option><option value="edges">Gap between edges</option></select></div>
-      <div class="multi-row" style="grid-template-columns:34px minmax(0,1fr) 62px"><b>GAP</b><input type="number" step="0.05" inputmode="decimal" value="0.5" data-multi-gap><button type="button" class="multi-btn" data-multi-spread>Space</button></div>
+      <div class="multi-row"><b>GAP</b><input type="text" inputmode="decimal" autocomplete="off" value="0.5" data-multi-gap><button type="button" class="multi-btn" data-multi-sign="[data-multi-gap]" aria-label="Plus or minus">±</button><button type="button" class="multi-btn" data-multi-spread>Space</button></div>
       <p>Tap Select several in the tool bar, then pick assets from the list or tap each one to add it or take it off. X, Y (floor height) and Z (depth) are set the same way as for one asset. Space keeps the left-most (or nearest) one where it is and lines the rest up after it.</p>`;
     const q = s => panel.querySelector(s);
+    const num = t => { const v = String(t).trim().replace(',', '.'); return v === '' || v === '-' ? NaN : Number(v); }; // accepts a comma and a leading minus
     const countEl = q('[data-multi-count]');
     const listEl = q('[data-multi-list]'), searchEl = q('[data-multi-search]');
     let shown = []; // objects in the list as last drawn (Add all)
@@ -149,6 +150,11 @@
         if (o) { const keep = listEl.scrollTop; toggle(o); listEl.scrollTop = keep; }
         return;
       }
+      if (btn.hasAttribute('data-multi-sign')) { // the phone's number pad has no minus: this flips the sign
+        const input = q(btn.getAttribute('data-multi-sign'));
+        if (input) input.value = input.value.trim().startsWith('-') ? input.value.trim().slice(1) : `-${input.value.trim()}`;
+        return;
+      }
       if (btn.hasAttribute('data-multi-shown')) {
         for (const o of shown) if (!ids.includes(o.id)) { ids.push(o.id); host.noted?.(o); }
         sync(); return;
@@ -165,7 +171,7 @@
       if (btn.hasAttribute('data-multi-apply')) {
         const axis = btn.getAttribute('data-multi-apply');
         const raw = q(`[data-multi-value="${axis}"]`).value.trim();
-        const n = Number(raw);
+        const n = num(raw);
         if (!list.length || raw === '' || !Number.isFinite(n)) { host.note(list.length ? `Type a number for ${axis.toUpperCase()} first` : 'Select some assets first'); return; }
         const add = q('[data-multi-how]').value === 'add';
         applyTo(list.map(obj => ({ obj, value: add ? host.value(obj, axis) + n : n })), axis);
@@ -174,7 +180,7 @@
       if (btn.hasAttribute('data-multi-spread')) {
         if (list.length < 2) { host.note('Select at least two assets'); return; }
         const axis = q('[data-multi-axis]').value, mode = q('[data-multi-mode]').value;
-        const gap = Number(q('[data-multi-gap]').value);
+        const gap = num(q('[data-multi-gap]').value);
         if (!Number.isFinite(gap)) { host.note('Type a gap first'); return; }
         const placed = spread(list.map(o => ({ id: o.id, value: host.value(o, axis), size: host.size(o, axis) })), gap, mode);
         const m = new Map(list.map(o => [o.id, o]));
