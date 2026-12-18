@@ -161,6 +161,8 @@ mesh parts and skin are the character's own; abilities come from a shared list.
 
 ## Needs iPhone testing
 
+- Join where you stand: come at your door route (an ordinary line) from the right, overshoot its first point, press Action on the pad. You should join the line at once, no walking back left. Pressing it before the start should still walk you to the start as before.
+
 - Select several → *Pick from a list*: search a name, tick rows, *Add all*, then set Z / Y or Space; ticked rows stay at the top.
 
 - Select several: type 2 in a Z field, tap ± (it becomes -2) and Apply. Then open the ✛ Transform pad with several selected and drag: they move together; try Turn and Size, then one Undo.
