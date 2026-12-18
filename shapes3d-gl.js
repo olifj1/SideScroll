@@ -9,7 +9,8 @@
  *   items  from SideScrollShapes3D.pose(...) (or a 3D object's parts), each {part, mesh, key, matrix}
  *   world  4×4 (Float32Array): character / object space → world
  *   scene  {view, projection, fogColor[3], fogNear, fogFar, fogAmount, fogCurve, light[3], pointPos, pointCol, pointCount}
- *   style  {tint[3], opacity, highlight, highlightColor[3], shade, lit?: {dir[3], col[3]}}  (lit = Light Lab only)
+ *   style  {tint[3], opacity, highlight, highlightColor[3], shade, lit?: {dir[3], col[3]}, setup?(gl, U)}  (lit, setup = Light Lab only)
+ * create(gl, {onTextureLoad, frag?, extraUniforms?}): frag replaces the fragment shader (Light Lab's shadow variant).
  * The renderer leaves the context's program, culling and attribute arrays as it found them, apart from the
  * program in use (the caller switches back) and texture unit 0's binding.
  */
@@ -149,7 +150,7 @@
     };
     const program = gl.createProgram();
     gl.attachShader(program, compile(gl.VERTEX_SHADER, VERT));
-    gl.attachShader(program, compile(gl.FRAGMENT_SHADER, FRAG));
+    gl.attachShader(program, compile(gl.FRAGMENT_SHADER, opts.frag || FRAG)); // opts.frag: a lab's own variant of FRAG (light-shadow.js); the game passes none
     gl.bindAttribLocation(program, 0, 'aPosition');
     gl.bindAttribLocation(program, 1, 'aNormal');
     gl.bindAttribLocation(program, 2, 'aUV');
@@ -159,7 +160,7 @@
     const U = {};
     const uintIndices = gl.getExtension('OES_element_index_uint');
     for (const name of ['uModel', 'uView', 'uProjection', 'uMap', 'uFront', 'uTexture', 'uHasTexture', 'uTexMul', 'uCut', 'uVcLinear', 'uColour', 'uTint', 'uLight', 'uFogColor',
-      'uHighlightColor', 'uPointPos', 'uPointCol', 'uPointCount', 'uFogNear', 'uFogFar', 'uFogAmount', 'uFogCurve', 'uOpacity', 'uHighlight', 'uShade', 'uLit', 'uSunDir', 'uSunCol']) {
+      'uHighlightColor', 'uPointPos', 'uPointCol', 'uPointCount', 'uFogNear', 'uFogFar', 'uFogAmount', 'uFogCurve', 'uOpacity', 'uHighlight', 'uShade', 'uLit', 'uSunDir', 'uSunCol', ...(opts.extraUniforms || [])]) {
       U[name] = gl.getUniformLocation(program, name);
     }
 
@@ -255,6 +256,7 @@
       gl.uniform3f(U.uSunCol, sun ? sun.col[0] : 0, sun ? sun.col[1] : 0, sun ? sun.col[2] : 0);
       gl.uniform1i(U.uTexture, 0);
       gl.activeTexture(gl.TEXTURE0);
+      if (typeof style.setup === 'function') { style.setup(gl, U); gl.activeTexture(gl.TEXTURE0); } // a lab's extra uniforms / textures
       // A mirrored placement (a flipped scene object, a mirrored model part) turns triangles inside out: swap
       // which side is the front.
       const det3 = m => m[0] * (m[5] * m[10] - m[6] * m[9]) - m[4] * (m[1] * m[10] - m[2] * m[9]) + m[8] * (m[1] * m[6] - m[2] * m[5]);
@@ -311,5 +313,5 @@
     };
   }
 
-  window.SideScrollShapes3DGL = Object.freeze({ create, orthoView, hexRgb, textureUrl });
+  window.SideScrollShapes3DGL = Object.freeze({ create, orthoView, hexRgb, textureUrl, FRAG, VERT });
 })();

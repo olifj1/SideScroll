@@ -11,7 +11,7 @@
   const glCanvas = $('ll-gl'), overlay = $('ll-overlay'), help = $('ll-help');
   const FOV = 40 * Math.PI / 180;
   const state = { name: null, label: '', art: null, setup: L.starter(), sel: null, lit: true, yaw: 28, pitch: 16, dist: 4, target: [0, 0.5, 0], span: 1, dirty: false };
-  let gl = null, renderer = null, items = [], drawQueued = false, saveTimer = 0, view = null;
+  let gl = null, shadow = null, items = [], drawQueued = false, saveTimer = 0, view = null;
 
   // ---- Objects -------------------------------------------------------------------------------------------------------
   const objects = () => (Lib?.list?.() || []).filter(e => e?.art?.kind === 'shapes3d');
@@ -29,6 +29,7 @@
     const entry = objects().find(e => e.name === name);
     if (!entry) return;
     state.name = name; state.label = entry.label || name;
+    items = []; if (shadow) shadow.invalidate();
     state.art = O.clean(entry.art) || entry.art;
     state.setup = L.setupFor(name);
     state.sel = state.setup.lights[0]?.id || null;
@@ -104,7 +105,7 @@
     if (gl) return true;
     gl = glCanvas.getContext('webgl', { antialias: true, alpha: false, preserveDrawingBuffer: true });
     if (!gl) { help.textContent = '3D drawing is not available on this device.'; return false; }
-    renderer = GLM.create(gl, { onTextureLoad: queueDraw });
+    shadow = window.SideScrollLightShadow.create(gl, { onTextureLoad: queueDraw });
     X?.onLoad?.(queueDraw);
     return true;
   }
@@ -117,11 +118,10 @@
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND);
     const cam = view = camera(w, h);
     if (state.art) {
+      const was = items.length;
       items = O.pose(state.art);
-      const u = L.uniforms(state.setup);
-      const scene = { view: cam.view, projection: cam.projection, fogAmount: 0, light: state.lit ? u.ambient : [1, 1, 1],
-        pointPos: state.lit ? u.pointPos : null, pointCol: state.lit ? u.pointCol : null, pointCount: state.lit ? u.pointCount : 0 };
-      renderer.draw(items, S.M.ident(), scene, state.lit ? { shade: 0, lit: { dir: u.sunDir, col: u.sunCol } } : { shade: state.art.shade });
+      if (items.length !== was) shadow.invalidate(); // a model finished loading
+      shadow.draw(items, { view: cam.view, projection: cam.projection, setup: state.setup, lit: state.lit, shadows: state.setup.shadows, shade: state.art.shade, target: state.target, span: state.span });
     }
     drawOverlay(cam, dpr);
   }
@@ -180,6 +180,8 @@
         $('ll-radius').value = l.radius; $('ll-radius-v').textContent = `${fmt(l.radius, 1)} m`;
       }
     }
+    $('ll-shadows').checked = state.setup.shadows; $('ll-soft-wrap').hidden = !l;
+    if (l) { $('ll-soft').value = l.soft; $('ll-soft-v').textContent = fmt(l.soft); }
     $('ll-amb-colour').value = state.setup.ambient.colour;
     $('ll-amb').value = state.setup.ambient.strength; $('ll-amb-v').textContent = fmt(state.setup.ambient.strength);
     $('ll-add-point').disabled = state.setup.lights.filter(x => x.type === 'point').length >= L.MAX_LIGHTS;
@@ -206,7 +208,7 @@
   function syncValues() {
     const l = selected();
     if (!l) return;
-    $('ll-strength-v').textContent = fmt(l.strength);
+    $('ll-strength-v').textContent = fmt(l.strength); $('ll-soft-v').textContent = fmt(l.soft);
     if (l.type === 'sun') { $('ll-yaw-v').textContent = `${Math.round(l.yaw)}°`; $('ll-elev-v').textContent = `${Math.round(l.elev)}°`; }
     else { for (const a of ['x', 'y', 'z']) $(`ll-${a}-v`).textContent = `${fmt(l[a])} m`; $('ll-radius-v').textContent = `${fmt(l.radius, 1)} m`; }
   }
@@ -217,6 +219,8 @@
   bindSlider('ll-y', (l, v) => { l.y = v; });
   bindSlider('ll-z', (l, v) => { l.z = v; });
   bindSlider('ll-radius', (l, v) => { l.radius = v; });
+  bindSlider('ll-soft', (l, v) => { l.soft = v; });
+  $('ll-shadows').addEventListener('change', e => { state.setup.shadows = e.target.checked; state.setup = L.cleanSetup(state.setup); changed(); });
   $('ll-colour').addEventListener('input', e => { const l = selected(); if (!l) return; l.colour = e.target.value; state.setup = L.cleanSetup(state.setup); changed(); syncPanel(); });
   $('ll-amb-colour').addEventListener('input', e => { state.setup.ambient.colour = e.target.value; state.setup = L.cleanSetup(state.setup); changed(); });
   $('ll-amb').addEventListener('input', e => { state.setup.ambient.strength = Number(e.target.value); state.setup = L.cleanSetup(state.setup); $('ll-amb-v').textContent = fmt(state.setup.ambient.strength); changed(); });
@@ -290,8 +294,8 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
   window.addEventListener('storage', () => { if (!state.dirty && state.name) fillPicker(state.name); });
   // Test hook (read-only view of the state, plus a way to draw and pick).
-  window.SideScrollLightLab = { state: () => ({ name: state.name, lights: state.setup.lights, ambient: state.setup.ambient, lit: state.lit, items: items.length }), open: openObject, flush, draw,
-    pixel: (x, y) => { const px = new Uint8Array(4); draw(); gl.readPixels(x, y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return Array.from(px); }, size: () => [glCanvas.width, glCanvas.height] };
+  window.SideScrollLightLab = { state: () => ({ name: state.name, lights: state.setup.lights, ambient: state.setup.ambient, shadows: state.setup.shadows, lit: state.lit, items: items.length }), open: openObject, flush, draw,
+    pixel: (x, y) => { const px = new Uint8Array(4); draw(); gl.readPixels(x, y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return Array.from(px); }, size: () => [glCanvas.width, glCanvas.height], gl: () => gl, setShadows: on => { state.setup.shadows = on; draw(); } };
 
   const wanted = new URLSearchParams(location.search).get('asset');
   fillPicker(wanted);
