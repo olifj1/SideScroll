@@ -14977,6 +14977,8 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   function movePadTarget() {
     const path = editMode && editorScope === 'paths' ? window.SideScrollPathsEditor?.padTarget?.() : null; // the Paths tab's chosen point / handle
     if (path) return { path };
+    const several = multiSel?.active() ? multiSel.objects() : []; // Select several: the pad moves, turns and sizes them all
+    if (several.length) return { object:several[several.length - 1], multi:several };
     if (selectedObject && !selectedObject.deleted) return { object:selectedObject };
     const group = selectedLockedWorldGroupForEditor();
     return group ? { group } : null;
@@ -14991,6 +14993,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     if (t.path) return t.path.readout();
     const f = v => (Number(v) || 0).toFixed(2);
     if (t.group) return `x ${f(t.group.x)}  z ${f(t.group.z ?? pathZ)}`;
+    if (t.multi) return `${t.multi.length} selected · all move together`;
     const mode = movePadMode();
     if (MOVE_PAD_MECH_MODES.includes(mode)) {
       const mv = mechPadPart()?.part.move;
@@ -15053,6 +15056,13 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     if (movePadOpen) { hintEl.textContent = 'Transform pad · drag on the pad: X·Y or X·Depth moves, Turn turns (drag across), Size sizes (drag up / down); Fine for small steps'; hintEl.classList.remove('hidden'); }
     window.SideScrollEditorLayout?.refresh?.();
   }
+  // Runs fn(object) for the pad's target: each of the Select several objects (made the selected one in turn, as the single-object
+  // moves expect), or the selected object.
+  function eachPadObject(t, fn) {
+    if (!t.multi) { fn(t.object); return; }
+    const keep = selectedObject;
+    try { for (const o of t.multi) { selectedObject = o; fn(o); } } finally { selectedObject = keep; }
+  }
   function movePadApply() {
     const d = movePadDrag; if (!d) return;
     d.frame = 0;
@@ -15092,11 +15102,11 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     if (movePadPrefs.mode === 'turn' || movePadPrefs.mode === 'size') {
       if (!t.object) return;
       if (movePadPrefs.mode === 'turn' && dx) {
-        turnSelectedTo(objectTurnDeg(t.object) + dx * (movePadPrefs.fine ? MOVE_PAD_FINE_DEG_PER_PX : MOVE_PAD_DEG_PER_PX), { live:true });
+        eachPadObject(t, o => turnSelectedTo(objectTurnDeg(o) + dx * (movePadPrefs.fine ? MOVE_PAD_FINE_DEG_PER_PX : MOVE_PAD_DEG_PER_PX), { live:true }));
         d.moved = true;
       }
       if (movePadPrefs.mode === 'size' && dy) {
-        sizeSelectedTo((Number(t.object.sy) || 1) * Math.exp(-dy * (movePadPrefs.fine ? MOVE_PAD_FINE_SIZE_PER_PX : MOVE_PAD_SIZE_PER_PX)), { live:true });
+        eachPadObject(t, o => sizeSelectedTo((Number(o.sy) || 1) * Math.exp(-dy * (movePadPrefs.fine ? MOVE_PAD_FINE_SIZE_PER_PX : MOVE_PAD_SIZE_PER_PX)), { live:true }));
         d.moved = true;
       }
       if (movePadReadout) movePadReadout.textContent = movePadReadoutText();
@@ -15106,17 +15116,17 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     if (!d.vertical) { d.vy += dy; if (Math.abs(d.vy) >= MOVE_PAD_DEAD_PX) d.vertical = true; }
     const vMove = d.vertical ? -dy * k : 0; // up on the pad = positive
     if (dx) {
-      const x = t.group ? (Number(t.group.x) || 0) : t.object.x;
-      moveSelectedTransformAxis('x', x + dx * k, { live:true });
+      if (t.group) moveSelectedTransformAxis('x', (Number(t.group.x) || 0) + dx * k, { live:true });
+      else eachPadObject(t, o => moveSelectedTransformAxis('x', o.x + dx * k, { live:true }));
       d.moved = true;
     }
     if (vMove) {
       if (movePadPrefs.mode === 'xz') {
-        const z = t.group ? (Number(t.group.z) || pathZ) : t.object.z;
-        moveSelectedTransformAxis('z', z - vMove, { live:true }); // up = further away (smaller z)
+        if (t.group) moveSelectedTransformAxis('z', (Number(t.group.z) || pathZ) - vMove, { live:true });
+        else eachPadObject(t, o => moveSelectedTransformAxis('z', o.z - vMove, { live:true })); // up = further away (smaller z)
         d.moved = true;
       } else if (t.object) {
-        moveSelectedTransformAxis('y', objectFloorWorldY(t.object) + vMove, { live:true });
+        eachPadObject(t, o => moveSelectedTransformAxis('y', objectFloorWorldY(o) + vMove, { live:true }));
         d.moved = true;
       }
     }
@@ -15139,8 +15149,9 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     const t = movePadTarget();
     if (t?.path) { if (d.tx && editorTransaction) commitEditorTransaction(); t.path.commit(); syncMovePad(); return; }
     if (t?.object) {
-      if (movePadPrefs.mode === 'size' && t.object.category === 'gameplay') settleGameplayCrates();
-      recordObjectEdit(t.object); updatePuzzleObjectList(); updateEditorButtons();
+      if (movePadPrefs.mode === 'size' && (t.multi || [t.object]).some(o => o.category === 'gameplay')) settleGameplayCrates();
+      for (const o of (t.multi || [t.object])) recordObjectEdit(o); // within 350 ms: one Undo step
+      updatePuzzleObjectList(); updateEditorButtons();
     }
     else if (t?.group) { renderWorldGroupTools({force:true}); renderEnvironmentSelectionTools({force:true}); }
     if (d.tx && editorTransaction) commitEditorTransaction();
@@ -15192,9 +15203,9 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       window.SideScrollPuzzleLogicEditor?.render?.({ force:true });
       syncMovePad(); return;
     }
-    if (t.object && movePadPrefs.mode === 'turn') { inGroupTx('Turn', () => turnSelectedTo(0)); syncMovePad(); return; }
-    if (t.object && movePadPrefs.mode === 'size') { inGroupTx('Size', () => sizeSelectedTo(defaultAssetHeight(t.object.assetName, t.object.assetState))); syncMovePad(); return; }
-    if (t.group) snapSelectedFloorToWalk(); else setSelectedFreePlacement(false);
+    if (t.object && movePadPrefs.mode === 'turn') { inGroupTx('Turn', () => eachPadObject(t, () => turnSelectedTo(0))); syncMovePad(); return; }
+    if (t.object && movePadPrefs.mode === 'size') { inGroupTx('Size', () => eachPadObject(t, o => sizeSelectedTo(defaultAssetHeight(o.assetName, o.assetState)))); syncMovePad(); return; }
+    if (t.group) snapSelectedFloorToWalk(); else eachPadObject(t, () => setSelectedFreePlacement(false));
     syncMovePad();
   });
   bindEditorPress(document.getElementById('sidescroll-move-pad-close'), () => setMovePadOpen(false));
@@ -15218,7 +15229,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     done: obj => recordObjectEdit(obj),
     finished: () => { updatePuzzleObjectList(); syncTransformEditor(); },
     note: text => { hintEl.textContent = text; hintEl.classList.remove('hidden'); },
-    changed: () => { const b = document.getElementById('sidescroll-editor-multi'); if (b) b.classList.toggle('active', !!multiSel?.active()); }
+    changed: () => { const b = document.getElementById('sidescroll-editor-multi'); if (b) b.classList.toggle('active', !!multiSel?.active()); syncMovePad(); }
   });
   window.SideScrollMultiHook = { pick: n => allSceneObjects().filter(o => o && !o.deleted && o.assetName && editorObjectIsEditable(o) && objectScreenBounds(o)).slice(0, n).forEach(o => multiSel?.toggle(o)), state: () => (multiSel?.objects() || []).map(o => ({ id: o.id, x: o.x, z: o.z, y: objectFloorWorldY(o) })) }; // test hook
   bindEditorPress(document.getElementById('sidescroll-editor-multi'), () => {
