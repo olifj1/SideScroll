@@ -809,7 +809,7 @@
   const editorSocketBtn = document.getElementById('sidescroll-editor-socket');
   const editorSocketClearBtn = document.getElementById('sidescroll-editor-socket-clear');
   const editorDeleteBtn = document.getElementById('sidescroll-editor-delete');
-  const editorUiElements = () => [puzzlePanel, editorPalette, editorControls, transformEditor, groundLineEditor, thoughtEditorEl, cameraNodeEditorEl, lightNodeEditorEl, fadeNodeEditorEl, playerStartEl, cameraEditorPanel, quickNavPanel, stageMenuPanel, soundPanel, sectionPanel, fogPanel, postPanel, document.getElementById('sidescroll-light-panel'), document.getElementById('sidescroll-reach-panel'), inventoryPanel].filter(el => el && !el.hidden);
+  const editorUiElements = () => [puzzlePanel, editorPalette, editorControls, transformEditor, groundLineEditor, thoughtEditorEl, cameraNodeEditorEl, lightNodeEditorEl, fadeNodeEditorEl, playerStartEl, cameraEditorPanel, quickNavPanel, stageMenuPanel, soundPanel, sectionPanel, fogPanel, postPanel, document.getElementById('sidescroll-light-panel'), document.getElementById('sidescroll-reach-panel'), document.getElementById('sidescroll-multi-panel'), inventoryPanel].filter(el => el && !el.hidden);
 
   function pointInsideElement(el, clientX, clientY) {
     if (!el || el.hidden) return false;
@@ -15200,6 +15200,33 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   bindEditorPress(document.getElementById('sidescroll-move-pad-close'), () => setMovePadOpen(false));
   bindEditorPress(movePadBtn, () => setMovePadOpen(!movePadOpen));
 
+  // ---- Select several (multi-select.js): set X / Y / Z together, space in a row ----------------------
+  var multiSel = window.SideScrollMultiSelect?.create({
+    panel: document.getElementById('sidescroll-multi-panel'),
+    objects: () => allSceneObjects(),
+    editable: obj => editorObjectIsEditable(obj),
+    bounds: obj => objectScreenBounds(obj),
+    value: (obj, axis) => axis === 'x' ? obj.x : (axis === 'z' ? (Number(obj.z) || 0) : objectFloorWorldY(obj)),
+    size: (obj, axis) => axis === 'x' ? (Number(obj.sx) || 0) : 0,
+    setAxis: (obj, axis, value) => { // the same move as for one selected asset
+      const keep = selectedObject; selectedObject = obj;
+      try { moveSelectedTransformAxis(axis, value, { live: true }); } finally { selectedObject = keep; }
+    },
+    noted: obj => sceneUndoNote(obj),
+    done: obj => recordObjectEdit(obj),
+    finished: () => { updatePuzzleObjectList(); syncTransformEditor(); },
+    note: text => { hintEl.textContent = text; hintEl.classList.remove('hidden'); },
+    changed: () => { const b = document.getElementById('sidescroll-editor-multi'); if (b) b.classList.toggle('active', !!multiSel?.active()); }
+  });
+  window.SideScrollMultiHook = { pick: n => allSceneObjects().filter(o => o && !o.deleted && o.assetName && editorObjectIsEditable(o) && objectScreenBounds(o)).slice(0, n).forEach(o => multiSel?.toggle(o)), state: () => (multiSel?.objects() || []).map(o => ({ id: o.id, x: o.x, z: o.z, y: objectFloorWorldY(o) })) }; // test hook
+  bindEditorPress(document.getElementById('sidescroll-editor-multi'), () => {
+    if (!multiSel) return;
+    const on = !multiSel.active();
+    if (on) selectObject(null);
+    multiSel.setActive(on);
+    if (on) { hintEl.textContent = 'Select several · tap assets to add or remove them'; hintEl.classList.remove('hidden'); }
+  });
+
   function snapSelectedFloorToWalk() {
     const group=selectedLockedWorldGroupForEditor();
     if(group && (!selectedObject || selectedObject.deleted)){
@@ -15513,6 +15540,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     if (editorCollisionSaveAssetBtn) editorCollisionSaveAssetBtn.hidden = !has || !selectedObject?.collision || socketFocus;
     if (editorCollisionUseAssetBtn) editorCollisionUseAssetBtn.hidden = !has || !selectedObject?.collisionOverride || socketFocus;
     if (quickNavBtn) quickNavBtn.hidden = !editMode;
+    { const mb = document.getElementById('sidescroll-editor-multi'); if (mb) { const hide = !editMode || editorScope !== 'environment' || puzzleTestMode; if (mb.hidden !== hide) mb.hidden = hide; if (hide && multiSel?.active()) multiSel.setActive(false); } }
     if (editorSocketBtn) {
       editorSocketBtn.hidden = !isSocketPiece || collisionFocus || assetManagedSocket;
       editorSocketBtn.classList.toggle('active', socketPlacementPiece === selectedObject);
@@ -15990,6 +16018,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   function setEditMode(on) {
     if (PLAYER_MODE && on) return;
     if (!on && freeView && freeView.on) setFreeView(false, { quiet: true });
+    if (!on) multiSel?.setActive(false);
     if(!on&&worldGroupEditSession){
       if(worldGroupEditSession.dirty){
         hintEl.textContent='World Group has unsaved changes · use Save or Discard before leaving edit mode';
@@ -17312,6 +17341,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     if (!editMode || editorScope==='terrain') return;
     if (editorScope==='story') { drawStoryOverlay(ctx); return; }
     if (editorScope==='paths') { window.SideScrollPathsEditor?.draw(ctx); return; } // paths-editor.js
+    multiSel?.draw(ctx);
     drawWorldGroupGuides(ctx);
     drawPuzzleEditorGuides(ctx);
     drawAuthoredSockets(ctx);
@@ -25737,6 +25767,13 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
           const hit=groupNodeOpened?null:nextTapCycleObject(candidates,e.clientX,e.clientY);
           if(groupNodeOpened){
             selectionTapCycle=null;
+          } else if(hit && multiSel?.active()){
+            multiSel.toggle(hit);
+            selectionTapCycle=null;
+            hintEl.textContent=`${multiSel.count()} selected`;
+            hintEl.classList.remove('hidden');
+          } else if(multiSel?.active()){
+            selectionTapCycle=null; // a tap on nothing keeps the selection
           } else if(hit){
             selectObject(hit,true);
             selectionCycleInfo=cycleInfoFor(selectedObject,candidates);

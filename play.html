@@ -765,6 +765,7 @@
           <button class="sidescroll-editor-tool" id="sidescroll-editor-scale-down" type="button"><span>−</span><small>SCALE</small></button>
           <button class="sidescroll-editor-tool" id="sidescroll-editor-scale-up" type="button"><span>＋</span><small>SCALE</small></button>
           <button class="sidescroll-editor-tool" id="sidescroll-editor-ground-line" type="button"><span>⌁</span><small>FLOOR LINE</small></button>
+          <button class="sidescroll-editor-tool" id="sidescroll-editor-multi" type="button"><span>☑</span><small>SELECT SEVERAL</small></button>
           <button class="sidescroll-editor-tool" id="sidescroll-editor-pad" type="button"><span>✛</span><small>TRANSFORM PAD</small></button>
           <button class="sidescroll-editor-tool" id="sidescroll-editor-transform" type="button"><span>↕</span><small>TRANSFORM</small></button>
           <button class="sidescroll-editor-tool" id="sidescroll-editor-move" type="button" hidden><span>✥</span><small>MOVE</small></button>
@@ -859,6 +860,8 @@
           <p>A new game begins here, on this layer, facing this way. Walk to where you want it, then tap Move start here (or 📍 Start here in the TEST bar). With no node, World Lab's START is used.</p>
         </div>
 
+        <div class="sidescroll-thought-editor sidescroll-light-node-editor" id="sidescroll-multi-panel" hidden aria-label="Select several"></div>
+
         <div class="sidescroll-thought-editor" id="sidescroll-camera-node-editor" hidden aria-label="Camera node editor">
           <div class="sidescroll-thought-head">
             <span><small>WORLD NODE</small><strong>CAMERA NODE</strong></span>
@@ -937,6 +940,7 @@
   <script src="mechanism-paths.js?v=1.1.164"></script>
   <script src="asset-interactions.js?v=1.1.133"></script>
   <script src="interact-reach.js?v=1.1.187"></script>
+  <script src="multi-select.js?v=1.1.187"></script>
   <script src="character-props.js?v=1.1.134"></script>
   <script src="looks.js?v=1.1.113"></script>
   <script src="effects.js?v=1.1.141"></script>
