@@ -32,23 +32,23 @@ ok('bottom row is the front edge', sp.pos[(15 * 16) * 3 + 2] > 2.7);
 
 (async () => {
   const setup = { ambient: { colour: '#ffffff', strength: 0.2 }, shadows: true, lights: [{ type: 'sun', colour: '#ffffff', strength: 1, yaw: 0, elev: 90, soft: 0 }] };
-  const r = await B.bake({ receivers: [floor], occluders: [floor, crate], setup, size: 32, shadowSamples: 1, aoSamples: 0 });
+  const r = await B.bake({ receivers: [floor], occluders: [floor, crate], setup, size: 32, shadowSamples: 1, aoSamples: 0, giSamples: 0 });
   const at = (x, z) => { const col = Math.floor((x + 3) / 6 * 32), row = Math.floor((z + 3) / 6 * 32); return r.light[(row * 32 + col) * 3]; };
   ok('sun from above lights open floor (0.2 + 1)', Math.abs(at(2.5, 2.5) - 1.2) < 0.02, String(at(2.5, 2.5)));
   ok('floor under the crate is in shadow (ambient only)', Math.abs(at(0, 0) - 0.2) < 0.02, String(at(0, 0)));
-  const r2 = await B.bake({ receivers: [floor], occluders: [floor, crate], setup: { ...setup, shadows: false }, size: 32, aoSamples: 0 });
+  const r2 = await B.bake({ receivers: [floor], occluders: [floor, crate], setup: { ...setup, shadows: false }, size: 32, aoSamples: 0, giSamples: 0 });
   ok('shadows off lights under the crate', Math.abs(r2.light[(16 * 32 + 16) * 3] - 1.2) < 0.02);
   // Ambient occlusion darkens the floor next to the crate more than far away.
-  const ao = await B.bake({ receivers: [floor], occluders: [floor, crate], setup: { ambient: { colour: '#ffffff', strength: 1 }, lights: [] }, size: 32, aoSamples: 48, aoRadius: 3 });
+  const ao = await B.bake({ receivers: [floor], occluders: [floor, crate], setup: { ambient: { colour: '#ffffff', strength: 1 }, lights: [] }, size: 32, aoSamples: 48, aoRadius: 3, giSamples: 0 });
   const a = (x, z) => ao.light[(Math.floor((z + 3) / 6 * 32) * 32 + Math.floor((x + 3) / 6 * 32)) * 3];
   ok('occlusion: near the crate darker than far', a(0.8, 0) < a(2.8, 2.8) - 0.1, `${a(0.8, 0)} ${a(2.8, 2.8)}`);
   ok('open floor far away is nearly unoccluded', a(2.8, 2.8) > 0.9);
   // Point light above, and padding: nothing is left at 0 for a half-covered map.
   const half = { ...floor, uvs2: new Float32Array([0, 1, 0.5, 1, 0.5, 0, 0, 0]) };
-  const hp = await B.bake({ receivers: [half], occluders: [half], setup: { ambient: { colour: '#ffffff', strength: 0.5 }, lights: [] }, size: 16, aoSamples: 0 });
+  const hp = await B.bake({ receivers: [half], occluders: [half], setup: { ambient: { colour: '#ffffff', strength: 0.5 }, lights: [] }, size: 16, aoSamples: 0, giSamples: 0 });
   ok('padding fills a few texels past the island, the rest plain', Math.abs(hp.light[(5 * 16 + 9) * 3] - 0.5) < 1e-3 && hp.light[(5 * 16 + 15) * 3] === 1, `${hp.light[(5 * 16 + 9) * 3]} ${hp.light[(5 * 16 + 15) * 3]}`);
   // Smoothing: a noisy bake (one ray per light) gets calmer, and the crate's shadow edge stays.
-  const noisy = { receivers: [floor], occluders: [floor, crate], setup: { ambient: { colour: '#ffffff', strength: 0.2 }, shadows: true, lights: [{ type: 'sun', colour: '#ffffff', strength: 1, yaw: 30, elev: 50, soft: 1 }] }, size: 48, shadowSamples: 2, aoSamples: 0 };
+  const noisy = { receivers: [floor], occluders: [floor, crate], setup: { ambient: { colour: '#ffffff', strength: 0.2 }, shadows: true, lights: [{ type: 'sun', colour: '#ffffff', strength: 1, yaw: 30, elev: 50, soft: 1 }] }, size: 48, shadowSamples: 2, aoSamples: 0, giSamples: 0 };
   const raw = await B.bake({ ...noisy, smooth: 0 }), sm = await B.bake({ ...noisy, smooth: 0.6 });
   const sd = (r, x0, x1, z0, z1) => { const v = []; for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) v.push(r.light[(z * 48 + x) * 3]); const m = v.reduce((a, b) => a + b) / v.length; return Math.sqrt(v.reduce((a, b) => a + (b - m) ** 2, 0) / v.length); };
   ok('smoothing calms the penumbra noise', sd(sm, 40, 47, 2, 46) <= sd(raw, 40, 47, 2, 46) + 1e-9);
@@ -56,8 +56,27 @@ ok('bottom row is the front edge', sp.pos[(15 * 16) * 3 + 2] > 2.7);
   ok('smoothing keeps the lit / shadow contrast', Math.abs(sm.light[(2 * 48 + 45) * 3] - raw.light[(2 * 48 + 45) * 3]) < 0.2 && Math.abs(edgeSm - edgeRaw) < 0.5);
   const px = B.toPixels(r.light, 32, 1);
   ok('pixels: light 1.0 → 128', px[(2 * 32 + 30) * 4] === Math.round(0.6 * 255) && px[3] === 255, String(px[(2 * 32 + 30) * 4]));
-  const pr = await B.bake({ receivers: [floor], occluders: [floor], setup: { ambient: { colour: '#000000', strength: 0 }, lights: [{ type: 'point', colour: '#ffffff', strength: 1, x: 0, y: 1, z: 0, radius: 5, soft: 0 }] }, size: 16, aoSamples: 0, shadowSamples: 1 });
+  const pr = await B.bake({ receivers: [floor], occluders: [floor], setup: { ambient: { colour: '#000000', strength: 0 }, lights: [{ type: 'point', colour: '#ffffff', strength: 1, x: 0, y: 1, z: 0, radius: 5, soft: 0 }] }, size: 16, aoSamples: 0, shadowSamples: 1, giSamples: 0 });
   ok('point light: brighter under it than at the edge', pr.light[(8 * 16 + 8) * 3] > pr.light[(0 * 16 + 0) * 3] + 0.2);
+  // Bounced colour: a red wall beside a white floor, sun from above-and-beside. The floor next to the wall picks up red; far away it does not.
+  const wall = { positions: new Float32Array([-3, 0, -1, 3, 0, -1, 3, 6, -1, -3, 6, -1]), indices: new Uint16Array([0, 1, 2, 0, 2, 3]), albedo: [0.9, 0.1, 0.1] };
+  const flr = { ...floor, albedo: [0.8, 0.8, 0.8] };
+  const gset = { ambient: { colour: '#ffffff', strength: 0.1 }, shadows: true, lights: [{ type: 'sun', colour: '#ffffff', strength: 1, yaw: 0, elev: 45, soft: 0 }] };
+  const gi = await B.bake({ receivers: [floor], occluders: [flr, wall], setup: gset, size: 32, shadowSamples: 1, aoSamples: 0, giSamples: 64, parts: { direct: false, ambient: false, ao: false, gi: true } });
+  const at2 = (x, z) => { const k = (Math.floor((z + 3) / 6 * 32) * 32 + Math.floor((x + 3) / 6 * 32)) * 3; return [gi.light[k], gi.light[k + 1], gi.light[k + 2]]; };
+  const near = at2(0, -0.8), far = at2(0, 2.8);
+  ok('bounce only: floor by the wall picks up red', near[0] > near[1] * 1.5 && near[0] > 0.02, JSON.stringify(near));
+  ok('bounce falls off with distance', far[0] < near[0], JSON.stringify([near, far]));
+  const noGi = await B.bake({ receivers: [floor], occluders: [flr, wall], setup: gset, size: 32, shadowSamples: 1, aoSamples: 0, giSamples: 64, parts: { direct: false, ambient: false, ao: false, gi: false } });
+  ok('every part switched off gives no light', noGi.light[(10 * 32 + 16) * 3] === 0);
+  const onlyDirect = await B.bake({ receivers: [floor], occluders: [flr, wall], setup: gset, size: 32, shadowSamples: 1, giSamples: 64, parts: { direct: true, ambient: false, ao: false, gi: false } });
+  ok('direct only: no ambient, no bounce on the floor in shade of nothing', Math.abs(onlyDirect.light[(24 * 32 + 16) * 3] - Math.sin(45 * Math.PI / 180)) < 0.03, String(onlyDirect.light[(24 * 32 + 16) * 3]));
+  // Occlusion colour: occluded ambient turns towards the colour instead of black.
+  const aoSet = { ambient: { colour: '#ffffff', strength: 1 }, lights: [] };
+  const aoPlain = await B.bake({ receivers: [floor], occluders: [floor, crate], setup: aoSet, size: 32, aoSamples: 48, aoRadius: 3, giSamples: 0, parts: { direct: false, ambient: true, ao: true, gi: false } });
+  const aoTint = await B.bake({ receivers: [floor], occluders: [floor, crate], setup: aoSet, size: 32, aoSamples: 48, aoRadius: 3, giSamples: 0, aoColour: [0.6, 0.3, 0.7], parts: { direct: false, ambient: true, ao: true, gi: false } });
+  const nearC = (Math.floor(0 / 6 * 32 + 16) + 16 * 32) * 3 + 0; const k2 = (16 * 32 + 22) * 3;
+  ok('occlusion colour tints the dark corners', aoTint.light[k2 + 2] > aoPlain.light[k2 + 2] + 0.05 && aoTint.light[k2 + 1] < aoTint.light[k2 + 2], `${aoPlain.light[k2 + 2]} → ${aoTint.light[k2 + 2]}`); void nearC;
   console.log(`${passed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);
 })();

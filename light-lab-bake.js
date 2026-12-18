@@ -34,7 +34,7 @@
     if ($('ll-baked-tools').hidden !== !baked.length) $('ll-baked-tools').hidden = !baked.length;
     if (baked.length && !strengthTimer) { const s = baked[0].lightmapStrength ?? 1; if (Number($('ll-lm').value) !== s) $('ll-lm').value = s; setText($('ll-lm-v'), fmt(s)); }
     setText($('ll-smooth-v'), fmt(Number($('ll-smooth').value)));
-    setText($('ll-ao-v'), fmt(Number($('ll-ao').value))); setText($('ll-expo-v'), fmt(Number($('ll-expo').value)));
+    setText($('ll-ao-v'), fmt(Number($('ll-ao').value))); setText($('ll-gi-v'), fmt(Number($('ll-gi').value))); setText($('ll-expo-v'), fmt(Number($('ll-expo').value)));
   }
 
   // ---- Storage of the maps ------------------------------------------------------------------------------------------------------
@@ -66,6 +66,18 @@
     return true;
   }
 
+  // The colour a surface sends on as bounced light: its colour (hex or [r,g,b]) × the part's tint, kept a little under white.
+  function albedoOf(item) {
+    const rgb = c => Array.isArray(c) ? [c[0], c[1], c[2]] : /^#[0-9a-f]{6}$/i.test(String(c)) ? [1, 3, 5].map(k => parseInt(String(c).slice(k, k + 2), 16) / 255) : [1, 1, 1];
+    const a = rgb(item.colour), b = item.part && item.part.shape !== 'model' ? rgb(item.part.colour) : [1, 1, 1];
+    return [0, 1, 2].map(k => Math.max(0.02, Math.min(0.95, a[k] * b[k])));
+  }
+  const hexRgb = h => [1, 3, 5].map(k => parseInt(h.slice(k, k + 2), 16) / 255);
+
+  const QUALITY = [[8, 24, 16], [32, 64, 48], [96, 192, 128]]; // shadow, occlusion and bounce rays per texel
+  const PART_IDS = ['direct', 'ambient', 'ao', 'gi'];
+  const partsChosen = () => Object.fromEntries(PART_IDS.map(k => [k, $('ll-p-' + k).checked]));
+
   // ---- Bake ------------------------------------------------------------------------------------------------------------------------
   async function bakeAll() {
     if (running) return;
@@ -74,16 +86,17 @@
     running = true; cancelled = false; $('ll-bake').disabled = true; $('ll-bake-cancel').hidden = false;
     const status = $('ll-bake-status');
     try {
-      const all = H.items(), occluders = all.concat(H.casterItems()).filter(i => !i.cut).map(i => ({ positions: i.mesh.positions, indices: i.mesh.indices, matrix: i.matrix }));
+      const all = H.items(), occluders = all.concat(H.casterItems()).filter(i => !i.cut).map(i => ({ positions: i.mesh.positions, indices: i.mesh.indices, matrix: i.matrix, albedo: albedoOf(i) }));
       const size = Number($('ll-bake-size').value) || 256, aoStrength = Number($('ll-ao').value), exposure = Number($('ll-expo').value);
-      const [shadowSamples, aoSamples] = [[8, 24], [32, 64], [96, 192]][Number($('ll-bake-q').value)] || [32, 64];
+      const [shadowSamples, aoSamples, giSamples] = QUALITY[Number($('ll-bake-q').value)] || QUALITY[1];
+      const parts = partsChosen();
       if (H.casterPending()) { status.textContent = 'A shadow caster\'s model is still loading. Try again in a moment.'; return; }
       const made = new Map(); let n = 0, brightest = 0;
       for (const [partId, its] of can) {
         n++;
         const r = await B.bake({
           receivers: its.map(i => ({ positions: i.mesh.positions, normals: i.mesh.normals, uvs2: i.mesh.uvs2, indices: i.mesh.indices, matrix: i.matrix })),
-          occluders, setup: H.setup(), size, shadowSamples, aoSamples, aoStrength, smooth: Number($('ll-smooth').value),
+          occluders, setup: H.setup(), size, shadowSamples, aoSamples, giSamples, giStrength: Number($('ll-gi').value), aoColour: hexRgb($('ll-aocol').value), parts, aoStrength, smooth: Number($('ll-smooth').value),
           onProgress: f => { status.textContent = `Baking part ${n} of ${can.size}… ${Math.round(f * 100)}%`; }, cancelled: () => cancelled
         });
         if (!r) { status.textContent = 'Cancelled. Nothing was changed.'; return; }
@@ -124,17 +137,20 @@
     $('ll-baked').checked = false; H.showBaked(false); $('ll-bake-status').textContent = 'Light map removed.'; sync();
   });
   // The bake choices live in the object's saved setup (lights3d.js `bake`), so an object comes back as it was left.
-  const QUALITY = [[8, 24], [32, 64], [96, 192]];
   function loadChoices() {
     const b = L3.cleanBake(H.setup().bake || {});
     $('ll-bake-size').value = String(b.size); $('ll-bake-q').value = String(b.quality); $('ll-ao').value = b.ao; $('ll-expo').value = b.expo; $('ll-smooth').value = b.smooth;
+    for (const k of PART_IDS) $('ll-p-' + k).checked = b.parts[k];
+    $('ll-gi').value = b.gi; $('ll-aocol').value = b.aoColour; sync();
   }
   function saveChoices() {
-    const bake = { size: Number($('ll-bake-size').value), quality: Number($('ll-bake-q').value), ao: Number($('ll-ao').value), expo: Number($('ll-expo').value), smooth: Number($('ll-smooth').value) };
+    const bake = { size: Number($('ll-bake-size').value), quality: Number($('ll-bake-q').value), ao: Number($('ll-ao').value), expo: Number($('ll-expo').value), smooth: Number($('ll-smooth').value), parts: partsChosen(), gi: Number($('ll-gi').value), aoColour: $('ll-aocol').value };
     H.edit(s => { s.bake = bake; });
   }
   for (const id of ['ll-bake-size', 'll-bake-q']) $(id).addEventListener('change', saveChoices);
-  for (const id of ['ll-ao', 'll-expo', 'll-smooth']) $(id).addEventListener('input', () => { sync(); saveChoices(); });
+  for (const id of PART_IDS.map(k => 'll-p-' + k)) $(id).addEventListener('change', saveChoices);
+  $('ll-aocol').addEventListener('change', saveChoices);
+  for (const id of ['ll-ao', 'll-gi', 'll-expo', 'll-smooth']) $(id).addEventListener('input', () => { sync(); saveChoices(); });
   const opened = () => {
     $('ll-bake-status').textContent = ''; loadChoices();
     // A remembered "Show baked" only holds while the object still has a light map.

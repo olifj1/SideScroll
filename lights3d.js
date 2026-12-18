@@ -53,10 +53,16 @@
     if (!raw || typeof raw !== 'object' || !/^asset-[a-z0-9]+-[a-z0-9]+$/.test(String(raw.asset))) return null;
     return { asset: String(raw.asset), x: num(raw.x, 0, -200, 200), y: num(raw.y, 0, -200, 200), z: num(raw.z, 0, -200, 200), yaw: num(raw.yaw, 0, -360, 360) };
   }
-  // The bake panel's choices, so an object comes back as it was left: size (px), quality 0 draft / 1 good / 2 best, corner shading, brightness, smoothing.
+  // The bake panel's choices, so an object comes back as it was left: size (px), quality 0 draft / 1 good / 2 best, ambient occlusion, brightness, smoothing.
   function cleanBake(raw) {
     const size = [128, 256, 512, 1024].includes(Number(raw.size)) ? Number(raw.size) : 256;
-    return { size, quality: Math.round(num(raw.quality, 1, 0, 2)), ao: num(raw.ao, 1, 0, 1), expo: num(raw.expo, 1, 0.25, 4), smooth: num(raw.smooth, 0.5, 0, 1) };
+    const out = { size, quality: Math.round(num(raw.quality, 1, 0, 2)), ao: num(raw.ao, 1, 0, 1), expo: num(raw.expo, 1, 0.25, 4), smooth: num(raw.smooth, 0.5, 0, 1) };
+    // Which elements go into the bake (all on unless the author switched one off), bounce strength, and the colour occlusion turns towards.
+    const on = raw.parts && typeof raw.parts === 'object' ? raw.parts : {};
+    out.parts = { direct: on.direct !== false, ambient: on.ambient !== false, ao: on.ao !== false, gi: on.gi !== false };
+    out.gi = num(raw.gi, 1, 0, 2);
+    out.aoColour = /^#[0-9a-f]{6}$/i.test(String(raw.aoColour)) ? String(raw.aoColour).toLowerCase() : '#000000';
+    return out;
   }
   const starter = () => cleanSetup({ lights: [{ type: 'sun' }] });
   function clean(raw) {

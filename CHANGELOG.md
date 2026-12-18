@@ -5,6 +5,8 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 
 ## Unreleased
 
+- Light Lab bake: **Bounced colour** (one diffuse bounce: light on nearby surfaces, tinted by their colour, so coloured walls bleed onto the floor), a tick for each element of the bake (sun and point lights, ambient fill, ambient occlusion, bounced colour), *Bounce strength* and an **Occlusion colour** (corners tint instead of going grey). "Corner shading" is now called Ambient occlusion. Saved in the object's `bake` setup (optional fields).
+
 - Light Lab: **Smoothing** for baked maps (edge-preserving, keeps shadow edges), each object **remembers** its bake choices and view (Lights on/off, Show baked, Show casters), and **Shadow casters**: other 3D objects that block light in the preview and bake without being baked (e.g. a shop front's windows when baking the shop interior). New `light-lab-casters.js`.
 
 - Light Lab bake: *Quality* (Draft / Good / Best) sets the ray count; Good is the new default, for much less noise.

@@ -119,10 +119,11 @@ ok('clean is idempotent', JSON.stringify(O.cleanPart(part)) === JSON.stringify(p
   ok('remove takes the map off', await page.evaluate(() => !JSON.parse(localStorage.getItem('sidescroll.asset-library.v1')).assets[0].art.parts[0].lightmap));
   // Settings come back with the object: change the bake choices, reload, they are restored (and nothing is written at load).
   await page.evaluate(() => { const set = (id, v) => { const e = document.getElementById(id); e.value = v; e.dispatchEvent(new Event(id === 'll-bake-size' || id === 'll-bake-q' ? 'change' : 'input', { bubbles: true })); };
-    set('ll-bake-size', '512'); set('ll-bake-q', '2'); set('ll-smooth', '0.8'); set('ll-expo', '1.5'); window.SideScrollLightLab.flush(); });
+    set('ll-bake-size', '512'); set('ll-bake-q', '2'); set('ll-smooth', '0.8'); set('ll-expo', '1.5'); set('ll-gi', '1.4'); set('ll-aocol', '#336699');
+    const pc = document.getElementById('ll-p-ao'); pc.checked = false; pc.dispatchEvent(new Event('change', { bubbles: true })); window.SideScrollLightLab.flush(); });
   await page.reload(); await page.waitForTimeout(1200);
-  const back = await page.evaluate(() => ({ size: document.getElementById('ll-bake-size').value, q: document.getElementById('ll-bake-q').value, sm: document.getElementById('ll-smooth').value, ex: document.getElementById('ll-expo').value }));
-  ok('bake choices are remembered per object', back.size === '512' && back.q === '2' && back.sm === '0.8' && back.ex === '1.5', JSON.stringify(back));
+  const back = await page.evaluate(() => ({ size: document.getElementById('ll-bake-size').value, q: document.getElementById('ll-bake-q').value, sm: document.getElementById('ll-smooth').value, ex: document.getElementById('ll-expo').value, gi: document.getElementById('ll-gi').value, col: document.getElementById('ll-aocol').value, ao: document.getElementById('ll-p-ao').checked, direct: document.getElementById('ll-p-direct').checked }));
+  ok('bake choices are remembered per object', back.size === '512' && back.q === '2' && back.sm === '0.8' && back.ex === '1.5' && back.gi === '1.4' && back.col === '#336699' && back.ao === false && back.direct === true, JSON.stringify(back));
   // Shadow casters: a big wall in front of the quad blocks the sun, so the baked map is dark; with the wall removed it is lit.
   await page.evaluate(() => { const lib = JSON.parse(localStorage.getItem('sidescroll.asset-library.v1'));
     const art = window.SideScrollObjects3D.clean({ kind: 'shapes3d', parts: [{ shape: 'box', name: 'Wall', w: 8, h: 8, d: 0.2, x: 0, y: 0, z: 0, colour: '#888888' }] });

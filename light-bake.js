@@ -4,7 +4,7 @@
  * every texel of the map is a point on the surface; rays towards each light (jittered over its softness) and over the
  * hemisphere (ambient occlusion) are cast against all of the object's triangles with a small bounding-volume tree.
  *
- *   bake({receivers, occluders, setup, size, shadowSamples, aoSamples, aoRadius, aoStrength, smooth (0–1), onProgress}) → Promise<{light, size, covered}>
+ *   bake({receivers, occluders, setup, size, shadowSamples, aoSamples, aoRadius, aoStrength, aoColour [r,g,b], giSamples, giStrength, parts {direct, ambient, ao, gi}, smooth (0–1), onProgress}) → Promise<{light, size, covered}>
  *     receivers: [{positions, normals, uvs2, indices, matrix}]  the mesh(es) sharing one light map (matrix = mesh → object space)
  *     occluders: [{positions, indices, matrix}]                 everything that blocks light (receivers included)
  *     light: Float32Array size×size×3, row 0 = the top of the picture (v' = 1; models3d.js stores v flipped, textures load flipped)
@@ -122,11 +122,54 @@
 
   // ---- The bake ---------------------------------------------------------------------------------------------------------------------
   const tick = () => new Promise(r => setTimeout(r, 0));
+  // The nearest surface along a ray: {t, tri} (tri −1 = nothing within tmax). Both faces count.
+  function nearest(tree, ox, oy, oz, dx, dy, dz, tmax) {
+    let best = tmax, bt = -1;
+    if (!tree.size) return { t: tmax, tri: -1 };
+    const { tri, order, box, link } = tree;
+    const ix = 1 / (dx || 1e-30), iy = 1 / (dy || 1e-30), iz = 1 / (dz || 1e-30);
+    let sp = 0; stack[sp++] = 0;
+    while (sp) {
+      const id = stack[--sp], b = id * 6;
+      let t0 = 0, t1 = best;
+      let a = (box[b] - ox) * ix, c = (box[b + 3] - ox) * ix; if (a > c) { const s = a; a = c; c = s; } if (a > t0) t0 = a; if (c < t1) t1 = c; if (t0 > t1) continue;
+      a = (box[b + 1] - oy) * iy; c = (box[b + 4] - oy) * iy; if (a > c) { const s = a; a = c; c = s; } if (a > t0) t0 = a; if (c < t1) t1 = c; if (t0 > t1) continue;
+      a = (box[b + 2] - oz) * iz; c = (box[b + 5] - oz) * iz; if (a > c) { const s = a; a = c; c = s; } if (a > t0) t0 = a; if (c < t1) t1 = c; if (t0 > t1) continue;
+      const l = id * 4, count = link[l + 3];
+      if (count) {
+        for (let k = link[l + 2], e = k + count; k < e; k++) {
+          const tr = order[k], o = tr * 9;
+          const e1x = tri[o + 3] - tri[o], e1y = tri[o + 4] - tri[o + 1], e1z = tri[o + 5] - tri[o + 2];
+          const e2x = tri[o + 6] - tri[o], e2y = tri[o + 7] - tri[o + 1], e2z = tri[o + 8] - tri[o + 2];
+          const px = dy * e2z - dz * e2y, py = dz * e2x - dx * e2z, pz = dx * e2y - dy * e2x;
+          const det = e1x * px + e1y * py + e1z * pz;
+          if (det > -1e-12 && det < 1e-12) continue;
+          const inv = 1 / det, tx = ox - tri[o], ty = oy - tri[o + 1], tz = oz - tri[o + 2];
+          const u = (tx * px + ty * py + tz * pz) * inv; if (u < 0 || u > 1) continue;
+          const qx = ty * e1z - tz * e1y, qy = tz * e1x - tx * e1z, qz = tx * e1y - ty * e1x;
+          const v = (dx * qx + dy * qy + dz * qz) * inv; if (v < 0 || u + v > 1) continue;
+          const t = (e2x * qx + e2y * qy + e2z * qz) * inv;
+          if (t > 1e-6 && t < best) { best = t; bt = tr; }
+        }
+      } else { stack[sp++] = link[l]; stack[sp++] = link[l + 1]; }
+    }
+    return { t: best, tri: bt };
+  }
+
+  // What the bake is made of; each part can be left out (o.parts), so the author chooses.
+  const ALL_PARTS = { direct: true, ambient: true, ao: true, gi: true };
   async function bake(o) {
     const size = Math.max(8, Math.min(1024, o.size | 0 || 256));
+    const parts = { ...ALL_PARTS, ...(o.parts || {}) };
     const setup = L3.cleanSetup(o.setup), shadowSamples = Math.max(1, o.shadowSamples | 0 || 8), aoSamples = Math.max(0, o.aoSamples == null ? 16 : o.aoSamples | 0);
+    const giSamples = Math.max(0, o.giSamples == null ? 24 : o.giSamples | 0), giStrength = o.giStrength == null ? 1 : Math.max(0, Math.min(3, o.giStrength));
     const aoStrength = o.aoStrength == null ? 1 : Math.max(0, Math.min(1, o.aoStrength));
+    const aoColour = o.aoColour || [0, 0, 0]; // what occluded ambient turns towards (0–1 each; black = plain darkening)
     const tri = worldTriangles(o.occluders), tree = buildTree(tri);
+    // Which occluder each triangle belongs to (its colour is what bounced light picks up).
+    const owner = new Uint32Array(tri.length / 9);
+    { let k = 0; o.occluders.forEach((m, mi) => { for (let t = 0; t < m.indices.length / 3; t++) owner[k++] = mi; }); }
+    const albedoOf = ti => o.occluders[owner[ti]]?.albedo || [0.7, 0.7, 0.7];
     const sp = surfacePoints(o.receivers, size);
     // Scale of the object for ray offsets and the default occlusion reach.
     let lo = [1e30, 1e30, 1e30], hi = [-1e30, -1e30, -1e30];
@@ -135,35 +178,17 @@
     const bias = diag * 0.002, aoRadius = o.aoRadius > 0 ? o.aoRadius : diag * 0.5;
     const castShadows = setup.shadows !== false;
     const ambient = L3.uniforms({ ...setup, lights: [] }).ambient;
+    const ambStrength = setup.ambient.strength;
     const lights = setup.lights.map(l => l.type === 'sun'
       ? { sun: true, dir: L3.sunDirection(l), col: L3.lightColour(l), soft: l.soft }
       : { sun: false, pos: [l.x, l.y, l.z], radius: l.radius, col: L3.lightColour(l), soft: l.soft });
     const out = new Float32Array(size * size * 3), rand = rng(o.seed || 12345);
-    const N = size * size; let done = 0, last = Date.now();
-    for (let i = 0; i < N; i++) {
-      if (!sp.mask[i]) continue;
-      const px = sp.pos[i * 3], py = sp.pos[i * 3 + 1], pz = sp.pos[i * 3 + 2], nx = sp.nor[i * 3], ny = sp.nor[i * 3 + 1], nz = sp.nor[i * 3 + 2];
-      const ox = px + nx * bias, oy = py + ny * bias, oz = pz + nz * bias;
-      // Tangent frame for jittering and the hemisphere.
-      let tx, ty, tz; if (Math.abs(nx) < 0.9) { tx = 0; ty = nz; tz = -ny; } else { tx = -nz; ty = 0; tz = nx; }
-      let tl = Math.hypot(tx, ty, tz) || 1; tx /= tl; ty /= tl; tz /= tl;
-      const bx = ny * tz - nz * ty, by = nz * tx - nx * tz, bz = nx * ty - ny * tx;
-      let r = 0, g = 0, b = 0;
-      // Ambient × occlusion.
-      let occ = 0;
-      if (aoSamples) {
-        for (let s = 0; s < aoSamples; s++) {
-          const u1 = rand(), u2 = rand(), rr = Math.sqrt(u1), ph = 2 * Math.PI * u2, lx = rr * Math.cos(ph), ly = rr * Math.sin(ph), lz = Math.sqrt(Math.max(0, 1 - u1));
-          const dx = tx * lx + bx * ly + nx * lz, dy = ty * lx + by * ly + ny * lz, dz = tz * lx + bz * ly + nz * lz;
-          if (blocked(tree, ox, oy, oz, dx, dy, dz, aoRadius)) occ++;
-        }
-        occ = occ / aoSamples * aoStrength;
-      }
-      r += ambient[0] * (1 - occ); g += ambient[1] * (1 - occ); b += ambient[2] * (1 - occ);
+    // Light arriving from the sun and point lights at a point p facing n (rays start at q = p + a little along n), n samples per light.
+    const direct = (px, py, pz, nx, ny, nz, qx0, qy0, qz0, n, acc) => {
       for (const l of lights) {
         let sum = 0, fall = 1, any = false;
-        const n = castShadows ? shadowSamples : 1;
-        for (let s = 0; s < n; s++) {
+        const reps = castShadows ? n : 1;
+        for (let s = 0; s < reps; s++) {
           let dx, dy, dz, tmax;
           if (l.sun) {
             // Jitter the direction within a cone (softness 1 ≈ 0.12 rad).
@@ -175,18 +200,60 @@
           } else {
             const j = l.soft * 0.3; // softness 1 = a 0.3 m wide light
             const qx = l.pos[0] + (rand() * 2 - 1) * j, qy = l.pos[1] + (rand() * 2 - 1) * j, qz = l.pos[2] + (rand() * 2 - 1) * j;
-            dx = qx - ox; dy = qy - oy; dz = qz - oz; tmax = 1;
+            dx = qx - qx0; dy = qy - qy0; dz = qz - qz0; tmax = 1;
           }
           const dl = Math.hypot(dx, dy, dz) || 1, ln = (nx * dx + ny * dy + nz * dz) / dl;
           if (!l.sun) { const dist = Math.hypot(l.pos[0] - px, l.pos[1] - py, l.pos[2] - pz); fall = Math.max(0, 1 - dist / l.radius); fall *= fall; }
           if (ln <= 0 || fall <= 0) continue;
           any = true;
-          if (castShadows && blocked(tree, ox, oy, oz, dx, dy, dz, tmax)) continue;
+          if (castShadows && blocked(tree, qx0, qy0, qz0, dx, dy, dz, tmax)) continue;
           sum += ln * fall;
         }
         if (!any) continue;
-        const k = sum / n;
-        r += l.col[0] * k; g += l.col[1] * k; b += l.col[2] * k;
+        const k = sum / reps;
+        acc[0] += l.col[0] * k; acc[1] += l.col[1] * k; acc[2] += l.col[2] * k;
+      }
+    };
+    const hitL = [0, 0, 0];
+    const N = size * size; let done = 0, last = Date.now();
+    for (let i = 0; i < N; i++) {
+      if (!sp.mask[i]) continue;
+      const px = sp.pos[i * 3], py = sp.pos[i * 3 + 1], pz = sp.pos[i * 3 + 2], nx = sp.nor[i * 3], ny = sp.nor[i * 3 + 1], nz = sp.nor[i * 3 + 2];
+      const ox = px + nx * bias, oy = py + ny * bias, oz = pz + nz * bias;
+      // Tangent frame for jittering and the hemisphere.
+      let tx, ty, tz; if (Math.abs(nx) < 0.9) { tx = 0; ty = nz; tz = -ny; } else { tx = -nz; ty = 0; tz = nx; }
+      let tl = Math.hypot(tx, ty, tz) || 1; tx /= tl; ty /= tl; tz /= tl;
+      const bx = ny * tz - nz * ty, by = nz * tx - nx * tz, bz = nx * ty - ny * tx;
+      const hemi = () => { const u1 = rand(), u2 = rand(), rr = Math.sqrt(u1), ph = 2 * Math.PI * u2, lx = rr * Math.cos(ph), ly = rr * Math.sin(ph), lz = Math.sqrt(Math.max(0, 1 - u1)); return [tx * lx + bx * ly + nx * lz, ty * lx + by * ly + ny * lz, tz * lx + bz * ly + nz * lz]; };
+      let r = 0, g = 0, b = 0;
+      // Ambient fill; occlusion pulls it towards the occlusion colour (black = just darker).
+      if (parts.ambient || parts.ao) {
+        let occ = 0;
+        if (parts.ao && aoSamples) {
+          for (let s = 0; s < aoSamples; s++) { const d = hemi(); if (blocked(tree, ox, oy, oz, d[0], d[1], d[2], aoRadius)) occ++; }
+          occ = occ / aoSamples * aoStrength;
+        }
+        if (parts.ambient) { r += ambient[0] * (1 - occ) + aoColour[0] * ambStrength * occ; g += ambient[1] * (1 - occ) + aoColour[1] * ambStrength * occ; b += ambient[2] * (1 - occ) + aoColour[2] * ambStrength * occ; }
+        else if (occ > 0) { r += aoColour[0] * ambStrength * occ; g += aoColour[1] * ambStrength * occ; b += aoColour[2] * ambStrength * occ; }
+      }
+      // Direct light.
+      if (parts.direct) { const acc = [0, 0, 0]; direct(px, py, pz, nx, ny, nz, ox, oy, oz, shadowSamples, acc); r += acc[0]; g += acc[1]; b += acc[2]; }
+      // One bounce of colour: rays out over the hemisphere pick up the light on what they hit, tinted by its colour.
+      if (parts.gi && giSamples && giStrength > 0) {
+        let gr = 0, gg = 0, gb = 0;
+        for (let s = 0; s < giSamples; s++) {
+          const d = hemi(), h = nearest(tree, ox, oy, oz, d[0], d[1], d[2], diag * 2);
+          if (h.tri < 0) continue;
+          const q = h.tri * 9, e1x = tri[q + 3] - tri[q], e1y = tri[q + 4] - tri[q + 1], e1z = tri[q + 5] - tri[q + 2], e2x = tri[q + 6] - tri[q], e2y = tri[q + 7] - tri[q + 1], e2z = tri[q + 8] - tri[q + 2];
+          let fx = e1y * e2z - e1z * e2y, fy = e1z * e2x - e1x * e2z, fz = e1x * e2y - e1y * e2x; const fl = Math.hypot(fx, fy, fz) || 1; fx /= fl; fy /= fl; fz /= fl;
+          if (fx * d[0] + fy * d[1] + fz * d[2] > 0) { fx = -fx; fy = -fy; fz = -fz; }
+          const hx = ox + d[0] * h.t, hy = oy + d[1] * h.t, hz = oz + d[2] * h.t;
+          hitL[0] = ambient[0]; hitL[1] = ambient[1]; hitL[2] = ambient[2]; // the fill falls on it too
+          direct(hx, hy, hz, fx, fy, fz, hx + fx * bias, hy + fy * bias, hz + fz * bias, 1, hitL);
+          const al = albedoOf(h.tri);
+          gr += al[0] * hitL[0]; gg += al[1] * hitL[1]; gb += al[2] * hitL[2];
+        }
+        r += gr / giSamples * giStrength; g += gg / giSamples * giStrength; b += gb / giSamples * giStrength;
       }
       out[i * 3] = r; out[i * 3 + 1] = g; out[i * 3 + 2] = b;
       done++;
@@ -249,5 +316,5 @@
   // Average light over the covered part, so the author can see how bright a map is (and pick an exposure).
   function brightness(light, size) { let s = 0, n = 0; for (let i = 0; i < size * size; i++) { const v = (light[i * 3] + light[i * 3 + 1] + light[i * 3 + 2]) / 3; if (v !== 1) { s += v; n++; } } return n ? s / n : 1; }
 
-  root.SideScrollLightBake = Object.freeze({ smooth, bake, toPixels, brightness, worldTriangles, buildTree, blocked, surfacePoints });
+  root.SideScrollLightBake = Object.freeze({ smooth, nearest, bake, toPixels, brightness, worldTriangles, buildTree, blocked, surfacePoints });
 })();
