@@ -92,7 +92,14 @@
         <p class="ll-note" id="ll-bake-note"></p>
         <label class="ll-row"><span>Size</span><select id="ll-bake-size"><option value="128">128 px</option><option value="256" selected>256 px</option><option value="512">512 px</option></select></label>
         <label class="ll-row"><span>Quality</span><select id="ll-bake-q"><option value="0">Draft (fast)</option><option value="1" selected>Good</option><option value="2">Best (slow)</option></select></label>
-        <label class="ll-slider"><span>Corner shading <b id="ll-ao-v"></b></span><input type="range" id="ll-ao" min="0" max="1" step="0.05" value="1"></label>
+        <p class="ll-note">Include in the bake:</p>
+        <label class="ll-row"><span>Sun and point lights</span><input type="checkbox" id="ll-p-direct" checked></label>
+        <label class="ll-row"><span>Ambient fill</span><input type="checkbox" id="ll-p-ambient" checked></label>
+        <label class="ll-row"><span>Ambient occlusion</span><input type="checkbox" id="ll-p-ao" checked></label>
+        <label class="ll-row"><span>Bounced colour</span><input type="checkbox" id="ll-p-gi" checked></label>
+        <label class="ll-slider"><span>Occlusion strength <b id="ll-ao-v"></b></span><input type="range" id="ll-ao" min="0" max="1" step="0.05" value="1"></label>
+        <label class="ll-row"><span>Occlusion colour</span><input type="color" id="ll-aocol" value="#000000"></label>
+        <label class="ll-slider"><span>Bounce strength <b id="ll-gi-v"></b></span><input type="range" id="ll-gi" min="0" max="2" step="0.05" value="1"></label>
         <label class="ll-slider"><span>Smoothing <b id="ll-smooth-v"></b></span><input type="range" id="ll-smooth" min="0" max="1" step="0.05" value="0.5"></label>
         <label class="ll-slider"><span>Brightness <b id="ll-expo-v"></b></span><input type="range" id="ll-expo" min="0.25" max="4" step="0.05" value="1"></label>
         <div class="ll-buttons"><button type="button" id="ll-bake">Bake light map</button><button type="button" id="ll-bake-cancel" hidden>Cancel</button></div>
