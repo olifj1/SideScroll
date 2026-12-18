@@ -179,7 +179,8 @@ mesh parts and skin are the character's own; abilities come from a shared list.
 
 - [ ] **Fade node.** Editor → Environment → + Add → FADE → tap to place. Select it, *Pick object*, tap the house front. Press ▶ Play and walk in and out of the circle: the house should ease to the inside opacity and back; try the sliders (radius, opacity inside / outside, ease in / out) and tap the node again to retune. A tap on another node while picking should be ignored.
 
-- **Route display at pads:** on a pad, a short double-ended arrow shows along the road (faint dashed branch; nothing on an auto pad); press Action and the track turns down the path and ends in an arrow a few metres along; press again and it goes back. Check it follows her floor height, is easy to see on grass and pavement, and fades out when she leaves the pad.
+- **Join a route where you stand:** come at a route's start from the side it heads towards (overshoot it), press Action: you should join at once without walking back; from before the start it still walks you to the start. Try a route and an auto line.
+- **Route display at pads:** on a pad, a solid line down the route ending in an arrow is shown (no arrows along the road; nothing on an auto pad); press Action and the track turns down the path and ends in an arrow a few metres along; press again and it goes back. Check it follows her floor height, is easy to see on grass and pavement, and fades out when she leaves the pad.
 
 - [ ] **Flat ground (18 Dec).** Editor → Terrain → a section → Depth layers → tick *Flat ground*. The path, the near strip and the far strips sit at one level (no step at the path's edges, no lower ground behind). Trees and scenery stay standing on the ground. Walk a line to the 6 m layer: her feet are at the same height as on the path. Untick: the old shaping comes back.
 
