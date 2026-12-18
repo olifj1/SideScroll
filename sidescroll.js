@@ -15206,6 +15206,8 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     objects: () => allSceneObjects(),
     editable: obj => editorObjectIsEditable(obj),
     bounds: obj => objectScreenBounds(obj),
+    label: obj => assetDisplayName(obj.assetName),
+    cameraX: () => camera.x,
     value: (obj, axis) => axis === 'x' ? obj.x : (axis === 'z' ? (Number(obj.z) || 0) : objectFloorWorldY(obj)),
     size: (obj, axis) => axis === 'x' ? (Number(obj.sx) || 0) : 0,
     setAxis: (obj, axis, value) => { // the same move as for one selected asset
