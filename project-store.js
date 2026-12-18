@@ -61,7 +61,7 @@
     'sidescroll.puzzle-lab.ui.v1'
   ]);
   // Local keys that name a character, so they belong to a project.
-  const PER_PROJECT_LOCAL = Object.freeze(['gamehub.walklab.character.v1', 'sidescroll.game.local-character.v1', 'sidescroll.animlab.editor.selection.v1']);
+  const PER_PROJECT_LOCAL = Object.freeze(['gamehub.walklab.character.v1', 'sidescroll.game.local-character.v1', 'sidescroll.animlab.editor.selection.v1', 'sidescroll.editor.position.v1']);
   const isProjectKey = key => /^(?:sidescroll|gamehub)/i.test(String(key)) && !SHARED.has(String(key));
   const SESSION_SHARED = new Set(['sideScrollReloadedForUpdate']);
 

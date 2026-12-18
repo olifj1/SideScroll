@@ -5,6 +5,7 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 
 ## Unreleased
 
+- **Player Start on / off.** The Player Start panel has a tick, *Use in the editor*. Off, the editor opens where she last was (`sidescroll.editor.position.v1`, this device) instead of at the start; the game always uses the start (the saved game position still wins). Go to start and Start here still work.
 - **Player Start upstairs, in the game.** The launch fade re-found her floor at ground level after the start had put her upstairs, so in the game she stood inside the house walls and was pushed out to the street. It now keeps the start's floor.
 - **Player Start upstairs.** A start placed on an upper floor now puts her on that floor, in the game and when the editor opens (and Go to start), not on the ground below it. The floor is found a few frames in, once the 3D collision is ready, and only while she has not moved.
 - **Route lines.** A new kind of walking line (Paths → line → *Route*): any shape in x, y and z (a U-shaped stair, a loop), walked end to end by itself at walking speed, with x free to run back and her facing following the path. Heights you set only draw it (she stands on the floor under her); *Drop to the floor* lays points over stairs. Joins, pads, camera and open ends work as for other lines; lines without the tick are unchanged.

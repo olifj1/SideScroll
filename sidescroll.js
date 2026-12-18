@@ -310,6 +310,7 @@
     reload(){runtimeBiomeState=loadRuntimeBiomeState();return runtimeBiomeState;}
   };
 
+  const EDITOR_POSITION_STORAGE_KEY = 'sidescroll.editor.position.v1'; // where she last was in the editor (local; used when the Player Start is switched off)
   const PLAYER_POSITION_STORAGE_KEY = 'sidescroll.player.position.v1';
   const PLAYER_START_STORAGE_KEY = 'sidescroll.world.player-start.v1'; // World Lab → START (content)
   const PLAYER_PUZZLE_STATE_STORAGE_KEY = 'sidescroll.player.puzzle-state.v1';
@@ -544,6 +545,7 @@
   const playerStartEl = document.getElementById('sidescroll-player-start-editor');
   const playerStartInfoEl = document.getElementById('sidescroll-player-start-info');
   const playerStartFaceBtn = document.getElementById('sidescroll-player-start-face');
+  const playerStartEnabledEl = document.getElementById('sidescroll-player-start-enabled');
   const playerStartHereBtn = document.getElementById('sidescroll-player-start-here');
   const playerStartGoBtn = document.getElementById('sidescroll-player-start-go');
   const playerStartCloseBtn = document.getElementById('sidescroll-player-start-close');
@@ -9804,8 +9806,9 @@ document.addEventListener('keydown',event=>{
   } catch (_) {}
 
   // The placed Player Start node (player-start.js), as a saved position, else null.
-  function placedPlayerStart() {
+  function placedPlayerStart(forEditor = false) {
     const node = window.SideScrollPlayerStart?.pick(allSceneObjects());
+    if (forEditor && node && !window.SideScrollPlayerStart.enabled(node)) return 'off'; // switched off: the editor opens where she last was
     return node ? window.SideScrollPlayerStart.position(node, pathZ, objectFloorWorldY(node) - playSurfaceYAt(Number(node.x))) : null;
   }
   // A start upstairs: stand her on the floor at the start's height (the floor under it may only be ready a few frames in, so keep trying).
@@ -9878,7 +9881,18 @@ document.addEventListener('keydown',event=>{
   }
 
   let lastPlayerPositionSave = 0;
+  let lastEditorPositionX = NaN;
+  function saveEditorPosition(force) {
+    const x = Math.round(character.x * 100) / 100;
+    if (x === lastEditorPositionX) return;
+    if (!Number.isFinite(lastEditorPositionX)) { lastEditorPositionX = x; return; } // the opening spot is not a move: write nothing until she moves
+    const now = performance.now();
+    if (!force && now - lastPlayerPositionSave < 1200) return;
+    lastPlayerPositionSave = now; lastEditorPositionX = x;
+    try { localStorage.setItem(EDITOR_POSITION_STORAGE_KEY, JSON.stringify({ x, facing:character.lastFacing })); } catch (_) {}
+  }
   function savePlayerPosition(force = false) {
+    if (!PLAYER_MODE && !PUZZLE_LAB_MODE && !Number.isFinite(WORLD_LAB_JUMP_X) && !playerSaveDeletionInProgress) saveEditorPosition(force);
     if (!PLAYER_MODE || playerSaveDeletionInProgress) return;
     const now = performance.now();
     if (!force && now - lastPlayerPositionSave < 1200) return;
@@ -10871,7 +10885,8 @@ document.addEventListener('keydown',event=>{
   const editorOpenStart = (() => {
     if (PLAYER_MODE || PUZZLE_LAB_MODE || Number.isFinite(WORLD_LAB_JUMP_X)) return null;
     try {
-      const placed = placedPlayerStart();
+      const placed = placedPlayerStart(true);
+      if (placed === 'off') { const last = JSON.parse(localStorage.getItem(EDITOR_POSITION_STORAGE_KEY) || 'null'); return last && Number.isFinite(Number(last.x)) ? { x:Number(last.x), facing:last.facing === -1 ? -1 : 1 } : null; }
       if (placed) return placed;
       const start = JSON.parse(localStorage.getItem(PLAYER_START_STORAGE_KEY) || 'null');
       return start && Number.isFinite(Number(start.x)) ? { x:Number(start.x), facing:start.facing === -1 ? -1 : 1 } : null;
@@ -15347,6 +15362,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     const layer=Math.abs((Number(selectedObject.z)||0)-pathZ)>1e-6;
     setElText(playerStartInfoEl, `${selectedObject.x.toFixed(1)} m · ${layer?`layer ${(selectedObject.z-pathZ).toFixed(1)} m`:'main path'}${ps.line?' · on a walking line':''} · facing ${ps.facing===-1?'left':'right'}`);
     setElText(playerStartFaceBtn, ps.facing===-1?'Facing: left':'Facing: right');
+    if(playerStartEnabledEl && playerStartEnabledEl.checked===!!ps.off) playerStartEnabledEl.checked=!ps.off;
     setElText(playerStartCloseBtn, ((puzzleEditSession&&puzzleNodeInspectorOpen)||(worldGroupEditSession&&worldGroupNodeInspectorOpen))?'‹ Back':'×');
   }
   function selectedIsFadeNode(){ return !!selectedObject && !selectedObject.deleted && selectedObject.assetName === 'fade-node'; }
@@ -24239,7 +24255,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   bindEditorPress(editorRedoBtn,()=>activeEditorSession()?redoEditorTransaction():redoSceneEdit());
   bindEditorPress(editorDiscardBtn,()=>worldGroupEditSession?discardWorldGroupEditSession():(puzzleEditSession?discardPuzzleEditSession():(terrainEditSession?discardTerrainEditSession():false)));
   bindEditorPress(editorSaveBtn,()=>worldGroupEditSession?saveWorldGroupEditSession():(puzzleEditSession?savePuzzleEditSession():(terrainEditSession?saveTerrainEditSession():false)));
-  window.addEventListener('pagehide',()=>{if(puzzleEditSession)writePuzzleEditRecovery();},{capture:false});
+  window.addEventListener('pagehide',()=>{if(puzzleEditSession)writePuzzleEditRecovery(); savePlayerPosition(true);},{capture:false});
 
   if(worldGroupNameInput){
     const commitWorldGroupName=()=>{
@@ -24348,7 +24364,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     }
     node.x=character.x; node.z=character.z; node.layer=classifyLayer(node.z);
     setObjectFloorWorldY(node,character.y);
-    node.playerStart=window.SideScrollPlayerStart.clean({facing:character.lastFacing,line:saved.line,cam:saved.cam});
+    node.playerStart=window.SideScrollPlayerStart.clean({facing:character.lastFacing,line:saved.line,cam:saved.cam,off:node.playerStart?.off});
     moveObjectToCorrectCollection(node);
     sortSceneCollections();
     recordObjectEdit(node);
@@ -24364,6 +24380,13 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     settleStartHeight(pos);
     updatePuzzleStreaming(character.x);
   }
+  playerStartEnabledEl?.addEventListener('change',()=>{
+    if(!selectedIsPlayerStart())return;
+    const ps=window.SideScrollPlayerStart.clean(selectedObject.playerStart);
+    if(playerStartEnabledEl.checked) delete ps.off; else ps.off=true;
+    selectedObject.playerStart=window.SideScrollPlayerStart.clean(ps);
+    recordObjectEdit(selectedObject); syncPlayerStartEditor();
+  });
   bindEditorPress(playerStartHereBtn,()=>{ if(selectedIsPlayerStart())moveStartHere(); });
   bindEditorPress(testStartBtn,moveStartHere);
   bindEditorPress(playerStartGoBtn,goToStart);
