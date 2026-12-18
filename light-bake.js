@@ -124,8 +124,8 @@
   const tick = () => new Promise(r => setTimeout(r, 0));
   // The nearest surface along a ray: {t, tri} (tri −1 = nothing within tmax). Both faces count.
   function nearest(tree, ox, oy, oz, dx, dy, dz, tmax) {
-    let best = tmax, bt = -1;
-    if (!tree.size) return { t: tmax, tri: -1 };
+    let best = tmax, bt = -1, bu = 0, bv = 0;
+    if (!tree.size) return { t: tmax, tri: -1, u: 0, v: 0 };
     const { tri, order, box, link } = tree;
     const ix = 1 / (dx || 1e-30), iy = 1 / (dy || 1e-30), iz = 1 / (dz || 1e-30);
     let sp = 0; stack[sp++] = 0;
@@ -149,11 +149,11 @@
           const qx = ty * e1z - tz * e1y, qy = tz * e1x - tx * e1z, qz = tx * e1y - ty * e1x;
           const v = (dx * qx + dy * qy + dz * qz) * inv; if (v < 0 || u + v > 1) continue;
           const t = (e2x * qx + e2y * qy + e2z * qz) * inv;
-          if (t > 1e-6 && t < best) { best = t; bt = tr; }
+          if (t > 1e-6 && t < best) { best = t; bt = tr; bu = u; bv = v; }
         }
       } else { stack[sp++] = link[l]; stack[sp++] = link[l + 1]; }
     }
-    return { t: best, tri: bt };
+    return { t: best, tri: bt, u: bu, v: bv };
   }
 
   // What the bake is made of; each part can be left out (o.parts), so the author chooses.
@@ -169,7 +169,22 @@
     // Which occluder each triangle belongs to (its colour is what bounced light picks up).
     const owner = new Uint32Array(tri.length / 9);
     { let k = 0; o.occluders.forEach((m, mi) => { for (let t = 0; t < m.indices.length / 3; t++) owner[k++] = mi; }); }
-    const albedoOf = ti => o.occluders[owner[ti]]?.albedo || [0.7, 0.7, 0.7];
+    const first = []; { let k = 0; o.occluders.forEach(m => { first.push(k); k += m.indices.length / 3; }); }
+    // Colour of the surface at a hit: its flat colour × its picture (sampled by uv) × vertex colours, where it has them.
+    const albedoAt = (ti, bu, bv) => {
+      const m = o.occluders[owner[ti]], base = m?.albedo || [0.7, 0.7, 0.7];
+      if (!m || !(m.tex || m.colours)) return base;
+      const lt = ti - first[owner[ti]], i0 = m.indices[lt * 3], i1 = m.indices[lt * 3 + 1], i2 = m.indices[lt * 3 + 2], w0 = 1 - bu - bv;
+      let r = base[0], g = base[1], b = base[2];
+      if (m.tex && m.uvs) {
+        const T = m.tex; let u = w0 * m.uvs[i0 * 2] + bu * m.uvs[i1 * 2] + bv * m.uvs[i2 * 2], v = w0 * m.uvs[i0 * 2 + 1] + bu * m.uvs[i1 * 2 + 1] + bv * m.uvs[i2 * 2 + 1];
+        u -= Math.floor(u); v -= Math.floor(v);
+        const x = Math.min(T.w - 1, Math.floor(u * T.w)), y = Math.min(T.h - 1, Math.floor((1 - v) * T.h)), k = (y * T.w + x) * 4;
+        r *= T.data[k] / 255; g *= T.data[k + 1] / 255; b *= T.data[k + 2] / 255;
+      }
+      if (m.colours) { const c = m.colours, n = m.colourSize || 4; r *= w0 * c[i0 * n] + bu * c[i1 * n] + bv * c[i2 * n]; g *= w0 * c[i0 * n + 1] + bu * c[i1 * n + 1] + bv * c[i2 * n + 1]; b *= w0 * c[i0 * n + 2] + bu * c[i1 * n + 2] + bv * c[i2 * n + 2]; }
+      return [Math.min(0.95, r), Math.min(0.95, g), Math.min(0.95, b)];
+    };
     const sp = surfacePoints(o.receivers, size);
     // Scale of the object for ray offsets and the default occlusion reach.
     let lo = [1e30, 1e30, 1e30], hi = [-1e30, -1e30, -1e30];
@@ -248,9 +263,9 @@
           let fx = e1y * e2z - e1z * e2y, fy = e1z * e2x - e1x * e2z, fz = e1x * e2y - e1y * e2x; const fl = Math.hypot(fx, fy, fz) || 1; fx /= fl; fy /= fl; fz /= fl;
           if (fx * d[0] + fy * d[1] + fz * d[2] > 0) { fx = -fx; fy = -fy; fz = -fz; }
           const hx = ox + d[0] * h.t, hy = oy + d[1] * h.t, hz = oz + d[2] * h.t;
-          hitL[0] = ambient[0]; hitL[1] = ambient[1]; hitL[2] = ambient[2]; // the fill falls on it too
+          hitL[0] = 0; hitL[1] = 0; hitL[2] = 0; // only real lights bounce: the flat ambient fill is not light from anywhere
           direct(hx, hy, hz, fx, fy, fz, hx + fx * bias, hy + fy * bias, hz + fz * bias, 1, hitL);
-          const al = albedoOf(h.tri);
+          const al = albedoAt(h.tri, h.u, h.v);
           gr += al[0] * hitL[0]; gg += al[1] * hitL[1]; gb += al[2] * hitL[2];
         }
         r += gr / giSamples * giStrength; g += gg / giSamples * giStrength; b += gb / giSamples * giStrength;
