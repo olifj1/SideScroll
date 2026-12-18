@@ -40,6 +40,7 @@
 
       <section class="ll-section" id="ll-lights-section">
         <div class="ll-heading"><small>LIGHTS</small><strong>Lights</strong></div>
+        <label class="ll-row"><span>Shadows</span><input type="checkbox" id="ll-shadows"></label>
         <div class="ll-chips" id="ll-chips"></div>
         <div class="ll-buttons">
           <button type="button" id="ll-add-sun">+ Sun</button>
@@ -58,6 +59,7 @@
             <label class="ll-slider"><span>Towards you (z) <b id="ll-z-v"></b></span><input type="range" id="ll-z" step="0.05"></label>
             <label class="ll-slider"><span>Reach <b id="ll-radius-v"></b></span><input type="range" id="ll-radius" min="0.2" max="20" step="0.1"></label>
           </div>
+          <label class="ll-slider" id="ll-soft-wrap"><span>Shadow edge <b id="ll-soft-v"></b></span><input type="range" id="ll-soft" min="0" max="1" step="0.01"></label>
           <div class="ll-buttons"><button type="button" id="ll-delete" class="ll-danger">Delete this light</button></div>
         </div>
       </section>
@@ -66,7 +68,7 @@
         <div class="ll-heading"><small>FILL</small><strong>Ambient light</strong></div>
         <label class="ll-row"><span>Colour</span><input type="color" id="ll-amb-colour"></label>
         <label class="ll-slider"><span>Strength <b id="ll-amb-v"></b></span><input type="range" id="ll-amb" min="0" max="2" step="0.01"></label>
-        <p class="ll-note">Lights are saved with the object on this phone. Shadows and baking come next.</p>
+        <p class="ll-note">Lights are saved with the object on this phone. Baking comes next.</p>
       </section>
     </aside>
   </main>
@@ -82,6 +84,7 @@
   <script src="objects3d.js?v=1.1.178"></script>
   <script src="asset-library.js?v=1.1.180"></script>
   <script src="lights3d.js?v=1.1.190"></script>
+  <script src="light-shadow.js?v=1.1.191"></script>
   <script src="light-lab.js?v=1.1.190"></script>
 </body>
 </html>

@@ -104,6 +104,46 @@ ok('sun from the right lights the right face', lum(a.right) > lum(a.left) + 150 
   st = await page.evaluate(() => window.SideScrollLightLab.state());
   ok('delete a light', st.lights.length === 1);
 
+  // ---- shadows: a crate on a slab. Shadows on vs off: some floor pixels get darker, none get brighter.
+  await page.evaluate(() => window.SideScrollLightLab.flush());
+  await page.evaluate(() => {
+    const O = window.SideScrollObjects3D, crate = O.starter('crate').parts[0];
+    const slab = { ...crate, id: 'pt-slab1', name: 'Slab', colour: '#ffffff', w: 5, h: 0.1, d: 5, y: 0, x: 0, z: 0 };
+    const box = { ...crate, id: 'pt-box1', name: 'Box', colour: '#ffffff', w: 1, h: 1, d: 1, y: 0.1, x: 0, z: 0 };
+    const art = O.clean({ kind: 'shapes3d', parts: [slab, box] });
+    const lib = JSON.parse(localStorage.getItem('sidescroll.asset-library.v1'));
+    lib.assets[0].art = art; localStorage.setItem('sidescroll.asset-library.v1', JSON.stringify(lib));
+    localStorage.setItem('sidescroll.light-lab.v1', JSON.stringify({ objects: { 'asset-abc-def': { ambient: { colour: '#ffffff', strength: 0.2 }, shadows: true,
+      lights: [{ type: 'sun', colour: '#ffffff', strength: 1.2, yaw: 90, elev: 35, soft: 0.3 }] } } }));
+  });
+  await page.reload(); await page.waitForTimeout(900);
+  const compare = () => page.evaluate(() => {
+    const H = window.SideScrollLightLab, gl = H.gl(), [w, h] = H.size(), n = w * h * 4, a = new Uint8Array(n), b = new Uint8Array(n);
+    H.setShadows(true); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, a);
+    H.setShadows(false); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, b);
+    let darker = 0, brighter = 0;
+    for (let i = 0; i < n; i += 4) { const d = (a[i] + a[i + 1] + a[i + 2]) - (b[i] + b[i + 1] + b[i + 2]); if (d < -45) darker++; else if (d > 45) brighter++; }
+    H.setShadows(true);
+    return { darker, brighter };
+  });
+  let c = await compare();
+  ok('sun shadow: the crate darkens the slab', c.darker > 100 && c.brighter < 20, JSON.stringify(c));
+  await page.screenshot({ path: '/tmp/ll/shadow-sun.png' });
+  // A point light above the crate (sun off): its shadow falls straight down round the crate.
+  await page.evaluate(() => window.SideScrollLightLab.flush());
+  await page.evaluate(() => {
+    const raw = JSON.parse(localStorage.getItem('sidescroll.light-lab.v1')), o = raw.objects['asset-abc-def'];
+    o.lights = [{ type: 'point', colour: '#ffffff', strength: 2.5, x: 0.9, y: 2.2, z: 0.9, radius: 9, soft: 0.2 }];
+    localStorage.setItem('sidescroll.light-lab.v1', JSON.stringify(raw));
+  });
+  await page.reload(); await page.waitForTimeout(900);
+  c = await compare();
+  ok('point shadow: the crate darkens the slab', c.darker > 100 && c.brighter < 20, JSON.stringify(c));
+  await page.screenshot({ path: '/tmp/ll/shadow-point.png' });
+  await page.evaluate(() => { const c = document.getElementById('ll-shadows'); c.checked = false; c.dispatchEvent(new Event('change')); });
+  st = await page.evaluate(() => window.SideScrollLightLab.state());
+  ok('shadows switch saved in the setup', st.shadows === false);
+
   ok('no page errors', errors.length === 0, errors.join(' | '));
   ok('no 404s', missing.length === 0, missing.join(' '));
   await browser.close(); server.close();

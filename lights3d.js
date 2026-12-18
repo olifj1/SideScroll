@@ -2,8 +2,8 @@
  *
  * Light Lab (light-lab.html) places lights round one 3D object so they can be baked into its second UV set later.
  * Saved in local key `sidescroll.light-lab.v1` (per project):
- *   { objects: { <asset name>: { ambient: {colour '#rrggbb', strength 0–2},
- *                                lights: [{id, type 'sun'|'point', colour, strength 0–8,
+ *   { objects: { <asset name>: { ambient: {colour '#rrggbb', strength 0–2}, shadows (bool, default true),
+ *                                lights: [{id, type 'sun'|'point', colour, strength 0–8, soft 0–1 (shadow edge softness),
  *                                          sun:   yaw° (compass round the object), elev° (above the horizon),
  *                                          point: x, y, z (m from the object's floor point, y up), radius (m)}] } } }
  * Distances are in metres in the object's own space (the game's object space: floor point at the origin, y up).
@@ -26,7 +26,7 @@
     const type = raw.type === 'sun' ? 'sun' : raw.type === 'point' ? 'point' : null;
     if (!type) return null;
     const out = { id: ID_RE.test(raw.id) ? raw.id : newId(), type, colour: hex(raw.colour, type === 'sun' ? '#fff1d6' : '#ffd9a0'),
-      strength: num(raw.strength, type === 'sun' ? 1 : 2, 0, 8) };
+      strength: num(raw.strength, type === 'sun' ? 1 : 2, 0, 8), soft: num(raw.soft, 0.35, 0, 1) };
     if (type === 'sun') {
       out.yaw = num(raw.yaw, 40, -360, 360);
       out.elev = num(raw.elev, 45, -90, 90);
@@ -41,7 +41,7 @@
     const seen = new Set();
     const lights = (Array.isArray(src.lights) ? src.lights : []).map(cleanLight).filter(Boolean).filter(l => !seen.has(l.id) && seen.add(l.id)).slice(0, 12);
     const a = src.ambient && typeof src.ambient === 'object' ? src.ambient : {};
-    return { ambient: { colour: hex(a.colour, DEFAULT_AMBIENT.colour), strength: num(a.strength, DEFAULT_AMBIENT.strength, 0, 2) }, lights };
+    return { ambient: { colour: hex(a.colour, DEFAULT_AMBIENT.colour), strength: num(a.strength, DEFAULT_AMBIENT.strength, 0, 2) }, shadows: src.shadows !== false, lights };
   }
   const starter = () => cleanSetup({ lights: [{ type: 'sun' }] });
   function clean(raw) {
@@ -57,6 +57,7 @@
     return [Math.sin(yaw) * Math.cos(el), Math.sin(el), Math.cos(yaw) * Math.cos(el)];
   }
   const scaled = (colour, k) => rgb(colour).map(c => c * k);
+  const lightColour = l => scaled(l.colour, l.strength);
 
   // What the shader needs: ambient colour, the sun (summed if several), and up to 8 point lights as vec4 position + radius / colour.
   function uniforms(setup) {
@@ -97,5 +98,5 @@
     if (Object.keys(all.objects).length) localStorage.setItem(KEY, JSON.stringify(all)); else localStorage.removeItem(KEY);
   }
 
-  root.SideScrollLights3D = Object.freeze({ KEY, MAX_LIGHTS, DEFAULT_AMBIENT, newId, cleanLight, cleanSetup, clean, starter, sunDirection, uniforms, load, setupFor, save, forget });
+  root.SideScrollLights3D = Object.freeze({ KEY, MAX_LIGHTS, DEFAULT_AMBIENT, newId, cleanLight, cleanSetup, clean, starter, sunDirection, lightColour, uniforms, load, setupFor, save, forget });
 })();
