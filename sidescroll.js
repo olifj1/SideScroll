@@ -9809,7 +9809,7 @@ document.addEventListener('keydown',event=>{
     return node ? window.SideScrollPlayerStart.position(node, pathZ, objectFloorWorldY(node) - playSurfaceYAt(Number(node.x))) : null;
   }
   // A start upstairs: stand her on the floor at the start's height (the floor under it may only be ready a few frames in, so keep trying).
-  let startSettle = null;
+  let startSettle = null, startHeightKept = null; // kept so the launch fade (which re-finds her floor) lands on the start's floor too
   function applyStartHeight(s) {
     const support = walkableSupportAt(character.x + colliderWorld().offsetX, s.y + 0.15, 0);
     if (!support || support.offset < s.y - 0.5) return false;
@@ -9820,6 +9820,7 @@ document.addEventListener('keydown',event=>{
   function settleStartHeight(from, now = true) {
     if (!from || !Number.isFinite(from.y) || from.y < 0.3) return;
     startSettle = { x: from.x, y: from.y, left: 120 };
+    startHeightKept = { x: from.x, y: from.y };
     if (now && applyStartHeight(startSettle)) startSettle = null;
   }
   function restorePlayerPosition() {
@@ -25834,6 +25835,10 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       jumpOffset = launchSupport.offset;
       standingOnObject = launchSupport.obj || null;
       character.y = playSurfaceYAt(character.x) + jumpOffset;
+    }
+    if (startHeightKept && Math.abs(character.x - startHeightKept.x) < 0.05) { // a start upstairs: the floor above, not the one under it
+      supportSurfaceCacheFrame = -1;
+      if (!applyStartHeight(startHeightKept)) startSettle = { ...startHeightKept, left: 120 };
     }
     // Allow one fully populated frame to reach the screen before revealing it.
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
