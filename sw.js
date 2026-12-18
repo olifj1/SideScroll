@@ -15,6 +15,7 @@ const CORE_SHELL = [
   "./light-shadow.js",
   "./light-bake.js",
   "./light-lab-bake.js",
+  "./light-lab-casters.js",
   "./puzzle-lab.html",
   "./puzzle-lab.css",
   "./puzzle-lab.js",

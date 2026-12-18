@@ -71,12 +71,29 @@
         <p class="ll-note">Lights are saved with the object on this phone.</p>
       </section>
 
+      <section class="ll-section" id="ll-casters-section">
+        <div class="ll-heading"><small>SHADOWS</small><strong>Shadow casters</strong></div>
+        <p class="ll-note">Other objects that block light here, in the preview and the bake, but are never baked themselves: for example a shop front's windows when baking the shop interior.</p>
+        <label class="ll-row"><span>Object</span><select id="ll-caster-pick" aria-label="Object to add"></select></label>
+        <div class="ll-buttons"><button type="button" id="ll-caster-add">+ Add caster</button></div>
+        <div class="ll-chips" id="ll-caster-chips"></div>
+        <div id="ll-caster" hidden>
+          <label class="ll-slider"><span>Across (x) <b id="ll-cx-v"></b></span><input type="range" id="ll-cx" step="0.05"></label>
+          <label class="ll-slider"><span>Up (y) <b id="ll-cy-v"></b></span><input type="range" id="ll-cy" step="0.05"></label>
+          <label class="ll-slider"><span>Towards you (z) <b id="ll-cz-v"></b></span><input type="range" id="ll-cz" step="0.05"></label>
+          <label class="ll-slider"><span>Turn <b id="ll-cyaw-v"></b></span><input type="range" id="ll-cyaw" min="-180" max="180" step="1"></label>
+          <div class="ll-buttons"><button type="button" id="ll-caster-remove" class="ll-danger">Remove this caster</button></div>
+        </div>
+        <label class="ll-row"><span>Show casters</span><input type="checkbox" id="ll-caster-show" checked></label>
+      </section>
+
       <section class="ll-section" id="ll-bake-section">
         <div class="ll-heading"><small>BAKE</small><strong>Light map</strong></div>
         <p class="ll-note" id="ll-bake-note"></p>
         <label class="ll-row"><span>Size</span><select id="ll-bake-size"><option value="128">128 px</option><option value="256" selected>256 px</option><option value="512">512 px</option></select></label>
-        <label class="ll-row"><span>Quality</span><select id="ll-bake-q"><option value="8,24">Draft (fast)</option><option value="32,64" selected>Good</option><option value="96,192">Best (slow)</option></select></label>
+        <label class="ll-row"><span>Quality</span><select id="ll-bake-q"><option value="0">Draft (fast)</option><option value="1" selected>Good</option><option value="2">Best (slow)</option></select></label>
         <label class="ll-slider"><span>Corner shading <b id="ll-ao-v"></b></span><input type="range" id="ll-ao" min="0" max="1" step="0.05" value="1"></label>
+        <label class="ll-slider"><span>Smoothing <b id="ll-smooth-v"></b></span><input type="range" id="ll-smooth" min="0" max="1" step="0.05" value="0.5"></label>
         <label class="ll-slider"><span>Brightness <b id="ll-expo-v"></b></span><input type="range" id="ll-expo" min="0.25" max="4" step="0.05" value="1"></label>
         <div class="ll-buttons"><button type="button" id="ll-bake">Bake light map</button><button type="button" id="ll-bake-cancel" hidden>Cancel</button></div>
         <p class="ll-note" id="ll-bake-status" aria-live="polite"></p>
@@ -103,6 +120,7 @@
   <script src="light-shadow.js?v=1.1.191"></script>
   <script src="light-bake.js?v=1.1.192"></script>
   <script src="light-lab.js?v=1.1.190"></script>
+  <script src="light-lab-casters.js?v=1.1.193"></script>
   <script src="light-lab-bake.js?v=1.1.192"></script>
 </body>
 </html>

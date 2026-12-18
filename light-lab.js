@@ -10,8 +10,8 @@
   const $ = id => document.getElementById(id);
   const glCanvas = $('ll-gl'), overlay = $('ll-overlay'), help = $('ll-help');
   const FOV = 40 * Math.PI / 180;
-  const state = { name: null, label: '', art: null, setup: L.starter(), sel: null, lit: true, yaw: 28, pitch: 16, dist: 4, target: [0, 0.5, 0], span: 1, dirty: false, showBaked: false };
-  const openHooks = [];
+  const state = { name: null, label: '', art: null, setup: L.starter(), sel: null, lit: true, yaw: 28, pitch: 16, dist: 4, target: [0, 0.5, 0], span: 1, dirty: false, showBaked: false, showCasters: true };
+  const openHooks = [], casterCache = new Map();
   let gl = null, shadow = null, items = [], drawQueued = false, saveTimer = 0, view = null;
 
   // ---- Objects -------------------------------------------------------------------------------------------------------
@@ -33,6 +33,8 @@
     items = []; if (shadow) shadow.invalidate();
     state.art = O.clean(entry.art) || entry.art;
     state.setup = L.setupFor(name);
+    state.lit = state.setup.view?.lit !== false; state.showBaked = !!state.setup.view?.baked; state.showCasters = state.setup.view?.casters !== false;
+    casterCache.clear();
     state.sel = state.setup.lights[0]?.id || null;
     $('ll-name').textContent = state.label;
     const b = O.bounds(state.art);
@@ -47,7 +49,27 @@
   // Scenery models load their .glb first; draw again when they have.
   function loadModels() {
     const mine = state.name;
+    loadCasterModels();
     Promise.all((state.art.parts || []).filter(p => p.shape === 'model').map(p => X?.load(p.model).catch(() => {}))).then(() => { if (state.name === mine) queueDraw(); });
+  }
+  // Shadow casters: other 3D objects standing in this object's space. They block light (preview and bake) but are never baked.
+  function casterArt(name) {
+    if (!casterCache.has(name)) { const e = Lib.get(name); casterCache.set(name, e?.art?.kind === 'shapes3d' ? (O.clean(e.art) || e.art) : null); }
+    return casterCache.get(name);
+  }
+  function loadCasterModels() {
+    for (const c of state.setup.casters || []) for (const p of casterArt(c.asset)?.parts || []) if (p.shape === 'model') X?.load(p.model).catch(() => {});
+  }
+  let casterPending = false;
+  function casterItems() {
+    const out = []; casterPending = false;
+    for (const c of state.setup.casters || []) {
+      const art = casterArt(c.asset); if (!art) continue;
+      const posed = O.pose(art); if (posed.pending) casterPending = true;
+      const m = S.M.mul(S.M.translate(c.x, c.y, c.z), S.M.rotY(c.yaw * Math.PI / 180));
+      for (const it of posed) out.push({ ...it, matrix: S.M.mul(m, it.matrix), lightmap: null, caster: true });
+    }
+    return out;
   }
   function resetView() { state.yaw = 28; state.pitch = 16; state.dist = state.span / Math.tan(FOV / 2) * 1.25; queueDraw(); }
 
@@ -124,7 +146,8 @@
       items = O.pose(state.art);
       if (items.length !== was) shadow.invalidate(); // a model finished loading
       // Live lights are added on top of the surface, so a baked light map is left off while they are shown; "Show baked" draws it with the lights off.
-      const shown = state.showBaked ? items : items.map(i => (i.lightmap ? { ...i, lightmap: null } : i));
+      let shown = state.showBaked ? items : items.map(i => (i.lightmap ? { ...i, lightmap: null } : i));
+      if (state.showCasters && (state.setup.casters || []).length) shown = shown.concat(casterItems());
       shadow.draw(shown, { view: cam.view, projection: cam.projection, setup: state.setup, lit: state.lit && !state.showBaked, shadows: state.setup.shadows, shade: state.art.shade, target: state.target, span: state.span });
     }
     drawOverlay(cam, dpr);
@@ -244,7 +267,9 @@
   });
   $('ll-object').addEventListener('change', e => { flush(); openObject(e.target.value); });
   $('ll-reset-view').addEventListener('click', resetView);
-  $('ll-lit').addEventListener('click', () => { state.lit = !state.lit; syncPanel(); queueDraw(); });
+  $('ll-lit').addEventListener('click', () => { state.lit = !state.lit; remember(); syncPanel(); queueDraw(); });
+  // The view choices come back with the object.
+  function remember() { state.setup.view = { lit: state.lit, baked: state.showBaked, casters: state.showCasters }; changed(); }
 
   // ---- Touch: drag a marker, else turn the object; two fingers zoom ---------------------------------------------------------------
   const pointers = new Map();
@@ -305,7 +330,12 @@
   window.SideScrollLightLabHost = {
     name: () => state.name, art: () => state.art, setup: () => state.setup, items: () => O.pose(state.art),
     setArt(art) { state.art = O.clean(art) || art; items = []; if (shadow) shadow.invalidate(); queueDraw(); },
-    showBaked(on) { state.showBaked = !!on; queueDraw(); }, redraw: queueDraw, onOpen: f => openHooks.push(f),
+    showBaked(on, quiet) { state.showBaked = !!on; if (!quiet) remember(); queueDraw(); },
+    showCasters(on) { state.showCasters = !!on; remember(); shadow?.invalidate(); queueDraw(); }, isShowingCasters: () => state.showCasters, isShowingBaked: () => state.showBaked,
+    // Change the saved setup (casters, bake choices); saved a moment later like every other edit.
+    edit(fn) { fn(state.setup); state.setup = L.cleanSetup(state.setup); changed(); casterCache.clear(); loadCasterModels(); shadow?.invalidate(); queueDraw(); },
+    span: () => state.span, objectName: () => state.name, objectList: () => objects().map(e => ({ name: e.name, label: e.label || e.name })),
+    casterItems: () => casterItems(), casterPending: () => { casterItems(); return casterPending; }, redraw: queueDraw, onOpen: f => openHooks.push(f),
     artDb: () => window.SideScrollProjectStore?.artDbName?.() || 'sidescroll-animlab-art-v1'
   };
   const wanted = new URLSearchParams(location.search).get('asset');
