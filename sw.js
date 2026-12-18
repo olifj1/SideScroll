@@ -13,6 +13,8 @@ const CORE_SHELL = [
   "./light-lab.js",
   "./lights3d.js",
   "./light-shadow.js",
+  "./light-bake.js",
+  "./light-lab-bake.js",
   "./puzzle-lab.html",
   "./puzzle-lab.css",
   "./puzzle-lab.js",

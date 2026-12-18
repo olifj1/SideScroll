@@ -10,7 +10,8 @@
   const $ = id => document.getElementById(id);
   const glCanvas = $('ll-gl'), overlay = $('ll-overlay'), help = $('ll-help');
   const FOV = 40 * Math.PI / 180;
-  const state = { name: null, label: '', art: null, setup: L.starter(), sel: null, lit: true, yaw: 28, pitch: 16, dist: 4, target: [0, 0.5, 0], span: 1, dirty: false };
+  const state = { name: null, label: '', art: null, setup: L.starter(), sel: null, lit: true, yaw: 28, pitch: 16, dist: 4, target: [0, 0.5, 0], span: 1, dirty: false, showBaked: false };
+  const openHooks = [];
   let gl = null, shadow = null, items = [], drawQueued = false, saveTimer = 0, view = null;
 
   // ---- Objects -------------------------------------------------------------------------------------------------------
@@ -41,6 +42,7 @@
     resetView();
     loadModels();
     syncPanel(); queueDraw();
+    for (const f of openHooks) f();
   }
   // Scenery models load their .glb first; draw again when they have.
   function loadModels() {
@@ -121,7 +123,9 @@
       const was = items.length;
       items = O.pose(state.art);
       if (items.length !== was) shadow.invalidate(); // a model finished loading
-      shadow.draw(items, { view: cam.view, projection: cam.projection, setup: state.setup, lit: state.lit, shadows: state.setup.shadows, shade: state.art.shade, target: state.target, span: state.span });
+      // Live lights are added on top of the surface, so a baked light map is left off while they are shown; "Show baked" draws it with the lights off.
+      const shown = state.showBaked ? items : items.map(i => (i.lightmap ? { ...i, lightmap: null } : i));
+      shadow.draw(shown, { view: cam.view, projection: cam.projection, setup: state.setup, lit: state.lit && !state.showBaked, shadows: state.setup.shadows, shade: state.art.shade, target: state.target, span: state.span });
     }
     drawOverlay(cam, dpr);
   }
@@ -297,6 +301,13 @@
   window.SideScrollLightLab = { state: () => ({ name: state.name, lights: state.setup.lights, ambient: state.setup.ambient, shadows: state.setup.shadows, lit: state.lit, items: items.length }), open: openObject, flush, draw,
     pixel: (x, y) => { const px = new Uint8Array(4); draw(); gl.readPixels(x, y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return Array.from(px); }, size: () => [glCanvas.width, glCanvas.height], gl: () => gl, setView: (yaw, pitch) => { state.yaw = yaw; state.pitch = pitch; draw(); }, setShadows: on => { state.setup.shadows = on; draw(); } };
 
+  // What the baker (light-lab-bake.js) needs from the lab.
+  window.SideScrollLightLabHost = {
+    name: () => state.name, art: () => state.art, setup: () => state.setup, items: () => O.pose(state.art),
+    setArt(art) { state.art = O.clean(art) || art; items = []; if (shadow) shadow.invalidate(); queueDraw(); },
+    showBaked(on) { state.showBaked = !!on; queueDraw(); }, redraw: queueDraw, onOpen: f => openHooks.push(f),
+    artDb: () => window.SideScrollProjectStore?.artDbName?.() || 'sidescroll-animlab-art-v1'
+  };
   const wanted = new URLSearchParams(location.search).get('asset');
   fillPicker(wanted);
 })();
