@@ -5,6 +5,8 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 
 ## Unreleased
 
+- Light Lab bake: *Quality* (Draft / Good / Best) sets the ray count; Good is the new default, for much less noise.
+
 - Light Lab: **Bake light map** (stage 4). Bakes the lights, shadows and corner shading into a light map for each model part that has a second UV set (rays on the phone, 128–512 px), stores it with the object and shows it in the game. *Show baked*, *Strength in the game* and *Remove light map*. New `light-bake.js`, `light-lab-bake.js`.
 
 - Baked light maps, stage 3: a model part may carry a light map (`lightmap` + `lightmapStrength`) on the model's second UV set (`TEXCOORD_1`); the 3D shader multiplies it in (strength 0 = off). Nothing changes for parts without one. Publishing treats the picture like a shape picture.

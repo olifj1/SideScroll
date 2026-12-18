@@ -75,12 +75,13 @@
     try {
       const all = H.items(), occluders = all.filter(i => !i.cut).map(i => ({ positions: i.mesh.positions, indices: i.mesh.indices, matrix: i.matrix }));
       const size = Number($('ll-bake-size').value) || 256, aoStrength = Number($('ll-ao').value), exposure = Number($('ll-expo').value);
+      const [shadowSamples, aoSamples] = $('ll-bake-q').value.split(',').map(Number);
       const made = new Map(); let n = 0, brightest = 0;
       for (const [partId, its] of can) {
         n++;
         const r = await B.bake({
           receivers: its.map(i => ({ positions: i.mesh.positions, normals: i.mesh.normals, uvs2: i.mesh.uvs2, indices: i.mesh.indices, matrix: i.matrix })),
-          occluders, setup: H.setup(), size, shadowSamples: 8, aoSamples: 24, aoStrength,
+          occluders, setup: H.setup(), size, shadowSamples, aoSamples, aoStrength,
           onProgress: f => { status.textContent = `Baking part ${n} of ${can.size}… ${Math.round(f * 100)}%`; }, cancelled: () => cancelled
         });
         if (!r) { status.textContent = 'Cancelled. Nothing was changed.'; return; }
