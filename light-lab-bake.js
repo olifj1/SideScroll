@@ -5,7 +5,7 @@
  */
 (() => {
   'use strict';
-  const H = window.SideScrollLightLabHost, B = window.SideScrollLightBake, Lib = window.SideScrollAssetLibrary;
+  const H = window.SideScrollLightLabHost, B = window.SideScrollLightBake, L3 = window.SideScrollLights3D, Lib = window.SideScrollAssetLibrary;
   if (!H || !B || !Lib) return;
   const $ = id => document.getElementById(id);
   const setText = (el, t) => { if (el.textContent !== t) el.textContent = t; };
@@ -33,6 +33,7 @@
     $('ll-bake').disabled = running || !can.size;
     if ($('ll-baked-tools').hidden !== !baked.length) $('ll-baked-tools').hidden = !baked.length;
     if (baked.length && !strengthTimer) { const s = baked[0].lightmapStrength ?? 1; if (Number($('ll-lm').value) !== s) $('ll-lm').value = s; setText($('ll-lm-v'), fmt(s)); }
+    setText($('ll-smooth-v'), fmt(Number($('ll-smooth').value)));
     setText($('ll-ao-v'), fmt(Number($('ll-ao').value))); setText($('ll-expo-v'), fmt(Number($('ll-expo').value)));
   }
 
@@ -73,15 +74,16 @@
     running = true; cancelled = false; $('ll-bake').disabled = true; $('ll-bake-cancel').hidden = false;
     const status = $('ll-bake-status');
     try {
-      const all = H.items(), occluders = all.filter(i => !i.cut).map(i => ({ positions: i.mesh.positions, indices: i.mesh.indices, matrix: i.matrix }));
+      const all = H.items(), occluders = all.concat(H.casterItems()).filter(i => !i.cut).map(i => ({ positions: i.mesh.positions, indices: i.mesh.indices, matrix: i.matrix }));
       const size = Number($('ll-bake-size').value) || 256, aoStrength = Number($('ll-ao').value), exposure = Number($('ll-expo').value);
-      const [shadowSamples, aoSamples] = $('ll-bake-q').value.split(',').map(Number);
+      const [shadowSamples, aoSamples] = [[8, 24], [32, 64], [96, 192]][Number($('ll-bake-q').value)] || [32, 64];
+      if (H.casterPending()) { status.textContent = 'A shadow caster\'s model is still loading. Try again in a moment.'; return; }
       const made = new Map(); let n = 0, brightest = 0;
       for (const [partId, its] of can) {
         n++;
         const r = await B.bake({
           receivers: its.map(i => ({ positions: i.mesh.positions, normals: i.mesh.normals, uvs2: i.mesh.uvs2, indices: i.mesh.indices, matrix: i.matrix })),
-          occluders, setup: H.setup(), size, shadowSamples, aoSamples, aoStrength,
+          occluders, setup: H.setup(), size, shadowSamples, aoSamples, aoStrength, smooth: Number($('ll-smooth').value),
           onProgress: f => { status.textContent = `Baking part ${n} of ${can.size}… ${Math.round(f * 100)}%`; }, cancelled: () => cancelled
         });
         if (!r) { status.textContent = 'Cancelled. Nothing was changed.'; return; }
@@ -110,7 +112,6 @@
   $('ll-bake').addEventListener('click', bakeAll);
   $('ll-bake-cancel').addEventListener('click', () => { cancelled = true; });
   $('ll-baked').addEventListener('change', e => H.showBaked(e.target.checked));
-  for (const id of ['ll-ao', 'll-expo']) $(id).addEventListener('input', () => { $('ll-ao-v').textContent = fmt(Number($('ll-ao').value)); $('ll-expo-v').textContent = fmt(Number($('ll-expo').value)); });
   $('ll-lm').addEventListener('input', e => {
     const s = Number(e.target.value); $('ll-lm-v').textContent = fmt(s);
     clearTimeout(strengthTimer);
@@ -122,7 +123,27 @@
     for (const id of old) deleteImage(id).catch(() => {});
     $('ll-baked').checked = false; H.showBaked(false); $('ll-bake-status').textContent = 'Light map removed.'; sync();
   });
-  H.onOpen(() => { $('ll-bake-status').textContent = ''; $('ll-baked').checked = false; H.showBaked(false); sync(); });
+  // The bake choices live in the object's saved setup (lights3d.js `bake`), so an object comes back as it was left.
+  const QUALITY = [[8, 24], [32, 64], [96, 192]];
+  function loadChoices() {
+    const b = L3.cleanBake(H.setup().bake || {});
+    $('ll-bake-size').value = String(b.size); $('ll-bake-q').value = String(b.quality); $('ll-ao').value = b.ao; $('ll-expo').value = b.expo; $('ll-smooth').value = b.smooth;
+  }
+  function saveChoices() {
+    const bake = { size: Number($('ll-bake-size').value), quality: Number($('ll-bake-q').value), ao: Number($('ll-ao').value), expo: Number($('ll-expo').value), smooth: Number($('ll-smooth').value) };
+    H.edit(s => { s.bake = bake; });
+  }
+  for (const id of ['ll-bake-size', 'll-bake-q']) $(id).addEventListener('change', saveChoices);
+  for (const id of ['ll-ao', 'll-expo', 'll-smooth']) $(id).addEventListener('input', () => { sync(); saveChoices(); });
+  const opened = () => {
+    $('ll-bake-status').textContent = ''; loadChoices();
+    // A remembered "Show baked" only holds while the object still has a light map.
+    const has = modelParts().some(p => p.lightmap);
+    if (!has && H.isShowingBaked()) H.showBaked(false, true);
+    $('ll-baked').checked = H.isShowingBaked(); sync();
+  };
+  H.onOpen(opened);
+  if (H.objectName()) opened(); // the first object opened before this file loaded
   // Models load a moment after the object opens: look again once they have.
   const timer = setInterval(() => { if (!running) sync(); }, 1500);
   window.addEventListener('pagehide', () => clearInterval(timer));

@@ -117,6 +117,28 @@ ok('clean is idempotent', JSON.stringify(O.cleanPart(part)) === JSON.stringify(p
   await page.evaluate(() => { document.getElementById('ll-lm-remove').click(); });
   await page.waitForTimeout(300);
   ok('remove takes the map off', await page.evaluate(() => !JSON.parse(localStorage.getItem('sidescroll.asset-library.v1')).assets[0].art.parts[0].lightmap));
+  // Settings come back with the object: change the bake choices, reload, they are restored (and nothing is written at load).
+  await page.evaluate(() => { const set = (id, v) => { const e = document.getElementById(id); e.value = v; e.dispatchEvent(new Event(id === 'll-bake-size' || id === 'll-bake-q' ? 'change' : 'input', { bubbles: true })); };
+    set('ll-bake-size', '512'); set('ll-bake-q', '2'); set('ll-smooth', '0.8'); set('ll-expo', '1.5'); window.SideScrollLightLab.flush(); });
+  await page.reload(); await page.waitForTimeout(1200);
+  const back = await page.evaluate(() => ({ size: document.getElementById('ll-bake-size').value, q: document.getElementById('ll-bake-q').value, sm: document.getElementById('ll-smooth').value, ex: document.getElementById('ll-expo').value }));
+  ok('bake choices are remembered per object', back.size === '512' && back.q === '2' && back.sm === '0.8' && back.ex === '1.5', JSON.stringify(back));
+  // Shadow casters: a big wall in front of the quad blocks the sun, so the baked map is dark; with the wall removed it is lit.
+  await page.evaluate(() => { const lib = JSON.parse(localStorage.getItem('sidescroll.asset-library.v1'));
+    const art = window.SideScrollObjects3D.clean({ kind: 'shapes3d', parts: [{ shape: 'box', name: 'Wall', w: 8, h: 8, d: 0.2, x: 0, y: 0, z: 0, colour: '#888888' }] });
+    lib.assets.push({ name: 'asset-wall-test', label: 'Wall', group: 'T', scope: 'environment', category: 'dressing', height: 8, groundLine: 0, art, createdAt: 2 });
+    localStorage.setItem('sidescroll.asset-library.v1', JSON.stringify(lib)); });
+  await page.reload(); await page.waitForTimeout(1200);
+  await page.selectOption('#ll-bake-size', '128'); await page.selectOption('#ll-bake-q', '0');
+  const bakeOnce = async () => { await page.evaluate(() => { document.getElementById('ll-bake-status').textContent = ''; }); await page.click('#ll-bake'); await page.waitForFunction(() => /Baked 1 part/.test(document.getElementById('ll-bake-status').textContent), null, { timeout: 60000 }).catch(() => {});
+    return page.evaluate(async () => { const part = JSON.parse(localStorage.getItem('sidescroll.asset-library.v1')).assets[0].art.parts[0]; const blob = await new Promise(r => { const q = indexedDB.open('sidescroll-animlab-art-v1', 1); q.onsuccess = () => { const g = q.result.transaction('atlas-images').objectStore('atlas-images').get(part.lightmap.id); g.onsuccess = () => r(g.result); }; });
+      const bm = await createImageBitmap(blob), c = document.createElement('canvas'); c.width = bm.width; c.height = bm.height; const g = c.getContext('2d'); g.drawImage(bm, 0, 0); return g.getImageData(64, 64, 1, 1).data[0]; }); };
+  const lit = await bakeOnce();
+  await page.evaluate(() => { document.getElementById('ll-caster-pick').value = 'asset-wall-test'; document.getElementById('ll-caster-add').click(); const z = document.getElementById('ll-cz'); z.value = 1.5; z.dispatchEvent(new Event('input', { bubbles: true })); window.SideScrollLightLab.flush(); });
+  const shaded = await bakeOnce();
+  ok('a shadow caster blocks the sun in the bake', lit > 100 && shaded < lit - 40, `${lit} → ${shaded}`);
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('sidescroll.light-lab.v1')).objects['asset-lm-test'].casters);
+  ok('the caster is saved with the object', saved?.length === 1 && saved[0].asset === 'asset-wall-test' && Math.abs(saved[0].z - 1.5) < 0.06, JSON.stringify(saved));
   ok('no page errors', errors.length === 0, errors.join(' | '));
   ok('no 404s', missing.length === 0, missing.join(' '));
   await browser.close(); server.close();

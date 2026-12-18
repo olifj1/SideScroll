@@ -4,7 +4,7 @@
  * every texel of the map is a point on the surface; rays towards each light (jittered over its softness) and over the
  * hemisphere (ambient occlusion) are cast against all of the object's triangles with a small bounding-volume tree.
  *
- *   bake({receivers, occluders, setup, size, shadowSamples, aoSamples, aoRadius, aoStrength, onProgress}) → Promise<{light, size, covered}>
+ *   bake({receivers, occluders, setup, size, shadowSamples, aoSamples, aoRadius, aoStrength, smooth (0–1), onProgress}) → Promise<{light, size, covered}>
  *     receivers: [{positions, normals, uvs2, indices, matrix}]  the mesh(es) sharing one light map (matrix = mesh → object space)
  *     occluders: [{positions, indices, matrix}]                 everything that blocks light (receivers included)
  *     light: Float32Array size×size×3, row 0 = the top of the picture (v' = 1; models3d.js stores v flipped, textures load flipped)
@@ -192,6 +192,7 @@
       done++;
       if ((done & 255) === 0 && Date.now() - last > 40) { o.onProgress?.(i / N); await tick(); last = Date.now(); if (o.cancelled?.()) return null; }
     }
+    if (o.smooth > 0) smooth(out, size, sp, o.smooth);
     // Pad past the edges of the islands so filtering never reads an empty texel.
     const have = Uint8Array.from(sp.mask);
     for (let pass = 0; pass < 6; pass++) {
@@ -214,6 +215,32 @@
     o.onProgress?.(1);
     return { light: out, size, covered };
   }
+  // Edge-preserving smoothing over covered texels: neighbours count when they face the same way and have a similar light,
+  // so noise melts away while shadow edges and creases stay. amount 0–1 → a 1–3 texel reach, two passes.
+  function smooth(light, size, sp, amount) {
+    const reach = Math.max(1, Math.round(amount * 3)), sig = reach * 0.6 + 0.2;
+    let src = light, dst = new Float32Array(light.length);
+    for (let pass = 0; pass < 2; pass++) {
+      for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+        const i = y * size + x;
+        if (!sp.mask[i]) { continue; }
+        const lum = (src[i * 3] + src[i * 3 + 1] + src[i * 3 + 2]) / 3, range = 0.18 * Math.max(0.15, lum) + 0.03;
+        let r = 0, g = 0, b = 0, ws = 0;
+        for (let dy = -reach; dy <= reach; dy++) for (let dx = -reach; dx <= reach; dx++) {
+          const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= size || yy >= size) continue;
+          const j = yy * size + xx; if (!sp.mask[j]) continue;
+          if (sp.nor[i * 3] * sp.nor[j * 3] + sp.nor[i * 3 + 1] * sp.nor[j * 3 + 1] + sp.nor[i * 3 + 2] * sp.nor[j * 3 + 2] < 0.8) continue;
+          const l2 = (src[j * 3] + src[j * 3 + 1] + src[j * 3 + 2]) / 3, dl = l2 - lum;
+          const w = Math.exp(-(dx * dx + dy * dy) / (2 * sig * sig)) * Math.exp(-(dl * dl) / (2 * range * range));
+          r += src[j * 3] * w; g += src[j * 3 + 1] * w; b += src[j * 3 + 2] * w; ws += w;
+        }
+        dst[i * 3] = r / ws; dst[i * 3 + 1] = g / ws; dst[i * 3 + 2] = b / ws;
+      }
+      const t = src; src = dst; dst = t === light ? new Float32Array(light.length) : t;
+    }
+    // After two passes `src` holds the result.
+    if (src !== light) for (let i = 0; i < size * size; i++) if (sp.mask[i]) { light[i * 3] = src[i * 3]; light[i * 3 + 1] = src[i * 3 + 1]; light[i * 3 + 2] = src[i * 3 + 2]; }
+  }
   function toPixels(light, size, exposure = 1) {
     const px = new Uint8ClampedArray(size * size * 4);
     for (let i = 0; i < size * size; i++) { for (let k = 0; k < 3; k++) px[i * 4 + k] = Math.round(Math.min(1, Math.max(0, light[i * 3 + k] * exposure / 2)) * 255); px[i * 4 + 3] = 255; }
@@ -222,5 +249,5 @@
   // Average light over the covered part, so the author can see how bright a map is (and pick an exposure).
   function brightness(light, size) { let s = 0, n = 0; for (let i = 0; i < size * size; i++) { const v = (light[i * 3] + light[i * 3 + 1] + light[i * 3 + 2]) / 3; if (v !== 1) { s += v; n++; } } return n ? s / n : 1; }
 
-  root.SideScrollLightBake = Object.freeze({ bake, toPixels, brightness, worldTriangles, buildTree, blocked, surfacePoints });
+  root.SideScrollLightBake = Object.freeze({ smooth, bake, toPixels, brightness, worldTriangles, buildTree, blocked, surfacePoints });
 })();

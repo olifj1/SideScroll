@@ -5,6 +5,8 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 
 ## Unreleased
 
+- Light Lab: **Smoothing** for baked maps (edge-preserving, keeps shadow edges), each object **remembers** its bake choices and view (Lights on/off, Show baked, Show casters), and **Shadow casters**: other 3D objects that block light in the preview and bake without being baked (e.g. a shop front's windows when baking the shop interior). New `light-lab-casters.js`.
+
 - Light Lab bake: *Quality* (Draft / Good / Best) sets the ray count; Good is the new default, for much less noise.
 
 - Light Lab: **Bake light map** (stage 4). Bakes the lights, shadows and corner shading into a light map for each model part that has a second UV set (rays on the phone, 128–512 px), stores it with the object and shows it in the game. *Show baked*, *Strength in the game* and *Remove light map*. New `light-bake.js`, `light-lab-bake.js`.

@@ -41,7 +41,22 @@
     const seen = new Set();
     const lights = (Array.isArray(src.lights) ? src.lights : []).map(cleanLight).filter(Boolean).filter(l => !seen.has(l.id) && seen.add(l.id)).slice(0, 12);
     const a = src.ambient && typeof src.ambient === 'object' ? src.ambient : {};
-    return { ambient: { colour: hex(a.colour, DEFAULT_AMBIENT.colour), strength: num(a.strength, DEFAULT_AMBIENT.strength, 0, 2) }, shadows: src.shadows !== false, lights };
+    const out = { ambient: { colour: hex(a.colour, DEFAULT_AMBIENT.colour), strength: num(a.strength, DEFAULT_AMBIENT.strength, 0, 2) }, shadows: src.shadows !== false, lights };
+    // Added only when the author has set them, so older saves stay exactly as they were.
+    if (Array.isArray(src.casters)) out.casters = src.casters.map(cleanCaster).filter(Boolean).slice(0, 6);
+    if (src.bake && typeof src.bake === 'object') out.bake = cleanBake(src.bake);
+    if (src.view && typeof src.view === 'object') out.view = { lit: src.view.lit !== false, baked: !!src.view.baked, casters: src.view.casters !== false };
+    return out;
+  }
+  // Other objects that block light but are not baked: asset name + where they stand in this object's space (metres, turn in degrees).
+  function cleanCaster(raw) {
+    if (!raw || typeof raw !== 'object' || !/^asset-[a-z0-9]+-[a-z0-9]+$/.test(String(raw.asset))) return null;
+    return { asset: String(raw.asset), x: num(raw.x, 0, -200, 200), y: num(raw.y, 0, -200, 200), z: num(raw.z, 0, -200, 200), yaw: num(raw.yaw, 0, -360, 360) };
+  }
+  // The bake panel's choices, so an object comes back as it was left: size (px), quality 0 draft / 1 good / 2 best, corner shading, brightness, smoothing.
+  function cleanBake(raw) {
+    const size = [128, 256, 512, 1024].includes(Number(raw.size)) ? Number(raw.size) : 256;
+    return { size, quality: Math.round(num(raw.quality, 1, 0, 2)), ao: num(raw.ao, 1, 0, 1), expo: num(raw.expo, 1, 0.25, 4), smooth: num(raw.smooth, 0.5, 0, 1) };
   }
   const starter = () => cleanSetup({ lights: [{ type: 'sun' }] });
   function clean(raw) {
@@ -98,5 +113,5 @@
     if (Object.keys(all.objects).length) localStorage.setItem(KEY, JSON.stringify(all)); else localStorage.removeItem(KEY);
   }
 
-  root.SideScrollLights3D = Object.freeze({ KEY, MAX_LIGHTS, DEFAULT_AMBIENT, newId, cleanLight, cleanSetup, clean, starter, sunDirection, lightColour, uniforms, load, setupFor, save, forget });
+  root.SideScrollLights3D = Object.freeze({ KEY, MAX_LIGHTS, DEFAULT_AMBIENT, newId, cleanLight, cleanCaster, cleanBake, cleanSetup, clean, starter, sunDirection, lightColour, uniforms, load, setupFor, save, forget });
 })();

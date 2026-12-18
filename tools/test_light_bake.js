@@ -47,6 +47,13 @@ ok('bottom row is the front edge', sp.pos[(15 * 16) * 3 + 2] > 2.7);
   const half = { ...floor, uvs2: new Float32Array([0, 1, 0.5, 1, 0.5, 0, 0, 0]) };
   const hp = await B.bake({ receivers: [half], occluders: [half], setup: { ambient: { colour: '#ffffff', strength: 0.5 }, lights: [] }, size: 16, aoSamples: 0 });
   ok('padding fills a few texels past the island, the rest plain', Math.abs(hp.light[(5 * 16 + 9) * 3] - 0.5) < 1e-3 && hp.light[(5 * 16 + 15) * 3] === 1, `${hp.light[(5 * 16 + 9) * 3]} ${hp.light[(5 * 16 + 15) * 3]}`);
+  // Smoothing: a noisy bake (one ray per light) gets calmer, and the crate's shadow edge stays.
+  const noisy = { receivers: [floor], occluders: [floor, crate], setup: { ambient: { colour: '#ffffff', strength: 0.2 }, shadows: true, lights: [{ type: 'sun', colour: '#ffffff', strength: 1, yaw: 30, elev: 50, soft: 1 }] }, size: 48, shadowSamples: 2, aoSamples: 0 };
+  const raw = await B.bake({ ...noisy, smooth: 0 }), sm = await B.bake({ ...noisy, smooth: 0.6 });
+  const sd = (r, x0, x1, z0, z1) => { const v = []; for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) v.push(r.light[(z * 48 + x) * 3]); const m = v.reduce((a, b) => a + b) / v.length; return Math.sqrt(v.reduce((a, b) => a + (b - m) ** 2, 0) / v.length); };
+  ok('smoothing calms the penumbra noise', sd(sm, 40, 47, 2, 46) <= sd(raw, 40, 47, 2, 46) + 1e-9);
+  const edgeRaw = raw.light[(24 * 48 + 24) * 3], edgeSm = sm.light[(24 * 48 + 24) * 3];
+  ok('smoothing keeps the lit / shadow contrast', Math.abs(sm.light[(2 * 48 + 45) * 3] - raw.light[(2 * 48 + 45) * 3]) < 0.2 && Math.abs(edgeSm - edgeRaw) < 0.5);
   const px = B.toPixels(r.light, 32, 1);
   ok('pixels: light 1.0 → 128', px[(2 * 32 + 30) * 4] === Math.round(0.6 * 255) && px[3] === 255, String(px[(2 * 32 + 30) * 4]));
   const pr = await B.bake({ receivers: [floor], occluders: [floor], setup: { ambient: { colour: '#000000', strength: 0 }, lights: [{ type: 'point', colour: '#ffffff', strength: 1, x: 0, y: 1, z: 0, radius: 5, soft: 0 }] }, size: 16, aoSamples: 0, shadowSamples: 1 });
