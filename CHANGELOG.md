@@ -5,6 +5,7 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 
 ## Unreleased
 
+- **Light Lab (stage 1 of baking light into 3D objects).** New page `light-lab.html` (Menu → Light Lab): open any 3D object from the asset library, add a **sun** and up to 8 **point lights** (colour, strength, reach; sun: round the object and height in the sky), set an ambient fill, and see the result live with the game's own 3D shader. Drag a light's marker to move it, drag empty space to turn the object, pinch to zoom, *Lights on / off* to compare. Lights are saved per object in new local key `sidescroll.light-lab.v1` (per project; only written when you change something). `shapes3d-gl.js` gained an optional `style.lit` (sun + surface-facing lights, used only by this lab; the game never sets it, so drawing there is unchanged). Shadows, the second UV set and the bake itself come next.
 - **Join any line where you stand.** The join-where-you-stand fix now covers ordinary lines too (it only covered routes and auto lines): set the switch while already out along the line and you join it at once instead of walking back to its start.
 
 - **Routes: join where you stand.** If the route's switch is set while you are already past its start on the side it heads (e.g. you came from the right into a door), you now join it straight away at that point, instead of walking back to the first point and turning round.

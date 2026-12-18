@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en" class="ss-light-lab-page">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#172026">
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="stylesheet" href="light-lab.css?v=1.1.190">
+  <title>Light Lab · SideScroll</title>
+</head>
+<body class="ss-light-lab">
+  <main class="ll-shell">
+    <header class="ll-top">
+      <a class="ll-home" href="index.html">← Home</a>
+      <div class="ll-title"><small>SIDESCROLL</small><strong>Light Lab</strong></div>
+      <div class="ll-current"><small>OBJECT</small><strong id="ll-name">None</strong></div>
+      <div class="ll-state" id="ll-state">Saved</div>
+    </header>
+
+    <section class="ll-stage">
+      <canvas id="ll-gl" aria-label="3D object with lights"></canvas>
+      <canvas id="ll-overlay" aria-label="Light markers"></canvas>
+      <div class="ll-help" id="ll-help">Drag empty space to turn the object. Pinch to zoom. Drag a light's marker to move it.</div>
+      <div class="ll-tools">
+        <button type="button" id="ll-reset-view">Reset view</button>
+        <button type="button" id="ll-lit" class="active" aria-pressed="true">Lights on</button>
+      </div>
+    </section>
+
+    <aside class="ll-panel">
+      <section class="ll-section">
+        <div class="ll-heading"><small>OBJECT</small><strong>3D object</strong></div>
+        <label class="ll-row"><span>Open</span><select id="ll-object" aria-label="3D object"></select></label>
+        <p class="ll-note" id="ll-empty" hidden>No 3D objects yet. In Asset Lab use + Add → Import 3D model (or New 3D object), then come back.</p>
+      </section>
+
+      <section class="ll-section" id="ll-lights-section">
+        <div class="ll-heading"><small>LIGHTS</small><strong>Lights</strong></div>
+        <div class="ll-chips" id="ll-chips"></div>
+        <div class="ll-buttons">
+          <button type="button" id="ll-add-sun">+ Sun</button>
+          <button type="button" id="ll-add-point">+ Point light</button>
+        </div>
+        <div id="ll-light" hidden>
+          <label class="ll-row"><span>Colour</span><input type="color" id="ll-colour"></label>
+          <label class="ll-slider"><span>Strength <b id="ll-strength-v"></b></span><input type="range" id="ll-strength" min="0" max="8" step="0.05"></label>
+          <div id="ll-sun-fields">
+            <label class="ll-slider"><span>Round the object <b id="ll-yaw-v"></b></span><input type="range" id="ll-yaw" min="-180" max="180" step="1"></label>
+            <label class="ll-slider"><span>Height in the sky <b id="ll-elev-v"></b></span><input type="range" id="ll-elev" min="-10" max="90" step="1"></label>
+          </div>
+          <div id="ll-point-fields">
+            <label class="ll-slider"><span>Across (x) <b id="ll-x-v"></b></span><input type="range" id="ll-x" step="0.05"></label>
+            <label class="ll-slider"><span>Up (y) <b id="ll-y-v"></b></span><input type="range" id="ll-y" step="0.05"></label>
+            <label class="ll-slider"><span>Towards you (z) <b id="ll-z-v"></b></span><input type="range" id="ll-z" step="0.05"></label>
+            <label class="ll-slider"><span>Reach <b id="ll-radius-v"></b></span><input type="range" id="ll-radius" min="0.2" max="20" step="0.1"></label>
+          </div>
+          <div class="ll-buttons"><button type="button" id="ll-delete" class="ll-danger">Delete this light</button></div>
+        </div>
+      </section>
+
+      <section class="ll-section" id="ll-ambient-section">
+        <div class="ll-heading"><small>FILL</small><strong>Ambient light</strong></div>
+        <label class="ll-row"><span>Colour</span><input type="color" id="ll-amb-colour"></label>
+        <label class="ll-slider"><span>Strength <b id="ll-amb-v"></b></span><input type="range" id="ll-amb" min="0" max="2" step="0.01"></label>
+        <p class="ll-note">Lights are saved with the object on this phone. Shadows and baking come next.</p>
+      </section>
+    </aside>
+  </main>
+
+  <script src="projects.js?v=1.1.168"></script>
+  <script src="project-defaults-data.js?v=2026-10-31-c2a"></script>
+  <script src="saved-data-migrations.js?v=1.1.33"></script>
+  <script src="project-defaults.js?v=1.1.33"></script>
+  <script src="asset-paths.js?v=1.1.172"></script>
+  <script src="shapes3d.js?v=1.1.186"></script>
+  <script src="shapes3d-gl.js?v=1.1.190"></script>
+  <script src="models3d.js?v=1.1.178"></script>
+  <script src="objects3d.js?v=1.1.178"></script>
+  <script src="asset-library.js?v=1.1.180"></script>
+  <script src="lights3d.js?v=1.1.190"></script>
+  <script src="light-lab.js?v=1.1.190"></script>
+</body>
+</html>

@@ -161,6 +161,7 @@ mesh parts and skin are the character's own; abilities come from a shared list.
 
 ## Needs iPhone testing
 
+- **Light Lab (new).** Menu → Light Lab. With at least one 3D object in the library it opens the first (pick another under *Open*). A sun starts in place. Drag empty space: the object turns; pinch: zoom; *Reset view*. Drag the sun's yellow-ringed marker: the light side of the object follows. *+ Point light*, change its colour and strength, drag its marker round the object, move the Across / Up / Towards sliders, set Reach. *Lights off* shows the plain object. Close the page and reopen: the lights are still there. Tell me how it feels to drag the markers on the phone, and whether a model with textures looks right under the lights.
 - Join where you stand: come at your door route (an ordinary line) from the right, overshoot its first point, press Action on the pad. You should join the line at once, no walking back left. Pressing it before the start should still walk you to the start as before.
 
 - Select several → *Pick from a list*: search a name, tick rows, *Add all*, then set Z / Y or Space; ticked rows stay at the top.
@@ -1073,6 +1074,7 @@ app and make a Project Backup.
 ---
 
 ## Next
+- [ ] **Baked lighting, stages 2–3 (Light Lab built 18 Dec):** (2) add shadows to the Light Lab preview (shadow map per light, soft edges), and AO; (3) the bake: draw the model laid out by its second UV set (`TEXCOORD_1`) so each pixel knows its position and normal, light it with the lab's lights (shadows + AO, later bounce), pad past the seams, and write the light map into a new copy of the `.glb`. Game side first or alongside: read `TEXCOORD_1` and a light-map picture in `models3d.js`, an `aUV2` attribute and `uLightMap` multiply in `shapes3d-gl.js` (only when a model has one, so Woodland is unchanged). Ambient + AO + soft bounce is the safer bake (the scene's own light still sets the mood).
 - [ ] **Editor screen zones, last decision (steps 1–4 done 26 Nov):** decide whether dragging on the scene should still move things now that the move pad exists, once the pad has been used for a while.
 - [ ] **Held props, next (lantern done 26 Nov):** story objects that can be held; preview the arm pose over walk in Character Lab (Quick Play holding the prop); the box carry's coded arm pose moved onto the same arm-pose slots; two-handed holds.
 - [ ] **Lighting, next steps (agreed 25 Nov; start simple and add; placeable point lights and asset lights done):** **Fire gives light** (flickering with the flames), a per-Look **Local lights** amount (lanterns only glow at night; per-light *Always on*), and maybe a story **Light** step (switch one on / off). No shadows; light passes through walls (keep radii sensible).
