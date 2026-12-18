@@ -5,6 +5,8 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 
 ## Unreleased
 
+- Light Lab: **Bake light map** (stage 4). Bakes the lights, shadows and corner shading into a light map for each model part that has a second UV set (rays on the phone, 128–512 px), stores it with the object and shows it in the game. *Show baked*, *Strength in the game* and *Remove light map*. New `light-bake.js`, `light-lab-bake.js`.
+
 - Baked light maps, stage 3: a model part may carry a light map (`lightmap` + `lightmapStrength`) on the model's second UV set (`TEXCOORD_1`); the 3D shader multiplies it in (strength 0 = off). Nothing changes for parts without one. Publishing treats the picture like a shape picture.
 
 - **Light Lab: shadows.** The sun and every point light now cast shadows in the preview (a *Shadows* switch for the object, and *Shadow edge* softness per light). `light-shadow.js` (lab only; the game never loads it) draws the object once for the ambient fill and once, added on, per light, using the game's fragment shader with its lights block swapped (`shapes3d-gl.js` `create(gl, {frag, extraUniforms})`, `style.setup`; nothing changes for the game). The sun has a 1024 px orthographic shadow map, each point light a 256 px cube map, depth packed into RGBA8 (no depth-texture extension needed); maps are remade only when their light or the object changes. New per-light `soft` and setup `shadows` in `sidescroll.light-lab.v1`.

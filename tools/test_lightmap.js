@@ -74,7 +74,8 @@ ok('clean is idempotent', JSON.stringify(O.cleanPart(part)) === JSON.stringify(p
   }, withUV2.toString('base64'));
   await page.goto(`${base}/light-lab.html`); await page.waitForTimeout(1200);
   // Lights off: the picture is the object's colour × the light map. Scan the middle row for the quad's two halves.
-  await page.evaluate(() => { const b = document.getElementById('ll-lit'); if (b.getAttribute('aria-pressed') === 'true') b.click(); window.SideScrollLightLab.setView(0, 0); });
+  await page.evaluate(() => { const b = document.getElementById('ll-lit'); if (b.getAttribute('aria-pressed') === 'true') b.click(); window.SideScrollLightLabHost.showBaked(true); window.SideScrollLightLab.setView(0, 0); });
+  await page.waitForTimeout(800);
   const scan = () => page.evaluate(() => {
     const H = window.SideScrollLightLab, gl = H.gl(), [w, h] = H.size(), row = new Uint8Array(w * 4);
     H.draw(); gl.readPixels(0, Math.round(h * 0.5), w, 1, gl.RGBA, gl.UNSIGNED_BYTE, row);
@@ -90,9 +91,32 @@ ok('clean is idempotent', JSON.stringify(O.cleanPart(part)) === JSON.stringify(p
   // Strength 0: as if there were no light map.
   await page.evaluate(() => { const lib = JSON.parse(localStorage.getItem('sidescroll.asset-library.v1')); lib.assets[0].art.parts[0].lightmapStrength = 0; localStorage.setItem('sidescroll.asset-library.v1', JSON.stringify(lib)); });
   await page.reload(); await page.waitForTimeout(1200);
-  await page.evaluate(() => { const b = document.getElementById('ll-lit'); if (b.getAttribute('aria-pressed') === 'true') b.click(); window.SideScrollLightLab.setView(0, 0); });
+  await page.evaluate(() => { const b = document.getElementById('ll-lit'); if (b.getAttribute('aria-pressed') === 'true') b.click(); window.SideScrollLightLabHost.showBaked(true); window.SideScrollLightLab.setView(0, 0); });
+  await page.waitForTimeout(800);
   s = await scan();
   ok('strength 0: both halves plain', lum(s.right) > 500 && lum(s.left) > 500, JSON.stringify(s));
+  // Bake: remove the hand-made map, bake the quad with a sun from the right, check what was stored.
+  await page.evaluate(() => { const lib = JSON.parse(localStorage.getItem('sidescroll.asset-library.v1')); delete lib.assets[0].art.parts[0].lightmap; delete lib.assets[0].art.parts[0].lightmapStrength; localStorage.setItem('sidescroll.asset-library.v1', JSON.stringify(lib));
+    localStorage.setItem('sidescroll.light-lab.v1', JSON.stringify({ objects: { 'asset-lm-test': { ambient: { colour: '#ffffff', strength: 0.25 }, lights: [{ id: 'lt-aaa1', type: 'sun', colour: '#ffffff', strength: 1, yaw: 0, elev: 40, soft: 0 }] } } })); });
+  await page.reload(); await page.waitForTimeout(1500);
+  const note = await page.evaluate(() => document.getElementById('ll-bake-note').textContent);
+  ok('bake section offers the part', /1 model part has/.test(note), note);
+  await page.click('#ll-bake-size'); await page.selectOption('#ll-bake-size', '128');
+  await page.click('#ll-bake');
+  await page.waitForFunction(() => /Baked 1 part/.test(document.getElementById('ll-bake-status').textContent), null, { timeout: 60000 }).catch(() => {});
+  const res = await page.evaluate(async () => {
+    const part = JSON.parse(localStorage.getItem('sidescroll.asset-library.v1')).assets[0].art.parts[0];
+    let blob = null;
+    if (part.lightmap) blob = await new Promise(r => { const q = indexedDB.open('sidescroll-animlab-art-v1', 1); q.onsuccess = () => { const g = q.result.transaction('atlas-images').objectStore('atlas-images').get(part.lightmap.id); g.onsuccess = () => r(g.result); }; });
+    let px = null;
+    if (blob) { const bm = await createImageBitmap(blob); const c = document.createElement('canvas'); c.width = bm.width; c.height = bm.height; const g = c.getContext('2d'); g.drawImage(bm, 0, 0); px = Array.from(g.getImageData(64, 64, 1, 1).data); px.size = bm.width; px = { rgba: px, size: bm.width }; }
+    return { lightmap: part.lightmap, strength: part.lightmapStrength, px, status: document.getElementById('ll-bake-status').textContent };
+  });
+  ok('bake stores a light map on the part', res.lightmap?.kind === 'indexeddb' && /^image-lm-/.test(res.lightmap.id) && res.strength === 1, JSON.stringify(res));
+  ok('the map is 128 px and lit (ambient 0.25 + sun·N·L ≈ 1.0 → ~0.6)', res.px?.size === 128 && res.px.rgba[0] > 120 && res.px.rgba[0] < 200, JSON.stringify(res.px));
+  await page.evaluate(() => { document.getElementById('ll-lm-remove').click(); });
+  await page.waitForTimeout(300);
+  ok('remove takes the map off', await page.evaluate(() => !JSON.parse(localStorage.getItem('sidescroll.asset-library.v1')).assets[0].art.parts[0].lightmap));
   ok('no page errors', errors.length === 0, errors.join(' | '));
   ok('no 404s', missing.length === 0, missing.join(' '));
   await browser.close(); server.close();
