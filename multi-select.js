@@ -6,7 +6,7 @@
  *     middles) or 'edges' (gap between edges, using each item's size).
  *   create(host) → {active(), setActive(on), toggle(obj), has(obj), count(), objects(), clear(), draw(ctx), sync()}
  *     host {panel (element), objects() → every placed object, editable(obj), bounds(obj) → screen box | null,
- *           value(obj, axis 'x'|'y'|'z'), size(obj, axis), setAxis(obj, axis, value) → bool, noted(obj) (called when added, for Undo), done(obj) (save one
+ *           value(obj, axis 'x'|'y'|'z'), size(obj, axis), label(obj) → name, cameraX() → x of the view, setAxis(obj, axis, value) → bool, noted(obj) (called when added, for Undo), done(obj) (save one
  *           object's edit), finished() (once, after a batch), note(text), changed() (mode or members changed)}
  * Applying loops the host's own move for the selected object, so every rule that holds for a single move
  * (floor height, gameplay layers, groups, puzzles) holds here; edits within 350 ms are one Undo step.
@@ -35,6 +35,12 @@
   #sidescroll-multi-panel button.multi-btn.wide{width:100%;margin:5px 0}
   #sidescroll-multi-panel h4{margin:12px 0 4px;font-size:13px;letter-spacing:.04em;color:#e6f2f0}
   #sidescroll-multi-panel .multi-count{font-size:12.5px;color:#b9cbc8;margin:2px 0 6px}
+  #sidescroll-multi-panel .multi-list{max-height:34vh;overflow-y:auto;-webkit-overflow-scrolling:touch;margin:6px 0;border:1px solid rgba(237,244,244,.16);border-radius:8px}
+  #sidescroll-multi-panel .multi-pick{display:flex;gap:8px;align-items:center;width:100%;min-height:36px;padding:0 8px;border:0;border-bottom:1px solid rgba(237,244,244,.08);background:transparent;color:#f2f7f8;font-size:12.5px;text-align:left}
+  #sidescroll-multi-panel .multi-pick.on{background:rgba(255,217,59,.16)}
+  #sidescroll-multi-panel .multi-pick b{flex:0 0 18px;color:#ffd93b;font-size:14px}
+  #sidescroll-multi-panel .multi-pick span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #sidescroll-multi-panel .multi-pick small{flex:0 0 auto;color:#b9cbc8;font-size:11px}
   #sidescroll-multi-panel .multi-sp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;margin:6px 0}`;
 
   function create(host) {
@@ -53,20 +59,56 @@
       <div class="multi-count" data-multi-count></div>
       <button type="button" class="multi-btn wide" data-multi-same>Also select every copy of the last one tapped</button>
       <button type="button" class="multi-btn wide" data-multi-clear>Clear the selection</button>
+      <h4>Pick from a list</h4>
+      <div class="multi-row" style="grid-template-columns:minmax(0,1fr) 62px"><input type="text" data-multi-search placeholder="Search by name" style="width:100%;min-height:32px;box-sizing:border-box;border:1px solid rgba(237,244,244,.22);border-radius:8px;background:rgba(255,255,255,.08);color:#f2f7f8;font-size:13px;padding:0 8px"><button type="button" class="multi-btn" data-multi-shown>Add all</button></div>
+      <div class="multi-list" data-multi-list></div>
       <h4>Set or move together</h4>
       <label class="multi-row" style="grid-template-columns:1fr"><select data-multi-how><option value="set">Set to a position</option><option value="add">Move by an amount</option></select></label>
       ${['x', 'y', 'z'].map(a => `<div class="multi-row"><b>${a.toUpperCase()}</b><input type="number" step="0.05" inputmode="decimal" data-multi-value="${a}" placeholder="metres"><button type="button" class="multi-btn" data-multi-apply="${a}">Apply</button></div>`).join('')}
       <h4>Space in a row</h4>
       <div class="multi-sp"><select data-multi-axis><option value="x">Along X</option><option value="z">Along Z (depth)</option></select><select data-multi-mode><option value="centres">Gap between middles</option><option value="edges">Gap between edges</option></select></div>
       <div class="multi-row" style="grid-template-columns:34px minmax(0,1fr) 62px"><b>GAP</b><input type="number" step="0.05" inputmode="decimal" value="0.5" data-multi-gap><button type="button" class="multi-btn" data-multi-spread>Space</button></div>
-      <p>Tap Select several in the tool bar, then tap each asset to add it or take it off. X, Y (floor height) and Z (depth) are set the same way as for one asset. Space keeps the left-most (or nearest) one where it is and lines the rest up after it.</p>`;
+      <p>Tap Select several in the tool bar, then pick assets from the list or tap each one to add it or take it off. X, Y (floor height) and Z (depth) are set the same way as for one asset. Space keeps the left-most (or nearest) one where it is and lines the rest up after it.</p>`;
     const q = s => panel.querySelector(s);
     const countEl = q('[data-multi-count]');
+    const listEl = q('[data-multi-list]'), searchEl = q('[data-multi-search]');
+    let shown = []; // objects in the list as last drawn (Add all)
+    const LIST_MAX = 80;
+    // The list: selected ones first, then the rest nearest the view first; searched by name. Rebuilt on a change, never per frame.
+    function renderList() {
+      if (!listEl) return;
+      const query = (searchEl?.value || '').trim().toLowerCase(), cx = host.cameraX?.() ?? 0;
+      const sel = new Set(ids);
+      const rows = [];
+      for (const o of host.objects()) {
+        if (!o || o.deleted || !o.assetName || !host.editable(o)) continue;
+        const label = host.label ? host.label(o) : o.assetName;
+        if (query && !label.toLowerCase().includes(query) && !String(o.assetName).toLowerCase().includes(query)) continue;
+        rows.push({ o, label, on: sel.has(o.id), d: Math.abs((Number(o.x) || 0) - cx) });
+      }
+      rows.sort((a, b) => (b.on - a.on) || (a.d - b.d));
+      const cut = rows.slice(0, Math.max(LIST_MAX, ids.length));
+      shown = cut.map(r => r.o);
+      listEl.textContent = '';
+      for (const r of cut) {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'multi-pick' + (r.on ? ' on' : ''); b.dataset.id = r.o.id;
+        const tick = document.createElement('b'); tick.textContent = r.on ? '☑' : '☐';
+        const name = document.createElement('span'); name.textContent = r.label;
+        const where = document.createElement('small'); where.textContent = `x ${(Number(r.o.x) || 0).toFixed(1)} · z ${(Number(r.o.z) || 0).toFixed(1)}`;
+        b.append(tick, name, where);
+        listEl.append(b);
+      }
+      if (rows.length > cut.length) { const more = document.createElement('div'); more.className = 'multi-count'; more.style.padding = '6px 8px'; more.textContent = `${rows.length - cut.length} more — search to narrow`; listEl.append(more); }
+      if (!rows.length) { const none = document.createElement('div'); none.className = 'multi-count'; none.style.padding = '6px 8px'; none.textContent = 'Nothing matches.'; listEl.append(none); }
+    }
+    searchEl?.addEventListener('input', renderList);
 
     function sync() {
       const n = objects().length;
       if (countEl) countEl.textContent = n === 0 ? 'Tap assets to add them.' : `${n} selected`;
       panel.hidden = !on;
+      if (on) renderList();
       host.changed?.();
     }
     function setActive(next) {
@@ -102,6 +144,15 @@
     panel.addEventListener('click', ev => {
       const btn = ev.target.closest('button');
       if (!btn) return;
+      if (btn.classList.contains('multi-pick')) {
+        const o = host.objects().find(x => x && x.id === btn.dataset.id);
+        if (o) { const keep = listEl.scrollTop; toggle(o); listEl.scrollTop = keep; }
+        return;
+      }
+      if (btn.hasAttribute('data-multi-shown')) {
+        for (const o of shown) if (!ids.includes(o.id)) { ids.push(o.id); host.noted?.(o); }
+        sync(); return;
+      }
       const list = objects();
       if (btn.hasAttribute('data-multi-close')) { setActive(false); return; }
       if (btn.hasAttribute('data-multi-clear')) { clear(); return; }
