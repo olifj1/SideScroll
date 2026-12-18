@@ -287,6 +287,32 @@
     return count;
   }
 
+  // A copy of an imported asset: its own name, its picture copied (so deleting one never takes the other's artwork),
+  // and every per-name setup (height, floor line, collision, behaviour, states, climb paths, sockets, mechanism,
+  // interactions, light) cloned across. Returns the new entry. Placed copies of the original are not touched.
+  const INTERACTIONS_KEY = 'sidescroll.asset-interactions.v1';
+  async function duplicate(name, label) {
+    const entry = get(name);
+    if (!entry) throw Error('That asset is not on this device.');
+    const art = JSON.parse(JSON.stringify(entry.art));
+    if (art.kind === 'indexeddb') {
+      const blob = await getArt(art.id);
+      if (!blob) throw Error('This asset’s artwork is not on this device.');
+      art.id = await putArt(blob);
+    }
+    const made = add({ ...entry, name: undefined, createdAt: Date.now(), label: label || `${entry.label} copy`, art });
+    for (const key of [...SETUP_KEYS, INTERACTIONS_KEY]) {
+      try {
+        const value = JSON.parse(localStorage.getItem(key) || 'null');
+        if (value && typeof value === 'object' && Object.prototype.hasOwnProperty.call(value, name)) {
+          value[made.name] = JSON.parse(JSON.stringify(value[name]).split(name).join(made.name));
+          localStorage.setItem(key, JSON.stringify(value));
+        }
+      } catch (_) {}
+    }
+    return made;
+  }
+
   // Removes this asset's setup (height, collision, behaviours…) from Asset Lab's stores.
   function removeSetup(name) {
     for (const key of SETUP_KEYS) {
@@ -302,6 +328,6 @@
 
   window.SideScrollAssetLibrary = {
     KEY, list, get, add, update, remove, isImportedName, aspect, isEffect, isObject3D,
-    putArt, getArt, deleteArt, artUrl, inspectFile, usedIn, removeSetup, rescalePlaced
+    putArt, getArt, deleteArt, artUrl, inspectFile, usedIn, removeSetup, rescalePlaced, duplicate
   };
 })();

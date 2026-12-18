@@ -59,10 +59,10 @@
           <input id="assetlab-imported-name" type="text" maxlength="80" autocomplete="off">
         </label>
         <label class="assetlab-select-row">
-          <span><strong>Library</strong><small>Which editor list it appears in (not the Group heading)</small></span>
+          <span><strong>Library</strong><small>Which editor list it is in: + Add Environment Asset or + Add Puzzle Piece</small></span>
           <select id="assetlab-imported-scope">
-            <option value="environment">Environment · + Add Environment Asset</option>
-            <option value="puzzle">Puzzle · + Add Puzzle Piece</option>
+            <option value="environment">Environment assets</option>
+            <option value="puzzle">Puzzle pieces</option>
           </select>
         </label>
         <label class="assetlab-select-row assetlab-text-row">
@@ -73,14 +73,15 @@
         <label class="assetlab-select-row">
           <span><strong>Kind</strong><small>How it is placed</small></span>
           <select id="assetlab-imported-category">
-            <option value="dressing">Scenery · placed at any depth</option>
-            <option value="gameplay">Gameplay · placed on the path</option>
+            <option value="dressing">Scenery · any depth</option>
+            <option value="gameplay">Gameplay · on the path</option>
           </select>
         </label>
         <p class="assetlab-note assetlab-imported-warning" id="assetlab-imported-library-warning" hidden>This is a Gameplay asset in the Environment library, so the puzzle editor's <strong>+ Add Puzzle Piece</strong> won't list it. For a puzzle piece, set Library to <strong>Puzzle</strong> (the game picks it up next time it opens). <button type="button" id="assetlab-imported-make-piece" class="assetlab-inline-action">Make it a puzzle piece</button></p>
         <p class="assetlab-note" id="assetlab-imported-info"></p>
         <div class="assetlab-button-row">
           <button type="button" id="assetlab-imported-replace">Replace Art</button>
+          <button type="button" id="assetlab-imported-duplicate">Duplicate</button>
           <button type="button" id="assetlab-imported-delete" class="assetlab-danger">Delete Asset</button>
         </div>
         <input type="file" id="assetlab-imported-replace-file" accept="image/png,.png" hidden>
@@ -136,7 +137,7 @@
         <p class="assetlab-note">States inherit the asset's Base setup, then override placement, collision, behaviour and optional components. Puzzle code switches state instead of rebuilding those properties by hand.</p>
       </section>
       <section class="assetlab-control-section">
-        <div class="assetlab-control-heading"><small>PLACEMENT</small><strong>Asset defaults</strong></div>
+        <div class="assetlab-control-heading"><small>PLACEMENT</small><strong>Size and position</strong></div>
         <label class="assetlab-range-row">
           <span><strong>Height</strong><small id="assetlab-height-value">2.20 m</small></span>
           <input id="assetlab-height" type="range" min="0.25" max="12" step="0.01" value="2.2">
@@ -168,8 +169,9 @@
         <p class="assetlab-note">Use the general Rotation control above for the broken-cart lean. These offsets let you fine-tune where the damaged artwork sits around its gameplay origin.</p>
       </section>
 
+      <section class="assetlab-control-section assetlab-object3d" id="assetlab-object3d-collision-section" hidden></section>
       <section class="assetlab-control-section">
-        <div class="assetlab-control-heading"><small>COLLISION</small><strong>Physical shape</strong></div>
+        <div class="assetlab-control-heading"><small>COLLISION · FLAT</small><strong>Side-on shapes</strong></div>
         <div class="assetlab-button-row">
           <button type="button" id="assetlab-collision-toggle">Add Collision</button>
           <button type="button" id="assetlab-collision-remove" class="assetlab-danger">Remove Collision</button>
@@ -421,7 +423,7 @@
       </section>
 
       <section class="assetlab-control-section assetlab-asset-light" id="assetlab-light-section">
-        <div class="assetlab-control-heading" data-help-anchor data-help="asset.light"><small>LIGHT</small><strong>Gives light</strong></div>
+        <div class="assetlab-control-heading" data-help-anchor data-help="asset.light"><small>LIGHT</small><strong>Light source</strong></div>
         <div class="assetlab-behaviours"><button type="button" class="assetlab-behaviour" id="assetlab-light-on" aria-pressed="false">Gives light</button></div>
         <div id="assetlab-light-fields" class="assetlab-interaction-fields" hidden>
           <label class="assetlab-select-row assetlab-text-row">
