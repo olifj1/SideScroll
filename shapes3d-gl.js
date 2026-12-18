@@ -25,12 +25,14 @@
     attribute vec3 aPosition;
     attribute vec3 aNormal;
     attribute vec2 aUV;
+    attribute vec2 aUV2; // a baked light map's layout (second UV set); constant 0 when a mesh has none
     attribute vec3 aColor;
     uniform mat4 uModel, uView, uProjection;
     uniform float uVcLinear;
     uniform vec4 uMap;      // wrap: scale, offset x, offset y, unused
     uniform vec4 uFront;    // front: 1 = on, min y, max y, half z
     varying vec2 vUV;
+    varying vec2 vUV2;
     varying float vDepth;
     varying vec3 vWorld;
     varying vec3 vNormal;
@@ -48,6 +50,7 @@
         vUV = aUV * uMap.x + uMap.yz;
         vMask = 1.0;
       }
+      vUV2 = aUV2;
       vNormal = normalize(mat3(uModel) * aNormal);
       vWorld = worldPos.xyz;
       vDepth = max(0.0, -viewPos.z);
@@ -61,9 +64,12 @@
     uniform vec4 uPointPos[8];
     uniform vec4 uPointCol[8];
     uniform float uPointCount, uFogNear, uFogFar, uFogAmount, uFogCurve, uOpacity, uHighlight, uShade;
+    uniform sampler2D uLightMap;
+    uniform float uHasLM, uLMStrength; // a baked light map (second UV set): 0 = none (the default)
     uniform float uLit; // Light Lab only: 1 = lights shade by the surface's normal; 0 (the game) = as before
     uniform vec3 uSunDir, uSunCol;
     varying vec2 vUV;
+    varying vec2 vUV2;
     varying float vDepth;
     varying vec3 vWorld;
     varying vec3 vNormal;
@@ -80,6 +86,8 @@
         tex.rgb = uTexMul > 0.5 ? t.rgb * uColour : mix(uColour, t.rgb, m);
       } else tex.rgb = uColour;
       tex.rgb *= vColor; // a made model's vertex colours (white otherwise)
+      // A baked light map holds the lighting divided by 2 (so 0.5 = unchanged); strength 0 leaves the surface as it was.
+      if (uHasLM > 0.5) tex.rgb *= mix(vec3(1.0), texture2D(uLightMap, vUV2).rgb * 2.0, uLMStrength);
       float alpha = uOpacity;
       if (alpha < 0.045) discard;
       float fogT = smoothstep(uFogNear, uFogFar, vDepth);
@@ -155,12 +163,13 @@
     gl.bindAttribLocation(program, 1, 'aNormal');
     gl.bindAttribLocation(program, 2, 'aUV');
     gl.bindAttribLocation(program, 3, 'aColor');
+    gl.bindAttribLocation(program, 4, 'aUV2');
     gl.linkProgram(program);
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
     const U = {};
     const uintIndices = gl.getExtension('OES_element_index_uint');
     for (const name of ['uModel', 'uView', 'uProjection', 'uMap', 'uFront', 'uTexture', 'uHasTexture', 'uTexMul', 'uCut', 'uVcLinear', 'uColour', 'uTint', 'uLight', 'uFogColor',
-      'uHighlightColor', 'uPointPos', 'uPointCol', 'uPointCount', 'uFogNear', 'uFogFar', 'uFogAmount', 'uFogCurve', 'uOpacity', 'uHighlight', 'uShade', 'uLit', 'uSunDir', 'uSunCol', ...(opts.extraUniforms || [])]) {
+      'uHighlightColor', 'uPointPos', 'uPointCol', 'uPointCount', 'uFogNear', 'uFogFar', 'uFogAmount', 'uFogCurve', 'uOpacity', 'uHighlight', 'uShade', 'uLit', 'uSunDir', 'uSunCol', 'uLightMap', 'uHasLM', 'uLMStrength', ...(opts.extraUniforms || [])]) {
       U[name] = gl.getUniformLocation(program, name);
     }
 
@@ -185,7 +194,9 @@
       const ibo = gl.createBuffer();
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
       gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, mesh.indices, gl.STATIC_DRAW);
-      b = { vbo, ibo, count: mesh.indices.length, type: mesh.indices instanceof Uint32Array ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, minY, maxY, maxZ: maxZ || 0.01 };
+      let uvbo = null;
+      if (mesh.uvs2) { uvbo = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, uvbo); gl.bufferData(gl.ARRAY_BUFFER, mesh.uvs2, gl.STATIC_DRAW); }
+      b = { vbo, ibo, uvbo, count: mesh.indices.length, type: mesh.indices instanceof Uint32Array ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, minY, maxY, maxZ: maxZ || 0.01 };
       buffers.set(mesh, b);
       return b;
     }
@@ -255,6 +266,10 @@
       gl.uniform3f(U.uSunDir, sun ? sun.dir[0] : 0, sun ? sun.dir[1] : 1, sun ? sun.dir[2] : 0);
       gl.uniform3f(U.uSunCol, sun ? sun.col[0] : 0, sun ? sun.col[1] : 0, sun ? sun.col[2] : 0);
       gl.uniform1i(U.uTexture, 0);
+      gl.uniform1i(U.uLightMap, 1);
+      gl.uniform1f(U.uHasLM, 0);
+      const attr4 = gl.getVertexAttrib(4, gl.VERTEX_ATTRIB_ARRAY_ENABLED);
+      gl.disableVertexAttribArray(4); gl.vertexAttrib2f(4, 0, 0);
       gl.activeTexture(gl.TEXTURE0);
       if (typeof style.setup === 'function') { style.setup(gl, U); gl.activeTexture(gl.TEXTURE0); } // a lab's extra uniforms / textures
       // A mirrored placement (a flipped scene object, a mirrored model part) turns triangles inside out: swap
@@ -269,6 +284,16 @@
         gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 44, 12);
         gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 44, 24);
         gl.vertexAttribPointer(3, 3, gl.FLOAT, false, 44, 32);
+        // A baked light map on a model part: its picture on unit 1 and the second UV set, once the picture has loaded.
+        let lm = null;
+        if (item.lightmap && b.uvbo) lm = textureFor(item.lightmap);
+        gl.uniform1f(U.uHasLM, lm ? 1 : 0);
+        if (lm) {
+          gl.uniform1f(U.uLMStrength, item.lightmapStrength ?? 1);
+          gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, lm); gl.activeTexture(gl.TEXTURE0);
+          gl.bindBuffer(gl.ARRAY_BUFFER, b.uvbo); gl.vertexAttribPointer(4, 2, gl.FLOAT, false, 8, 0); gl.enableVertexAttribArray(4);
+          gl.bindBuffer(gl.ARRAY_BUFFER, b.vbo);
+        } else gl.disableVertexAttribArray(4);
         gl.uniform1f(U.uVcLinear, item.linear ? 1 : 0);
         gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, b.ibo);
         const model = S.M.mul(world, item.matrix);
@@ -293,6 +318,7 @@
       }
       gl.frontFace(frontWas);
       if (cull) gl.enable(gl.CULL_FACE); else gl.disable(gl.CULL_FACE);
+      gl.disableVertexAttribArray(4); if (attr4) gl.enableVertexAttribArray(4);
       if (!attr2) gl.disableVertexAttribArray(2);
       if (!attr3) gl.disableVertexAttribArray(3);
       for (let i = 0; i < 2; i++) if (!attrOn[i]) gl.disableVertexAttribArray(i);

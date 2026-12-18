@@ -434,21 +434,23 @@ def publish_object3d_pictures(entry, art_map, report):
             part['model'] = {'kind': 'bundled', 'file': file}
             report['art'].append(f'{file} ({len(glb):,} bytes) · {entry.get("label", name)} (3D model)')
             changed = True
-        tex = part.get('texture') or {}
-        if tex.get('kind') != 'indexeddb':
-            continue
-        data = (art_map or {}).get(tex.get('id'))
-        if not data:
-            continue
-        header, b64 = data.split(',', 1)
-        if header != 'data:image/png;base64':
-            sys.exit(f'{entry.get("label", name)}: a picture on its shapes is not a PNG.')
-        png = base64.b64decode(b64)
-        file = f'{name}-{hashlib.sha256(png).hexdigest()[:10]}.png'
-        (ASSETS_DIR / file).write_bytes(png)
-        part['texture'] = {'kind': 'bundled', 'file': file}
-        report['art'].append(f'{file} ({len(png):,} bytes) · {entry.get("label", name)} (3D picture)')
-        changed = True
+        # A shape's picture and a model part's baked light map (Light Lab) are both PNGs by image id.
+        for key, label in (('texture', '3D picture'), ('lightmap', '3D light map')):
+            tex = part.get(key) or {}
+            if tex.get('kind') != 'indexeddb':
+                continue
+            data = (art_map or {}).get(tex.get('id'))
+            if not data:
+                continue
+            header, b64 = data.split(',', 1)
+            if header != 'data:image/png;base64':
+                sys.exit(f'{entry.get("label", name)}: its {label} is not a PNG.')
+            png = base64.b64decode(b64)
+            file = f'{name}-{hashlib.sha256(png).hexdigest()[:10]}.png'
+            (ASSETS_DIR / file).write_bytes(png)
+            part[key] = {'kind': 'bundled', 'file': file}
+            report['art'].append(f'{file} ({len(png):,} bytes) · {entry.get("label", name)} ({label})')
+            changed = True
     return changed
 
 
@@ -458,6 +460,7 @@ def asset_art_files(entry):
     files = {art.get('file')}
     for part in art.get('parts') or []:
         files.add((part.get('texture') or {}).get('file'))
+        files.add((part.get('lightmap') or {}).get('file'))
         files.add((part.get('model') or {}).get('file'))
     files.add(((art.get('collision') or {}).get('model') or {}).get('file'))
     return files - {None}
@@ -467,7 +470,7 @@ def asset_phone_only(entry):
     art = entry.get('art') or {}
     if art.get('kind') == 'indexeddb':
         return True
-    return any((p.get(k) or {}).get('kind') == 'indexeddb' for p in [*(art.get('parts') or []), *([art['collision']] if isinstance(art.get('collision'), dict) else [])] for k in ('texture', 'model'))
+    return any((p.get(k) or {}).get('kind') == 'indexeddb' for p in [*(art.get('parts') or []), *([art['collision']] if isinstance(art.get('collision'), dict) else [])] for k in ('texture', 'lightmap', 'model'))
 
 
 def tidy_asset_art(storage, report):
