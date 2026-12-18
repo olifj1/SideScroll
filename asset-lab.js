@@ -1521,6 +1521,20 @@
     } catch (error) { alert(error?.message || 'That file could not be used.'); }
   });
 
+  document.getElementById('assetlab-imported-duplicate')?.addEventListener('click', async () => {
+    const entry = state.asset?.imported ? Lib.get(state.asset.name) : null;
+    if (!entry) return;
+    const label = prompt('Name for the copy:', `${entry.label} copy`);
+    if (label === null) return;
+    try {
+      const made = await Lib.duplicate(entry.name, label.trim() || `${entry.label} copy`);
+      behaviourStore = readStore(BEHAVIOUR_KEY); collisionStore = readStore(COLLISION_KEY); layoutStore = readStore(LAYOUT_KEY);
+      mechanismStore = readStore(MECHANISM_KEY); socketStore = readStore(SOCKET_KEY); assetStateStore = readStore(STATE_KEY); climbPathStore = readStore(CLIMB_PATH_KEY);
+      showImported(made.name);
+      saveStateEl.textContent = 'Duplicated';
+    } catch (error) { alert(error?.message || 'That asset could not be copied.'); }
+  });
+
   const USE_PLACES = [[/scene|environment|world-group/, 'the game scene or a world group'], [/puzzle/, 'a puzzle'], [/story|sequence/, 'a sequence']];
   importedDelete?.addEventListener('click', () => {
     const entry = state.asset?.imported ? Lib.get(state.asset.name) : null;

@@ -1,5 +1,8 @@
 # SideScroll Engine & UX Bible
 
+## Asset Lab panel: one type scale (18 Dec 2026)
+The properties panel keeps one scale: section title 17 px (always the largest text in its section), sub-heading 13, label and button 12.5, hint and note 11, eyebrow 10. Order inside a section is: what it is, the controls that change it, the buttons that replace or remove it, then the note. A file-replacing button names the file (*Replace model file (.glb)…*). Buttons are secondary (default), destructive (`.assetlab-danger`, red) or *add another* (dashed); switches show ON / OFF. New controls reuse these classes.
+
 ## Projects: Woodland never changes (11 Dec 2026)
 - One engine holds several games. **Woodland** (`main`) keeps its localStorage keys, IndexedDB databases, published files
   and URLs exactly as they are; a page with no `?project=` is always Woodland. Nothing ever migrates Woodland's data to make

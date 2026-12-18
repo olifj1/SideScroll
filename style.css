@@ -16681,3 +16681,67 @@ body[data-game-id="game-16"] .sidescroll-fade-node-button[aria-pressed="true"]{b
 .sidescroll-volume-check small{opacity:.6;font-weight:600}
 .sidescroll-volume-check input{width:22px;height:22px;margin:0}
 .sidescroll-thought-radius-label[hidden]{display:none!important}
+
+/* ===== Asset Lab properties panel: one type scale (18 Dec) =====================================
+   Section title 17 > sub-heading 13 > label 12.5 > button 12.5 > hint / note 11 > eyebrow 10.
+   Every control in the panel takes its size from these, so nothing is smaller than the text around it.
+   Buttons: .assetlab-button-row / .assetlab-inline-action / .o3-row buttons = secondary, .assetlab-danger = destructive,
+   .assetlab-rule-add (dashed) = add another, .assetlab-behaviour = a switch row. */
+.ss-asset-lab .assetlab-controls{font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+.ss-asset-lab .assetlab-controls .assetlab-controls-toggle{background:#11191e;font:700 11px/1 system-ui,-apple-system,sans-serif;letter-spacing:.04em}
+.ss-asset-lab .assetlab-controls .assetlab-control-section{padding:0 0 16px;margin:0 0 16px;border-bottom:1px solid rgba(238,243,241,.14)}
+.ss-asset-lab .assetlab-controls .assetlab-control-heading{display:flex;flex-direction:column;gap:3px;margin:0 0 12px;padding:2px 0 2px 10px;border-left:3px solid #7ed8c7}
+.ss-asset-lab .assetlab-controls .assetlab-control-heading small{font-size:10px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#8fb8ad;line-height:1.2}
+.ss-asset-lab .assetlab-controls .assetlab-control-heading strong{font-size:17px;font-weight:750;line-height:1.2;color:#f4f8f6}
+/* sub-headings inside a section */
+.ss-asset-lab .assetlab-controls .assetlab-point-head,.ss-asset-lab .assetlab-controls .assetlab-take-head,.ss-asset-lab .assetlab-controls .assetlab-object3d .o3-label{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:16px 2px 8px;font:700 13px/1.25 system-ui,-apple-system,sans-serif;letter-spacing:0;text-transform:none;opacity:1;color:#e3eeea}
+.ss-asset-lab .assetlab-controls .assetlab-point-head strong,.ss-asset-lab .assetlab-controls .assetlab-take-head strong{font-size:13px;font-weight:700;letter-spacing:0;color:#e3eeea}
+.ss-asset-lab .assetlab-controls .assetlab-point-head small{font-size:11px;font-weight:400;letter-spacing:0;color:#9db3ac}
+.ss-asset-lab .assetlab-controls .assetlab-point-subhead{margin-top:12px}
+/* field labels, hints, values */
+.ss-asset-lab .assetlab-controls .assetlab-select-row>span strong,.ss-asset-lab .assetlab-controls .assetlab-range-row strong,.ss-asset-lab .assetlab-controls .assetlab-rule-row span,.ss-asset-lab .assetlab-controls .assetlab-effect-preview label span{font-size:12.5px;font-weight:650;letter-spacing:0;color:#eef3f1;text-transform:none}
+.ss-asset-lab .assetlab-controls .assetlab-select-row>span small,.ss-asset-lab .assetlab-controls .assetlab-range-row>span small:not([id$="-value"]){font-size:11px;font-weight:400;line-height:1.3;color:#9db3ac}
+.ss-asset-lab .assetlab-controls .assetlab-range-row small[id$="-value"]{font-size:12.5px;font-weight:650;color:#cfe3dd;font-variant-numeric:tabular-nums}
+.ss-asset-lab .assetlab-controls .assetlab-note{margin:8px 2px 0;font-size:11px;line-height:1.45;color:rgba(238,243,241,.62)}
+.ss-asset-lab .assetlab-controls .assetlab-facts{font-size:12.5px}
+.ss-asset-lab .assetlab-controls .assetlab-facts dt{font-size:10.5px}
+/* text boxes and menus */
+.ss-asset-lab .assetlab-controls input[type=text],.ss-asset-lab .assetlab-controls input[type=number],.ss-asset-lab .assetlab-controls select,.ss-asset-lab .assetlab-controls textarea{font:600 13px/1.3 system-ui,-apple-system,sans-serif}
+.ss-asset-lab .assetlab-controls .assetlab-select-row select,.ss-asset-lab .assetlab-controls .assetlab-text-row input,.ss-asset-lab .assetlab-controls .assetlab-rule-row select,.ss-asset-lab .assetlab-controls .assetlab-rule-row input{min-height:38px}
+.ss-asset-lab .assetlab-controls textarea{font-weight:500}
+/* buttons: secondary */
+.ss-asset-lab .assetlab-controls .assetlab-button-row{grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:6px;margin:8px 0 10px}
+.ss-asset-lab .assetlab-controls .assetlab-button-row button,.ss-asset-lab .assetlab-controls .assetlab-inline-action,.ss-asset-lab .assetlab-controls .assetlab-shape-toolbar button,.ss-asset-lab .assetlab-controls .assetlab-object3d .o3-row button,.ss-asset-lab .assetlab-controls .assetlab-bottom-actions button,.ss-asset-lab .assetlab-controls .assetlab-game-link{min-height:38px;padding:6px 10px;border:1px solid rgba(238,243,241,.2);border-radius:9px;background:rgba(255,255,255,.07);color:#eef3f1;font:650 12.5px/1.2 system-ui,-apple-system,sans-serif;letter-spacing:0;text-transform:none;text-align:center}
+.ss-asset-lab .assetlab-controls .assetlab-button-row button.active,.ss-asset-lab .assetlab-controls .assetlab-button-row button[aria-pressed="true"]{background:rgba(126,216,199,.2);border-color:rgba(126,216,199,.55)}
+.ss-asset-lab .assetlab-controls button:disabled{opacity:.4}
+.ss-asset-lab .assetlab-controls .assetlab-inline-action{width:100%;margin-top:8px}
+.ss-asset-lab .assetlab-controls .assetlab-object3d .o3-row{gap:6px;margin:8px 0}
+.ss-asset-lab .assetlab-controls .assetlab-object3d .o3-row button{flex:1 1 96px}
+.ss-asset-lab .assetlab-controls .assetlab-object3d .o3-row input[type=text],.ss-asset-lab .assetlab-controls .assetlab-object3d .o3-row select{flex:1 1 120px;min-height:38px;min-width:0;padding:0 9px;border:1px solid rgba(238,243,241,.2);border-radius:9px;background:rgba(10,16,20,.9);color:#eef3f1}
+.ss-asset-lab .assetlab-controls .assetlab-object3d .o3-grid{font:650 12px/1.25 system-ui,-apple-system,sans-serif;gap:6px 8px}
+.ss-asset-lab .assetlab-controls .assetlab-object3d .o3-part{font:650 12.5px/1.2 system-ui,-apple-system,sans-serif}
+/* destructive */
+.ss-asset-lab .assetlab-controls .assetlab-danger,.ss-asset-lab .assetlab-controls .assetlab-button-row button.assetlab-danger,.ss-asset-lab .assetlab-controls .assetlab-object3d .o3-row button.assetlab-danger,.ss-asset-lab .assetlab-controls .assetlab-bottom-actions .assetlab-danger{color:#f3b9ae;border-color:rgba(225,126,107,.45);background:rgba(225,126,107,.1)}
+/* add another */
+.ss-asset-lab .assetlab-controls .assetlab-rule-add{width:100%;min-height:38px;margin-top:8px;border:1px dashed rgba(238,243,241,.3);border-radius:9px;background:transparent;color:#d6e6e1;font:650 12.5px/1.2 system-ui,-apple-system,sans-serif;letter-spacing:0}
+/* switch rows */
+.ss-asset-lab .assetlab-controls .assetlab-behaviour{min-height:42px;font:650 12.5px/1.25 system-ui,-apple-system,sans-serif;letter-spacing:0;text-transform:none}
+.ss-asset-lab .assetlab-controls .assetlab-behaviour strong{font-size:12.5px;font-weight:650}
+.ss-asset-lab .assetlab-controls .assetlab-behaviour small{font-size:11px}
+.ss-asset-lab .assetlab-controls .assetlab-behaviour i{font-size:10.5px;font-weight:800;letter-spacing:.04em}
+.ss-asset-lab .assetlab-controls .assetlab-take-choice{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.ss-asset-lab .assetlab-controls .assetlab-take-choice .assetlab-behaviour{min-height:40px;justify-content:center;text-align:center;padding:6px 8px}
+/* rules (use with / combines with) */
+.ss-asset-lab .assetlab-controls .assetlab-rule-head strong{font-size:12.5px;font-weight:700;letter-spacing:0}
+.ss-asset-lab .assetlab-controls .assetlab-rule-toggle{font:650 12px/1.2 system-ui,-apple-system,sans-serif;letter-spacing:0;min-height:36px}
+.ss-asset-lab .assetlab-controls .assetlab-range-row input.assetlab-num{font:650 13px/1 system-ui,-apple-system,sans-serif}
+.ss-asset-lab .assetlab-controls .assetlab-point-row input,.ss-asset-lab .assetlab-controls .assetlab-point-select{font-size:12.5px}
+.ss-asset-lab .assetlab-controls .assetlab-select-row{gap:5px;margin:12px 0}
+.ss-asset-lab .assetlab-controls .assetlab-select-row>span{flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:2px}
+.ss-asset-lab .assetlab-controls .assetlab-controls-toggle{min-height:30px;margin-bottom:10px}
+.ss-asset-lab .assetlab-controls .assetlab-control-heading[data-help]{padding-right:38px}
+.ss-asset-lab .assetlab-controls .assetlab-behaviours:not(.assetlab-take-choice)>.assetlab-behaviour:not(:has(i))::after{content:"OFF";font-size:10.5px;font-weight:800;letter-spacing:.04em;color:#94aaa4}
+.ss-asset-lab .assetlab-controls .assetlab-behaviours:not(.assetlab-take-choice)>.assetlab-behaviour.active:not(:has(i))::after,.ss-asset-lab .assetlab-controls .assetlab-behaviours:not(.assetlab-take-choice)>.assetlab-behaviour[aria-pressed="true"]:not(:has(i))::after{content:"ON";color:#c8f2e7}
+.ss-asset-lab .assetlab-controls .assetlab-object3d .o3-slider input[type=number]{width:100%;min-height:34px;padding:0 8px;border:1px solid rgba(238,243,241,.2);border-radius:8px;background:rgba(10,16,20,.9);color:#eef3f1;font:650 13px/1 system-ui,-apple-system,sans-serif;text-align:right}
+.ss-asset-lab .assetlab-controls [hidden]{display:none!important}
+.ss-asset-lab .assetlab-controls .assetlab-range-row>span small{font-size:12.5px;font-weight:650;color:#cfe3dd;line-height:1.2;font-variant-numeric:tabular-nums}

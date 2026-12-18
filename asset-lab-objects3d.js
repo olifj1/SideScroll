@@ -11,6 +11,7 @@
   'use strict';
   const O = window.SideScrollObjects3D, Lib = window.SideScrollAssetLibrary, host = window.AssetLabHost;
   const section = document.getElementById('assetlab-object3d-section');
+  const collisionSection = document.getElementById('assetlab-object3d-collision-section');
   const newBtn = document.getElementById('assetlab-new-object3d');
   const importBtn = document.getElementById('assetlab-import-model');
   const Models = window.SideScrollModels3D;
@@ -25,7 +26,11 @@
 .assetlab-object3d .o3-part.on{border-color:#7ed8c7;background:rgba(126,216,199,.14)}
 .assetlab-object3d .o3-part i{width:14px;height:14px;border-radius:4px;flex:none;border:1px solid rgba(0,0,0,.4)}
 .assetlab-object3d .o3-part small{margin-left:auto;opacity:.7;font-weight:500}
-.assetlab-object3d .o3-grid{display:grid;grid-template-columns:auto 1fr 64px;gap:4px 8px;align-items:center;font:600 11px/1.2 system-ui,-apple-system,sans-serif}
+.assetlab-object3d .o3-grid{display:block}
+.assetlab-object3d .o3-slider{display:grid;grid-template-columns:minmax(0,1fr) 72px;gap:5px 8px;align-items:center;margin:10px 0 12px}
+.assetlab-object3d .o3-slider>span{font:650 12.5px/1.25 system-ui,-apple-system,sans-serif}
+.assetlab-object3d .o3-slider>small{font:650 12.5px system-ui;text-align:right;color:#cfe3dd}
+.assetlab-object3d .o3-slider>input[type=range]{grid-column:1/-1;width:100%;accent-color:#7ed8c7}
 .assetlab-object3d .o3-grid input[type=range]{width:100%}
 .assetlab-object3d .o3-grid input[type=number]{width:64px;font:12px system-ui;padding:3px;border-radius:6px;border:1px solid rgba(255,255,255,.2);background:#0f171b;color:#e6efec}
 .assetlab-object3d select,.assetlab-object3d input[type=text]{font:13px system-ui;padding:5px;border-radius:7px;border:1px solid rgba(255,255,255,.2);background:#0f171b;color:#e6efec}
@@ -82,7 +87,7 @@
     range.addEventListener('input', () => { numIn.value = range.value; write(a => set(a, Number(range.value)), true); });
     range.addEventListener('change', () => { commit(); render(); });
     numIn.addEventListener('change', () => { const n = Number(numIn.value); if (Number.isFinite(n)) write(a => set(a, n)); });
-    return [h('span', { textContent: label }), range, numIn];
+    return [h('div', { className: 'o3-slider' }, h('span', { textContent: label }), numIn, range)];
   }
   const partSet = (key) => (a, v) => { const p = a.parts.find(x => x.id === selectedId); if (p) p[key] = v; };
 
@@ -224,18 +229,18 @@
   function render() {
     const entry = current();
     section.hidden = !entry;
+    if (collisionSection) collisionSection.hidden = !entry || !Models;
     if (!entry) { builtKey = ''; return; }
     const art = artOf(entry);
     if (!art.parts.some(p => p.id === selectedId)) selectedId = art.parts[0]?.id || null;
     const key = JSON.stringify([entry.name, art, selectedId]);
     if (key === builtKey) return;
     builtKey = key;
-    const kids = [h('div', { className: 'assetlab-control-heading' }, h('small', { textContent: '3D OBJECT' }), h('strong', { textContent: 'Shapes' }))];
+    const kids = [h('div', { className: 'assetlab-control-heading' }, h('small', { textContent: '3D OBJECT' }), h('strong', { textContent: '3D model and shapes' }))];
     kids.push(h('div', { className: 'o3-grid' },
       slider('Shade', () => art.shade, (a, v) => { a.shade = v; }, 0, 1, 0.01),
-      h('span', { textContent: 'Look round (°)' }),
-      (() => { const r = h('input', { type: 'range', min: -70, max: 70, step: 1, value: yaw }); r.addEventListener('input', () => { yaw = Number(r.value); host.redraw(); }); return r; })(),
-      h('small', { textContent: 'preview only' })));
+      h('div', { className: 'o3-slider' }, h('span', { textContent: 'Look round (°, preview only)' }), h('small', { textContent: `${yaw}°` }),
+        (() => { const r = h('input', { type: 'range', min: -70, max: 70, step: 1, value: yaw }); r.addEventListener('input', () => { yaw = Number(r.value); r.previousSibling.textContent = `${yaw}°`; host.redraw(); }); return r; })())));
     kids.push(h('p', { className: 'assetlab-note', textContent: 'Seen side-on in the game, lit like the scenery (Shade 0 = flat). Look round turns this preview only, so you can check its depth.' }));
 
     kids.push(h('div', { className: 'o3-label', textContent: `Shapes (${art.parts.length})` }));
@@ -258,18 +263,18 @@
     });
     kids.push(h('div', { className: 'o3-row' }, presetSel));
 
+    const ck = [h('div', { className: 'assetlab-control-heading' }, h('small', { textContent: 'COLLISION · 3D' }), h('strong', { textContent: 'Pieces she walks on' }))];
     // Collision: a separate .glb of simple pieces (boxes, ramps, slabs) in the same coordinates as the picture's model.
     if (Models) {
-      kids.push(h('div', { className: 'o3-label', textContent: 'Collision' }));
       if (!art.collision) {
-        kids.push(h('div', { className: 'o3-row' }, h('button', { type: 'button', textContent: '+ Collision from a model (.glb)…', on: { click: () => collisionPicker.click() } })));
-        kids.push(h('p', { className: 'assetlab-note', textContent: 'A separate .glb of simple convex pieces (floors, walls, steps, ramps) in the same position as the picture. The game walks on and is stopped by them, at any height, so floors can be stacked. Remember to name nodes you do not want drawn col_….' }));
+        ck.push(h('div', { className: 'o3-row' }, h('button', { type: 'button', textContent: '+ Collision from a model (.glb)…', on: { click: () => collisionPicker.click() } })));
+        ck.push(h('p', { className: 'assetlab-note', textContent: 'A separate .glb of simple convex pieces (floors, walls, steps, ramps) in the same position as the picture. The game walks on and is stopped by them, at any height, so floors can be stacked. Remember to name nodes you do not want drawn col_….' }));
       } else {
         const baked = !!art.collision.hulls;
-        kids.push(h('p', { className: 'assetlab-note', textContent: `${art.collision.name || 'Collision file'} · ${art.collision.pieces} pieces${baked ? '' : ' (not made into pieces yet)'}. The game uses these pieces for every copy placed.` }));
-        kids.push(h('label', { className: 'o3-row', style: 'display:flex;gap:8px;align-items:center' }, h('input', { type: 'checkbox', checked: showWire(), on: { change: e => { setShowWire(e.target.checked); host.redraw(); } } }), h('span', { textContent: 'Show the pieces over the picture' })));
-        kids.push(h('div', { className: 'o3-row' },
-          h('button', { type: 'button', textContent: 'Replace file…', on: { click: () => collisionPicker.click() } }),
+        ck.push(h('p', { className: 'assetlab-note', textContent: `${art.collision.name || 'Collision file'} · ${art.collision.pieces} pieces${baked ? '' : ' (not made into pieces yet)'}. The game uses these pieces for every copy placed.` }));
+        ck.push(h('label', { className: 'o3-row', style: 'display:flex;gap:8px;align-items:center' }, h('input', { type: 'checkbox', checked: showWire(), on: { change: e => { setShowWire(e.target.checked); host.redraw(); } } }), h('span', { textContent: 'Show the pieces over the picture' })));
+        ck.push(h('div', { className: 'o3-row' },
+          h('button', { type: 'button', textContent: 'Replace collision file…', on: { click: () => collisionPicker.click() } }),
           baked ? null : h('button', { type: 'button', textContent: 'Make pieces', on: { click: () => { if (!bakeCollision()) alert('The collision file is still loading, try again in a moment.'); } } }),
           h('button', { type: 'button', className: 'assetlab-danger', textContent: 'Remove', on: { click: () => {
             if (!confirm('Remove the collision file from this object? Collision shapes an earlier version made from it are removed too.')) return;
@@ -280,8 +285,8 @@
     }
 
     if (Models && host.hasSideCollision?.(entry.name)) {
-      kids.push(h('p', { className: 'assetlab-note', textContent: 'This object still has old flat collision shapes (the Collision list below). They stop her as well as the pieces do.' }));
-      kids.push(h('div', { className: 'o3-row' }, h('button', { type: 'button', className: 'assetlab-danger', textContent: 'Remove the old flat shapes', on: { click: () => {
+      ck.push(h('p', { className: 'assetlab-note', textContent: 'This object still has old flat collision shapes (Side-on shapes, further down). They stop her as well as the pieces do.' }));
+      ck.push(h('div', { className: 'o3-row' }, h('button', { type: 'button', className: 'assetlab-danger', textContent: 'Remove the old flat shapes', on: { click: () => {
         if (!confirm('Remove all the old flat collision shapes from this object? Its 3D pieces are kept.')) return;
         host.clearSideCollision?.(entry.name); render?.();
       } } })));
@@ -303,7 +308,7 @@
       return mirror;
     };
     if (p?.shape === 'model') {
-      kids.push(h('div', { className: 'o3-label', textContent: 'This model' }));
+      kids.push(h('div', { className: 'o3-label', textContent: 'Selected model' }));
       const name = h('input', { type: 'text', value: p.name, maxLength: 40 });
       name.addEventListener('change', () => write(a => partSet('name')(a, name.value)));
       const colour = h('input', { type: 'color', value: p.colour });
@@ -320,9 +325,9 @@
         ...slider('Lean (°)', () => p.tz, partSet('tz'), -180, 180, 1)]));
       kids.push(h('p', { className: 'assetlab-note', textContent: `${(p.bx * p.size).toFixed(2)} wide × ${(p.by * p.size).toFixed(2)} high × ${(p.bz * p.size).toFixed(2)} m deep. Colours and pictures come from the file; the colour here tints them (white = as made).` }));
       kids.push(h('div', { className: 'o3-row' },
-        h('button', { type: 'button', textContent: 'Replace file…', on: { click: () => pickModel({ replace: p.id }) } }), duplicate(), remove()));
+        h('button', { type: 'button', textContent: 'Replace model file (.glb)…', on: { click: () => pickModel({ replace: p.id }) } }), duplicate(), remove()));
     } else if (p) {
-      kids.push(h('div', { className: 'o3-label', textContent: 'This shape' }));
+      kids.push(h('div', { className: 'o3-label', textContent: 'Selected shape' }));
       const name = h('input', { type: 'text', value: p.name, maxLength: 40 });
       name.addEventListener('change', () => write(a => partSet('name')(a, name.value)));
       const colour = h('input', { type: 'color', value: p.colour });
@@ -369,6 +374,7 @@
       kids.push(h('div', { className: 'o3-row' }, duplicate(), remove()));
     }
     section.replaceChildren(...kids);
+    if (collisionSection && Models) collisionSection.replaceChildren(...ck);
   }
 
   window.AssetLabObjects3D = Object.freeze({ sync: render, yaw: () => yaw, newObject, selected: () => selectedId });
