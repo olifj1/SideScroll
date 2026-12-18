@@ -5,6 +5,8 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 
 ## Unreleased
 
+- **Routes: join where you stand.** If the route's switch is set while you are already past its start on the side it heads (e.g. you came from the right into a door), you now join it straight away at that point, instead of walking back to the first point and turning round.
+
 - **Route display: only the alternative is shown.** On a pad the left / right arrows along her own road are gone; the other route is now a solid line ending in an arrow (it was dashed). Setting the switch looks as before.
 
 - **Select several: minus numbers and the Transform pad.** Each X / Y / Z (and Gap) field has a **±** button, since the iPhone number pad has no minus key (a comma works as a point). With assets selected, the Transform pad moves (X·Y, X·Depth), turns and sizes all of them together, and *NO TURN* / *ASSET SIZE* reset all; one Undo step.

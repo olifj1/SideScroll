@@ -100,6 +100,8 @@
       if (ease && !walkT) {
         const x = l.from.x + t * (l.to.x - l.from.x);
         join = { x, dz: depthBefore - W.pointAt(l, t).z };
+      } else if (ease && at !== null && l.route) { // joined part-way along a route: her depth comes onto it as she walks
+        join = { x: W.pointAt(l, t).x, dz: depthBefore - W.pointAt(l, t).z };
       }
     }
     let depthBefore = 0; // her depth the moment before a put (layer, or the line she was on)
@@ -141,11 +143,29 @@
     }
     // A set button pad on an auto line or a route walks her to the line's start by itself (a little left or right), then along it.
     const walksTo = p => { const l = p && by(p.line); return !!l && !!(l.auto || l.route); };
+    // Where along a route or auto line (t) she can join it from where she stands: she is past its start, on the side the line heads
+    // to, and within its first JOIN_LEAD_M. null = not out along it (walk to the start as before).
+    const JOIN_LEAD_M = 3;
+    function joinAlong(l, end, x) {
+      const len = Math.max(0.01, W.length(l)), n = 60, dir = end === 'from' ? 1 : -1, base = end === 'from' ? 0 : 1;
+      const x0 = W.pointAt(l, base).x, side = Math.sign(W.pointAt(l, base + dir * Math.min(1, JOIN_LEAD_M / len)).x - x0);
+      if (!side || Math.sign(x - x0) !== side) return null; // the line heads the other way: she is before its start
+      let best = null, bestD = Infinity;
+      for (let i = 1; i <= n; i++) {
+        const tt = base + dir * Math.min(1, JOIN_LEAD_M / len) * i / n, d = Math.abs(W.pointAt(l, tt).x - x);
+        if (d < bestD) { bestD = d; best = tt; }
+      }
+      return bestD < 0.2 && best !== null ? best : null;
+    }
     // The switch: a set pad (or an auto pad) puts her on its line where she crosses the line's end. dir: her move this frame.
     function switchAt(x, prev, input) {
       if (prev === null) return false;
       const z = depthNow();
       if (armed && !padOn(armed, x, z) && !walksTo(armed)) armed = null; // walked out of the pad (or off its layer): the route is cleared
+      if (armed && walksTo(armed) && padOn(armed, x, z)) { // already out along the route: join it here instead of walking back to its start
+        const l = by(armed.line), at = l && joinAlong(l, armed.end, x);
+        if (at !== null) { depthBefore = z; put(l, armed.end, input, at, true); return true; }
+      }
       const cand = armed ? [armed] : [];
       for (const p of all.pads) if (p.auto && padOn(p, x, z)) cand.push(p);
       for (const p of cand) {
