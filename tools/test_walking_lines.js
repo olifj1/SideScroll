@@ -146,7 +146,7 @@ ok('route: none to an unconnected line', W.route([...all, { id: 'island', from: 
     let lx = 18.7; const h = G.create({ x: () => lx, setX: v => { lx = v; }, speed: () => 1, active: () => true });
     h.update(0.05, lx);
     ok('left-running line: pad offered approaching from the left', h.actionLabel(lx) === 'Go');
-    h.act(lx); lx = 19.5; h.update(0.05, lx, 1);
+    h.act(lx); lx = 19.9; h.update(0.05, lx, 1);
     ok('left-running line: set, still walking the path', h.onLine() === null && h.armed() === 'p');
     lx = 20.04; const o = h.update(0.05, lx, 1);
     ok('left-running line: crossing its start from the far side switches her on and holds her there', h.onLine() === 'L' && o.clampX === 20, String(h.onLine()));
@@ -158,6 +158,9 @@ ok('route: none to an unconnected line', W.route([...all, { id: 'island', from: 
     ok('…fully on the line after the short ease', Math.abs(h.view.z + 1.8) < 1e-6 && Math.abs(Math.abs(h.yaw(-1)) - Math.atan(0.75)) < 1e-6, String(h.view.z));
     lx = 15.9; h.update(0.05, lx, -1);
     ok('left-running line: the far end holds her (closed)', h.onLine() === 'L');
+    lx = 20.1; h.update(0.05, lx, 1); lx = 19.2; h.update(0.05, lx, -1); h.act(lx); lx = 19.2; h.update(0.05, lx, 0);
+    ok('already out along the line when set: she joins it where she stands (no walking back to its start)', h.onLine() === 'L', String(h.onLine()));
+    lx = 20.1; h.update(0.05, lx, 1);
     lx = 20.1; h.update(0.05, lx, 1);
     ok('left-running line: she can walk back to the start and off it', h.onLine() === null && h.depth() === 0);
     store.v = saved;
