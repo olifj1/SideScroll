@@ -9885,6 +9885,7 @@ document.addEventListener('keydown',event=>{
   function saveEditorPosition(force) {
     const x = Math.round(character.x * 100) / 100;
     if (x === lastEditorPositionX) return;
+    if (!Number.isFinite(lastEditorPositionX)) { lastEditorPositionX = x; return; } // the opening spot is not a move: write nothing until she moves
     const now = performance.now();
     if (!force && now - lastPlayerPositionSave < 1200) return;
     lastPlayerPositionSave = now; lastEditorPositionX = x;
