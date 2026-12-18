@@ -161,6 +161,8 @@ mesh parts and skin are the character's own; abilities come from a shared list.
 
 ## Needs iPhone testing
 
+- Select several: Environment scope → ☑ Select several, tap four shelf items (numbered yellow boxes), set Z and Y, then Space along X with a gap; check one Undo puts all four back. Try *Also select every copy of the last one tapped*.
+
 - Menu → Reach: slide the reach point ahead of her; the cross moves and the shop item you face lights up with a yellow outline and bobbing arrow at a better moment. Try *Small dot*, a different colour, and Reset. Check the outline follows items that are flipped and items on a shop layer.
 
 - Shop layer: stand on the shop's layer beside a collectable item (placed on that layer) — the dot appears, Inspect and Pick up work; a copy on a layer you are not on still doesn't.
