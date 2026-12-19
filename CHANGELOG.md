@@ -5,6 +5,8 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 
 ## Unreleased
 
+- Fix: play mode's **Delete save** now also clears what the player had picked up, worn or held (`sidescroll.player.collected.v1`). It was left out, so collected items never came back after a delete.
+
 - Light Lab bake: **Bounced colour** (one diffuse bounce: light on nearby surfaces, tinted by their colour, so coloured walls bleed onto the floor), a tick for each element of the bake (sun and point lights, ambient fill, ambient occlusion, bounced colour), *Bounce strength* and an **Occlusion colour** (corners tint instead of going grey). "Corner shading" is now called Ambient occlusion. Saved in the object's `bake` setup (optional fields). Bounce comes only from the sun and point lights (not the ambient fill) and takes each surface's colour from its texture, vertex colours and tint.
 
 - Light Lab: **Smoothing** for baked maps (edge-preserving, keeps shadow edges), each object **remembers** its bake choices and view (Lights on/off, Show baked, Show casters), and **Shadow casters**: other 3D objects that block light in the preview and bake without being baked (e.g. a shop front's windows when baking the shop interior). New `light-lab-casters.js`.
