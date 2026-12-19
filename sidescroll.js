@@ -23425,6 +23425,8 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     try { localStorage.removeItem(PLAYER_POSITION_STORAGE_KEY); } catch (_) {}
     try { localStorage.removeItem(PLAYER_PUZZLE_STATE_STORAGE_KEY); } catch (_) {}
     try { localStorage.removeItem(PLAYER_INVENTORY_STORAGE_KEY); } catch (_) {}
+    // Things picked up, worn, held or put down are part of the save too (they were left out, so picked-up items never came back).
+    try { localStorage.removeItem(COLLECTED_STORAGE_KEY); } catch (_) {}
     try { if (Seq) localStorage.removeItem(Seq.PROGRESS_KEY); } catch (_) {}
     window.location.reload();
   });
