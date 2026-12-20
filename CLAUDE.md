@@ -547,7 +547,7 @@ on pages without the 3D scripts; `artUrl` is a side-on thumbnail. Pictures publi
 **Models as scenery** (14 Dec): a 3D object part may be `shape 'model'` (`model` ref, `size`, place / turn / tint / mirror,
 `bx by bz` its size and `ox oy oz` its bottom middle as imported, `tris`): the whole `.glb`, nodes named `col_…` not drawn
 (`models3d.js` `sceneryNodes` / `summary` / `loaded`). Bounds come from the recorded box, so measuring never waits for the file;
-`pose()` marks `.pending` until it loads (don't cache then). Only scenery items carry `cut` (alpha Mask / Blend → discard) and
+`pose()` marks `.pending` until it loads (don't cache then). Only scenery items carry `cut` (alpha Mask / Blend → discard) and `blend` (material alphaMode BLEND): the game's `objects3d.js` `game().draw` passes `glass: true`, and `shapes3d-gl.js` then draws an item blended (after the solid ones, sorted far to near, no depth write, texture alpha × opacity via `uBlend`) when its picture scans as translucent (`scanTranslucent`: > 10 % of pixels neither clear nor solid; thin soft edges stay cut-outs). Labs and bodies never pass `glass`. The baker skips `cut` items as occluders, so glass casts no shadow. Scenery items also carry
 `image.repeat` (UVs past 0–1 → power-of-two REPEAT with mipmaps); 3D bodies are drawn as before. Published as
 `asset-<name>-<hash>.glb` (`publish_object3d_pictures`).
 
