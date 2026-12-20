@@ -6,8 +6,12 @@
 (() => {
   'use strict';
   const H = window.SideScrollLightLabHost, B = window.SideScrollLightBake, L3 = window.SideScrollLights3D, Lib = window.SideScrollAssetLibrary;
-  if (!H || !B || !Lib) return;
   const $ = id => document.getElementById(id);
+  if (!H || !B || !Lib) { // never leave the button dead: say what did not load
+    const missing = [!H && 'the lab (light-lab.js)', !B && 'the baker (light-bake.js)', !Lib && 'the asset library'].filter(Boolean).join(', ');
+    const b = $('ll-bake'); if (b) b.addEventListener('click', () => { $('ll-bake-status').textContent = `Bake can't start: ${missing} did not load. ${(window.__llErrors || []).slice(0, 3).join(' | ')}`; });
+    return;
+  }
   const setText = (el, t) => { if (el.textContent !== t) el.textContent = t; };
   const fmt = v => (Math.round(v * 100) / 100).toString();
   let running = false, cancelled = false, strengthTimer = 0;
