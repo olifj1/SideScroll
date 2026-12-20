@@ -5,6 +5,7 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 
 ## Unreleased
 
+- Light Lab: the bake now says "Starting…" at once, reports when there is nothing to bake, and gives up with a message if a model's picture takes over 8 s to load, instead of looking dead.
 - Select several: **Same plane** buttons (*Same X*, *Same height*, *Same depth*) move every selected copy to the average of the selection on that axis, so they line up without typing a number. One Undo step per press. New `tools/test_multi_select.js`.
 - Fix: play mode's **Delete save** now also clears what the player had picked up, worn or held (`sidescroll.player.collected.v1`). It was left out, so collected items never came back after a delete.
 
