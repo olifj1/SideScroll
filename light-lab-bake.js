@@ -28,7 +28,9 @@
     return byPart;
   }
   function sync() {
-    const parts = modelParts(), can = targets(), baked = parts.filter(p => p.lightmap);
+    let can;
+    try { can = targets(); } catch (e) { can = new Map(); setText($('ll-bake-status'), `Reading the models failed: ${e.message || e}`); }
+    const parts = modelParts(), baked = parts.filter(p => p.lightmap);
     $('ll-bake-section').hidden = !H.name() || !parts.length;
     if (!parts.length) return;
     setText($('ll-bake-note'), can.size
@@ -101,7 +103,9 @@
   // ---- Bake ------------------------------------------------------------------------------------------------------------------------
   async function bakeAll() {
     if (running) return;
-    const can = targets();
+    $('ll-bake-status').textContent = 'Starting…';
+    let can;
+    try { can = targets(); } catch (e) { $('ll-bake-status').textContent = `Bake can't start: ${e.message || e}`; return; }
     if (!can.size) { $('ll-bake-status').textContent = 'Nothing to bake: no model part with a second UV set is loaded yet.'; return; }
     running = true; cancelled = false; $('ll-bake').disabled = true; $('ll-bake-cancel').hidden = false;
     const status = $('ll-bake-status');
@@ -150,7 +154,7 @@
       running = false; $('ll-bake-cancel').hidden = true; sync();
     }
   }
-  $('ll-bake').addEventListener('click', bakeAll);
+  $('ll-bake').addEventListener('click', () => bakeAll().catch(e => { $('ll-bake-status').textContent = `Bake failed: ${e && e.message || e}`; }));
   $('ll-bake-cancel').addEventListener('click', () => { cancelled = true; });
   $('ll-baked').addEventListener('change', e => H.showBaked(e.target.checked));
   $('ll-lm').addEventListener('input', e => {
