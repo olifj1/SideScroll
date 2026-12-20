@@ -160,7 +160,7 @@
         const matrix = M.mul(base, nd.world);
         nd.prims.forEach((prim, i) => out.push({ part: p, key: `M${p.id}:${nd.index}:${i}`, mesh: prim.mesh, mirrored: c > 0, matrix,
           ...(p.lightmap && prim.mesh.uvs2 && c === 0 ? { lightmap: p.lightmap, lightmapStrength: p.lightmapStrength ?? 1 } : {}),
-          colour: prim.colour, linear: true, cut: prim.cut || 0,
+          colour: prim.colour, linear: true, cut: prim.cut || 0, blend: !!prim.blend,
           image: prim.image >= 0 ? { kind: 'model-image', model: p.model, index: prim.image, repeat: !!prim.repeat } : null }));
       }
     });
@@ -431,7 +431,7 @@
         if (!items) { items = pose(art); if (!items.pending) poses.set(art, items); }
         const scene = host.scene(view);
         if (style.fogOff) scene.fogAmount = 0;
-        renderer.draw(items, world, scene, { tint: style.tint, opacity: style.opacity ?? 1, highlight: style.highlight || 0, shade: art.shade });
+        renderer.draw(items, world, scene, { glass: true, tint: style.tint, opacity: style.opacity ?? 1, highlight: style.highlight || 0, shade: art.shade });
         return true;
       }
     };

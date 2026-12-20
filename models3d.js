@@ -95,7 +95,7 @@
       const full = json.materials?.[i] || {};
       const cut = full.alphaMode === 'MASK' ? Number(full.alphaCutoff ?? 0.5) : full.alphaMode === 'BLEND' ? 0.5 : 0;
       const sampler = tex ? json.samplers?.[tex.sampler] : null;
-      return { colour: [toSrgb(f[0]), toSrgb(f[1]), toSrgb(f[2])], image: source != null && images[source] ? source : -1, cut,
+      return { colour: [toSrgb(f[0]), toSrgb(f[1]), toSrgb(f[2])], image: source != null && images[source] ? source : -1, cut, blend: full.alphaMode === 'BLEND',
         clamped: sampler?.wrapS === 33071 && sampler?.wrapT === 33071,
         transform: m.baseColorTexture?.extensions?.KHR_texture_transform || null };
     }
@@ -132,7 +132,7 @@
         colours = new Float32Array(n * 3);
         for (let k = 0; k < n; k++) for (let c = 0; c < 3; c++) colours[k * 3 + c] = raw[k * size + c];
       }
-      return { mesh: { positions: pos, normals, uvs: uv, indices, ...(colours ? { colours } : {}), ...(uv2 && uv2.length === n * 2 ? { uvs2: uv2 } : {}) }, colour: mat.colour, image: mat.image, cut: mat.cut, repeat };
+      return { mesh: { positions: pos, normals, uvs: uv, indices, ...(colours ? { colours } : {}), ...(uv2 && uv2.length === n * 2 ? { uvs2: uv2 } : {}) }, colour: mat.colour, image: mat.image, cut: mat.cut, blend: !!mat.blend, repeat };
     }
     // Node world matrices from the scene's roots.
     const nodes = json.nodes || [];

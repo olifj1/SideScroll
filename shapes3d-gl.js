@@ -59,7 +59,7 @@
   const FRAG = `
     precision mediump float;
     uniform sampler2D uTexture;
-    uniform float uHasTexture, uTexMul, uCut;
+    uniform float uHasTexture, uTexMul, uCut, uBlend;
     uniform vec3 uColour, uTint, uLight, uFogColor, uHighlightColor;
     uniform vec4 uPointPos[8];
     uniform vec4 uPointCol[8];
@@ -77,9 +77,11 @@
     varying vec3 vColor;
     void main() {
       vec4 tex = vec4(1.0);
+      float ta = 1.0;
       if (uHasTexture > 0.5) {
         vec4 t = texture2D(uTexture, vUV);
         if (uCut > 0.0 && t.a < uCut) discard; // a model's cut-out (leaves, railings)
+        ta = t.a; // used only by see-through parts (glass), drawn blended
         // Outside the picture (front only, or a picture with clear parts) the part's own colour shows.
         float m = vMask * t.a * step(0.0, vUV.x) * step(vUV.x, 1.0) * step(0.0, vUV.y) * step(vUV.y, 1.0);
         // A made model's picture is multiplied by its material colour (glTF); a shape's picture sits on its colour.
@@ -88,7 +90,7 @@
       tex.rgb *= vColor; // a made model's vertex colours (white otherwise)
       // A baked light map holds the lighting divided by 2 (so 0.5 = unchanged); strength 0 leaves the surface as it was.
       if (uHasLM > 0.5) tex.rgb *= mix(vec3(1.0), texture2D(uLightMap, vUV2).rgb * 2.0, uLMStrength);
-      float alpha = uOpacity;
+      float alpha = uOpacity * (uBlend > 0.5 ? ta : 1.0);
       if (alpha < 0.045) discard;
       float fogT = smoothstep(uFogNear, uFogFar, vDepth);
       float fog = pow(fogT, uFogCurve) * uFogAmount;
@@ -168,7 +170,7 @@
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
     const U = {};
     const uintIndices = gl.getExtension('OES_element_index_uint');
-    for (const name of ['uModel', 'uView', 'uProjection', 'uMap', 'uFront', 'uTexture', 'uHasTexture', 'uTexMul', 'uCut', 'uVcLinear', 'uColour', 'uTint', 'uLight', 'uFogColor',
+    for (const name of ['uModel', 'uView', 'uProjection', 'uMap', 'uFront', 'uTexture', 'uHasTexture', 'uTexMul', 'uCut', 'uBlend', 'uVcLinear', 'uColour', 'uTint', 'uLight', 'uFogColor',
       'uHighlightColor', 'uPointPos', 'uPointCol', 'uPointCount', 'uFogNear', 'uFogFar', 'uFogAmount', 'uFogCurve', 'uOpacity', 'uHighlight', 'uShade', 'uLit', 'uSunDir', 'uSunCol', 'uLightMap', 'uHasLM', 'uLMStrength', ...(opts.extraUniforms || [])]) {
       U[name] = gl.getUniformLocation(program, name);
     }
@@ -204,6 +206,19 @@
     // Pictures: loaded once per reference; until then (or if missing) the part shows its colour.
     const textures = new Map();
     const redraw = typeof opts.onTextureLoad === 'function' ? opts.onTextureLoad : () => {};
+    // A picture is see-through (glass) when a good share of its pixels are neither clear nor solid; a leaf or railing
+    // cut-out has only a thin soft edge, so it stays a cut-out.
+    function scanTranslucent(img) {
+      try {
+        const k = Math.min(1, 64 / Math.max(img.naturalWidth, img.naturalHeight)), w = Math.max(1, Math.round(img.naturalWidth * k)), h = Math.max(1, Math.round(img.naturalHeight * k));
+        const c = document.createElement('canvas'); c.width = w; c.height = h;
+        const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0, w, h);
+        const d = x.getImageData(0, 0, w, h).data; let mid = 0;
+        for (let i = 3; i < d.length; i += 4) if (d[i] > 12 && d[i] < 243) mid++;
+        return mid / (w * h) > 0.1;
+      } catch (e) { return false; }
+    }
+    const isGlass = item => !!(item.blend && item.image && textures.get(textureKey(item.image))?.translucent);
     function textureFor(ref) {
       const key = textureKey(ref);
       if (!key) return null;
@@ -227,6 +242,7 @@
           gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
           gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, repeat ? gl.REPEAT : gl.CLAMP_TO_EDGE);
           gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, repeat ? gl.REPEAT : gl.CLAMP_TO_EDGE);
+          rec.translucent = scanTranslucent(img);
           rec.tex = tex;
           redraw();
         }).catch(() => { rec.failed = true; });
@@ -276,7 +292,7 @@
       // which side is the front.
       const det3 = m => m[0] * (m[5] * m[10] - m[6] * m[9]) - m[4] * (m[1] * m[10] - m[2] * m[9]) + m[8] * (m[1] * m[6] - m[2] * m[5]);
       const frontWas = gl.getParameter(gl.FRONT_FACE);
-      for (const item of items) {
+      const run = (list, blended) => { for (const item of list) {
         if (item.mesh.indices instanceof Uint32Array && !uintIndices) continue; // too big for this device
         const p = item.part, b = buffersFor(item.mesh);
         gl.bindBuffer(gl.ARRAY_BUFFER, b.vbo);
@@ -305,7 +321,8 @@
         const tex = item.image ? textureFor(item.image) : (p.texture ? textureFor(p.texture) : null);
         gl.uniform1f(U.uHasTexture, tex ? 1 : 0);
         gl.uniform1f(U.uTexMul, item.image ? 1 : 0);
-        gl.uniform1f(U.uCut, item.image && item.cut ? item.cut : 0);
+        gl.uniform1f(U.uCut, !blended && item.image && item.cut ? item.cut : 0);
+        gl.uniform1f(U.uBlend, blended ? 1 : 0);
         if (tex) gl.bindTexture(gl.TEXTURE_2D, tex);
         const front = tex && !item.image && p.map === 'front';
         if (item.image) gl.uniform4f(U.uMap, 1, 0, 0, 0);
@@ -315,6 +332,20 @@
         // Made models are drawn from both sides (exports often have open or flipped surfaces).
         if (p.shape === 'cone' || p.shape === 'model') gl.disable(gl.CULL_FACE); else { gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); }
         gl.drawElements(gl.TRIANGLES, b.count, b.type, 0);
+      } };
+      // See-through parts (glass: `style.glass`, only the game asks) are drawn after the solid ones, far to near, without writing depth.
+      const glass = style.glass ? items.filter(isGlass) : [];
+      run(glass.length ? items.filter(i => !isGlass(i)) : items, false);
+      if (glass.length) {
+        const depthOf = it => {
+          const m = S.M.mul(scene.view, S.M.mul(world, it.matrix)), ps = it.mesh.positions;
+          if (!it.mesh._mid) { let a = [1e9, 1e9, 1e9], z = [-1e9, -1e9, -1e9]; for (let i = 0; i < ps.length; i += 3) for (let k = 0; k < 3; k++) { a[k] = Math.min(a[k], ps[i + k]); z[k] = Math.max(z[k], ps[i + k]); } it.mesh._mid = a.map((v, k) => (v + z[k]) / 2); }
+          const c = it.mesh._mid; return m[2] * c[0] + m[6] * c[1] + m[10] * c[2] + m[14]; // view-space z (more negative = further)
+        };
+        const blendWas = gl.isEnabled(gl.BLEND), maskWas = gl.getParameter(gl.DEPTH_WRITEMASK), fn = [gl.getParameter(gl.BLEND_SRC_RGB), gl.getParameter(gl.BLEND_DST_RGB), gl.getParameter(gl.BLEND_SRC_ALPHA), gl.getParameter(gl.BLEND_DST_ALPHA)];
+        gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+        run(glass.map(it => [depthOf(it), it]).sort((a, b) => a[0] - b[0]).map(e => e[1]), true);
+        gl.depthMask(maskWas); gl.blendFuncSeparate(fn[0], fn[1], fn[2], fn[3]); if (!blendWas) gl.disable(gl.BLEND);
       }
       gl.frontFace(frontWas);
       if (cull) gl.enable(gl.CULL_FACE); else gl.disable(gl.CULL_FACE);
