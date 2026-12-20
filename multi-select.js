@@ -14,6 +14,12 @@
 (() => {
   'use strict';
 
+  // The mean of the values (what *Same plane* moves every selected copy to).
+  function average(values) {
+    const v = values.filter(Number.isFinite);
+    return v.length ? v.reduce((a, b) => a + b, 0) / v.length : NaN;
+  }
+
   function spread(items, gap, mode) {
     const list = (items || []).map((it, i) => ({ ...it, i })).sort((a, b) => (a.value - b.value) || (a.i - b.i));
     const out = [];
@@ -65,6 +71,9 @@
       <h4>Set or move together</h4>
       <label class="multi-row" style="grid-template-columns:1fr"><select data-multi-how><option value="set">Set to a position</option><option value="add">Move by an amount</option></select></label>
       ${['x', 'y', 'z'].map(a => `<div class="multi-row"><b>${a.toUpperCase()}</b><input type="text" inputmode="decimal" autocomplete="off" data-multi-value="${a}" placeholder="metres"><button type="button" class="multi-btn" data-multi-sign="[data-multi-value=${a}]" aria-label="Plus or minus">±</button><button type="button" class="multi-btn" data-multi-apply="${a}">Apply</button></div>`).join('')}
+      <h4>Same plane</h4>
+      <div class="multi-sp" style="grid-template-columns:repeat(3,minmax(0,1fr))"><button type="button" class="multi-btn" data-multi-avg="x">Same X</button><button type="button" class="multi-btn" data-multi-avg="y">Same height</button><button type="button" class="multi-btn" data-multi-avg="z">Same depth</button></div>
+      <p class="multi-note">Moves every selected copy to the average of the selection on that axis, so you can then move them together with the pad.</p>
       <h4>Space in a row</h4>
       <div class="multi-sp"><select data-multi-axis><option value="x">Along X</option><option value="z">Along Z (depth)</option></select><select data-multi-mode><option value="centres">Gap between middles</option><option value="edges">Gap between edges</option></select></div>
       <div class="multi-row"><b>GAP</b><input type="text" inputmode="decimal" autocomplete="off" value="0.5" data-multi-gap><button type="button" class="multi-btn" data-multi-sign="[data-multi-gap]" aria-label="Plus or minus">±</button><button type="button" class="multi-btn" data-multi-spread>Space</button></div>
@@ -168,6 +177,14 @@
         for (const o of host.objects()) if (o && !o.deleted && o.assetName === last.assetName && host.editable(o) && !ids.includes(o.id)) { ids.push(o.id); host.noted?.(o); }
         sync(); return;
       }
+      if (btn.hasAttribute('data-multi-avg')) {
+        const axis = btn.getAttribute('data-multi-avg');
+        if (list.length < 2) { host.note('Select two or more assets first'); return; }
+        const mean = average(list.map(o => host.value(o, axis)));
+        if (!Number.isFinite(mean)) return;
+        applyTo(list.map(obj => ({ obj, value: mean })), axis);
+        return;
+      }
       if (btn.hasAttribute('data-multi-apply')) {
         const axis = btn.getAttribute('data-multi-apply');
         const raw = q(`[data-multi-value="${axis}"]`).value.trim();
@@ -213,5 +230,5 @@
     return { active: () => on, setActive, toggle, has, count: () => objects().length, objects, clear, draw, sync };
   }
 
-  window.SideScrollMultiSelect = { spread, create };
+  window.SideScrollMultiSelect = { spread, average, create };
 })();
