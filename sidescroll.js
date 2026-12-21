@@ -23493,7 +23493,12 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     // Things picked up, worn, held or put down are part of the save too (they were left out, so picked-up items never came back).
     try { localStorage.removeItem(COLLECTED_STORAGE_KEY); } catch (_) {}
     try { if (Seq) localStorage.removeItem(Seq.PROGRESS_KEY); } catch (_) {}
-    window.location.reload();
+    // A project keeps its saved data in IndexedDB, written a moment after each change: reloading at once could leave the old
+    // position on disk (the game then began where she last stood, not at the Player Start). Wait for the write, then reload.
+    let reloaded = false;
+    const reload = () => { if (!reloaded) { reloaded = true; window.location.reload(); } };
+    try { Promise.resolve(window.SideScrollProjectStore?.flush?.()).then(reload, reload); } catch (_) { reload(); }
+    window.setTimeout(reload, 2500);
   });
 
   bindEditorPress(editBtn, () => {

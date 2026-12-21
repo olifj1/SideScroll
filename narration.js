@@ -80,8 +80,22 @@
       const item = { key, clip, t0: Number(opts.t0) || 0, volume: Math.max(0, Math.min(1, opts.volume ?? 1)), onEnd: opts.onEnd,
         seconds: Math.max(0.05, Number(clip?.seconds) || 0.05), buffer: null, loading: false, failed: false, source: null, gain: null, token: 0 };
       items.set(key, item);
-      if (clip) { item.loading = true; bufferFor(clip).then(b => { item.loading = false; item.buffer = b; if (!b) item.failed = true; }); }
+      if (clip) load(item);
       return item;
+    }
+    // A clip that could not be read is tried again (up to 4 times, a second apart) instead of staying silent for the session:
+    // the failed attempt is forgotten, so a store that was not ready yet or a dropped fetch costs a second, not the clip.
+    function load(item) {
+      item.loading = true;
+      const k = clipKey(item.clip);
+      bufferFor(item.clip).then(b => {
+        item.loading = false; item.buffer = b; item.failed = !b;
+        if (!b) {
+          buffers.delete(k);
+          item.tries = (item.tries || 0) + 1;
+          if (item.tries < 4 && deps.later) deps.later(() => { if (items.get(item.key) === item) load(item); }, 1000);
+        }
+      });
     }
     function sync(now, paused) {
       const ctx = deps.context();
@@ -153,7 +167,7 @@
   let shared = null;
   const player = deps => {
     if (deps) return createPlayer(deps);
-    return (shared ||= createPlayer({ context: ctxNow, load: loadClip, duck: f => audioApi()?.setDuck?.(f) }));
+    return (shared ||= createPlayer({ context: ctxNow, load: loadClip, duck: f => audioApi()?.setDuck?.(f), later: (fn, ms) => setTimeout(fn, ms) }));
   };
 
   // The length of an audio file in seconds: the browser's own reading, else a full decode.

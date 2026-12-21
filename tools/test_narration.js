@@ -130,6 +130,15 @@ const live = ctx => ctx.sources.filter(s => s.started && !s.stopped);
   const again = clean(JSON.parse(JSON.stringify(step)));
   ok(JSON.stringify(again) === JSON.stringify(step), 'cleaning twice changes nothing');
 
+  { // a clip that fails to load once is tried again, not lost for the session
+    const ctx2 = fakeContext(); let tries = 0; const timers = [];
+    const p2 = N.createPlayer({ context: () => ctx2, load: async () => (++tries < 2 ? null : { duration: 10 }), duck() {}, later: fn => timers.push(fn) });
+    p2.start('r', { kind: 'indexeddb', id: 'x', seconds: 10 }, { t0: 0 });
+    await tick(); await tick(); p2.sync(1, false);
+    ok(live(ctx2).length === 0 && timers.length === 1, 'a failed load waits to retry');
+    timers.shift()(); await tick(); await tick(); p2.sync(2, false);
+    ok(tries === 2 && live(ctx2).length === 1, 'the retry loads the clip and it plays from where the clock is');
+  }
   console.log(`${fail ? '✗' : '✓'} narration: ${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);
 })();
