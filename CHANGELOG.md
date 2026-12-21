@@ -5,6 +5,8 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 
 ## Unreleased
 
+- 3D models: **pivot at the file's own origin** (Asset Lab → a model part → *Use the file's origin as the pivot*, off by default). Normally the bottom middle of the model's box sits on the floor point, so two pieces of one building with different boxes don't line up; with the box ticked the origin you set when exporting does, so pieces exported from the same origin line up when placed at the same spot. The part's optional `pivot: 'file'`; older data is unchanged.
+- Transform: **Align to…** button. Select a copy, press it, then tap (or choose from the list) the object to match: the first moves onto the second's floor point (across, floor height, depth) as one Undo step. `tools/test_align.js`.
 - Light Lab: an error while reading the object's models no longer makes Bake silently dead; the message shows under the button.
 - 3D models: **glass is drawn see-through in the game.** A material marked blended whose picture is mostly semi-transparent (not just a soft edge) is drawn after the solid parts, far to near, blended by the picture's own alpha and without writing depth. Leaves and railings stay cut-outs. Labs and 3D bodies are unchanged (glass still cut there). The baker already ignores such parts as shadow casters.
 - Light Lab: if the baker or the lab fails to load, Bake now says which and shows the error. It also says "Starting…" at once, reports when there is nothing to bake, and gives up with a message if a model's picture takes over 8 s to load, instead of looking dead.

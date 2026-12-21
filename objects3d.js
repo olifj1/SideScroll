@@ -54,6 +54,8 @@
     };
     // A baked light map (Light Lab): a picture laid out by the model's second UV set; strength 0 = off … 1 = as baked.
     if (lightmap) { out.lightmap = lightmap; out.lightmapStrength = num(p.lightmapStrength, 1, 0, 1); }
+    // 'file' = pivot at the .glb's own origin (as exported), not the bottom middle of its box; absent = the box (as before).
+    if (p.pivot === 'file') out.pivot = 'file';
     return out;
   }
   // A new part for a model, from models3d.js summary(): standing on the object's floor point.
@@ -147,7 +149,7 @@
   function modelMatrix(p, mx, mz) {
     let m = partMatrix(p, mx, mz, null);
     m = M.mul(m, M.scale(p.size, p.size, p.size));
-    return M.mul(m, M.translate(-p.ox, -p.oy, -p.oz));
+    return p.pivot === 'file' ? m : M.mul(m, M.translate(-p.ox, -p.oy, -p.oz));
   }
   // A model part is added once its .glb has loaded (the result's `pending` is true until then).
   function poseModel(p, out) {
@@ -304,7 +306,9 @@
         for (const [mx, mz] of copiesOf(p)) {
           const m = partMatrix(p, mx, mz, null);
           const hx = p.bx * p.size / 2, h = p.by * p.size, hz = p.bz * p.size / 2;
-          for (const x of [-hx, hx]) for (const y of [0, h]) for (const z of [-hz, hz]) grow(M.point(m, [x, y, z]));
+          // The pivot at the file's origin: the recorded box sits where the file had it, not centred on the part.
+          const cx = p.pivot === 'file' ? p.ox * p.size : 0, cy = p.pivot === 'file' ? p.oy * p.size : 0, cz = p.pivot === 'file' ? p.oz * p.size : 0;
+          for (const x of [cx - hx, cx + hx]) for (const y of [cy, cy + h]) for (const z of [cz - hz, cz + hz]) grow(M.point(m, [x, y, z]));
         }
         continue;
       }

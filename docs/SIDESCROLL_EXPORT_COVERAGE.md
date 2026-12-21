@@ -36,6 +36,7 @@
 ## 12 December 2026 — 3D scene objects (3D PR 3)
 - A 3D object's `art.collision {model, name, pieces}` (a collision `.glb` in the artwork database, `image-model-…`) is backed up with
   the artwork and published with the Assets area (`assets/<name>-<hash>.glb`); its baked pieces (`hulls`: up to 64 lists of up to 26 [x, y, z] corners, in the object's metres) are part of the same `art.collision` and the game uses them (`docs/COLLISION_PLAN.md` stage 2).
+- A model part of such art may carry `pivot: 'file'` (use the .glb's own origin as the pivot); it rides in the asset library like the other part fields.
 - An imported asset's art may be `{kind:'shapes3d', width, height (mm, side-on), shade, parts}` (objects3d.js) in
   `sidescroll.asset-library.v1`, so it is published, backed up and restored with the Assets area. Pages without the 3D scripts
   keep its parts as plain data (asset-library.js `plainPart`). Pictures on its shapes are artwork-database images (`image-…`,

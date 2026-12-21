@@ -563,6 +563,7 @@
     easeOut: document.getElementById('sidescroll-fade-node-easeout-value')
   };
   const volumeControls = {}; // 'Box volume' controls of the Thought / Camera / Fade panels (volume-controls.js)
+  let alignPicking = null; // the copy waiting for the object it should move onto (Transform → Align to…; selectObject finishes it)
   let fadePicking = null; // the Fade node waiting for a tap on the object it should fade (selectObject binds it)
   const collectibleNameInput = document.getElementById('sidescroll-collectible-name');
   const collectibleScaleInput = document.getElementById('sidescroll-collectible-scale');
@@ -792,6 +793,7 @@
   const transformFloorWalkBtn = document.getElementById('sidescroll-transform-floor-walk');
   const transformSupportWalkBtn = document.getElementById('sidescroll-transform-support-walk');
   const transformAlignSupportsBtn = document.getElementById('sidescroll-transform-align-supports');
+  const transformAlignToBtn = document.getElementById('sidescroll-transform-align-to');
   const transformHelpEl = document.getElementById('sidescroll-transform-help');
   const groundLineEditor = document.getElementById('sidescroll-ground-line-editor');
   const groundLineInput = document.getElementById('sidescroll-ground-line-input');
@@ -14788,6 +14790,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       }
       if(transformSupportWalkBtn)transformSupportWalkBtn.hidden=true;
       if(transformAlignSupportsBtn)transformAlignSupportsBtn.hidden=true;
+      if(transformAlignToBtn)transformAlignToBtn.hidden=true;
       if(transformHelpEl)transformHelpEl.textContent='World Group anchor. X moves along the journey; Z moves scene depth. Members keep their local layout and their individual Ground / Free / Follow Normal behaviour.';
       return;
     }
@@ -14816,6 +14819,11 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     }
     if (transformSupportWalkBtn) transformSupportWalkBtn.hidden = !isSupportSurfaceObject(selectedObject);
     if (transformAlignSupportsBtn) transformAlignSupportsBtn.hidden = fixedSupportObjectsForSelectedPuzzle().length < 2 || !isSupportSurfaceObject(selectedObject);
+    if (transformAlignToBtn) {
+      const label = alignPicking ? 'Tap the target…' : 'Align to…';
+      if (transformAlignToBtn.textContent !== label) transformAlignToBtn.textContent = label;
+      if (transformAlignToBtn.hidden) transformAlignToBtn.hidden = false;
+    }
     if(transformHelpEl)transformHelpEl.textContent='Free mode holds Y while X/Z move. Y is the asset floor/deck height, not the image pivot. TURN is degrees (+ clockwise) about the floor point; SIZE is the height in metres (width follows).';
   }
 
@@ -14921,6 +14929,22 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     if (!opts.live) recordObjectEdit(obj);
     syncTransformEditor();
     if (!opts.live) updatePuzzleObjectList();
+  }
+
+  // Align to…: put `source`'s floor point (across, floor height, depth) where `target`'s is, as one Undo step. Two models made with
+  // the same pivot (Asset Lab → Use the file's own origin) then sit exactly together. An axis already within 0.5 mm is left alone
+  // (so a copy on the ground doesn't become free-placed for nothing).
+  function alignObjectTo(source, target) {
+    const keep = selectedObject;
+    selectedObject = source;
+    sceneUndoNote(source);
+    try {
+      if (Math.abs((Number(source.x) || 0) - (Number(target.x) || 0)) > 0.0005) moveSelectedTransformAxis('x', Number(target.x) || 0, { live: true });
+      if (Math.abs((Number(source.z) || 0) - (Number(target.z) || 0)) > 0.0005) moveSelectedTransformAxis('z', Number(target.z) || 0, { live: true });
+      if (Math.abs(objectFloorWorldY(source) - objectFloorWorldY(target)) > 0.0005) moveSelectedTransformAxis('y', objectFloorWorldY(target), { live: true });
+      recordObjectEdit(source);
+    } finally { selectedObject = keep; }
+    updatePuzzleObjectList();
   }
 
   function nudgeSelectedTransformAxis(axis, direction) {
@@ -15232,6 +15256,12 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     changed: () => { const b = document.getElementById('sidescroll-editor-multi'); if (b) b.classList.toggle('active', !!multiSel?.active()); syncMovePad(); }
   });
   window.SideScrollMultiHook = { pick: n => allSceneObjects().filter(o => o && !o.deleted && o.assetName && editorObjectIsEditable(o) && objectScreenBounds(o)).slice(0, n).forEach(o => multiSel?.toggle(o)), state: () => (multiSel?.objects() || []).map(o => ({ id: o.id, x: o.x, z: o.z, y: objectFloorWorldY(o) })) }; // test hook
+  window.SideScrollAlignHook = { // test hook (tools/test_align.js)
+    list: n => allSceneObjects().filter(o => o && !o.deleted && o.assetName && editorObjectIsEditable(o) && !isEditorNodeObject(o) && objectScreenBounds(o)).slice(0, n).map(o => o.id),
+    select: id => selectObject(allSceneObjects().find(o => o && o.id === id) || null),
+    at: id => { const o = allSceneObjects().find(x => x && x.id === id); return o ? { x: o.x, z: o.z, y: objectFloorWorldY(o), selected: selectedObject === o, picking: !!alignPicking } : null; },
+    move: (id, dx, dz) => { const o = allSceneObjects().find(x => x && x.id === id); if (o) { o.x += dx; o.z += dz; } }
+  };
   bindEditorPress(document.getElementById('sidescroll-editor-multi'), () => {
     if (!multiSel) return;
     const on = !multiSel.active();
@@ -15592,6 +15622,15 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   }
 
   function selectObject(obj, preserveCycle = false, options = {}) {
+    if (alignPicking) { // Align to…: the next other object tapped (or chosen from the list) is what the waiting copy moves onto
+      const source = alignPicking;
+      if (!obj || source.deleted) alignPicking = null;
+      else if (obj !== source && !isEditorNodeObject(obj) && !obj.deleted) {
+        alignPicking = null;
+        alignObjectTo(source, obj);
+        obj = source;
+      } else if (obj === source) return syncTransformEditor(); // tapping the waiting copy keeps waiting (tap again to cycle to what is behind it)
+    }
     if (fadePicking) { // a Fade node is waiting for the object it should fade: the next other object tapped is it
       const node = fadePicking;
       if (!obj) fadePicking = null;
@@ -24719,7 +24758,12 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   groundLineInput?.addEventListener('pointercancel',()=>{if(editorTransaction)commitEditorTransaction();},{passive:true});
   bindEditorPress(editorTransformBtn,()=>{worldGroupMemberMoveMode=false;setTransformEditorOpen(!transformEditMode);});
   bindEditorPress(editorMoveBtn,()=>setWorldGroupMemberMoveMode(!worldGroupMemberMoveMode));
-  bindEditorPress(transformCloseBtn, () => setTransformEditorOpen(false));
+  bindEditorPress(transformCloseBtn, () => { alignPicking = null; setTransformEditorOpen(false); });
+  bindEditorPress(transformAlignToBtn, () => {
+    if (!selectedObject || selectedObject.deleted || isEditorNodeObject(selectedObject)) return;
+    alignPicking = alignPicking === selectedObject ? null : selectedObject;
+    syncTransformEditor();
+  });
   bindEditorPress(transformModeBtn, () => {
     if(selectedLockedWorldGroupForEditor() && (!selectedObject || selectedObject.deleted))return;
     setSelectedFreePlacement(!objectUsesFreePlacement(selectedObject));

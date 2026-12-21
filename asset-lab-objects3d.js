@@ -162,7 +162,7 @@
           const i = a.parts.findIndex(x => x.id === what.replace);
           if (i < 0) return;
           const old = a.parts[i];
-          a.parts[i] = O.cleanPart({ ...part, id: old.id, x: old.x, y: old.y, z: old.z, tx: old.tx, ty: old.ty, tz: old.tz, size: old.size, mirror: old.mirror, colour: old.colour });
+          a.parts[i] = O.cleanPart({ ...part, pivot: old.pivot, id: old.id, x: old.x, y: old.y, z: old.z, tx: old.tx, ty: old.ty, tz: old.tz, size: old.size, mirror: old.mirror, colour: old.colour });
         });
       } else if (what?.add) {
         selectedId = part.id;
@@ -324,6 +324,10 @@
         ...slider('Turn round (°)', () => p.ty, partSet('ty'), -180, 180, 1),
         ...slider('Lean (°)', () => p.tz, partSet('tz'), -180, 180, 1)]));
       kids.push(h('p', { className: 'assetlab-note', textContent: `${(p.bx * p.size).toFixed(2)} wide × ${(p.by * p.size).toFixed(2)} high × ${(p.bz * p.size).toFixed(2)} m deep. Colours and pictures come from the file; the colour here tints them (white = as made).` }));
+      kids.push(h('label', { className: 'o3-row', style: 'display:flex;gap:8px;align-items:center' },
+        h('input', { type: 'checkbox', checked: p.pivot === 'file', on: { change: e => { write(a => { const q = a.parts.find(x => x.id === p.id); if (q) { if (e.target.checked) q.pivot = 'file'; else delete q.pivot; } }); } } }),
+        h('span', { textContent: "Use the file's own origin as the pivot" })));
+      kids.push(h('p', { className: 'assetlab-note', textContent: "Off: the bottom middle of the model sits on the floor point. On: the origin you set in the modelling program does, so pieces exported from the same origin line up when placed together. Across / Up / Depth then move that origin." }));
       kids.push(h('div', { className: 'o3-row' },
         h('button', { type: 'button', textContent: 'Replace model file (.glb)…', on: { click: () => pickModel({ replace: p.id }) } }), duplicate(), remove()));
     } else if (p) {
