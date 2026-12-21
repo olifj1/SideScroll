@@ -97,12 +97,29 @@
         }
       });
     }
+    const clock = deps.clock || (() => Date.now());
+    let blockedSince = null, lastResume = -1e9, stillBlocked = false;
     function sync(now, paused) {
       const ctx = deps.context();
+      stillBlocked = false;
+      try { return syncItems(now, paused, ctx); } finally { if (!stillBlocked) blockedSince = null; }
+    }
+    function syncItems(now, paused, ctx) {
       for (const item of [...items.values()]) {
         const want = now - item.t0;
         if (want >= item.seconds - 1e-6) { finish(item, true); continue; }
-        if (want < 0 || paused || !item.buffer || !ctx || ctx.state !== 'running') { if (item.source) stopSource(item); continue; }
+        if (want < 0 || paused || !item.buffer || !ctx || ctx.state !== 'running') {
+          if (item.source) stopSource(item);
+          // The voice is due and loaded but the audio engine is not running (iPhone: suspended or interrupted): ask it to resume,
+          // once a second, and remember how long it has been blocked (waitingForSound).
+          if (want >= 0 && !paused && item.buffer && ctx && ctx.state !== 'running') {
+            const t = clock();
+            blockedSince ??= t;
+            if (t - lastResume >= 1000) { lastResume = t; try { deps.resume?.(); } catch (_) {} }
+            stillBlocked = true;
+          }
+          continue;
+        }
         // Close to the end of the audio there is nothing left to play (the step may be a touch longer than the file).
         if (want >= item.buffer.duration - 0.2) continue;
         const at = item.source ? item.srcOffset + (ctx.currentTime - item.srcStart) : null;
@@ -133,7 +150,9 @@
       stopAll: () => { for (const i of [...items.values()]) finish(i, false); },
       playing: () => [...items.keys()],
       has: key => items.has(key),
-      loaded: key => !!items.get(key)?.buffer
+      loaded: key => !!items.get(key)?.buffer,
+      // True once a voice has been due, and loaded, for 1.5 s while the audio engine would not start (the game shows "tap for sound").
+      waitingForSound: () => blockedSince !== null && clock() - blockedSince >= 1500
     };
   }
 
@@ -167,7 +186,7 @@
   let shared = null;
   const player = deps => {
     if (deps) return createPlayer(deps);
-    return (shared ||= createPlayer({ context: ctxNow, load: loadClip, duck: f => audioApi()?.setDuck?.(f), later: (fn, ms) => setTimeout(fn, ms) }));
+    return (shared ||= createPlayer({ context: ctxNow, load: loadClip, duck: f => audioApi()?.setDuck?.(f), later: (fn, ms) => setTimeout(fn, ms), resume: () => audioApi()?.unlock?.() }));
   };
 
   // The length of an audio file in seconds: the browser's own reading, else a full decode.

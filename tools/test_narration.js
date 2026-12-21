@@ -139,6 +139,20 @@ const live = ctx => ctx.sources.filter(s => s.started && !s.stopped);
     timers.shift()(); await tick(); await tick(); p2.sync(2, false);
     ok(tries === 2 && live(ctx2).length === 1, 'the retry loads the clip and it plays from where the clock is');
   }
+  { // the audio engine is not running when the voice is due: it is asked to resume (once a second) and the game can show a hint
+    const ctx3 = fakeContext(); ctx3.state = 'suspended'; let resumes = 0, t = 0;
+    const p3 = N.createPlayer({ context: () => ctx3, load: async () => ({ duration: 10 }), duck() {}, resume: () => { resumes++; }, clock: () => t });
+    p3.start('r', { kind: 'indexeddb', id: 'x', seconds: 10 }, { t0: 0 });
+    await tick(); await tick();
+    p3.sync(0.1, false);
+    ok(resumes === 1 && live(ctx3).length === 0 && !p3.waitingForSound(), 'a blocked voice asks the engine to resume, and is not yet a hint');
+    t = 500; p3.sync(0.6, false);
+    ok(resumes === 1, 'asks at most once a second');
+    t = 1600; p3.sync(1.7, false);
+    ok(resumes === 2 && p3.waitingForSound(), 'after 1.5 s blocked it asks the game to show "tap for sound"');
+    ctx3.state = 'running'; t = 1700; p3.sync(1.8, false);
+    ok(live(ctx3).length === 1 && !p3.waitingForSound(), 'once the engine runs the voice plays from where the clock is and the hint clears');
+  }
   console.log(`${fail ? '✗' : '✓'} narration: ${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);
 })();
