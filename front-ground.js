@@ -26,7 +26,7 @@
   function fit(art, box) {
     const width = Math.max(0.02, box.maxX - box.minX);
     const p = (art.parts || []).find(x => x.shape === 'model' && !x.tx && !x.tz);
-    return { width, s: WIDE / width, originY: p ? p.y - p.oy * p.size : 0, midX: (box.minX + box.maxX) / 2, backZ: box.minZ };
+    return { width, s: WIDE / width, originY: p ? p.y - (p.pivot === 'file' ? 0 : p.oy * p.size) : 0, midX: (box.minX + box.maxX) / 2, backZ: box.minZ };
   }
 
   /* api: {objects3d, assets: Map name → art, label(name), ready(art), sectionBounds(i), indexAt(x), walkY(x),

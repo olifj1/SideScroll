@@ -161,10 +161,19 @@ ok('model names: file names are the reverse', X.fileBoneName('upperArm.L') === '
   ok('scenery: clean is stable', JSON.stringify(O.clean(art)) === JSON.stringify(art));
   ok('scenery: sized and turned', O.clean({ parts: [{ ...part, size: 2, ty: 90 }] }).height === 6000 && O.clean({ parts: [{ ...part, ty: 90 }] }).width === 20);
   ok('scenery: a part with no model is dropped', O.cleanPart({ shape: 'model' }) === null);
+  // The file's own origin as the pivot: a model made 2–6 m to the right of its origin keeps that offset.
+  const off = O.modelPart(ref, 'Shop', { min: [2, 0, -2], max: [6, 3, 2], triangles: 2 });
+  ok('pivot: by default the box is centred on the floor point', O.clean({ parts: [off] }).width === 4000);
+  const filePivot = O.clean({ parts: [{ ...off, pivot: 'file' }] });
+  ok('pivot: from the file origin, the model stays 2–6 m across', filePivot.width === 12000 && filePivot.height === 3000, `${filePivot.width} × ${filePivot.height}`);
+  ok('pivot: kept by clean, stable', filePivot.parts[0].pivot === 'file' && JSON.stringify(O.clean(filePivot)) === JSON.stringify(filePivot));
+  ok('pivot: anything else is left out (older data unchanged)', O.cleanPart({ ...off, pivot: 'x' }).pivot === undefined && O.cleanPart(off).pivot === undefined);
   window.SideScrollModels3D = { ...X, loaded: () => null };
   ok('scenery: nothing drawn (and marked waiting) until loaded', O.pose(art).length === 0 && O.pose(art).pending === true);
   window.SideScrollModels3D = { ...X, loaded: () => model };
   ok('scenery: drawn once loaded', O.pose(art).length === 1 && !O.pose(art).pending);
+  const tx = p => O.pose(O.clean({ parts: [p] }))[0].matrix[12];
+  ok('pivot: the box middle goes on the floor point by default, the file origin when asked', Math.abs(tx({ ...part, ox: 1 }) + 1) < 1e-6 && Math.abs(tx({ ...part, ox: 1, pivot: 'file' })) < 1e-6, `${tx({ ...part, ox: 1 })} ${tx({ ...part, ox: 1, pivot: 'file' })}`);
   window.SideScrollModels3D = X;
 }
 
