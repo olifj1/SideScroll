@@ -400,12 +400,12 @@
 
   // ---- Sequence page -------------------------------------------------------------
   const KIND_ICON = { character: '☺', mark: '◆', zone: '⚑', object: '▢', barrier: '▮', counter: '#' };
-  const STEP_ICON = { ask: '⇄', move: '→', animate: '↻', face: '⇆', say: '❝', think: '☁', wait: '⏱', flag: '⚑', show: '◐', companion: '⇄', control: '✋', camera: '▣', screen: '▬', prompt: '◇', item: '✚', look: '◑', effect: '✺', prop: '⚒', object: '▢', wear: '◒' };
+  const STEP_ICON = { ask: '⇄', move: '→', animate: '↻', face: '⇆', say: '❝', think: '☁', wait: '⏱', flag: '⚑', show: '◐', companion: '⇄', control: '✋', camera: '▣', screen: '▬', prompt: '◇', item: '✚', look: '◑', effect: '✺', prop: '⚒', object: '▢', wear: '◒', narrate: '♪' };
 
   // ---- Steps: timing, summaries, beats, moving (step list and timeline) --------
   // A beat is a step and the "at the same time" steps after it; the next beat
   // starts when everything in it has finished (except "don't wait" steps).
-  const STEP_KIND = { say: 'speech', think: 'speech', camera: 'view', screen: 'view', look: 'view',
+  const STEP_KIND = { say: 'speech', think: 'speech', narrate: 'speech', camera: 'view', screen: 'view', look: 'view',
     move: 'actor', animate: 'actor', face: 'actor', show: 'actor', effect: 'actor', prop: 'actor', object: 'actor' }; // else 'logic'
   const roleName = (e, id) => (id === Seq.PLAYER ? 'Player' : e.roles.find(r => r.id === id)?.name || '…');
   const clip = (text, n = 34) => (String(text || '').length > n ? `${String(text).slice(0, n - 1)}…` : String(text || ''));
@@ -419,6 +419,7 @@
       case 'animate': return s.mode === 'loop' ? { seconds: 0 } : { seconds: 1.2 * (s.times || 1), approx: true };
       case 'face': return { seconds: 0.3 };
       case 'effect': return { seconds: (s.delay || 0) + (s.keys || []).reduce((t, k) => t + k.seconds, 0) };
+      case 'narrate': return { seconds: s.clip?.seconds || 0 };
       case 'prompt': case 'ask': return { seconds: 2, open: true };
       default: return { seconds: 0 };
     }
@@ -442,6 +443,7 @@
       case 'prompt': return `Wait for Action “${s.label}”`;
       case 'ask': return `${who} asks for ${s.accepts?.length ? s.accepts.map(a => itemName(a.item)).join(' / ') : 'an item'}`;
       case 'wear': return `${s.action === 'off' ? 'Take off' : 'Put on'} ${propLabel(s.asset) || '…'}`;
+      case 'narrate': return s.clip ? `Narration “${clip(s.clip.name, 28)}”${s.take ? ' · control held' : ''}` : 'Narration (choose a clip)';
       case 'item': return `${s.give ? 'Give' : 'Take'} ${s.count > 1 ? `${s.count} × ` : ''}${s.item}`;
       case 'effect': return `${(host.effects?.() || []).find(x => x.id === s.asset)?.name || 'Effect'} on ${who}`;
       case 'look': return `Look: ${(host.looks?.() || []).find(x => x.id === s.look)?.name || 'base look'}`;
@@ -464,7 +466,7 @@
   // from what it is, so rows never need arranging.
   const CHAR_STEPS = ['say', 'move', 'animate', 'face', 'show', 'effect', 'prop', 'ask', 'companion'];
   const itemName = id => (host.items?.() || []).find(i => i.id === id)?.label || id || '…';
-  const ROW_OF_TYPE = { think: 'player', wear: 'player', camera: 'camera', screen: 'screen', look: 'look' }; // else 'game'
+  const ROW_OF_TYPE = { think: 'player', wear: 'player', camera: 'camera', screen: 'screen', look: 'look', narrate: 'narration' }; // else 'game'
   function rowKeyOf(s) {
     if (s.type === 'say') return s.actor === Seq.PLAYER ? 'player' : s.actor ? `role:${s.actor}` : 'screen';
     if (CHAR_STEPS.includes(s.type) || s.type === 'object') return s.actor ? `role:${s.actor}` : 'role:?';
@@ -485,6 +487,7 @@
     flag: { type: 'flag', label: 'Set / clear a flag' },
     objectShow: { type: 'object', label: 'Appears', preset: { action: 'show' } }, objectHide: { type: 'object', label: 'Disappears', preset: { action: 'hide' } },
     objectSwap: { type: 'object', label: 'Changes to another asset', preset: { action: 'swap' } }, item: { type: 'item', label: 'Give / take an item' },
+    narrate: { type: 'narrate', label: 'Play a voice clip' },
     wearOn: { type: 'wear', label: 'Put on (the bag…)', preset: { action: 'on' } }, wearOff: { type: 'wear', label: 'Take off', preset: { action: 'off' } }, wait: { type: 'wait', label: 'Wait (a gap)' }
   };
   function timelineRows(e) {
@@ -497,6 +500,7 @@
       { key: 'camera', label: 'Camera', icon: '▣', adds: ['shot', 'back'] },
       { key: 'screen', label: 'Screen', icon: '▬', adds: ['screen', 'caption'] },
       { key: 'look', label: 'Look', icon: '◑', adds: ['look'] },
+      { key: 'narration', label: 'Narration', icon: '♪', adds: ['narrate'] },
       { key: 'game', label: 'Game', icon: '⚙', adds: ['control', 'prompt', 'flag', 'item', 'wait'] });
     return rows;
   }
@@ -885,6 +889,40 @@
             'Keep after the event (until a later “Back to the player” step)') : null);
         break;
       }
+      case 'narrate': {
+        // A voice clip: import a file, or reuse one already in this story; preview it; choose volume, control and a caption.
+        const N = window.SideScrollNarration;
+        const used = new Map();
+        for (const ev of draft.events) for (const st of ev.steps) if (st.type === 'narrate' && st.clip) used.set(N?.clipKey(st.clip), st.clip);
+        const file = el('input', { type: 'file', accept: 'audio/*,.m4a,.mp3,.wav,.aac,.ogg', hidden: true });
+        const status = el('small', { text: '' });
+        file.addEventListener('change', async () => {
+          const f = file.files?.[0]; file.value = '';
+          if (!f || !N) return;
+          status.textContent = 'Reading the clip…';
+          try { N.stopPreview(); s.clip = await N.importFile(f); change(); }
+          catch (error) { status.textContent = String(error?.message || error); }
+        });
+        const others = [...used.entries()].filter(([k]) => !s.clip || k !== N?.clipKey(s.clip));
+        const volume = el('input', { type: 'range', min: '0', max: '1', step: '0.05', value: String(s.volume ?? 1) });
+        volume.addEventListener('input', () => { s.volume = Number(volume.value); change(false); });
+        const caption = el('textarea', { rows: '2', maxlength: '200', placeholder: 'Optional: shown on screen while it plays' }); caption.value = s.text || '';
+        caption.addEventListener('input', () => { if (caption.value.trim()) s.text = caption.value; else delete s.text; change(false); });
+        const playing = N?.previewing();
+        rows.push(
+          s.clip ? el('p', { class: 'sidescroll-story-help', text: `${s.clip.name} · ${fmt(s.clip.seconds, 1)} s${s.clip.kind === 'bundled' ? ' · published' : ' · on this phone'}` }) : help('Choose an audio file (m4a, mp3 or wav).'),
+          el('div', { class: 'sidescroll-story-row' },
+            btn(s.clip ? 'Replace clip…' : 'Import a clip…', () => file.click()),
+            s.clip ? btn(playing ? '■ Stop' : '▶ Listen', () => { if (N.previewing()) { N.stopPreview(); render(); } else N.preview(s.clip, s.volume ?? 1).then(() => render()); }) : null,
+            file),
+          status,
+          others.length ? field('Or use a clip already in the story', select_([['', 'Choose…'], ...others.map(([k, c]) => [k, `${c.name} · ${fmt(c.seconds, 1)} s`])], '', v => { if (v && used.get(v)) { s.clip = { ...used.get(v) }; change(); } })) : null,
+          field('Volume', volume),
+          el('label', { class: 'sidescroll-story-check' }, el('input', { type: 'checkbox', checked: !!s.take, onchange: ev => { if (ev.target.checked) s.take = true; else delete s.take; change(); } }),
+            'Take control while it plays (it comes back when the clip ends)'),
+          field('Caption', caption));
+        break;
+      }
       case 'wear': {
         // Wearables: assets with Wear set in Asset Lab → Interactions.
         const all = window.SideScrollInteractions?.load() || {};
@@ -1015,6 +1053,7 @@
       case 'face': return `Faces ${s.toward === 'character' ? roleName(e, s.target) : s.toward}`;
       case 'say': case 'think': return `“${clip(s.text, 60)}”`;
       case 'wait': return 'Wait';
+      case 'narrate': return s.clip ? `♪ ${clip(s.clip.name, 40)}` : 'Choose a clip';
       case 'show': return s.visible ? 'Appears' : 'Disappears';
       case 'companion': return s.action === 'leave' ? 'Leaves' : 'Joins (⇄)';
       case 'effect': return (host.effects?.() || []).find(x => x.id === s.asset)?.name || 'Effect';
@@ -1946,6 +1985,7 @@
       case 'control': return 'step.control';
       case 'camera': return s.mode === 'back' ? 'step.camera.back' : s.keep ? 'step.camera.keep' : 'step.camera.shot';
       case 'wear': return 'step.wear';
+      case 'narrate': return 'step.narrate';
       case 'item': return 'step.item';
       case 'effect': return (host.effects?.() || []).find(x => x.id === s.asset)?.character ? 'step.effect.character' : 'step.effect';
       case 'prop': return `step.prop.${['give', 'take', 'drop', 'release'].includes(s.action) ? s.action : 'give'}`;

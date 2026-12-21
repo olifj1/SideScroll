@@ -45,6 +45,7 @@ plan docs named here.
 |---|---|---|---|
 | Sequences: components + *When → run event* | Built | Story tab (`docs/SEQUENCE_SYSTEM_DESIGN.md`) | S01, S02 |
 | Event steps: control, camera, screen, say / think, move, animate, face, prop, object, wear, item, look, effect, flag, wait for Action | Built | Event timeline | S01, S02 |
+| Narration: *Play a voice clip* step (optional caption, take control while it plays) | Built (21 Dec) | Event timeline → Narration row | — |
 | Flags and conditions | Built | Flag steps, interactions, rules; Story → Flags | S01, P04 |
 | Values: counters (piece / whole game), *value reaches* triggers, compare conditions, *played as* | Built (8 Dec) | Story → + Counter; Puzzle → Logic → Counters; any line's When / Only / Do | — |
 | Timers (after / every *n* s, game time) | Built (8 Dec) | Any line's When → After some time | — |

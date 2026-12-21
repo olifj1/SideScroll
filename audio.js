@@ -29,6 +29,7 @@
   let pausedOffset = 0;
   let lastError = null;
   let sourceToken = 0;
+  let duckFactor = 1; // narration lowers the music under a voice (setDuck)
 
   const clamp01 = value => Math.max(0, Math.min(1, Number(value) || 0));
   const loadSettings = () => {
@@ -65,7 +66,7 @@
 
     volumeGain = context.createGain();
     envelopeGain = context.createGain();
-    volumeGain.gain.value = settings.musicVolume;
+    volumeGain.gain.value = settings.musicVolume * duckFactor;
     envelopeGain.gain.value = 0;
     envelopeGain.connect(volumeGain);
     volumeGain.connect(context.destination);
@@ -256,10 +257,21 @@
     if (ctx && volumeGain) {
       const now = ctx.currentTime;
       volumeGain.gain.cancelScheduledValues(now);
-      volumeGain.gain.setTargetAtTime(settings.musicVolume, now, 0.025);
+      volumeGain.gain.setTargetAtTime(settings.musicVolume * duckFactor, now, 0.025);
     }
     emitState();
   };
+
+  // Narration (narration.js): the music sits at `factor` of its volume (1 = normal) while a voice plays.
+  // It shares this context, so it is unlocked by the same first tap.
+  const setDuck = (factor, seconds = 0.3) => {
+    duckFactor = Math.max(0, Math.min(1, Number.isFinite(factor) ? factor : 1));
+    if (!context || !volumeGain) return;
+    const now = context.currentTime;
+    volumeGain.gain.cancelScheduledValues(now);
+    volumeGain.gain.setTargetAtTime(settings.musicVolume * duckFactor, now, Math.max(0.01, seconds / 3));
+  };
+  const getContext = () => createContext();
 
   const suspendForHidden = async () => {
     if (document.hidden) {
@@ -326,6 +338,8 @@
     unlock,
     setMusicEnabled,
     setMusicVolume,
+    setDuck,
+    context: getContext,
     getState,
     stop: hardStop
   });

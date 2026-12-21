@@ -82,6 +82,7 @@
   // file count as the same when its size and byte count match.
   const ASSET_LIBRARY_KEY = 'sidescroll.asset-library.v1';
   const TERRAIN_SURFACES_KEY = 'sidescroll.terrain-surfaces.v1';
+  const EVENTS_KEY = 'sidescroll.story.events.v1';
   const AssetLib = window.SideScrollAssetLibrary || null;
   function assetLibraryCanon(raw) {
     try {
@@ -256,6 +257,24 @@
             const reader = new FileReader();
             reader.onload = () => resolve(reader.result);
             reader.onerror = () => reject(reader.error || Error('Artwork could not be read'));
+            reader.readAsDataURL(blob);
+          });
+        }
+      }
+      // Narration clips (Story area, the events library) travel the same way, by their ids in assetArt.
+      if (storage[EVENTS_KEY] && AssetLib) {
+        pkg.assetArt ||= {};
+        let events = [];
+        try { events = JSON.parse(storage[EVENTS_KEY])?.events || []; } catch (_) {}
+        for (const ev of events) for (const st of ev?.steps || []) {
+          const clip = st?.type === 'narrate' ? st.clip : null;
+          if (clip?.kind !== 'indexeddb' || pkg.assetArt[clip.id]) continue;
+          const blob = await AssetLib.getArt(clip.id).catch(() => null);
+          if (!blob) throw Error(`the narration clip “${clip.name || clip.id}” is not on this device. Publish from the device that imported it.`);
+          pkg.assetArt[clip.id] = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result);
+            reader.onerror = () => reject(reader.error || Error('Audio could not be read'));
             reader.readAsDataURL(blob);
           });
         }
