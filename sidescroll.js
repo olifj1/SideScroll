@@ -19897,11 +19897,22 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   }
   let seqControlShown = false, seqPromptShown = false;
   const storyPlayerX = () => character.x + colliderWorld().offsetX;
+  // A voice is due but the phone's audio engine will not start until the next touch: say so, and take it away once it plays.
+  const NARRATION_TAP_TEXT = 'Tap the screen for sound';
+  let narrationTapShown = false;
+  function syncNarrationTapHint() {
+    const waiting = !!narrationPlayer()?.waitingForSound?.();
+    if (waiting === narrationTapShown || !hintEl) return;
+    narrationTapShown = waiting;
+    if (waiting) { hintEl.textContent = NARRATION_TAP_TEXT; hintEl.classList.remove('hidden'); }
+    else if (hintEl.textContent === NARRATION_TAP_TEXT) hintEl.classList.add('hidden');
+  }
   function updateStoryTriggers() {
     if (!Seq) return;
     const now = storyNow();
     advanceSequenceRuns(now);
     narrationPlayer()?.sync(now, storyPaused());
+    syncNarrationTapHint();
     updateStorySpeech();
     const finished = seqFinishedLines.splice(0);
     if (editLocked() || introLocked || !seqResolved.length) return;
