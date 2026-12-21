@@ -12,6 +12,7 @@
   choosing a published project adds it to `sidescroll.projects.v1`.
 
 ## 14 December 2026 — Start screen: splash pictures and Remember last project
+- A Narration step's clip (`clip {kind:'indexeddb', id}`) is an audio Blob (type audio/…) in the artwork database, so Project Backup captures and restores it (restore accepts the audio data-URL mimes); publishing writes it to `assets/narration-<hash>.<ext>` and the step becomes `{kind:'bundled', file}` (`bake_project.py` `publish_narration`).
 - A project's splash picture is the JPEG blob `image-splash` in its artwork database (`atlas-images`; Woodland:
   `sidescroll-animlab-art-v1`), so Project Backup captures and restores it with the other artwork, Copy copies it and
   Delete removes it. It is **not yet published**: publish packages and the bake tool don't carry it.

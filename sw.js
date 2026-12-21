@@ -91,6 +91,7 @@ const CORE_SHELL = [
   "./character-game-runtime.js",
   "./puzzle-groups.js",
   "./audio.js",
+  "./narration.js",
   "./walk-lab.js",
   "./anim-lab-quadruped-starter.js",
   "./character-registry.js",

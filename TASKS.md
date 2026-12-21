@@ -161,6 +161,7 @@ mesh parts and skin are the character's own; abilities come from a shared list.
 
 ## Needs iPhone testing
 
+- **Narration.** In a project, open Story → Events → an event → ⤢ Timeline → tap the Narration row → *Import a clip…* and pick an m4a from Files. Press ▶ Listen (you should hear it), then run the event by walking into its zone (tap the screen once first): the clip plays, music dips, and with *Take control* ticked you can't move until it ends, then you can. Hold Skip mid-clip: it stops and control returns. Pause / scrub the timeline: the sound pauses and resumes in the right place. Then make a Project Backup, restore it and check the clip still plays.
 - **Pivot and Align.** In Asset Lab tick *Use the file's origin as the pivot* on the shop and on the shop front (both exported from the same origin); place each in the game, select one, open Transform → **Align to…** (the button reads *Tap the target…*), tap the other: the first should jump on top of it and fit exactly. Undo puts it back. Untick the box and the model goes back to sitting on its box middle.
 - **Glass in a model (game).** Place the shop front (`shop_general_01_front.glb`) and look at it from the play view: the three windows should be see-through with a light tint and shine, the scenery behind visible through them, and nothing flickering as you walk past. Check a leafy or railing model still looks as before (cut-out, not blurry).
 - **Select several: Same plane.** Select three or more assets at different spots, open the panel and tap *Same X*, then *Same height*, then *Same depth*: after each, they should line up on that axis (at the middle of where they were) and nothing else moves. Undo should put them back. Then move them together with the transform pad.
@@ -1106,7 +1107,7 @@ app and make a Project Backup.
 - **Performance panel:** frame-time spikes, object/texture counts, rolling spike history; profile before changing renderer.
 - **Streaming:** global preload/unload distances for authored content; texture manager with reference counting and WebGL texture release.
 - **Texture memory and compressed textures (plan: `docs/TEXTURE_COMPRESSION_PLAN.md`):** today about 290 MB of textures are unpacked at start-up. First load only nearby textures (the streaming item above), then KTX2 / Basis Universal files (ASTC on iPhone, BC7 on desktop, about a quarter of the memory) encoded by a GitHub Action, PNGs kept as masters and fallback. Measure and compare quality on the phone before switching.
-- **Audio:** SFX beyond background music, after profiling a low-stall path on iPhone Safari.
+- **Audio:** narration is built (clip step); still to do: a clip library with rename / remove / waveform, and SFX beyond music and narration, after profiling a low-stall path on iPhone Safari.
 - **Store packaging:** iOS / Google Play / Steam wrap once gameplay length, performance and streaming are mature.
 
 ## Art & content

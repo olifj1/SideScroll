@@ -47,6 +47,7 @@
     object:  { label: 'Object', help: 'an object appears, disappears or changes to another asset (the note picked up, the food eaten)', roles: { actor: 'object' } },
     wear:    { label: 'Wear', help: 'the player puts on or takes off something worn (the bag; Asset Lab → Wear)', roles: {} },
     companion: { label: 'Companion', help: 'a character joins the player as a companion (a ⇄ button lets the player swap and play it, taking turns), or leaves', roles: { actor: 'character' } },
+    narrate: { label: 'Narration', help: 'plays a voice clip (narration.js); can take control from the player until it ends, and show its words as a caption', roles: {} },
     ask:     { label: 'Ask for an item', help: 'a character waits for the player to offer an item from the bag; the right one is accepted, anything else gets “no”', roles: { actor: 'character' } }
   });
   const OBJECT_ACTIONS = Object.freeze({ show: 'Appears', hide: 'Disappears', swap: 'Changes to…' });
@@ -164,6 +165,20 @@
       case 'prompt':
         out.label = text(raw.label, 14, 'Talk');
         break;
+      case 'narrate': {
+        // A voice clip. Its length is measured when it is imported, so the timeline needs no decoding.
+        // clip: {kind 'indexeddb', id} (this phone) | {kind 'bundled', file} (published to assets/ as narration-<hash>.<ext>).
+        const c = raw.clip;
+        const length = round(clamp(c?.seconds, 0.1, 900, 1), 100);
+        if (c?.kind === 'indexeddb' && /^[A-Za-z0-9._-]{1,120}$/.test(c.id || '')) out.clip = { kind: 'indexeddb', id: c.id, name: text(c.name, 60, 'Narration'), seconds: length };
+        else if (c?.kind === 'bundled' && /^narration-[a-z0-9-]{4,80}\.(?:m4a|mp3|wav|ogg|aac|webm)$/.test(c.file || '')) out.clip = { kind: 'bundled', file: c.file, name: text(c.name, 60, 'Narration'), seconds: length };
+        out.volume = round(clamp(raw.volume, 0, 1, 1), 100);
+        // Take control while it plays (control comes back when it ends, or the event does).
+        if (raw.take) out.take = true;
+        const words = text(raw.text, 200, '');
+        if (words) out.text = words;
+        break;
+      }
       case 'wear':
         // The player puts on / takes off a wearable asset (Progress → Reset on this sequence undoes it).
         out.action = raw.action === 'off' ? 'off' : 'on';

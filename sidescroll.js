@@ -19267,6 +19267,10 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   }
   const seqCtxFor = placedId => { const r = seqResolved.find(x => x.p.id === placedId); return r ? seqValueCtx(r.p, r.body) : null; };
   const seqControlLocks = new Set();// runs that have taken control from the player
+  // Narration clips (narration.js): played by Narration steps, placed by the story clock, stopped with their run.
+  let narrationCount = 0;
+  const narrationPlayer = () => window.SideScrollNarration?.player?.() || null;
+  const stopNarration = test => narrationPlayer()?.stopWhere(test);
   let seqRunSerial = 0;
   const compKey = (placedId, compId) => `${placedId}:${compId}`;
   function setSeqState(next) {
@@ -19274,6 +19278,8 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     seqEvents = new Map(seqState.events.map(e => [e.id, e]));
     seqResolved = seqState.placed.map(p => ({ p, body: Seq.bodyOf(seqState, p) }));
     storyColliders.clear();
+    // Voice clips are decoded ahead (narration.js), so a Narration step starts at its first word.
+    narrationPlayer()?.preload(seqState.events.flatMap(e => e.steps.filter(st => st.type === 'narrate' && st.clip).map(st => st.clip)));
   }
   if (Seq) setSeqState(Seq.load());
   let inspectOpen = null; // the Inspect view while it is open (asset interactions)
@@ -19726,6 +19732,22 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
         // The player puts on / takes off a wearable asset (Asset Lab → Wear).
         if (step.asset) { setWorn(step.asset, step.action === 'off' ? null : `story:${run.p.id}`); if (step.action !== 'off') setInteractionFlag(assetWear(step.asset)?.flag); }
         return now;
+      case 'narrate': {
+        // A voice clip (narration.js). Where it is in the clip always follows the story clock, so pause / seek / Skip just work.
+        const player = narrationPlayer();
+        if (!step.clip || !player) return now;
+        const t0 = seqStepTime(run, step, now), seconds = step.clip.seconds;
+        const claims = !!step.take && !seqControlLocks.has(run.id);
+        const item = player.start(`${run.id}:${++narrationCount}`, step.clip, { t0, volume: step.volume,
+          onEnd: done => { if (done.claimed) { seqControlLocks.delete(done.run); seqForgetRunning(done.placed, done.line); } } });
+        Object.assign(item, { run: run.id, placed: run.p.id, line: run.line.id, claimed: claims });
+        if (claims) {
+          seqControlLocks.add(run.id); setDriveAxis(0); keyLeft = false; keyRight = false;
+          (seqProgress.running ||= {})[seqLineKey(run.p, run.line)] = true; saveStoryProgress();
+        }
+        if (step.text) showStorySpeech('', step.text, Math.max(1, seconds));
+        return t0 + seconds;
+      }
       case 'control':
         if (step.take) {
           seqControlLocks.add(run.id); setDriveAxis(0); keyLeft = false; keyRight = false;
@@ -19860,6 +19882,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   function seqEndRun(run, quiet = false) {
     run.done = true;
     seqControlLocks.delete(run.id); // control always comes back when an event ends
+    stopNarration(i => i.run === run.id);
     seqReleaseRun(run.id);          // and so do the camera, a fade and the letterbox
     seqForgetRunning(run.p.id, run.line.id);
     if (!quiet) seqFinishedLines.push({ p: run.p, line: run.line }); // a skip fires what follows itself
@@ -19878,6 +19901,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     if (!Seq) return;
     const now = storyNow();
     advanceSequenceRuns(now);
+    narrationPlayer()?.sync(now, storyPaused());
     updateStorySpeech();
     const finished = seqFinishedLines.splice(0);
     if (editLocked() || introLocked || !seqResolved.length) return;
@@ -19971,6 +19995,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       seqControlLocks.delete(run.id); seqReleaseRun(run.id);
       return false;
     });
+    stopNarration(i => i.placed === placedId);
     for (const key of [...seqLive.keys()]) if (key.startsWith(`${placedId}:`)) seqLive.delete(key);
     seqEffects = seqEffects.filter(e => e.placed !== placedId);
     seqPropFalls = seqPropFalls.filter(f => !f.key.startsWith(`${placedId}:`));
@@ -20035,6 +20060,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   const seqCanSkip = () => !!Seq && !editLocked() && !storyPaused() && seqSkippableRuns().length > 0 && !seqRuns.some(r => !r.done && r.prompt?.ask);
   function seqFinishRunNow(run, now) {
     run.instant = true; run.prompt = null;
+    stopNarration(i => i.run === run.id); // a skipped event's voice stops at once
     // Walks and one-off animations of the characters it uses land where they end.
     for (const compId of Object.values(run.line.roles || {})) {
       const key = compKey(run.p.id, compId), live = seqLive.get(key);
@@ -20220,7 +20246,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     for (const { p } of seqResolved) seqResetSequence(p.id);
     seqProgress = { flags: {}, fired: {}, components: {}, taken: {}, numbers: {} };
     saveStoryProgress();
-    seqLive.clear(); seqRuns = []; seqEffects = []; seqPropFalls = []; seqLogic.clear(); seqControlLocks.clear();
+    seqLive.clear(); seqRuns = []; seqEffects = []; seqPropFalls = []; seqLogic.clear(); seqControlLocks.clear(); stopNarration(() => true);
     seqFinishedLines.length = 0;
     seqResetScreen();
     setWorldLook(null, 0);
@@ -20869,7 +20895,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     }).filter(Boolean),
     state: () => seqState,
     // Live preview of an edit (the editor saves through SideScrollSequences.save).
-    preview: next => { setSeqState(next); seqRuns = []; seqLive.clear(); seqControlLocks.clear(); for (const st of seqLogic.values()) st.started = false; seqResetScreen(); if (seqProgress.running) { delete seqProgress.running; saveStoryProgress(); } },
+    preview: next => { setSeqState(next); seqRuns = []; seqLive.clear(); seqControlLocks.clear(); stopNarration(() => true); for (const st of seqLogic.values()) st.started = false; seqResetScreen(); if (seqProgress.running) { delete seqProgress.running; saveStoryProgress(); } },
     select: (placed, component) => { seqSelected = { placed: placed || null, component: component || null }; },
     active: () => !!(editMode && editorScope === 'story'),
     viewX: () => camera.x,
