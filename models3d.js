@@ -276,6 +276,43 @@
     }
     return null;
   }
+  // A name that ends in a bone after the item's own words ('jumper_upperArm.L', 'pyjama_chest_01'), or that names a region
+  // ('base.pj.sleeve.lower.L', 'base.sock.L', 'coat_rain_hood'). Null when it says nothing.
+  const LIMBS = [[/^(sleeve|arm|cuff)$/, 'Arm'], [/^(leg|trouser|trousers|legging|leggings)$/, 'Leg']];
+  const REGIONS = [[/^(hat|cap|beanie|bobble|helmet|hood|glasses|crown|scalp|hair)$/, 'head'], [/^(scarf|collar|necklace|tie)$/, 'neck'],
+    [/^(belt|skirt|shorts)$/, 'hips'], [/^top$/, 'spine']];
+  const SIDE_REGIONS = [[/^(sock|shoe|boot|trainer|sole|slipper)$/, 'foot'], [/^(glove|mitten)$/, 'hand']];
+  function boneIn(name) {
+    const exact = boneFor(name);
+    if (exact) return exact;
+    const full = String(name || '').replace(/\.\d{3}$/, '').replace(/([._\s-]+\d+)+$/, '').trim();
+    for (let s = full; s;) {
+      const b = boneFor(s);
+      if (b) return b;
+      const cut = s.search(/[._\s-]/);
+      if (cut < 0) break;
+      s = s.slice(cut + 1);
+    }
+    const words = full.toLowerCase().split(/[._\s-]+/), last = words[words.length - 1];
+    const side = /^(l|left)$/.test(last) ? '.R' : /^(r|right)$/.test(last) ? '.L' : ''; // the model's left is the engine's '.R'
+    if (side) {
+      const part = words.find(w => w === 'upper' || w === 'lower');
+      for (const [re, limb] of LIMBS) if (part && words.some(w => re.test(w))) return part + limb + side;
+      for (const [re, bone] of SIDE_REGIONS) if (words.some(w => re.test(w))) return bone + side;
+      return null;
+    }
+    // A limb piece with no side can't be placed by its name.
+    if (words.some(w => LIMBS.some(([re]) => re.test(w)) || SIDE_REGIONS.some(([re]) => re.test(w)))) return null;
+    for (const w of [...words].reverse()) for (const [re, bone] of REGIONS) if (re.test(w)) return bone;
+    return null;
+  }
+  // The bones of a whole file. Only an object called exactly 'hair' (or a set that also has a …hairEnd) is the ponytail: other
+  // hair ('hat_with_hair') is static and turns with the head.
+  function bonesIn(nodes) {
+    const bones = nodes.map(n => boneIn(n.name));
+    const tail = nodes.some((n, i) => bones[i] === 'hairEnd' && !boneFor(n.name));
+    return bones.map((b, i) => (b === 'hair' && !tail && !boneFor(nodes[i].name) ? 'head' : b));
+  }
 
   // ---- Fitting a model to a character's rig (pure; needs shapes3d.js) ------------------------------------------
   // geometry: the 2D rig's joints at rest (GameHubWalkRig.geometry(restPose(rig), rig)); body: the current 3D body
@@ -284,8 +321,8 @@
   // Returns {place (model → character space at rest), shoulder, hip, rows:[{node, name, bone|null, how 'name'|'nearest'|''}]}.
   function prepare(model, { geometry, body = {}, fit = true, tallness = 1.6 } = {}) {
     const S = root.SideScrollShapes3D;
-    const top = geometry?.headTop?.y || 1.2;
-    const info = model.nodes.map(nd => {
+    const top = geometry?.headTop?.y || 1.2, names = bonesIn(model.nodes);
+    const info = model.nodes.map((nd, at) => {
       const m = M.mul(toCharacter, nd.world);
       const b = { min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity] };
       for (const prim of nd.prims) {
@@ -296,7 +333,7 @@
           for (let c = 0; c < 3; c++) { if (q[c] < b.min[c]) b.min[c] = q[c]; if (q[c] > b.max[c]) b.max[c] = q[c]; }
         }
       }
-      return { nd, bone: boneFor(nd.name), b, centre: [0, 1, 2].map(c => (b.min[c] + b.max[c]) / 2) };
+      return { nd, bone: names[at], b, centre: [0, 1, 2].map(c => (b.min[c] + b.max[c]) / 2) };
     });
     const all = { min: [0, 1, 2].map(c => Math.min(...info.map(x => x.b.min[c]))), max: [0, 1, 2].map(c => Math.max(...info.map(x => x.b.max[c]))) };
     let k, shift = [0, 0, 0];
@@ -340,7 +377,8 @@
   // Returns {rig, place, shoulder, hip, k, height (new head top), rows} or {missing:[…]}.
   const NEEDED = ['hips', 'spine', 'head', 'upperArm', 'lowerArm', 'hand', 'upperLeg', 'lowerLeg', 'foot'];
   function rigFromModel(model, { restRig, keep = 'legs' } = {}) {
-    const info = model.nodes.map(nd => {
+    const names = bonesIn(model.nodes);
+    const info = model.nodes.map((nd, at) => {
       const m = M.mul(toCharacter, nd.world);
       const b = { min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity] };
       for (const prim of nd.prims) {
@@ -350,9 +388,11 @@
           for (let c = 0; c < 3; c++) { if (q[c] < b.min[c]) b.min[c] = q[c]; if (q[c] > b.max[c]) b.max[c] = q[c]; }
         }
       }
-      return { nd, bone: boneFor(nd.name), b, pivot: M.point(m, [0, 0, 0]) };
+      return { nd, bone: names[at], exact: !!boneFor(nd.name), b, pivot: M.point(m, [0, 0, 0]) };
     });
-    const find = base => info.find(x => x.bone === base || x.bone === `${base}.L`) || info.find(x => x.bone === `${base}.R`);
+    // The object named exactly after the bone carries its joint; others on the same bone (skin_upperArm.L) only if there is none.
+    const pick = b => info.find(x => x.exact && x.bone === b) || info.find(x => x.bone === b);
+    const find = base => info.find(x => x.exact && (x.bone === base || x.bone === `${base}.L`)) || pick(base) || pick(`${base}.L`) || pick(`${base}.R`);
     const missing = NEEDED.filter(b => !find(b));
     if (missing.length) return { missing };
     const hips = find('hips');
@@ -564,7 +604,7 @@
   }
 
   root.SideScrollModels3D = Object.freeze({
-    M, MODEL_ID, parse, boneFor, toCharacter, writeGLB, prepare, rigFromModel, partsFor, smoothNormals, fileBoneName, cleanRef, refKey,
+    M, MODEL_ID, parse, boneFor, boneIn, bonesIn, toCharacter, writeGLB, prepare, rigFromModel, partsFor, smoothNormals, fileBoneName, cleanRef, refKey,
     load, loaded, primsFor, imageUrl, put, remember, onLoad: fn => listeners.add(fn), isCollisionName, sceneryNodes, summary
   });
 })();

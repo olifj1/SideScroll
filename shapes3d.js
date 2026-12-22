@@ -191,6 +191,7 @@
         id: /^pt-[a-z0-9-]{3,40}$/.test(String(p.id)) ? String(p.id) : newPartId(),
         name: String(p.name ?? '').slice(0, 40) || 'Model', bone, shape: 'model', model,
         node: Math.round(num(p.node, 0, 0, 9999)), m, size: num(p.size, 1, 0.05, 20),
+        ...(p.fixed ? { fixed: true } : {}), // clothes: keeps its own colours (wardrobe.js)
         ...(p.linear ? { linear: true } : {}), // its vertex colours are linear (as Blender writes them)
         mirror: !!p.mirror && bone !== otherSide(bone),
         fx: num(p.fx, 0, -1, 1), fy: num(p.fy, 0, -1, 1), fz: num(p.fz, 0, -1, 1),
@@ -213,6 +214,7 @@
     else Object.assign(out, { rx: num(p.rx, 0.08, 0.002, 1), ry: num(p.ry, 0.08, 0.002, 1), rz: num(p.rz, 0.08, 0.002, 1) });
     if (shape === 'box') out.round = num(p.round, 0.3, 0, 1);
     if (shape === 'limb') out.flat = num(p.flat, 1, 0.2, 3);
+    if (p.fixed) out.fixed = true;
     const tex = cleanTexture(p.texture);
     if (tex) {
       out.texture = tex;

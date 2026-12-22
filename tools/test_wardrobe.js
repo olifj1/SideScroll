@@ -14,7 +14,7 @@ const plain = S.clean(S.starter());
 ok(!('wardrobe' in plain), 'a body with no clothes gains no field');
 ok(W.dress(plain, { hat: null }) === plain, 'and is drawn as it is');
 
-const w = { ...W.starter(), items: [
+const w = { rows: W.starter().rows.map(r => ({ ...r, none: r.id !== 'top' && r.id !== 'hair' })), start: {}, items: [
   item('beanie', 'hat', [shape('Beanie', 'head')], { colours: ['#ffffff', '#ff0000'], hides: ['hair'] }),
   item('straw', 'hat', [shape('Straw', 'head')]),
   item('jumper', 'top', [shape('J body', 'spine'), shape('J arm', 'upperArm.L', { mirror: true }), shape('J belt', 'hips')]),
@@ -74,6 +74,25 @@ ok(near(corner(both, 'foot.L'), corner(both, 'blob')), 'a piece on a bone the bo
 const wide = S.clean({ ...made, shoulder: made.shoulder + .1 }), again = W.refit({ parts }, wide, geometry);
 ok(near(corner({ ...wide, parts: [...wide.parts, ...again] }, 'upperArm.L'), corner({ ...wide, parts: [...wide.parts, ...again] }, 'jumper_upperArm_L')), 'still on the arm after the shoulders are widened');
 
+// Names a file may use (docs/3D_MODEL_GUIDE.md → Clothes).
+const bones = { 'top_star_upperArm.L': 'upperArm.R', 'pyjama_chest': 'spine', 'top_star_chest_01': 'spine', 'coat_rain_hood': 'head', 'hair_default_01': 'head', 'base.pj.sleeve.lower.L': 'lowerArm.R', 'base.pj.leg.upper.R': 'upperLeg.L',
+  'body.arm.lower.L': 'lowerArm.R', 'base.sock.L': 'foot.R', 'base.pj.top': 'spine', 'top.torso': 'spine', 'top_sleeve': null, 'blob': null, 'hair': 'hair', 'hairEnd': 'hairEnd' };
+for (const [n, b] of Object.entries(bones)) ok(Mo.boneIn(n) === b, `${n} goes on ${b}: ${Mo.boneIn(n)}`);
+const inFile = (...n) => Mo.bonesIn(n.map(name => ({ name }))).join();
+ok(inFile('hat_with_hair') === 'head' && inFile('hair', 'hairEnd', 'fitted_hair') === 'hair,hairEnd,head', 'static hair turns with the head; only exact names are the ponytail');
+ok(inFile('tied_head', 'tied_hair', 'tied_hairEnd') === 'head,hair,hairEnd', 'unless the hairstyle brings its own ponytail');
+ok(W.fixedIn(['hat_bobble_fabric_head', 'hat_bobble_hair_head']).join() === 'false,true', 'fitted hair is not tinted');
+ok(W.fixedIn(['top_star_chest', 'top_star_upperArm.L', 'top_star_trim_chest']).join() === 'false,false,true', 'nor trim; the item’s own name doesn’t count');
+ok(W.fixedIn(['hair_bob_head']).join() === 'false' && W.fixedIn(['hair_tied_hair_head', 'hair_tied_scalp_head']).join() === 'false,false', 'a hairstyle is tinted');
+{
+  const rows = ['hair', 'hat', 'scarf', 'top', 'coat', 'legwear', 'bottoms', 'shoes', 'hands', 'accessory'].map(id => ({ id, name: id, none: id !== 'hair' }));
+  const b = S.clean({ ...plain, wardrobe: { rows, start: {}, items: [item('tied', 'hair', [shape('scalp', 'head'), shape('tail', 'hair'), shape('tip', 'hairEnd')]),
+    item('bob', 'hat', [shape('fabric', 'head'), { ...parts[2], id: S.newPartId(), name: 'fitted', fixed: true }], { over: ['hair'], colours: ['#ff0000'] })] } });
+  ok(b.wardrobe.rows.length === 10, 'ten rows are kept');
+  const on = W.dress(b, { hat: { item: 'wi-bob', colour: 0 } });
+  ok(!names(on).some(n => /scalp|tail|tip/.test(n)) && names(W.dress(b, {})).includes('tail'), 'a hat hides the ponytail too, and it comes back');
+  ok(on.parts.find(p => p.name === 'fabric').colour === '#ff0000' && on.parts.find(p => p.name === 'fitted').colour === '#ffffff', 'the hat is tinted, its hair is not');
+}
 for (const r of W.ROWS) ok(W.standIn(r.id, plain, geometry).length > 0, `stand-in ${r.id}`);
 console.log(`${fail ? '✗' : '✓'} wardrobe: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

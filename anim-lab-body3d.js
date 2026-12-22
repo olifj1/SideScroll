@@ -169,11 +169,16 @@
       const model = Models.parse(buffer);
       const s = state();
       // A whole character (it has a head and feet or legs) is fitted to the rig's height; loose parts keep their size.
-      const bones = model.nodes.map(n => Models.boneFor(n.name));
+      const bones = Models.bonesIn(model.nodes);
       const whole = bones.includes('head') && bones.some(b => /^(foot|lowerLeg)\./.test(b || ''));
       // A whole character whose parts sit on their joints can move the rig to fit it (each part turns where it was made to).
-      const rigOk = whole && !Models.rigFromModel(model, { restRig: restRigOf(s) }).missing;
-      pending = { file: file.name, model, buffer, how: rigOk ? 'rig' : whole ? 'fit' : 'keep', rigOk, keep: 'legs', gameHeight: true,
+      const found = whole ? Models.rigFromModel(model, { restRig: restRigOf(s) }) : { missing: [] };
+      const rigOk = !found.missing;
+      // The same character again (its joints are where the rig's are), say without its hat: it stays the size it is, even if it is
+      // now shorter. Another character is scaled to keep the height in the game.
+      const was = restRigOf(s)?.joints, again = rigOk && !!bodyOf(s) && !!was
+        && ['spine', 'chest', 'neck', 'kneeNear', 'ankleNear', 'elbowNear'].every(j => Math.hypot(found.rig.joints[j].x - was[j]?.x, found.rig.joints[j].y - was[j]?.y) < 0.012);
+      pending = { file: file.name, model, buffer, how: rigOk ? 'rig' : whole ? 'fit' : 'keep', rigOk, keep: 'legs', gameHeight: !again, again,
         tallness: 1.6, mode: whole ? 'replace' : 'add' };
       replan();
     } catch (error) { alert(error.message || String(error)); }
@@ -250,6 +255,7 @@
       const now = restGeometry(state()).headTop?.y || 1.2, ratio = p.prep.height / now;
       nodes.push(h('div', { className: 'b3-row' }, keep),
         h('label', { className: 'b3-check' }, gh, 'Keep its height in the game (adjusts Scale and the collider)'),
+        ...(p.again ? [h('p', { className: 'animlab-contact-note', textContent: 'Same joints as now, so it stays the size it is.' })] : []),
         h('p', { className: 'animlab-contact-note', textContent: `Each part’s origin becomes its joint, so it bends exactly where it was made to, and the model stays in its resting pose. The rig becomes ${ratio.toFixed(2)}× as tall${p.keep === 'legs' ? ' with the same leg length' : ''}; shoulders ${p.prep.shoulder.toFixed(3)}, hips ${p.prep.hip.toFixed(3)}. This character’s 2D pictures were fitted to the old rig and will look stretched if you switch 3D off — duplicate the character first if you want to keep them. Undo puts everything back.` }));
     } else if (p.how === 'fit') {
       nodes.push(h('p', { className: 'animlab-contact-note', textContent: 'The whole model is scaled to this character’s height; each part follows the rig’s bones from where it sits, so it bends at the rig’s joints.' }));

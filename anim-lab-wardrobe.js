@@ -25,7 +25,7 @@
 .animlab-wardrobe-section .b3-row button.wd-chip.wd-chip[aria-pressed=true]{border-color:#7ed8c7;background:rgba(126,216,199,.22)}
 .animlab-wardrobe-section .wd-colour{display:flex;align-items:center;gap:2px}
 .animlab-wardrobe-section .wd-colour input{width:40px;height:34px;padding:2px}
-.animlab-wardrobe-section .wd-piece{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:6px;align-items:center;margin:4px 0;font:600 12px system-ui;color:#e6efec}
+.animlab-wardrobe-section .wd-piece{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto auto;gap:6px;align-items:center;margin:4px 0;font:600 12px system-ui;color:#e6efec}
 .animlab-wardrobe-section .wd-piece span{min-width:0;overflow-wrap:anywhere}
 .animlab-wardrobe-section .wd-piece select{min-width:0;width:100%}`;
   document.head.appendChild(css);
@@ -95,8 +95,9 @@
     const ref = await Models.put(p.buffer);
     Models.remember(ref, p.model);
     const parts = W.fit(p.model, p.picks, ref, { body, geometry, linear: p.linear });
-    addItem({ id: W.newId('wi'), name: p.name, row: p.row, parts, colours: ['#ffffff'], hides: [], over: p.row === 'coat' ? ['top'] : [] });
+    addItem({ id: W.newId('wi'), name: p.name, row: p.row, parts, colours: ['#ffffff'], hides: [], over: W.overFor(body.wardrobe, p.row) });
   }
+  const tintTick = (on, change) => { const c = h('input', { type: 'checkbox', checked: on, on: { change: () => change(c.checked) } }); return h('label', { className: 'b3-check' }, c, 'Tint'); };
   const boneOptions = (sel, leaveOut) => [...(leaveOut ? [h('option', { value: '', textContent: 'Leave out', selected: !sel })] : []),
     ...Object.keys(S.BONES).map(k => h('option', { value: k, textContent: S.boneLabel(k), selected: k === sel }))];
   function importSheet() {
@@ -104,12 +105,14 @@
     const out = [label(`Importing ${p.file}`), h('div', { className: 'b3-row' }, name)];
     for (const x of p.picks) {
       const sel = h('select', { on: { change: () => { x.bone = sel.value; } } }, ...boneOptions(x.bone, true));
-      out.push(h('div', { className: 'wd-piece' }, h('span', { textContent: x.name }), sel, h('small', { textContent: x.how === 'nearest' ? 'nearest' : '', style: 'opacity:.6' })));
+      out.push(h('div', { className: 'wd-piece' }, h('span', { textContent: x.name }, h('small', { textContent: x.how === 'nearest' ? ' nearest' : '', style: 'opacity:.6' })), sel,
+        tintTick(!x.fixed, on => { x.fixed = !on; })));
     }
     if (p.model.nodes.some(n => n.prims.some(q => q.mesh.colours))) {
       const lin = h('input', { type: 'checkbox', checked: p.linear, on: { change: () => { p.linear = lin.checked; } } });
       out.push(h('label', { className: 'b3-check' }, lin, 'Vertex colours are linear (Blender; tick if too dark)'));
     }
+    if (p.picks.length) out.push(para('Tint: untick for hair, buttons, soles and anything else that keeps its own colours.'));
     out.push(h('div', { className: 'b3-row' },
       button('Import', async () => { const now = pending; try { pending = null; await finish(now); } catch (error) { pending = now; redraw(); alert(error.message || String(error)); } }),
       button('Cancel', () => { pending = null; redraw(); })),
@@ -138,7 +141,7 @@
           await bodyModels(body);
           const parts = W.standIn(row.id, body, B.restGeometry(s));
           if (!parts.length) return alert('The body has nothing on that bone to size a stand-in from.');
-          addItem({ id: W.newId('wi'), name: `Stand-in ${row.name.toLowerCase()}`, row: row.id, parts, colours: ['#d9584a', '#4f83c4', '#e8b93c'], hides: [], over: row.id === 'coat' ? ['top'] : [] });
+          addItem({ id: W.newId('wi'), name: `Stand-in ${row.name.toLowerCase()}`, row: row.id, parts, colours: row.id === 'hair' ? ['#5a3a28', '#d9a441', '#2b2523'] : ['#d9584a', '#4f83c4', '#e8b93c'], hides: [], over: W.overFor(w, row.id) });
         } catch (error) { alert(error.message || String(error)); }
       })));
     return out;
@@ -163,10 +166,11 @@
       const on = it.over.includes(r.id);
       return chip(r.name, on, () => editItem('What clothes go over', x => { x.over = on ? x.over.filter(q => q !== r.id) : [...x.over, r.id]; }));
     })), para('Clothes in those rows aren’t drawn on the bones this one covers, so nothing pokes through.'));
-    out.push(label('Pieces'));
+    out.push(label('Pieces'), para('Tint: untick for hair, buttons, soles and anything else that keeps its own colours.'));
     for (const p of it.parts) {
       const bone = h('select', { 'aria-label': `Bone of ${p.name}`, on: { change: () => { editItem('Piece bone', x => { const q = x.parts.find(y => y.id === p.id); if (q) { q.bone = bone.value; x.parts = W.refit(x, body, B.restGeometry(s)); } }); } } }, ...boneOptions(p.bone));
       out.push(h('div', { className: 'wd-piece' }, h('span', { textContent: p.name + (p.shape === 'model' ? '' : ' (shape)') }), bone,
+        tintTick(!p.fixed, on => editItem('Piece takes the colour', x => { const q = x.parts.find(y => y.id === p.id); if (q) { if (on) delete q.fixed; else q.fixed = true; } })),
         button('×', () => editItem('Remove piece', x => { x.parts = x.parts.filter(y => y.id !== p.id); }), { 'aria-label': `Remove ${p.name}` })));
     }
     out.push(h('div', { className: 'b3-row' }, button('Delete these clothes', () => { if (!confirm(`Delete “${it.name}”? (Undo brings it back until you leave.)`)) return; edit('Delete clothes', q => { q.items = q.items.filter(i => i.id !== it.id); }); itemId = ''; redraw(); })));

@@ -102,11 +102,16 @@ Each piece of clothing is its **own `.glb`**, imported into a row (hat, top, coa
 - **Split it at the joints**, one object per bone it covers, named after the bone. The item's own name may come first:
   `jumper_chest`, `jumper_upperArm.L`, `jumper_lowerArm.L`. A hat (or cap, hood, glasses) goes on the head and a scarf on the
   neck by name; other names go on the nearest bone, which you can change when importing.
-- **The body:** give it a plain base layer (vest, leggings), with hair, hands and feet as separate objects, so clothes can
-  hide them by name. Keep those names when you export it again.
+- **The body:** give it a plain base layer (pyjamas, vest, leggings) and no hair: each hairstyle is an item in the *Hair* row,
+  so a hat (with its own fitted hair) can replace it. Use the exact bone names for the main objects and extra ones for what
+  hides separately (`skin_upperArm.L` under a sleeve), all with their origin at the bone's joint. Clothes hide body parts by
+  name, so keep the names when you export it again.
+- **Hair is static** and goes on the head (`hat_bobble_hair_head`). Only objects named exactly `hair` and `hairEnd` are the
+  moving ponytail.
 - **Poke-through:** make clothes a little bigger than what is under them. *Hides these body parts* and *Goes over* remove
   what is underneath.
 - **Colours:** a tint multiplies the item's own colours, so make it white or pale if it should come in several colours.
+  Fitted hair, buttons, soles and trim must be separate objects: untick *Tint* on them and they keep their own colours.
 
 ## Collision model (Asset Lab → 3D object → Collision)
 A second `.glb` beside the picture: floors, walls, steps and ramps as simple **convex** pieces (one object each, any name),

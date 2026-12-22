@@ -4,7 +4,8 @@
  * publishing) carries its clothes. A body without one is drawn exactly as before.
  *   wardrobe = {
  *     rows:  [{id, name, none (the row may be left empty)}]           top to bottom, as the player sees them
- *     items: [{id 'wi-…', name, row, parts: [body part, shapes3d.js], colours: ['#rrggbb', …] (tints; white = as made),
+ *     items: [{id 'wi-…', name, row, parts: [body part, shapes3d.js], colours: ['#rrggbb', …] (tints; white = as made; a
+ *              part with fixed: true keeps its own colours),
  *              hides: [names of body parts not drawn under it], over: [row ids whose clothes are not drawn under it, on the
  *              bones this item covers]}]
  *     start: {row id: {item, colour (index)} | null}                  what a new game starts in
@@ -28,15 +29,17 @@
   const root = typeof window !== 'undefined' ? window : globalThis;
   const Shapes = () => root.SideScrollShapes3D, Models = () => root.SideScrollModels3D;
   const COLOUR = /^#[0-9a-f]{6}$/i, ROW_ID = /^[a-z][a-z0-9-]{0,30}$/, ITEM_ID = /^wi-[a-z0-9-]{3,40}$/;
-  const MAX = Object.freeze({ rows: 8, items: 80, parts: 24, colours: 12 });
+  const MAX = Object.freeze({ rows: 12, items: 80, parts: 24, colours: 12 });
   const text = (v, d, n = 40) => String(v ?? '').trim().slice(0, n) || d;
   const newId = p => `${p}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
 
   const ROWS = Object.freeze([
-    { id: 'hat', name: 'Hat', none: true }, { id: 'scarf', name: 'Scarf', none: true }, { id: 'top', name: 'Top', none: false },
-    { id: 'coat', name: 'Coat', none: true }, { id: 'bottoms', name: 'Bottoms', none: false }, { id: 'shoes', name: 'Shoes', none: true }
+    { id: 'hair', name: 'Hair', none: false }, { id: 'hat', name: 'Hat', none: true }, { id: 'scarf', name: 'Scarf', none: true },
+    { id: 'top', name: 'Top', none: true }, { id: 'coat', name: 'Coat', none: true }, { id: 'bottoms', name: 'Bottoms', none: true }, { id: 'shoes', name: 'Shoes', none: true }
   ]);
-  const ROW_BONE = { hat: 'head', scarf: 'neck', top: 'spine', coat: 'spine', bottoms: 'hips' };
+  const ROW_OVER = { hat: ['hair'], coat: ['top'] }; // what a new item in the row goes over
+  const ROW_BONE = { hair: 'head', hat: 'head', scarf: 'neck', top: 'spine', coat: 'spine', bottoms: 'hips' };
+  const overFor = (w, row) => (ROW_OVER[row] || []).filter(r => !w || w.rows.some(x => x.id === r));
   const starter = () => ({ rows: ROWS.map(r => ({ ...r })), items: [], start: {} });
 
   // ---- Data ----------------------------------------------------------------------------------------------
@@ -134,11 +137,15 @@
     const parts = body.parts.filter(p => !hidden.has(key(p.name)));
     for (const { it, colour } of wearing) {
       const covered = new Set();
-      for (const o of wearing) if (o.it.over.includes(it.row)) for (const b of bonesOf(o.it.parts)) covered.add(b);
+      for (const o of wearing) if (o.it.over.includes(it.row)) {
+        const on = bonesOf(o.it.parts);
+        if (on.has('head')) { on.add('hair'); on.add('hairEnd'); } // a hat hides the whole hairstyle, ponytail too
+        for (const b of on) covered.add(b);
+      }
       for (const p of it.parts) {
         const near = covered.has(p.bone), far = p.mirror && covered.has(Shapes().otherSide(p.bone));
         if (near && (far || !p.mirror)) continue;
-        parts.push({ ...p, id: `${it.id}/${p.id}`, colour: tint(p.colour, colour) });
+        parts.push({ ...p, id: `${it.id}/${p.id}`, colour: p.fixed ? p.colour : tint(p.colour, colour) });
       }
     }
     const out = { ...body, parts };
@@ -168,26 +175,21 @@
   function placeOf(model, body, geometry) {
     return anchors(body, geometry).place || Models().prepare(model, { geometry, body, fit: false, tallness: 1.6 }).place;
   }
-  // 'jumper_upperArm_L' and 'coat chest' name a bone after the item's own name.
-  const WORDS = [[/hat|cap|beanie|helmet|hood|glasses|crown/i, 'head'], [/scarf|collar|necklace|tie$/i, 'neck'], [/belt|skirt|shorts/i, 'hips']];
-  function boneIn(name) {
-    let s = String(name || '').replace(/\.\d{3}$/, '');
-    for (let i = 0; i < 6 && s; i++) {
-      const b = Models().boneFor(s);
-      if (b) return b;
-      const cut = s.search(/[._\s-]/);
-      if (cut < 0) break;
-      s = s.slice(cut + 1);
-    }
-    return null;
+  // Pieces that keep their own colours when the item is tinted, by the words the item's objects don't all share: the hair under
+  // a hat, buttons, soles. An item made only of such pieces (a hairstyle) is tinted.
+  const FIXED = /^(hair|skin|buttons?|soles?|laces?|trims?|stars?|badge|pompom|eyes?)$/;
+  function fixedIn(names) {
+    const words = names.map(n => String(n).toLowerCase().split(/[._\s-]+/));
+    const shared = words[0]?.filter(w => words.every(x => x.includes(w))) || [];
+    const out = words.map(ws => ws.some((w, i) => i < ws.length - 1 && !shared.includes(w) && FIXED.test(w)) || (!shared.includes('hair') && /^hair$/.test(ws[ws.length - 1])));
+    return out.every(Boolean) ? out.map(() => false) : out;
   }
   function guess(model, { row = '', body, geometry }) {
     const S = Shapes(), M = Models().M, place = placeOf(model, body, geometry), js = S.joints(geometry, body, true);
-    return model.nodes.filter(nd => nd.prims.length).map(nd => {
-      const named = boneIn(nd.name);
+    const nodes = model.nodes.filter(nd => nd.prims.length), names = Models().bonesIn(nodes), fixed = fixedIn(nodes.map(nd => nd.name));
+    return nodes.map((nd, at) => ({ ...one(nd, names[at]), fixed: fixed[at] }));
+    function one(nd, named) {
       if (named) return { node: nd.index, name: nd.name, bone: named, how: 'name' };
-      const word = WORDS.find(([re]) => re.test(nd.name));
-      if (word) return { node: nd.index, name: nd.name, bone: word[1], how: 'name' };
       if (model.nodes.length === 1 && ROW_BONE[row]) return { node: nd.index, name: nd.name, bone: ROW_BONE[row], how: 'row' };
       const m = M.mul(place, nd.world), lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
       for (const prim of nd.prims) for (let i = 0; i < prim.mesh.positions.length; i += 3) {
@@ -203,7 +205,7 @@
         if (dist < bestD) { bestD = dist; best = id; }
       }
       return { node: nd.index, name: nd.name, bone: best, how: 'nearest' };
-    });
+    }
   }
   function matrixFor(model, nodeIndex, bone, at, fallback) {
     const M = Models().M, nd = model.nodes.find(n => n.index === nodeIndex);
@@ -216,7 +218,7 @@
     const S = Shapes(), at = anchors(body, geometry), fallback = () => placeOf(model, body, geometry);
     return picks.filter(p => p.bone).map(p => {
       const m = matrixFor(model, p.node, p.bone, at, fallback);
-      return m && S.cleanPart({ id: S.newPartId(), name: p.name, bone: p.bone, shape: 'model', model: ref, node: p.node, m, size: 1, colour: '#ffffff', ...(linear ? { linear: true } : {}) });
+      return m && S.cleanPart({ id: S.newPartId(), name: p.name, bone: p.bone, shape: 'model', model: ref, node: p.node, m, size: 1, colour: '#ffffff', ...(p.fixed ? { fixed: true } : {}), ...(linear ? { linear: true } : {}) });
     }).filter(Boolean);
   }
   function refit(item, body, geometry) {
@@ -257,7 +259,8 @@
         if (b) { const r = Math.max(b.half[0], b.half[2]) * grow; add(name, side, { shape: 'limb', r1: r, r2: r, len, fx: b.mid[0], fz: /\.R$/.test(side) ? b.mid[2] : b.mid[2] }); }
       }
     };
-    if (row === 'hat') {
+    if (row === 'hair') ball('Hair', 'head', 1.05, b => ({ fx: b.mid[0] - b.half[0] * 0.24, fy: b.lo[1] + b.half[1] * 1.3, rx: b.half[0] * 0.84, ry: b.half[1] * 0.8 }));
+    else if (row === 'hat') {
       ball('Hat', 'head', 1.08, b => ({ fy: b.lo[1] + b.half[1] * 1.45, ry: b.half[1] * 0.68 }));
       ball('Bobble', 'head', 1, b => ({ fy: b.hi[1] + b.half[1] * 0.2, rx: b.half[0] * 0.22, ry: b.half[0] * 0.22, rz: b.half[0] * 0.22 }));
     } else if (row === 'scarf') ball('Scarf', 'neck', 1.25);
@@ -272,7 +275,7 @@
     return out;
   }
 
-  const api = Object.freeze({ MAX, ROWS, newId, starter, clean, options, same, resolve, step, tint, dress, preload, guess, boneIn, fit, refit, standIn });
+  const api = Object.freeze({ MAX, ROWS, newId, starter, clean, options, same, resolve, step, tint, dress, preload, guess, fixedIn, overFor, fit, refit, standIn });
   root.SideScrollWardrobe = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();
