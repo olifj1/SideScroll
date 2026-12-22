@@ -138,10 +138,11 @@
 
     "sidescroll.walking-lines.v1":                       { "area": "World", "scope": "content", "lab": "Game editor", "what": "Walking lines {lines, pads}: depth / height / camera along a line, Action pads and junctions" },
     "sidescroll.world.player-start.v1":                  { "area": "World", "scope": "content", "lab": "World Lab", "what": "Player start: where a new game begins (x, facing)" },
-    "sidescroll.player.position.v1":                     { "area": "Progress", "scope": "progress", "lab": "Game", "what": "Player position (x, facing; z / line / cam = her walking-line layer, only when off the main layer)" },
+    "sidescroll.player.position.v1":                     { "area": "Progress", "scope": "progress", "lab": "Game", "what": "Player position (x, facing; z / line / cam = her walking-line layer, only when off the main layer; y = the height of the 3D floor she stands on above the ground, only when raised)" },
     "sidescroll.player.puzzle-state.v1":                 { "area": "Progress", "scope": "progress", "lab": "Game", "what": "Puzzle progress" },
     "sidescroll.player.inventory.v1":                    { "area": "Progress", "scope": "progress", "lab": "Game", "what": "Inventory" },
     "sidescroll.player.collected.v1":                    { "area": "Progress", "scope": "progress", "lab": "Game", "what": "Placed assets the player has picked up (object id: asset), what she wears, the thing in her hand (held) and the held things she put down (dropped)" },
+    "sidescroll.player.outfit.v1":                       { "area": "Progress", "scope": "progress", "lab": "Game", "what": "The clothes the player chose on the dressing screen, per character: {characters: {id: {row: {item, colour} | null}}} (rows never touched wear the starting outfit)" },
     "sidescroll.collected.v1":                           { "area": "Progress", "scope": "progress", "lab": "Game", "what": "Placed assets picked up, worn, held and put down while testing in the editor" },
     "sidescroll.player.story-progress.v2":               { "area": "Progress", "scope": "progress", "lab": "Game", "what": "Story progress: flags, fired sequence lines, lasting changes to sequence components, events holding control (finished on the next start if the game closed)" },
     "sidescroll.player.story-progress.v1":               { "area": "Unused", "scope": "stale", "lab": "-", "what": "Retired 10 Nov 2026: Story progress: flags, fired triggers, what triggers changed about world characters" },

@@ -25,7 +25,7 @@
   // — a chopping block, a note, the food — that events can show, hide or swap.
   const COMPONENT_KINDS = Object.freeze({ character: 'Character', mark: 'Mark', zone: 'Area', object: 'Object', barrier: 'Barrier', counter: 'Counter' });
   // Steps that exist only as a line's own actions (logic-core actionStep), never on an event's timeline.
-  const LINE_STEPS = Object.freeze(['count']);
+  const LINE_STEPS = Object.freeze(['count', 'dress']);
   // Event steps. `roles` lists which fields name a role, and of which kind.
   const STEPS = Object.freeze({
     move:    { label: 'Move', help: 'walks / runs to a mark', roles: { actor: 'character', to: 'mark' } },
@@ -276,6 +276,9 @@
       if (holding.length) out.holding = holding;
     } else if (raw.kind === 'zone') {
       out.width = round(clamp(raw.width, 0.2, 40, 2));
+      // Only on one floor / layer: z = depth from the path, y = height above the path's ground there (none = anywhere across).
+      if (raw.floor && Number.isFinite(Number(raw.floor.z)) && Number.isFinite(Number(raw.floor.y)))
+        out.floor = { z: round(clamp(raw.floor.z, -60, 20, 0)), y: round(clamp(raw.floor.y, -20, 60, 0)) };
       out.depth = 0;
     } else if (raw.kind === 'barrier') {
       // An invisible wall across the path: the player can't walk through it while `active` is met

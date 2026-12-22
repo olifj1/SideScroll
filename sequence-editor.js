@@ -269,6 +269,15 @@
     else if (hit?.placed) open('sequence', hit.placed, { focus: false });
   });
 
+  // Ready-made: an area where the player stands, on that floor, whose Action button opens the dressing screen.
+  function addDressingSpot() {
+    const spot = host.playerSpot(), id = Seq.newId('sq', takenIds()), zone = Seq.newId('c', takenIds()), line = Seq.newId('l', takenIds());
+    draft.placed.push({ id, name: 'Dressing spot', x: spot.x, body: {
+      components: [{ id: zone, kind: 'zone', name: 'Dressing area', dx: 0, depth: 0, width: 1.6, floor: spot.floor }],
+      logic: [{ id: line, when: { type: 'action', zone, label: 'Get dressed' }, event: null, roles: {}, do: [{ type: 'dress' }], once: false }] } });
+    change(false); open('sequence', id, { focus: false });
+    host.hint('Dressing spot added where the player stands · press ▶ Play to try it, then Save');
+  }
   // ---- List page ------------------------------------------------------------------
   function listPage() {
     const placed = [...draft.placed].sort((a, b) => a.x - b.x);
@@ -279,7 +288,8 @@
         addBar(btn(placeMode?.kind === 'new-sequence' ? 'Cancel' : '+ New sequence', () => setPlaceMode(placeMode?.kind === 'new-sequence' ? null : { kind: 'new-sequence' }, 'Tap the ground where the sequence goes'), placeMode?.kind === 'new-sequence' ? 'active' : 'primary'),
           draft.templates.length ? btn(placeMode?.kind === 'place-template' ? 'Cancel' : '+ Place a template', () => placeMode?.kind === 'place-template' ? setPlaceMode(null)
             : openChooser('templates', 'Place a template', draft.templates.map(t => ({ value: t.id, label: t.name, thumb: '▣', note: `placed ${instancesOf(t.id).length}×` })),
-              id => setPlaceMode({ kind: 'place-template', template: id }, 'Tap the ground where it goes')), placeMode?.kind === 'place-template' ? 'active' : 'primary') : null),
+              id => setPlaceMode({ kind: 'place-template', template: id }, 'Tap the ground where it goes')), placeMode?.kind === 'place-template' ? 'active' : 'primary') : null,
+          host.dressRows?.().length ? btn('+ Dressing spot here', addDressingSpot, 'primary', 'Where the player stands: Action opens the dressing screen') : null),
         chooserBox('templates'),
         placed.length ? btn('⤢ Story map', openMap, 'sidescroll-seq-mapbtn', 'Every sequence along the journey, with the flags that link them') : null,
         el('h4', { class: 'sidescroll-seq-sechead', 'data-help-anchor': '' }, el('span', { text: 'In journey order' }), info('list.sequences')),
@@ -545,7 +555,10 @@
       field('The player thinks (on walking into it)', textInput(c, 'say', 120)));
     if (c.kind !== 'zone' && c.kind !== 'barrier') parts.push(slider(c, 'depth', -15, 8, 0.05, 'Depth (0 = path centre, + nearer)', 2, ' m'),
       el('div', { class: 'sidescroll-story-field' }, el('span', { text: 'Facing' }), segmented([['-1', 'Left'], ['1', 'Right']], String(c.facing), v => { c.facing = Number(v); change(); })));
-    if (c.kind === 'zone') parts.push(field('Width (m)', numberInput(c, 'width', 0.2, 40, 0.1, 2)));
+    if (c.kind === 'zone') parts.push(field('Width (m)', numberInput(c, 'width', 0.2, 40, 0.1, 2)),
+      el('div', { class: 'sidescroll-story-field' }, el('span', { class: 'sidescroll-seq-label' }, 'Counts the player', info('area.floor')),
+        segmented([['all', 'On any floor'], ['floor', 'Only on one floor']], c.floor ? 'floor' : 'all', v => { if (v === 'floor') c.floor = host.playerSpot().floor; else delete c.floor; change(); }),
+        c.floor ? btn('Use the floor she is on now', () => { c.floor = host.playerSpot().floor; change(); host.hint('Set to the floor the player is standing on'); }) : null));
     if (c.kind === 'object') parts.push(
       el('div', { class: 'sidescroll-story-field' }, el('span', { text: 'Asset' }),
         el('div', { class: 'sidescroll-seq-item' }, el('div', { class: 'sidescroll-seq-current', text: `▢ ${propLabel(c.asset)}` }),
@@ -644,7 +657,7 @@
     const items = host.items?.() || [];
     const comp = id => body.components.find(c => c.id === id)?.name || '';
     const names = { area: comp, object: comp, counter: comp, asset: n => propLabel(n) || n, item: id => items.find(i => i.id === id)?.label || id,
-      character: id => characterName(id),
+      character: id => characterName(id), dressRow: id => (host.dressRows?.() || []).find(r => r.id === id)?.name || id,
       line: id => { const other = body.logic.find(x => x.id === id); return other ? `line ${body.logic.indexOf(other) + 1}` : ''; } };
     const extra = [];
     if (e) {
@@ -667,7 +680,7 @@
       objects: body.components.filter(c => c.kind === 'object').map(c => ({ id: c.id, name: c.name })),
       lines: body.logic.filter(x => x !== l).map(x => ({ id: x.id, name: lineName(body, x) })),
       flags: knownFlags, items: host.items?.() || [],
-      counters: body.components.filter(c => c.kind === 'counter'), characters: characterChoices(),
+      counters: body.components.filter(c => c.kind === 'counter'), characters: characterChoices(), dressRows: host.dressRows?.() || [],
       chooseAsset: (key, title, onPick) => chooseAsset(key, title, onPick), assetName: n => propLabel(n)
     };
     const roleRows = (event?.roles || []).map(r => {

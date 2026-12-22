@@ -9,7 +9,7 @@ the joints (`3D_MODEL_GUIDE.md` → Clothes).
 ## Stages
 1. **Wardrobe and live swapping — built.** Character Lab → 3D → Wardrobe; the game draws the starting outfit.
    Data and modules: `CLAUDE.md` → 3D bodies → Wardrobe.
-2. **Dressing screen and story action.**
+2. **Dressing screen and story action — built** (`dressing-screen.js`; Story → *+ Dressing spot here*).
    - Action *Open dressing* in the shared catalogue (`logic-core.js` `ACTIONS`): which rows to show. A ready-made
      *Dressing spot* (an area plus *When: Action in it*). No new kind of node: areas, labels, conditions and flags exist.
    - The screen: camera moves in, she turns to face it, a row per piece from head to feet with big ‹ › either side of her,
@@ -21,4 +21,3 @@ the joints (`3D_MODEL_GUIDE.md` → Clothes).
 
 ## Open questions
 - Everything available from the start, or some found later (stage 4)?
-- A random-outfit button?
