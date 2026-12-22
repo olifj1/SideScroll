@@ -40,8 +40,9 @@
   core.registerArtRenderer('body3d', args => {
     const s = state();
     if (!fits(s) || s.setupTool === 'atlas' && s.mode === 'setup') return false;
-    const body = cleanBody(bodyOf(s));
-    if (!S.isOn(body)) return false;
+    const own = cleanBody(bodyOf(s));
+    if (!S.isOn(own)) return false;
+    const body = window.AnimLabWardrobe?.dress(s, own) || own; // in the clothes being tried on (anim-lab-wardrobe.js)
     const r = rendererFor();
     if (!r) return false;
     const w = args.canvas.width, h = args.canvas.height;
@@ -77,6 +78,8 @@
   setupSection.insertAdjacentElement('afterend', section);
   const css = document.createElement('style');
   css.textContent = `
+.animlab-body3d-section button:not(.b3-part):not(.wd-now){min-height:34px;padding:6px 11px;border-radius:10px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.07);color:#e6efec;font:650 12px/1.2 system-ui,-apple-system,sans-serif;touch-action:manipulation}
+.animlab-body3d-section button:disabled{opacity:.4}
 .animlab-body3d-section .b3-row{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:6px 0}
 .animlab-body3d-section .b3-check{display:flex;align-items:center;gap:6px;margin:6px 0;font:600 12px/1.3 system-ui,-apple-system,sans-serif;color:#e6efec}
 .animlab-body3d-section .b3-parts{display:flex;flex-direction:column;gap:4px;margin:6px 0;max-height:220px;overflow:auto}
@@ -89,6 +92,8 @@
 .animlab-body3d-section .b3-grid input[type=range]{width:100%;min-width:0;margin:0;touch-action:pan-x}
 .animlab-body3d-section .b3-grid input[type=number]{width:64px;font:12px system-ui;padding:3px;border-radius:6px;border:1px solid rgba(255,255,255,.2);background:#0f171b;color:#e6efec}
 .animlab-body3d-section select,.animlab-body3d-section input[type=text]{font:13px system-ui;padding:5px;border-radius:7px;border:1px solid rgba(255,255,255,.2);background:#0f171b;color:#e6efec}
+.animlab-body3d-section .b3-tabs button{flex:1}
+.animlab-body3d-section .b3-row.b3-tabs button[aria-pressed=true]{border-color:#7ed8c7;background:rgba(126,216,199,.22)}
 .animlab-body3d-section .b3-label{margin:10px 0 4px;font:700 10px/1.2 system-ui;letter-spacing:.08em;text-transform:uppercase;color:#9fb6b0}`;
   document.head.appendChild(css);
 
@@ -164,11 +169,16 @@
       const model = Models.parse(buffer);
       const s = state();
       // A whole character (it has a head and feet or legs) is fitted to the rig's height; loose parts keep their size.
-      const bones = model.nodes.map(n => Models.boneFor(n.name));
+      const bones = Models.bonesIn(model.nodes);
       const whole = bones.includes('head') && bones.some(b => /^(foot|lowerLeg)\./.test(b || ''));
       // A whole character whose parts sit on their joints can move the rig to fit it (each part turns where it was made to).
-      const rigOk = whole && !Models.rigFromModel(model, { restRig: restRigOf(s) }).missing;
-      pending = { file: file.name, model, buffer, how: rigOk ? 'rig' : whole ? 'fit' : 'keep', rigOk, keep: 'legs', gameHeight: true,
+      const found = whole ? Models.rigFromModel(model, { restRig: restRigOf(s) }) : { missing: [] };
+      const rigOk = !found.missing;
+      // The same character again (its joints are where the rig's are), say without its hat: it stays the size it is, even if it is
+      // now shorter. Another character is scaled to keep the height in the game.
+      const was = restRigOf(s)?.joints, again = rigOk && !!bodyOf(s) && !!was
+        && ['spine', 'chest', 'neck', 'kneeNear', 'ankleNear', 'elbowNear'].every(j => Math.hypot(found.rig.joints[j].x - was[j]?.x, found.rig.joints[j].y - was[j]?.y) < 0.012);
+      pending = { file: file.name, model, buffer, how: rigOk ? 'rig' : whole ? 'fit' : 'keep', rigOk, keep: 'legs', gameHeight: !again, again,
         tallness: 1.6, mode: whole ? 'replace' : 'add' };
       replan();
     } catch (error) { alert(error.message || String(error)); }
@@ -245,6 +255,7 @@
       const now = restGeometry(state()).headTop?.y || 1.2, ratio = p.prep.height / now;
       nodes.push(h('div', { className: 'b3-row' }, keep),
         h('label', { className: 'b3-check' }, gh, 'Keep its height in the game (adjusts Scale and the collider)'),
+        ...(p.again ? [h('p', { className: 'animlab-contact-note', textContent: 'Same joints as now, so it stays the size it is.' })] : []),
         h('p', { className: 'animlab-contact-note', textContent: `Each part’s origin becomes its joint, so it bends exactly where it was made to, and the model stays in its resting pose. The rig becomes ${ratio.toFixed(2)}× as tall${p.keep === 'legs' ? ' with the same leg length' : ''}; shoulders ${p.prep.shoulder.toFixed(3)}, hips ${p.prep.hip.toFixed(3)}. This character’s 2D pictures were fitted to the old rig and will look stretched if you switch 3D off — duplicate the character first if you want to keep them. Undo puts everything back.` }));
     } else if (p.how === 'fit') {
       nodes.push(h('p', { className: 'animlab-contact-note', textContent: 'The whole model is scaled to this character’s height; each part follows the rig’s bones from where it sits, so it bends at the rig’s joints.' }));
@@ -320,12 +331,19 @@
     return { nodes: [h('span', { textContent: label + (unit ? ` (${unit})` : '') }), range, num], sync };
   }
 
+  // Two pages in this stage: the body itself, and its clothes (anim-lab-wardrobe.js).
+  let tab = 'body';
+  const tabs = () => h('div', { className: 'b3-row b3-tabs' }, ...[['body', 'Body'], ['wardrobe', 'Wardrobe']].map(([id, label]) =>
+    h('button', { type: 'button', textContent: label, 'aria-pressed': String(tab === id), on: { click: () => showTab(id) } })));
+  function showTab(id) { tab = id; builtKey = ''; render(); window.AnimLabWardrobe?.render(); }
+
   let syncers = [];
   function build(s) {
     const body = cleanBody(bodyOf(s));
     section.replaceChildren();
     syncers = [];
     section.append(h('div', { className: 'animlab-section-title', textContent: '3D body · shapes on the rig' }));
+    if (body && !pending) section.append(tabs());
     if (!body) {
       section.append(
         h('p', { className: 'animlab-contact-note', textContent: 'Build this character from simple 3D shapes — limbs, balls, boxes and cones — that follow its bones. It keeps its rig, animations and props, and is drawn in 3D here and in the game.' }),
@@ -444,12 +462,13 @@
         h('button', { type: 'button', textContent: 'Delete part', on: { click: () => { edit('Delete part', b => { b.parts = b.parts.filter(q => q.id !== p.id); }); selectedId = null; builtKey = ''; } } })));
     }
     section.append(h('div', { className: 'b3-row' },
-      h('button', { type: 'button', textContent: 'Remove the 3D body', on: { click: () => { if (confirm('Remove this character’s 3D body? (Undo brings it back until you leave.)')) { core.edit('setup', 'Remove the 3D body', setup => { setup.body3d = null; }); selectedId = null; } } } })),
+      h('button', { type: 'button', textContent: 'Remove the 3D body', on: { click: () => { if (confirm('Remove this character’s 3D body and its wardrobe? (Undo brings it back until you leave.)')) { core.edit('setup', 'Remove the 3D body', setup => { setup.body3d = null; }); selectedId = null; } } } })),
       h('p', { className: 'animlab-contact-note', textContent: 'Sizes are in the character’s own units (it is about 1.2 tall). Save keeps the 3D body with this character, so exports, backups and publishing carry it.' }));
   }
   function render() {
     const s = state();
-    section.hidden = !isActive(s);
+    if (tab === 'wardrobe' && isActive(s) && !bodyOf(s)) tab = 'body';
+    section.hidden = !isActive(s) || tab !== 'body';
     if (section.hidden) return;
     const body = cleanBody(bodyOf(s));
     const p = partOf(body);
@@ -460,5 +479,7 @@
   }
   core.subscribe(() => render());
   render();
-  window.AnimLabBody3D = Object.freeze({ select: id => { selectedId = id; builtKey = ''; render(); }, selected: () => selectedId, pending: () => pending, importNow: () => finishImport() });
+  window.AnimLabBody3D = Object.freeze({ select: id => { selectedId = id; builtKey = ''; render(); }, selected: () => selectedId, pending: () => pending, importNow: () => finishImport(),
+    // For the wardrobe page (anim-lab-wardrobe.js).
+    h, tabs, showTab, tab: () => tab, section, state, isActive, cleanBody, bodyOf, restGeometry });
 })();

@@ -5,6 +5,8 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 
 ## Unreleased
 
+- **Wardrobe (stage 1 of clothes).** Character Lab → 3D has a second page, *Wardrobe*: rows (hair, hat, scarf, top, coat, bottoms, shoes; editable, up to 12), clothes imported as their own `.glb` and lined up with the body by themselves, or stand-ins made of shapes, several colours each, what each hides, which pieces keep their own colours (fitted hair, buttons, soles), and a starting outfit the game shows. ‹ › swaps them live, also in Animate and Play. `docs/WARDROBE_PLAN.md`.
+- **3D model import reads longer names:** an object goes on the bone its name ends in (`skin_upperArm.L`, `pyjama_chest_01`) or the region it names (`sock.L`, `hood`); static hair goes on the head, and only `hair` / `hairEnd` are the ponytail. Importing the same character again (same joints) keeps its size, even without its hat.
 - **Narration when the phone's audio is blocked:** a voice that is due but cannot start because the audio engine is suspended or interrupted (iPhone) now asks the engine to resume once a second, and after 1.5 s shows "Tap the screen for sound"; a tap starts it from the right point in the clip.
 - **Delete save in a project:** the page now waits for the deletion to reach the project's storage before reloading. Before, the reload could beat the write, so the old saved position came back and the game began where she last stood instead of at the Player Start (Woodland, which uses plain storage, was never affected).
 - Narration: a clip that fails to load (a store or fetch not ready yet) is now tried again, up to four times a second apart, instead of staying silent for the whole session while its caption still showed. Test added.

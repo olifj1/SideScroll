@@ -191,6 +191,7 @@
         id: /^pt-[a-z0-9-]{3,40}$/.test(String(p.id)) ? String(p.id) : newPartId(),
         name: String(p.name ?? '').slice(0, 40) || 'Model', bone, shape: 'model', model,
         node: Math.round(num(p.node, 0, 0, 9999)), m, size: num(p.size, 1, 0.05, 20),
+        ...(p.fixed ? { fixed: true } : {}), // clothes: keeps its own colours (wardrobe.js)
         ...(p.linear ? { linear: true } : {}), // its vertex colours are linear (as Blender writes them)
         mirror: !!p.mirror && bone !== otherSide(bone),
         fx: num(p.fx, 0, -1, 1), fy: num(p.fy, 0, -1, 1), fz: num(p.fz, 0, -1, 1),
@@ -213,6 +214,7 @@
     else Object.assign(out, { rx: num(p.rx, 0.08, 0.002, 1), ry: num(p.ry, 0.08, 0.002, 1), rz: num(p.rz, 0.08, 0.002, 1) });
     if (shape === 'box') out.round = num(p.round, 0.3, 0, 1);
     if (shape === 'limb') out.flat = num(p.flat, 1, 0.2, 3);
+    if (p.fixed) out.fixed = true;
     const tex = cleanTexture(p.texture);
     if (tex) {
       out.texture = tex;
@@ -228,12 +230,15 @@
     const parts = (Array.isArray(body.parts) ? body.parts : []).map(cleanPart).filter(Boolean).slice(0, 80);
     const seen = new Set();
     for (const p of parts) { while (seen.has(p.id)) p.id = newPartId(); seen.add(p.id); }
+    // Its clothes (wardrobe.js), only when it has some; kept as they are on a page that doesn't load that script.
+    const wardrobe = body.wardrobe ? (root.SideScrollWardrobe ? root.SideScrollWardrobe.clean(body.wardrobe) : body.wardrobe) : null;
     return {
       enabled: !!body.enabled,
       shoulder: num(body.shoulder, 0.085, 0, 0.5), hip: num(body.hip, 0.055, 0, 0.5),
       toward: num(body.toward, 0, -45, 45), shade: num(body.shade, 0, 0, 1),
       shadow: cleanShadow(body.shadow),
-      parts
+      parts,
+      ...(wardrobe ? { wardrobe } : {})
     };
   }
   // The ground shadow (shadow3d.js): on by default; lean / back slant it (metres sideways / away per metre of height).
