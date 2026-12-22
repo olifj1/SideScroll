@@ -8,11 +8,11 @@
  * What she wears is kept per character in progress (KEY, player mode only: testing in the editor is for the session), only
  * for the rows the player has touched, so the author's starting outfit still decides the rest.
  *
- *   create({bodies(), playerId(), geometry(id), save (true = keep in KEY), pulse sound…}) →
+ *   create({bodies(), playerId(), geometry(id), save (true = keep in KEY), sound…}) →
  *     restore(bodies)          puts saved clothes on when the 3D bodies start
  *     open({rows, onDone}) → true when there is something to choose
  *     close(), isOpen()
- *     look() → null | {toward, scale}   how she is drawn while it is open
+ *     look() → null | {toward}   how she is drawn while it is open
  *     frame(eye, target, {projection, body, top}, now)  moves the view (in and out), called every frame
  *     clear()                  forgets every choice (Reset all) */
 (() => {
@@ -47,7 +47,7 @@
     let choices = host.save ? readSaved() : {}; // character id → the rows the player has chosen
     let state = null;   // {id, rows, onDone, els, liked}
     let view = null;    // {from, t0, on}: how far in the camera is
-    let popAt = -1e9, root = null;
+    let root = null;
     const wardrobe = id => host.bodies()?.bodyOf(id)?.wardrobe || null;
 
     function keep(id, rows) {
@@ -109,7 +109,7 @@
     }
     const button = (cls, label, text, fn) => press(el('button', `ssd-btn ${cls}`, { type: 'button', 'aria-label': label, text }), fn);
     const worn = () => W.resolve(wardrobe(state.id), choices[state.id]);
-    function changed(rows) { keep(state.id, rows); popAt = host.now(); host.sound?.('swap'); paint(); }
+    function changed(rows) { keep(state.id, rows); host.sound?.('swap'); paint(); }
     function turn(row, dir) {
       const next = W.stepItem(wardrobe(state.id), worn(), row, dir, state.liked);
       changed({ [row]: next });
@@ -190,9 +190,7 @@
       return view.from + (view.on - view.from) * ease(k);
     }
     function look() {
-      if (!state) return null;
-      const k = (host.now() - popAt) / 260;
-      return { toward: TOWARD, scale: k >= 0 && k < 1 ? 1 + 0.05 * Math.sin(k * Math.PI) : 1 };
+      return state ? { toward: TOWARD } : null;
     }
     // eye / target are changed in place: towards a view with her in the middle, whole, with room for a tall hat.
     function frame(eye, target, { projection, body, top }) {

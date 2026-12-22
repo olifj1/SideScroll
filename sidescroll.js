@@ -19194,7 +19194,6 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       const carrying = carriedObject || interactionState;
       const held3d = carrying ? [{ layer: 'hand', draw: z => { meshCarryZ = z; drawCarriedCrate(view, facing, pose); meshCarryZ = null; } }] : heldProps;
       const dressed = dressingInstance?.look(), own = playerBody();
-      if (dressed) own.scale *= dressed.scale;
       if (body3dGame().draw(currentCharacterVariant, 'player', view, pose, facing, { ...own, ...playerShadowGround(), ...(dressed ? { toward: dressed.toward } : {}), yaw: walkLines && !editLocked() ? walkLines.yaw(facing) : 0, towardScale: walkLines && !editLocked() ? walkLines.towardScale() : 1 }, held3d) !== null) return;
     }
     if(local?.parts?.length){
