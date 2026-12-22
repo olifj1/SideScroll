@@ -19,6 +19,9 @@
   function create(host) {
     let renderer = null, failed = false, shadow = null, shadowFailed = false;
     const cleaned = new WeakMap();     // setup → cleaned body (null = none / off)
+    const worn = new Map();            // character id → what it has on (wardrobe.js); none = its starting outfit
+    const preloaded = new WeakSet();
+    const Wardrobe = window.SideScrollWardrobe;
     const turns = new Map();           // key → heading state (a real turn when the facing changes)
 
     function bodyOf(id) {
@@ -40,8 +43,10 @@
     // held: [{layer, draw(z)}] props in its hands (drawn at the near hand's depth, or behind for 'back').
     // Returns the drawn top above body.y in world units (for character effects), or null when it has no 3D body.
     function draw(id, key, view, pose, facing, body, held = null) {
-      const b = bodyOf(id);
-      if (!b) return null;
+      const own = bodyOf(id);
+      if (!own) return null;
+      if (own.wardrobe && !preloaded.has(own)) { preloaded.add(own); Wardrobe?.preload(own); } // so a change of clothes is instant
+      const b = own.wardrobe && Wardrobe ? Wardrobe.dress(own, worn.get(id)) : own;
       const r = rendererFor();
       if (!r) return null;
       const geometry = host.rig.geometry(pose, host.restRig(id));
@@ -68,7 +73,10 @@
     }
     // forget(id): its setup changed in place (the Light panel's shadow settings): clean it again next time.
     const forget = id => { const setup = host.setupOf(id); if (setup && typeof setup === 'object') cleaned.delete(setup); };
-    return { draw, bodyOf, has: id => !!bodyOf(id), forget };
+    // wear(id, {row: {item, colour} | null}): changes its clothes from the next frame (null = the starting outfit again).
+    const wear = (id, outfit) => { if (outfit) worn.set(id, outfit); else worn.delete(id); };
+    const wearing = id => { const w = bodyOf(id)?.wardrobe; return w && Wardrobe ? Wardrobe.resolve(w, worn.get(id)) : null; };
+    return { draw, bodyOf, has: id => !!bodyOf(id), forget, wear, wearing };
   }
   window.SideScrollBody3DGame = Object.freeze({ create });
 })();

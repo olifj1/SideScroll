@@ -228,12 +228,15 @@
     const parts = (Array.isArray(body.parts) ? body.parts : []).map(cleanPart).filter(Boolean).slice(0, 80);
     const seen = new Set();
     for (const p of parts) { while (seen.has(p.id)) p.id = newPartId(); seen.add(p.id); }
+    // Its clothes (wardrobe.js), only when it has some; kept as they are on a page that doesn't load that script.
+    const wardrobe = body.wardrobe ? (root.SideScrollWardrobe ? root.SideScrollWardrobe.clean(body.wardrobe) : body.wardrobe) : null;
     return {
       enabled: !!body.enabled,
       shoulder: num(body.shoulder, 0.085, 0, 0.5), hip: num(body.hip, 0.055, 0, 0.5),
       toward: num(body.toward, 0, -45, 45), shade: num(body.shade, 0, 0, 1),
       shadow: cleanShadow(body.shadow),
-      parts
+      parts,
+      ...(wardrobe ? { wardrobe } : {})
     };
   }
   // The ground shadow (shadow3d.js): on by default; lean / back slant it (metres sideways / away per metre of height).

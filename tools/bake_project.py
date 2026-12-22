@@ -255,13 +255,21 @@ def body3d_setups(storage, cid):
         yield SETUP_KEY, setups, setups[cid]
 
 
+def body3d_parts(setup):
+    """Every part of a setup's 3D body: its own, and its clothes' (body3d.wardrobe, wardrobe.js)."""
+    body = setup.get('body3d') or {}
+    yield from body.get('parts') or []
+    for item in (body.get('wardrobe') or {}).get('items') or []:
+        yield from item.get('parts') or []
+
+
 def publish_body3d_textures(storage, cid, artwork, report):
     """Move the pictures on a character's 3D body parts (setup.body3d, shapes3d.js) from IndexedDB into
     tex-<character id>-<hash>.png beside its other art, and point the parts at them; old ones are removed."""
     used, used_models = set(), set()
     for key, root, setup in body3d_setups(storage, cid):
         changed = False
-        for part in ((setup.get('body3d') or {}).get('parts') or []):
+        for part in body3d_parts(setup):
             # A made model (models3d.js): the whole .glb as mdl-<character id>-<hash>.glb.
             model = part.get('model') or {}
             if part.get('shape') == 'model' and model.get('kind') == 'bundled':
@@ -338,7 +346,7 @@ def warn_phone_only_art(storage, report):
     for cid in ids:
         for _, _, setup in body3d_setups(storage, cid):
             if any((p.get('texture') or {}).get('kind') == 'indexeddb' or (p.get('model') or {}).get('kind') == 'indexeddb'
-                   for p in ((setup.get('body3d') or {}).get('parts') or [])):
+                   for p in body3d_parts(setup)):
                 report['warnings'].append(f'{cid}: pictures or models on its 3D body are still phone-only. '
                                           'Export the character in Character Lab and bake that file too.')
 

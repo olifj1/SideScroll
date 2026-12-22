@@ -95,6 +95,19 @@ Publishing writes it as `mdl-<character id>-<hash>.glb`.
 really its right side, so a file's `upperArm.L` goes on `upperArm.R` and Character Lab labels bones by the real side.
 See `models3d.js`.)*
 
+## Clothes (Character Lab → 3D → Wardrobe)
+Each piece of clothing is its **own `.glb`**, imported into a row (hat, top, coat…). The body file holds only the body.
+
+- **Make it over the body, in the same scene, and export it without moving it.** The wardrobe lines it up from the body.
+- **Split it at the joints**, one object per bone it covers, named after the bone. The item's own name may come first:
+  `jumper_chest`, `jumper_upperArm.L`, `jumper_lowerArm.L`. A hat (or cap, hood, glasses) goes on the head and a scarf on the
+  neck by name; other names go on the nearest bone, which you can change when importing.
+- **The body:** give it a plain base layer (vest, leggings), with hair, hands and feet as separate objects, so clothes can
+  hide them by name. Keep those names when you export it again.
+- **Poke-through:** make clothes a little bigger than what is under them. *Hides these body parts* and *Goes over* remove
+  what is underneath.
+- **Colours:** a tint multiplies the item's own colours, so make it white or pale if it should come in several colours.
+
 ## Collision model (Asset Lab → 3D object → Collision)
 A second `.glb` beside the picture: floors, walls, steps and ramps as simple **convex** pieces (one object each, any name),
 in the **same position and units as the picture model** (the same origin). Asset Lab makes each piece into its

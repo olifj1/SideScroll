@@ -55,6 +55,8 @@
   `assets`. No new storage key.
 
 ## 12 December 2026 — 3D bodies (3D PR 1)
+- A 3D body's clothes (`body3d.wardrobe`, `wardrobe.js`) are part of the same setup: Save, Project Backup, character packages
+  (`body3dImageIds` walks everything under `body3d`) and publishing (`bake_project.py` `body3d_parts`) carry them and their models. No new key.
 - A two-legged character's setup may hold `body3d` (`shapes3d.js` format: enabled, widths, turn, shade, parts). It is part of
   the setup, so it is saved, exported (character packages: library entry / setup slices), backed up and published exactly like
   `holds`. No new storage key.
