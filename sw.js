@@ -39,6 +39,7 @@ const CORE_SHELL = [
   "./asset-paths.js",
   "./projects.js",
   "./wardrobe.js",
+  "./dressing-screen.js",
   "./shapes3d.js",
   "./shapes3d-gl.js",
   "./models3d.js",

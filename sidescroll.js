@@ -9893,6 +9893,15 @@ document.addEventListener('keydown',event=>{
     lastPlayerPositionSave = now; lastEditorPositionX = x;
     try { localStorage.setItem(EDITOR_POSITION_STORAGE_KEY, JSON.stringify({ x, facing:character.lastFacing })); } catch (_) {}
   }
+  // How high she stands above the path's ground, so she comes back on the floor she left (upstairs, not under it). Only in a
+  // world with 3D floors; in a jump it is the floor she left.
+  let lastStoodHeight = 0;
+  function savedStandingHeight() {
+    if (startSettle) return { y: startSettle.y }; // still being put on her floor
+    if (!collisionPieces()?.count()) return {};
+    if (!jumping) lastStoodHeight = Math.round(jumpOffset * 100) / 100;
+    return lastStoodHeight >= 0.3 ? { y: lastStoodHeight } : {};
+  }
   function savePlayerPosition(force = false) {
     if (!PLAYER_MODE && !PUZZLE_LAB_MODE && !Number.isFinite(WORLD_LAB_JUMP_X) && !playerSaveDeletionInProgress) saveEditorPosition(force);
     if (!PLAYER_MODE || playerSaveDeletionInProgress) return;
@@ -9900,7 +9909,7 @@ document.addEventListener('keydown',event=>{
     if (!force && now - lastPlayerPositionSave < 1200) return;
     lastPlayerPositionSave = now;
     try {
-      localStorage.setItem(PLAYER_POSITION_STORAGE_KEY, JSON.stringify({ x:character.x, facing:character.lastFacing, ...(walkLines?.saved() || {}), savedAt:Date.now() }));
+      localStorage.setItem(PLAYER_POSITION_STORAGE_KEY, JSON.stringify({ x:character.x, facing:character.lastFacing, ...(walkLines?.saved() || {}), ...savedStandingHeight(), savedAt:Date.now() }));
     } catch (_) {}
   }
 
@@ -19065,7 +19074,19 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       restRig: id => bipedRestRig(id),
       scene: scene3d
     });
+    dressing()?.restore(body3dGameInstance);
     return body3dGameInstance;
+  }
+  // The player's dressing screen (dressing-screen.js), opened by a story line's Open dressing action.
+  let dressingInstance = null;
+  function dressing() {
+    if (dressingInstance || !window.SideScrollDressing) return dressingInstance;
+    dressingInstance = window.SideScrollDressing.create({
+      bodies: () => body3dGameInstance, playerId: () => currentCharacterVariant, save: PLAYER_MODE,
+      geometry: id => { const rest = bipedRestRig(id); return Rig.geometry(Rig.restPose(rest), rest); },
+      now: () => performance.now(), sound: window.SideScrollDressing.sound
+    });
+    return dressingInstance;
   }
   let objects3dGameInstance = null;
   function objects3dGame() {
@@ -19172,7 +19193,9 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     if (!isQuadruped && body3dGame()?.has(currentCharacterVariant)) {
       const carrying = carriedObject || interactionState;
       const held3d = carrying ? [{ layer: 'hand', draw: z => { meshCarryZ = z; drawCarriedCrate(view, facing, pose); meshCarryZ = null; } }] : heldProps;
-      if (body3dGame().draw(currentCharacterVariant, 'player', view, pose, facing, { ...playerBody(), ...playerShadowGround(), yaw: walkLines && !editLocked() ? walkLines.yaw(facing) : 0, towardScale: walkLines && !editLocked() ? walkLines.towardScale() : 1 }, held3d) !== null) return;
+      const dressed = dressingInstance?.look(), own = playerBody();
+      if (dressed) own.scale *= dressed.scale;
+      if (body3dGame().draw(currentCharacterVariant, 'player', view, pose, facing, { ...own, ...playerShadowGround(), ...(dressed ? { toward: dressed.toward } : {}), yaw: walkLines && !editLocked() ? walkLines.yaw(facing) : 0, towardScale: walkLines && !editLocked() ? walkLines.towardScale() : 1 }, held3d) !== null) return;
     }
     if(local?.parts?.length){
       // Painter order, as with the original parts: body, carried object, near arm.
@@ -19292,7 +19315,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     if (on && logicHeldAt === null) logicHeldAt = now;
     else if (!on && logicHeldAt !== null) { logicHeldFor += Math.max(0, now - logicHeldAt); logicHeldAt = null; }
   }
-  const storyControlLocked = () => seqControlLocks.size > 0 || storyPaused() || !!inspectOpen;
+  const storyControlLocked = () => seqControlLocks.size > 0 || storyPaused() || !!inspectOpen || !!dressingInstance?.isOpen();
   function saveStoryProgress() { try { Seq?.saveProgress(seqProgress); } catch (_) {} }
   const seqLiveFor = key => { if (!seqLive.has(key)) seqLive.set(key, {}); return seqLive.get(key); };
   const seqSavedFor = key => (seqProgress.components[key] ||= {});
@@ -19531,7 +19554,10 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     return value;
   }
   // What the runtime asks of a placed sequence (logic-runtime.js → world).
-  function seqZoneHas(p, c, px = storyPlayerX(), r = colliderWorld().radius) { const s = seqZoneSpan(p, c); return px + r >= s.x0 && px - r <= s.x1; }
+  function seqZoneHas(p, c, px = storyPlayerX(), r = colliderWorld().radius) { const s = seqZoneSpan(p, c); return px + r >= s.x0 && px - r <= s.x1 && playerOnFloor(c.floor); }
+  // Where she stands, as an area's floor: her depth from the path and her height above its ground. A jump doesn't leave it.
+  const playerFloor = () => ({ z: Math.round((character.z - pathZ) * 100) / 100, y: Math.round((character.y - playSurfaceYAt(character.x)) * 100) / 100 });
+  function playerOnFloor(floor) { if (!floor) return true; const at = playerFloor(); return Math.abs(at.z - floor.z) <= 1.5 && at.y >= floor.y - 1 && at.y <= floor.y + 1.8; }
   function seqWorld(p, body = seqResolved.find(x => x.p.id === p.id)?.body) {
     const px = storyPlayerX(), r = colliderWorld().radius;
     return {
@@ -19812,6 +19838,12 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
         // Waits (even while control is taken) until the player presses Action.
         run.prompt = { label: step.label || 'Talk' };
         return Infinity;
+      case 'dress':
+        // The dressing screen: the event waits (its clock stops) until the player is done. Nothing to choose = carries on.
+        if (run.instant || !body3dGame() || !dressing()?.open({ rows: step.rows, onDone: () => answerSeqPrompt(run) })) return now;
+        setDriveAxis(0); keyLeft = false; keyRight = false;
+        run.prompt = { label: 'Done', dress: true };
+        return Infinity;
       case 'ask':
         // Ask for an item: waits like Wait for Action; Action opens the Items panel to offer one.
         run.prompt = { label: step.label || 'Offer', ask: step };
@@ -19874,13 +19906,14 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     }
     seqRuns = seqRuns.filter(run => !run.done);
     // The on-screen controls dim while a sequence holds control.
-    const locked = seqControlLocks.size > 0, prompting = !!seqPromptRun();
+    const locked = seqControlLocks.size > 0, prompting = seqRuns.some(run => run.prompt && !run.prompt.dress);
     if (locked !== seqControlShown) { seqControlShown = locked; document.body.classList.toggle('sidescroll-seq-control', locked); }
     if (prompting !== seqPromptShown) { seqPromptShown = prompting; document.body.classList.toggle('sidescroll-seq-prompt', prompting); }
     syncSeqSkip();
   }
   function seqEndRun(run, quiet = false) {
     run.done = true;
+    closeDressingFor(run);
     seqControlLocks.delete(run.id); // control always comes back when an event ends
     stopNarration(i => i.run === run.id);
     seqReleaseRun(run.id);          // and so do the camera, a fade and the letterbox
@@ -19926,7 +19959,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   function storyActionTrigger() {
     if (!Seq || editLocked() || storyPaused()) return null;
     const waiting = seqPromptRun();
-    if (waiting) return { label: waiting.prompt.label, fire: () => (waiting.prompt.ask ? openItems('offer', { run: waiting }) : answerSeqPrompt(waiting)) };
+    if (waiting) return { label: waiting.prompt.label, fire: () => (waiting.prompt.dress ? dressing()?.finish() : waiting.prompt.ask ? openItems('offer', { run: waiting }) : answerSeqPrompt(waiting)) };
     if (carriedObject || storyControlLocked()) return null;
     for (const { p, body } of seqResolved) {
       const l = LogicRuntime.actionLine(body.logic, seqLogicState(p.id), seqWorld(p, body));
@@ -19937,9 +19970,13 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   function fireStoryTrigger(trigger) { trigger?.fire?.(); }
   // An event waiting for Action (a Wait for Action step), if any.
   function seqPromptRun() { return seqRuns.find(run => run.prompt) || null; }
+  // A run let go of while the dressing screen is open for it (Skip, Reset, scrubbing) closes the screen.
+  function closeDressingFor(run) { if (run?.prompt?.dress) { run.prompt = null; dressingInstance?.close(); } }
   function answerSeqPrompt(run) {
+    closeDressingFor(run);
     run.prompt = null;
     run.active = run.active.filter(until => until !== Infinity);
+    if (run.background) run.background = run.background.filter(until => until !== Infinity);
   }
   // Seconds into a run's event (a timed event's clock, which stops while it waits for Action).
   function seqEventClock(run) {
@@ -20003,6 +20040,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   function seqStopSequence(placedId) {
     seqRuns = seqRuns.filter(run => {
       if (run.p.id !== placedId) return true;
+      closeDressingFor(run);
       seqControlLocks.delete(run.id); seqReleaseRun(run.id);
       return false;
     });
@@ -20070,6 +20108,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
   // Not while an event waits for an item: skipping must not get the player past a trade.
   const seqCanSkip = () => !!Seq && !editLocked() && !storyPaused() && seqSkippableRuns().length > 0 && !seqRuns.some(r => !r.done && r.prompt?.ask);
   function seqFinishRunNow(run, now) {
+    closeDressingFor(run);
     run.instant = true; run.prompt = null;
     stopNarration(i => i.run === run.id); // a skipped event's voice stops at once
     // Walks and one-off animations of the characters it uses land where they end.
@@ -20257,7 +20296,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     for (const { p } of seqResolved) seqResetSequence(p.id);
     seqProgress = { flags: {}, fired: {}, components: {}, taken: {}, numbers: {} };
     saveStoryProgress();
-    seqLive.clear(); seqRuns = []; seqEffects = []; seqPropFalls = []; seqLogic.clear(); seqControlLocks.clear(); stopNarration(() => true);
+    dressingInstance?.close(); seqLive.clear(); seqRuns = []; seqEffects = []; seqPropFalls = []; seqLogic.clear(); seqControlLocks.clear(); stopNarration(() => true);
     seqFinishedLines.length = 0;
     seqResetScreen();
     setWorldLook(null, 0);
@@ -20906,9 +20945,12 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     }).filter(Boolean),
     state: () => seqState,
     // Live preview of an edit (the editor saves through SideScrollSequences.save).
-    preview: next => { setSeqState(next); seqRuns = []; seqLive.clear(); seqControlLocks.clear(); stopNarration(() => true); for (const st of seqLogic.values()) st.started = false; seqResetScreen(); if (seqProgress.running) { delete seqProgress.running; saveStoryProgress(); } },
+    preview: next => { setSeqState(next); dressingInstance?.close(); seqRuns = []; seqLive.clear(); seqControlLocks.clear(); stopNarration(() => true); for (const st of seqLogic.values()) st.started = false; seqResetScreen(); if (seqProgress.running) { delete seqProgress.running; saveStoryProgress(); } },
     select: (placed, component) => { seqSelected = { placed: placed || null, component: component || null }; },
     active: () => !!(editMode && editorScope === 'story'),
+    // The player's wardrobe rows (Open dressing), and where she stands (a dressing spot, an area on one floor).
+    dressRows: () => (body3dGame()?.bodyOf(currentCharacterVariant)?.wardrobe?.rows || []).map(r => ({ id: r.id, name: r.name })),
+    playerSpot: () => ({ x: Math.round(character.x * 100) / 100, floor: playerFloor() }),
     viewX: () => camera.x,
     playerX: () => character.x,
     playerY: () => character.y,
@@ -22153,6 +22195,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     // A fresh start: the bag is emptied too (items whose origin was lost — a held thing put down and
     // picked up before 29 Nov, or one handed back by a sequence's Reset — would otherwise stay).
     restoreInventory(null, { persist: true });
+    dressing()?.clear(); // back in the starting outfit
     syncCollectedObjects();
     syncInventoryAvailable();
   }  syncInventoryAvailable();
@@ -22912,6 +22955,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     // X/Y offsets pan the framing while preserving the normal camera tilt. Z
     // moves only the eye, acting as a local distance/zoom adjustment.
     const target = [viewCameraX, camera.targetY + cameraNodeCurrentOffset.y + shot.dy + shot.dt + (free ? free.dy : 0) + (lineCam ? lineCam.dy : 0), camera.targetZ + (lineCam ? lineCam.dz : 0)];
+    if (dressingInstance) dressingInstance.frame(eye, target, { projection, body: playerBody(), top: bipedRestRig(currentCharacterVariant)?.joints?.headTop?.y || 1.3 });
     const view = mat4LookAt(eye, target, [0, 1, 0]);
     currentViewMatrix = view;
 
@@ -23501,6 +23545,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     try { localStorage.removeItem(PLAYER_POSITION_STORAGE_KEY); } catch (_) {}
     try { localStorage.removeItem(PLAYER_PUZZLE_STATE_STORAGE_KEY); } catch (_) {}
     try { localStorage.removeItem(PLAYER_INVENTORY_STORAGE_KEY); } catch (_) {}
+    if (window.SideScrollDressing) try { localStorage.removeItem(window.SideScrollDressing.KEY); } catch (_) {} // and so are her clothes
     // Things picked up, worn, held or put down are part of the save too (they were left out, so picked-up items never came back).
     try { localStorage.removeItem(COLLECTED_STORAGE_KEY); } catch (_) {}
     try { if (Seq) localStorage.removeItem(Seq.PROGRESS_KEY); } catch (_) {}

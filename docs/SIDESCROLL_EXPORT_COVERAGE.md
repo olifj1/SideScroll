@@ -54,6 +54,14 @@
   writes `tex-…` files (`publish_body3d_textures`), removes that character's older unused ones and lists them in a project's
   `assets`. No new storage key.
 
+## 22 December 2026 — dressing screen
+- New progress key `sidescroll.player.outfit.v1` (`{characters: {id: {row: {item, colour} | null}}}`, per project): the clothes
+  chosen on the dressing screen, only the rows she touched. Written only by the dressing screen in play mode; in Project Backup;
+  never published; cleared by Delete save.
+- A sequence's area (`zone` component in `sidescroll.story.sequences.v1`) may hold `floor {z, y}` (m from the path / above its
+  ground): it then counts the player on that floor only. A line's `do` may hold `{type 'dress', rows?}`. Same key, Story area.
+- `sidescroll.player.position.v1` may hold `y` (the height of the raised 3D floor she stands on above the ground).
+
 ## 12 December 2026 — 3D bodies (3D PR 1)
 - A 3D body's clothes (`body3d.wardrobe`, `wardrobe.js`) are part of the same setup: Save, Project Backup, character packages
   (`body3dImageIds` walks everything under `body3d`) and publishing (`bake_project.py` `body3d_parts`) carry them and their models. No new key.

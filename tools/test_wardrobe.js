@@ -93,6 +93,12 @@ ok(W.fixedIn(['hair_bob_head']).join() === 'false' && W.fixedIn(['hair_tied_hair
   ok(!names(on).some(n => /scalp|tail|tip/.test(n)) && names(W.dress(b, {})).includes('tail'), 'a hat hides the ponytail too, and it comes back');
   ok(on.parts.find(p => p.name === 'fabric').colour === '#ff0000' && on.parts.find(p => p.name === 'fitted').colour === '#ffffff', 'the hat is tinted, its hair is not');
 }
+{ // the player's dressing screen: ‹ › by item, colours apart
+  const liked = {}; let o = { hat: { item: 'wi-beanie', colour: 1 } }; liked['wi-beanie'] = 1;
+  const go = d => { const v = W.stepItem(cw, o, 'hat', d, liked); o = { hat: v }; return v ? v.item + v.colour : '-'; };
+  ok([go(1), go(1), go(1)].join() === 'wi-straw0,-,wi-beanie1', 'items in turn, and the beanie comes back in the colour she liked');
+  ok(W.stepItem(cw, {}, 'top', 1).item === 'wi-jumper', 'a row that cannot be empty never empties');
+}
 for (const r of W.ROWS) ok(W.standIn(r.id, plain, geometry).length > 0, `stand-in ${r.id}`);
 console.log(`${fail ? '✗' : '✓'} wardrobe: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

@@ -282,6 +282,13 @@
         : help('No mechanisms yet (Mechanisms below the rules).'),
         segmented([['open', 'Open'], ['close', 'Close'], ['toggle', 'Open ⇄ close'], ['set', 'To…'], ['lock', 'Lock'], ['unlock', 'Unlock']], a.to || 'open', v => set(act => { act.to = v; if (v === 'set' && act.n === undefined) act.n = 50; }), !editing),
         a.to === 'set' ? numberField(a.n ?? 50, n => set(act => { act.n = n; }), { min: 0, max: 100, step: 5, disabled: !editing, label: 'How open', unit: '% open' }) : null);
+    } else if (a.type === 'dress') {
+      // Which wardrobe rows the player may change here (none ticked = all of them).
+      const rows = ctx.dressRows || [], on = a.rows || [];
+      fields.push(rows.length ? el('div', { class: 'pzl-chips' }, el('button', { type: 'button', class: on.length ? '' : 'active', 'aria-pressed': String(!on.length), disabled: !editing, onclick: () => set(act => { delete act.rows; }) }, `${on.length ? '' : '✓ '}Everything`),
+        ...rows.map(r => el('button', { type: 'button', class: on.includes(r.id) ? 'active' : '', 'aria-pressed': String(on.includes(r.id)), disabled: !editing,
+          onclick: () => set(act => { const list = act.rows ||= [], i = list.indexOf(r.id); if (i >= 0) list.splice(i, 1); else list.push(r.id); if (!list.length) delete act.rows; }) }, `${on.includes(r.id) ? '✓ ' : ''}${r.name}`)))
+        : help('The player’s character has no wardrobe yet (Character Lab → 3D → Wardrobe).'));
     } else if (a.type === 'count') {
       const counters = ctx.counters || [];
       fields.push(counters.length ? select_([['', 'Choose a counter…'], ...counters.map(c => [c.id, `# ${c.name}`])], a.counter, v => set(act => { if (v) act.counter = v; else delete act.counter; }), !editing)

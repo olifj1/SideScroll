@@ -229,6 +229,7 @@
     // puzzle's marker, or (no dx) just ahead of the player. One per puzzle at a time.
     place: { label: 'Put an item on the ground', icon: '✦', step: '', pieces: ['puzzle'] },
     count: { label: 'Change a counter', icon: '#', step: 'count', pieces: BOTH },
+    dress: { label: 'Open dressing (change clothes)', icon: '👕', step: 'dress', pieces: ['sequence'] },
     mech:  { label: 'Move a mechanism', icon: '⟳', step: '', pieces: ['puzzle'] },
     solve: { label: 'The puzzle is solved', icon: '★', step: '', pieces: ['puzzle'] }
   });
@@ -256,6 +257,11 @@
       }
       case 'count': return { type: 'count', ...(typeof raw.counter === 'string' && VALUE_REF.counter.test(raw.counter) ? { counter: raw.counter } : {}),
         op: raw.op === 'set' ? 'set' : 'add', n: cleanNumber(raw.n ?? 1) };
+      // The wardrobe rows to offer (wardrobe.js row ids; none = every row with a choice).
+      case 'dress': {
+        const rows = [...new Set((Array.isArray(raw.rows) ? raw.rows : []).filter(r => /^[a-z][a-z0-9-]{0,30}$/.test(String(r))))].slice(0, 12);
+        return { type: 'dress', ...(rows.length ? { rows } : {}) };
+      }
       default: return { type: 'solve' };
     }
   }
@@ -278,6 +284,7 @@
       case 'swap': return a.object && a.asset ? { type: 'object', actor: `do:${a.object}`, action: 'swap', asset: a.asset } : null;
       case 'give': return a.item ? { type: 'item', item: a.item, give: true, count: 1 } : null;
       case 'count': return a.counter ? { type: 'count', actor: `do:${a.counter}`, op: a.op, n: a.n } : null;
+      case 'dress': return { type: 'dress', rows: a.rows || [] };
       default: return null;
     }
   }
@@ -301,6 +308,7 @@
         if (a.op === 'set') return [{ text: 'set ' }, c, { text: ` to ${a.n}` }];
         return a.n < 0 ? [{ text: `take ${-a.n} from ` }, c] : [{ text: `add ${a.n} to ` }, c];
       }
+      case 'dress': return [{ text: 'open dressing' }, ...(a.rows?.length ? [{ text: ` (${a.rows.map(r => call(names.dressRow, r) || r).join(', ')})` }] : [])];
       default: return [{ text: 'the puzzle is solved' }];
     }
   }

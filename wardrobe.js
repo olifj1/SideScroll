@@ -109,6 +109,15 @@
     return { ...now, [rowId]: opts[(at + (dir < 0 ? -1 : 1) + opts.length) % opts.length] };
   }
 
+  // ‹ › by item (the player's dressing screen, where colours are swatches). liked: {item id: colour index last worn}.
+  function stepItem(w, worn, rowId, dir, liked = {}) {
+    const now = resolve(w, worn)[rowId], row = w.rows.find(r => r.id === rowId), items = w.items.filter(i => i.row === rowId);
+    const list = !row || row.none || !items.length ? [null, ...items] : items;
+    const at = Math.max(0, list.findIndex(i => (i?.id || null) === (now?.item || null)));
+    const next = list[(at + (dir < 0 ? -1 : 1) + list.length) % list.length];
+    return next ? { item: next.id, colour: next.id === now?.item ? now.colour : colourIndex(next, liked[next.id] ?? (w.start?.[rowId]?.item === next.id ? w.start[rowId].colour : 0)) } : null;
+  }
+
   // ---- Drawing -----------------------------------------------------------------------------------------------
   function tint(a, b) {
     if (b === '#ffffff') return a;
@@ -275,7 +284,7 @@
     return out;
   }
 
-  const api = Object.freeze({ MAX, ROWS, newId, starter, clean, options, same, resolve, step, tint, dress, preload, guess, fixedIn, overFor, fit, refit, standIn });
+  const api = Object.freeze({ MAX, ROWS, newId, starter, clean, options, same, resolve, step, stepItem, tint, dress, preload, guess, fixedIn, overFor, fit, refit, standIn });
   root.SideScrollWardrobe = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();
