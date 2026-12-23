@@ -29,6 +29,7 @@
     attribute vec3 aColor;
     uniform mat4 uModel, uView, uProjection;
     uniform float uVcLinear;
+    uniform vec2 uBack;     // x: a world depth, y: how much of the depth behind it is kept (1 = all)
     uniform vec4 uMap;      // wrap: scale, offset x, offset y, unused
     uniform vec4 uFront;    // front: 1 = on, min y, max y, half z
     varying vec2 vUV;
@@ -55,6 +56,12 @@
       vWorld = worldPos.xyz;
       vDepth = max(0.0, -viewPos.z);
       gl_Position = uProjection * viewPos;
+      // A body among upright pictures (style.back): what is behind its middle only just goes behind it, so furniture or a
+      // wall close behind never cuts through the back of its hair. Its place on screen and its own order stay the same.
+      if (uBack.y < 1.0 && worldPos.z < uBack.x) {
+        vec4 near = uProjection * (uView * vec4(worldPos.xy, uBack.x + (worldPos.z - uBack.x) * uBack.y, 1.0));
+        gl_Position.z = near.z / near.w * gl_Position.w;
+      }
     }`;
   const FRAG = `
     precision mediump float;
@@ -170,7 +177,7 @@
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
     const U = {};
     const uintIndices = gl.getExtension('OES_element_index_uint');
-    for (const name of ['uModel', 'uView', 'uProjection', 'uMap', 'uFront', 'uTexture', 'uHasTexture', 'uTexMul', 'uCut', 'uBlend', 'uVcLinear', 'uColour', 'uTint', 'uLight', 'uFogColor',
+    for (const name of ['uModel', 'uView', 'uProjection', 'uMap', 'uFront', 'uTexture', 'uHasTexture', 'uTexMul', 'uCut', 'uBlend', 'uBack', 'uVcLinear', 'uColour', 'uTint', 'uLight', 'uFogColor',
       'uHighlightColor', 'uPointPos', 'uPointCol', 'uPointCount', 'uFogNear', 'uFogFar', 'uFogAmount', 'uFogCurve', 'uOpacity', 'uHighlight', 'uShade', 'uLit', 'uSunDir', 'uSunCol', 'uLightMap', 'uHasLM', 'uLMStrength', ...(opts.extraUniforms || [])]) {
       U[name] = gl.getUniformLocation(program, name);
     }
@@ -277,6 +284,7 @@
       gl.uniform1f(U.uHighlight, style.highlight || 0);
       gl.uniform1f(U.uOpacity, style.opacity ?? 1);
       gl.uniform1f(U.uShade, style.shade || 0);
+      gl.uniform2f(U.uBack, style.back ? style.back.z : 0, style.back ? style.back.keep : 1);
       const sun = style.lit; // {dir[3], col[3]}: Light Lab's sun and normal-shaded lights (the game never sets it)
       gl.uniform1f(U.uLit, sun ? 1 : 0);
       gl.uniform3f(U.uSunDir, sun ? sun.dir[0] : 0, sun ? sun.dir[1] : 1, sun ? sun.dir[2] : 0);

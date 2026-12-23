@@ -5,6 +5,7 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 
 ## Unreleased
 
+- **Fix: scenery close behind a 3D character cut through its hair** (the back of the bob vanished in front of the wardrobe). What is behind the middle of a 3D body now only just goes behind it, whatever its real depth. Scenes with a 3D character get a finer (24-bit) depth buffer for this; Woodland's is unchanged.
 - Dressing screen: she stays the same size when clothes are swapped (the small grow / shrink bounce is gone).
 - **Dressing screen (wardrobe stage 2).** A new story action, *Open dressing (change clothes)*: she turns to face the player, the camera moves in, and each row of her wardrobe has a picture, big ‹ › arrows, and its colours to tap; 🎲 picks at random, ✓ finishes. **Story → + Dressing spot here** makes one in a tap: an area on the floor she is standing on, with a *Get dressed* button. The rest of the line waits for ✓. What she wears is remembered (`sidescroll.player.outfit.v1`), except while testing in the editor, and Delete save puts her back in the starting outfit. New `dressing-screen.js`.
 - **Story areas can count one floor only** (area → *Counts the player*): an area in an upstairs room no longer reacts to her passing underneath.

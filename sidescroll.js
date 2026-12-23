@@ -1086,9 +1086,11 @@
   const sceneDepthBuffer = gl.createRenderbuffer();
   let sceneTargetWidth = 0;
   let sceneTargetHeight = 0;
+  // Once a 3D body has been drawn the scene gets a finer depth buffer (body3d-game.js fineDepth); without one it is as before.
+  let fineDepthWanted = false, fineDepthTried = false, fineDepth = false;
 
   function resizeSceneTarget(width, height) {
-    if (sceneTargetWidth === width && sceneTargetHeight === height) return;
+    if (sceneTargetWidth === width && sceneTargetHeight === height && fineDepthTried === fineDepthWanted) return;
     sceneTargetWidth = width;
     sceneTargetHeight = height;
 
@@ -1105,6 +1107,8 @@
     gl.bindFramebuffer(gl.FRAMEBUFFER, sceneFramebuffer);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, sceneColorTexture, 0);
     gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, sceneDepthBuffer);
+    fineDepthTried = fineDepthWanted;
+    if (fineDepthWanted) fineDepth = window.SideScrollBody3DGame.fineDepth(gl, sceneDepthBuffer, width, height);
 
     const status = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
     if (status !== gl.FRAMEBUFFER_COMPLETE) {
@@ -10952,7 +10956,7 @@ document.addEventListener('keydown',event=>{
       gl.viewport(0, 0, w, h);
       resizeSceneTarget(w, h);
       projection = mat4Perspective((31 * Math.PI) / 180, w / h, 0.1, 180);
-    }
+    } else if (fineDepthTried !== fineDepthWanted) resizeSceneTarget(w, h);
     if (editorOverlay && editorOverlayCtx) {
       const ow = Math.max(1, Math.round(editorOverlay.clientWidth * dpr));
       const oh = Math.max(1, Math.round(editorOverlay.clientHeight * dpr));
@@ -19072,7 +19076,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       gl, rig: Rig, zBias: CHARACTER_GAMEPLAY_Z_BIAS,
       setupOf: id => GameCharacters?.find?.(id)?.setup || savedCharacterSetups()?.[id] || null,
       restRig: id => bipedRestRig(id),
-      scene: scene3d
+      scene: scene3d, fineDepth: () => { fineDepthWanted = true; return fineDepth; }
     });
     dressing()?.restore(body3dGameInstance);
     return body3dGameInstance;
@@ -20536,8 +20540,8 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     if (!charFx) {
       charFx = { fb:gl.createFramebuffer(), tex:gl.createTexture(), depth:gl.createRenderbuffer(), w:0, h:0, renderer:Effects.createDissolveRenderer(gl) };
     }
-    if (charFx.w !== w || charFx.h !== h) {
-      charFx.w = w; charFx.h = h;
+    if (charFx.w !== w || charFx.h !== h || charFx.fine !== fineDepth) {
+      charFx.w = w; charFx.h = h; charFx.fine = fineDepth;
       gl.bindTexture(gl.TEXTURE_2D, charFx.tex);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
@@ -20549,6 +20553,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       gl.bindFramebuffer(gl.FRAMEBUFFER, charFx.fb);
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, charFx.tex, 0);
       gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, charFx.depth);
+      if (fineDepth) window.SideScrollBody3DGame.fineDepth(gl, charFx.depth, w, h);
     }
     return charFx;
   }
