@@ -1,10 +1,10 @@
-/* line-gaps.js — finds walking lines that no longer meet, and joins them again (window.SideScrollLineGaps; pure, tools/test_line_gaps.js).
+/* line-gaps.js — finds walking lines that no longer meet (it only reports them) (window.SideScrollLineGaps; pure, tools/test_line_gaps.js).
  * An object's own lines (a house's stairs) move with the object; the world's lines stay. Move the house in depth and the world line
  * that led away from it is left at the old depth, where a pad (LAYER_MATCH) can't catch her any more.
  * find(data, placed) → [{line (world line id), end 'from'|'to', asset, copy, own (the object's line), z (where that end is), to (where
  *   the object's line end is), gap}]: world line ends away from the main path that meet nothing, with an unmet object line end on
  *   the same floor close by. data = sidescroll.walking-lines.v1 (cleaned), placed = [{id, asset, x, z}].
- * move(line, end, z): puts that end at depth z; the points between keep the line's shape (their depths scale with it). */
+ */
 (function (root) {
   'use strict';
   const MATCH = 0.6, FLOOR = 1, NEAR_X = 15, MAX_GAP = 4; // MATCH = LAYER_MATCH in walking-lines-game.js
@@ -26,17 +26,7 @@
     }
     return out;
   }
-  function move(line, end, z) {
-    const fixed = n(line[end === 'to' ? 'from' : 'to'].z), was = n(line[end].z), r = v => Math.round(v * 1000) / 1000;
-    const k = Math.abs(was - fixed) > 0.01 ? (z - fixed) / (was - fixed) : null;
-    for (const p of [line.from, ...(line.via || []), line.to]) {
-      if (k !== null && p !== line[end]) p.z = r(fixed + (n(p.z) - fixed) * k);
-      if (k !== null && p.hz) p.hz = r(p.hz * k);
-    }
-    line[end].z = r(z);
-    return line;
-  }
-  const api = Object.freeze({ find, move, MATCH });
+  const api = Object.freeze({ find, MATCH });
   root.SideScrollLineGaps = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
