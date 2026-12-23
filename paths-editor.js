@@ -15,6 +15,7 @@
   const W = window.SideScrollWalkingLines;
   const outline = l => W.outline(l);
 
+  const Gaps = window.SideScrollLineGaps;
   let data = { lines: [], pads: [] };
   const view = { page: 'list', id: null, owner: '', pt: 0, handle: false }; // owner '' = the world's own lines; else an asset name (object lines, coordinates from each copy's floor point)
   let tapping = null; // {label, done(x)} while "Set by tap" waits for a tap on the scene
@@ -105,6 +106,53 @@
     }, tapping && tapping.label === label ? 'active' : '');
   }
 
+  // ---- lines that no longer meet (line-gaps.js): an object with its own lines was moved in depth, the world's lines were not ----
+  const gapsNow = () => { load(); return Gaps ? Gaps.find(data, host.placed()) : []; };
+  const gapName = g => { const l = data.lines.find(q => q.id === g.line); return l.name || `Line ${data.lines.indexOf(l) + 1}`; };
+  function joinGap(g) {
+    const l = data.lines.find(q => q.id === g.line);
+    if (!l) return;
+    Gaps.move(l, g.end, g.to);
+    for (const p of [l.from, ...(l.via || []), l.to]) { const y = host.surfaceY(p.x, p.z, host.groundY(p.x) + (p.y || 0)); if (y !== null && !l.route) p.y = r3(y - host.groundY(p.x)); }
+    const start = host.shiftStart(g.z, g.to);
+    save();
+    notice(`${gapName(g)} joined again${start ? ' · Player Start moved with it' : ''}`, 3000);
+  }
+  // A line of text over the scene for a few seconds (the status line is rewritten every frame while editing).
+  let noticeEl = null, noticeTimer = 0;
+  function notice(message, ms, tap = null) {
+    noticeEl?.remove(); clearTimeout(noticeTimer);
+    const gone = () => { noticeEl?.remove(); noticeEl = null; };
+    noticeEl = el('button', { type: 'button', 'data-paths-notice': true, onclick: e => { e.stopPropagation(); gone(); tap?.(); },
+      style: 'position:fixed;right:max(16px,env(safe-area-inset-right));top:72px;z-index:1013;max-width:min(360px,46vw);padding:10px 14px;border-radius:12px;border:1px solid rgba(255,214,120,.7);background:rgba(20,24,44,.94);color:#ffe9b0;font:600 13px/1.35 system-ui;text-align:left' }, message);
+    document.body.append(noticeEl);
+    noticeTimer = setTimeout(gone, ms);
+  }
+  // The list is drawn again when a gap appears or goes while the tab is open (looked at twice a second, from draw).
+  let gapSig = '', gapLook = 0;
+  const sigOf = gaps => gaps.map(g => `${g.line}:${g.end}:${r2(g.to)}`).join('|');
+  function watchGaps() {
+    const now = performance.now();
+    if (now - gapLook < 500 || view.page !== 'list' || root.contains(document.activeElement)) return;
+    gapLook = now;
+    if (sigOf(gapsNow()) !== gapSig) render();
+  }
+  function gapCards() {
+    const gaps = gapsNow(); gapSig = sigOf(gaps);
+    return gaps.map(g => el('div', { class: 'sidescroll-story-group', 'data-line-gap': g.line },
+      el('strong', { text: `⚠ ${gapName(g)} doesn’t meet ${host.assetName(g.asset)}` }),
+      row(btn('Join them again', () => joinGap(g), 'primary')),
+      help(`${host.assetName(g.asset)} was moved, but this line stayed ${r2(Math.abs(g.gap))} m ${g.gap > 0 ? 'behind' : 'in front'}, so she walks past it. Joining moves this line’s ${g.end === 'to' ? 'end' : 'start'} to match (depth ${r2(g.z)} → ${r2(g.to)}), and the Player Start with it.`)));
+  }
+  // Called after an object with its own lines is moved: says so when that broke a join.
+  let noteTimer = 0;
+  function objectMoved(asset) {
+    load();
+    if (!data.objects?.[asset]) return;
+    clearTimeout(noteTimer);
+    noteTimer = setTimeout(() => { const g = gapsNow().find(q => q.asset === asset); if (g && !host.active()) notice(`⚠ ${gapName(g)} no longer meets ${host.assetName(asset)}. Tap to fix it in Paths`, 7000, () => document.getElementById('sidescroll-scope-paths')?.click()); }, 60);
+  }
+
   // ---- pages ------------------------------------------------------------------------------
   function listPage() {
     const px = toEdit(host.playerX());
@@ -114,7 +162,7 @@
     const sel = el('select', {}, el('option', { value: '', text: 'The world (the flat path)', selected: !view.owner }),
       ...[...known].map(([k, label]) => el('option', { value: k, text: `${label}${data.objects?.[k] ? ' ●' : ''}`, selected: k === view.owner })));
     sel.addEventListener('change', () => { view.owner = sel.value; render(); });
-    const out = [field('Lines belong to', sel), view.owner ? help('Object lines are set up once and appear on every copy of this object: x and depth are from the copy\'s floor point, height is above it. Stand near a copy to edit; 3D objects only.') : null, help('Lines take her between layers (depths): a path to a door, stairs, a road into the scene. She stays at the depth of the end she steps off. Pads are the places where Action walks her onto a line; a pad works on the layer of the line end it leads from.')];
+    const out = [...gapCards(), field('Lines belong to', sel), view.owner ? help('Object lines are set up once and appear on every copy of this object: x and depth are from the copy\'s floor point, height is above it. Stand near a copy to edit; 3D objects only.') : null, help('Lines take her between layers (depths): a path to a door, stairs, a road into the scene. She stays at the depth of the end she steps off. Pads are the places where Action walks her onto a line; a pad works on the layer of the line end it leads from.')];
     out.push(row(el('h4', { text: 'Lines' }), btn('+ Line here', () => {
       const l = { id: newId('wl'), name: '', label: '', from: { x: r2(px), y: 0, z: 0 }, to: { x: r2(px + 4), y: 0, z: -3 }, camera: 'fixed', auto: false, exitFrom: false, exitTo: false };
       snap(l.from, host.playerY()); snap(l.to, host.playerY());
@@ -299,6 +347,7 @@
   function draw(ctx) {
     if (!host.active()) return;
     load();
+    watchGaps();
     ctx.save();
     ctx.font = '800 10px -apple-system, BlinkMacSystemFont, sans-serif';
     const tag = (txt, x, y, colour) => {
@@ -366,6 +415,6 @@
     if (tapping) tag('Tap where it goes', ctx.canvas.width / 2 / (window.devicePixelRatio || 1), 40, '#ffd166');
     ctx.restore();
   }
-  window.SideScrollPathsEditor = Object.freeze({ draw, padTarget });
+  window.SideScrollPathsEditor = Object.freeze({ draw, padTarget, objectMoved });
   render();
 })();
