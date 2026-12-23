@@ -20938,19 +20938,9 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     syncPad: () => syncMovePad(),
     project: (x, y, z) => projectWorldPoint(x, y, z),
     reload: () => walkLines?.reload(),
-    // For joining lines that no longer meet (line-gaps.js).
+    // For warning about lines that no longer meet (line-gaps.js).
     placed: () => allSceneObjects().filter(o => o && !o.deleted && o.assetName && Number.isFinite(o.x)).map(o => ({ id: String(o.id ?? `${o.assetName}@${o.x}`), asset: o.assetName, x: o.x, z: Number.isFinite(o.z) ? o.z : 0 })),
-    assetName: name => assetDisplayName(name),
-    shiftStart: (z, to) => { // the Player Start, when it stood at depth z: moved to the line's new depth (its floor height kept)
-      const node = playerStartNode();
-      if (!node || Math.abs((Number(node.z) || 0) - z) > window.SideScrollLineGaps.MATCH) return false;
-      const floor = objectFloorWorldY(node);
-      node.z = to; node.layer = classifyLayer(node.z);
-      setObjectFloorWorldY(node, floor);
-      if (Number.isFinite(node.playerStart?.cam)) node.playerStart = window.SideScrollPlayerStart.clean({ ...node.playerStart, cam: node.playerStart.cam + to - z });
-      moveObjectToCorrectCollection(node); sortSceneCollections(); recordObjectEdit(node);
-      return true;
-    }
+    assetName: name => assetDisplayName(name)
   });
   window.SideScrollSequenceHost = Object.freeze({
     frameShot: seqFrameShot,

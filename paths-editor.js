@@ -113,18 +113,9 @@
     }, tapping && tapping.label === label ? 'active' : '');
   }
 
-  // ---- lines that no longer meet (line-gaps.js): an object with its own lines was moved in depth, the world's lines were not ----
+  // ---- lines that no longer meet (line-gaps.js): an object with its own lines was moved in depth, the world's lines were not. Said, never changed ----
   const gapsNow = () => { load(); return Gaps ? Gaps.find(data, host.placed()) : []; };
   const gapName = g => { const l = data.lines.find(q => q.id === g.line); return l.name || `Line ${data.lines.indexOf(l) + 1}`; };
-  function joinGap(g) {
-    const l = data.lines.find(q => q.id === g.line);
-    if (!l) return;
-    Gaps.move(l, g.end, g.to);
-    for (const p of [l.from, ...(l.via || []), l.to]) { const y = host.surfaceY(p.x, p.z, host.groundY(p.x) + (p.y || 0)); if (y !== null && !l.route) p.y = r3(y - host.groundY(p.x)); }
-    const start = host.shiftStart(g.z, g.to);
-    save();
-    notice(`${gapName(g)} joined again${start ? ' · Player Start moved with it' : ''}`, 3000);
-  }
   // A line of text over the scene for a few seconds (the status line is rewritten every frame while editing).
   let noticeEl = null, noticeTimer = 0;
   function notice(message, ms, tap = null) {
@@ -148,8 +139,7 @@
     const gaps = gapsNow(); gapSig = sigOf(gaps);
     return gaps.map(g => el('div', { class: 'sidescroll-story-group', 'data-line-gap': g.line },
       el('strong', { text: `⚠ ${gapName(g)} doesn’t meet ${host.assetName(g.asset)}` }),
-      row(btn('Join them again', () => joinGap(g), 'primary')),
-      help(`${host.assetName(g.asset)} was moved, but this line stayed ${r2(Math.abs(g.gap))} m ${g.gap > 0 ? 'behind' : 'in front'}, so she walks past it. Joining moves this line’s ${g.end === 'to' ? 'end' : 'start'} to match (depth ${r2(g.z)} → ${r2(g.to)}), and the Player Start with it.`)));
+      help(`This line’s ${g.end === 'to' ? 'end' : 'start'} is at depth ${r2(g.z)}, and ${host.assetName(g.asset)}’s line is at ${r2(g.to)}, so she walks past it. Move ${host.assetName(g.asset)} back, or set this line’s ${g.end === 'to' ? 'End' : 'Start'} depth to ${r2(g.to)}.`)));
   }
   // Called after an object with its own lines is moved: says so when that broke a join.
   let noteTimer = 0;
@@ -157,7 +147,7 @@
     load();
     if (!data.objects?.[asset]) return;
     clearTimeout(noteTimer);
-    noteTimer = setTimeout(() => { const g = gapsNow().find(q => q.asset === asset); if (g && !host.active()) notice(`⚠ ${gapName(g)} no longer meets ${host.assetName(asset)}. Tap to fix it in Paths`, 7000, () => document.getElementById('sidescroll-scope-paths')?.click()); }, 60);
+    noteTimer = setTimeout(() => { const g = gapsNow().find(q => q.asset === asset); if (g && !host.active()) notice(`⚠ ${gapName(g)} no longer meets ${host.assetName(asset)}. Tap to see it in Paths`, 7000, () => document.getElementById('sidescroll-scope-paths')?.click()); }, 60);
   }
 
   // ---- pages ------------------------------------------------------------------------------
@@ -273,7 +263,7 @@
       row(field('Across x', signed(p.x + o.x, 0.5, v => set('x', r3(v - o.x)))), field('Depth z', signed((p.z || 0) + o.z, 0.5, v => set('z', r3(v - o.z))))),
       l.route ? row(field('Height y', num(p.y || 0, 0.25, v => set('y', v))), btn('Drop this point to the floor', () => { snap(p); save(); }), btn('Drop all', () => { snapLine(l); save(); })) : null,
       l.route ? help('A route keeps the heights you set (they only draw the path and measure its length); she always stands on the floor under her. Drop points to the floor to lay it over stairs or a ramp.') : help(ground.y === null ? `No ground under ${name.toLowerCase()}: she would fall here.` : `Height: on what she stands on there (${r2(p.y || 0)} m above the path).`),
-      row(field('Handle x', num(p.hx || 0, 0.25, v => set('hx', v))), field('z', num(p.hz || 0, 0.25, v => set('hz', v)))),
+      row(field('Handle x', signed(p.hx || 0, 0.25, v => set('hx', v))), field('z', signed(p.hz || 0, 0.25, v => set('hz', v)))),
       row(btn('Smooth handle', () => { smoothHandle(l, view.pt); save(); }), btn('Straighten', () => { delete p.hx; delete p.hy; delete p.hz; save(); })),
       row(tapButton(`Set ${name.toLowerCase()} by tap`, x => { p.x = r2(toEdit(x)); snap(p); save(); }), btn('Here', () => { p.x = r2(toEdit(host.playerX())); snap(p, host.playerY()); save(); })));
   }
