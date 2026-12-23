@@ -6,7 +6,8 @@
  *   gl,
  *   scene(view) → {view, projection, fogColor, fogNear, fogFar, fogAmount, fogCurve, light, pointPos, pointCol, pointCount},
  *   setupOf(id) → the character's setup (library entry's, or the original characters' saved one),
- *   restRig(id) → its rest rig (as GameHubWalkRig.geometry wants), rig → GameHubWalkRig, zBias → number
+ *   restRig(id) → its rest rig (as GameHubWalkRig.geometry wants), rig → GameHubWalkRig, zBias → number,
+ *   fineDepth() → true once the scene has 24-bit depth (asked for by the first body drawn): then nothing close behind cuts into it
  * }
  * body.ground (world y of the floor under it) and body.lift (how far it is above that floor, e.g. mid-jump) place its
  * ground shadow (shadow3d.js); without ground no shadow is drawn.
@@ -15,6 +16,24 @@
   'use strict';
   const S = window.SideScrollShapes3D, GL = window.SideScrollShapes3DGL;
   if (!S || !GL) return;
+
+  // Gives the bound framebuffer 24-bit depth in place of its 16-bit (about 1 cm a step at the player's distance, too coarse for
+  // BACK_KEEP). Returns whether it has it; if not, the 16-bit one is put back.
+  function fineDepth(gl, buffer, w, h) {
+    const attach = (format, off, on) => {
+      gl.bindRenderbuffer(gl.RENDERBUFFER, buffer);
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, off, gl.RENDERBUFFER, null);
+      gl.renderbufferStorage(gl.RENDERBUFFER, format, w, h);
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, on, gl.RENDERBUFFER, buffer);
+      return gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+    };
+    if (attach(gl.DEPTH_STENCIL, gl.DEPTH_ATTACHMENT, gl.DEPTH_STENCIL_ATTACHMENT) && gl.getParameter(gl.DEPTH_BITS) >= 24) return true;
+    attach(gl.DEPTH_COMPONENT16, gl.DEPTH_STENCIL_ATTACHMENT, gl.DEPTH_ATTACHMENT);
+    return false;
+  }
+
+  // How much of the depth behind a body's middle counts against the scenery: 0.5 m of hair reaches back only 2.5 cm.
+  const BACK_KEEP = 0.05;
 
   function create(host) {
     let renderer = null, failed = false, shadow = null, shadowFailed = false;
@@ -64,7 +83,7 @@
           shadow.draw(items, world, host.scene(view), { ground: body.ground, height, x: body.x, z, lift: body.lift || 0 }, b.shadow);
         } catch (error) { shadowFailed = true; console.error('[3D body] shadow failed', error); }
       }
-      r.draw(items, world, host.scene(view), { tint: body.tint, opacity: body.opacity ?? 1, highlight: body.highlight || 0, shade: b.shade });
+      r.draw(items, world, host.scene(view), { tint: body.tint, opacity: body.opacity ?? 1, highlight: body.highlight || 0, shade: b.shade, back: host.fineDepth?.() ? { z, keep: BACK_KEEP } : null });
       const near = z + (b.shoulder + 0.02) * body.scale * Math.abs(Math.cos(state.heading));
       for (const item of held || []) item.draw(item.layer === 'back' ? z - (b.shoulder + 0.03) * body.scale : near);
       let top = 0;
@@ -78,5 +97,5 @@
     const wearing = id => { const w = bodyOf(id)?.wardrobe; return w && Wardrobe ? Wardrobe.resolve(w, worn.get(id)) : null; };
     return { draw, bodyOf, has: id => !!bodyOf(id), forget, wear, wearing };
   }
-  window.SideScrollBody3DGame = Object.freeze({ create });
+  window.SideScrollBody3DGame = Object.freeze({ create, fineDepth });
 })();

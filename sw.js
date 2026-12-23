@@ -47,6 +47,7 @@ const CORE_SHELL = [
   "./shadow3d.js",
   "./shadow-panel.js",
   "./body3d-game.js",
+  "./line-gaps.js",
   "./anim-lab-body3d.js",
   "./anim-lab-wardrobe.js",
   "./project-store.js",

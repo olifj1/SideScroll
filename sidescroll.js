@@ -1086,9 +1086,11 @@
   const sceneDepthBuffer = gl.createRenderbuffer();
   let sceneTargetWidth = 0;
   let sceneTargetHeight = 0;
+  // Once a 3D body has been drawn the scene gets a finer depth buffer (body3d-game.js fineDepth); without one it is as before.
+  let fineDepthWanted = false, fineDepthTried = false, fineDepth = false;
 
   function resizeSceneTarget(width, height) {
-    if (sceneTargetWidth === width && sceneTargetHeight === height) return;
+    if (sceneTargetWidth === width && sceneTargetHeight === height && fineDepthTried === fineDepthWanted) return;
     sceneTargetWidth = width;
     sceneTargetHeight = height;
 
@@ -1105,6 +1107,8 @@
     gl.bindFramebuffer(gl.FRAMEBUFFER, sceneFramebuffer);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, sceneColorTexture, 0);
     gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, sceneDepthBuffer);
+    fineDepthTried = fineDepthWanted;
+    if (fineDepthWanted) fineDepth = window.SideScrollBody3DGame.fineDepth(gl, sceneDepthBuffer, width, height);
 
     const status = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
     if (status !== gl.FRAMEBUFFER_COMPLETE) {
@@ -9052,6 +9056,7 @@ document.addEventListener('keydown',event=>{
     if (recordPuzzleObjectState(obj)) return;
     const sceneUndoExisted = !obj.userAdded || sceneData.added.some(item => item.id === obj.id);
     try { recordSceneObjectEdit(obj); } finally { sceneUndoRecord(obj, sceneUndoExisted); }
+    window.SideScrollPathsEditor?.objectMoved(obj.assetName); // its own walking lines moved with it: do they still meet the world's?
   }
   function recordSceneObjectEdit(obj) {
     if (obj.userAdded) {
@@ -10952,7 +10957,7 @@ document.addEventListener('keydown',event=>{
       gl.viewport(0, 0, w, h);
       resizeSceneTarget(w, h);
       projection = mat4Perspective((31 * Math.PI) / 180, w / h, 0.1, 180);
-    }
+    } else if (fineDepthTried !== fineDepthWanted) resizeSceneTarget(w, h);
     if (editorOverlay && editorOverlayCtx) {
       const ow = Math.max(1, Math.round(editorOverlay.clientWidth * dpr));
       const oh = Math.max(1, Math.round(editorOverlay.clientHeight * dpr));
@@ -19072,7 +19077,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       gl, rig: Rig, zBias: CHARACTER_GAMEPLAY_Z_BIAS,
       setupOf: id => GameCharacters?.find?.(id)?.setup || savedCharacterSetups()?.[id] || null,
       restRig: id => bipedRestRig(id),
-      scene: scene3d
+      scene: scene3d, fineDepth: () => { fineDepthWanted = true; return fineDepth; }
     });
     dressing()?.restore(body3dGameInstance);
     return body3dGameInstance;
@@ -20536,8 +20541,8 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     if (!charFx) {
       charFx = { fb:gl.createFramebuffer(), tex:gl.createTexture(), depth:gl.createRenderbuffer(), w:0, h:0, renderer:Effects.createDissolveRenderer(gl) };
     }
-    if (charFx.w !== w || charFx.h !== h) {
-      charFx.w = w; charFx.h = h;
+    if (charFx.w !== w || charFx.h !== h || charFx.fine !== fineDepth) {
+      charFx.w = w; charFx.h = h; charFx.fine = fineDepth;
       gl.bindTexture(gl.TEXTURE_2D, charFx.tex);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
@@ -20549,6 +20554,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
       gl.bindFramebuffer(gl.FRAMEBUFFER, charFx.fb);
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, charFx.tex, 0);
       gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, charFx.depth);
+      if (fineDepth) window.SideScrollBody3DGame.fineDepth(gl, charFx.depth, w, h);
     }
     return charFx;
   }
@@ -20931,7 +20937,20 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     movePadOpen: () => !!movePadOpen,
     syncPad: () => syncMovePad(),
     project: (x, y, z) => projectWorldPoint(x, y, z),
-    reload: () => walkLines?.reload()
+    reload: () => walkLines?.reload(),
+    // For joining lines that no longer meet (line-gaps.js).
+    placed: () => allSceneObjects().filter(o => o && !o.deleted && o.assetName && Number.isFinite(o.x)).map(o => ({ id: String(o.id ?? `${o.assetName}@${o.x}`), asset: o.assetName, x: o.x, z: Number.isFinite(o.z) ? o.z : 0 })),
+    assetName: name => assetDisplayName(name),
+    shiftStart: (z, to) => { // the Player Start, when it stood at depth z: moved to the line's new depth (its floor height kept)
+      const node = playerStartNode();
+      if (!node || Math.abs((Number(node.z) || 0) - z) > window.SideScrollLineGaps.MATCH) return false;
+      const floor = objectFloorWorldY(node);
+      node.z = to; node.layer = classifyLayer(node.z);
+      setObjectFloorWorldY(node, floor);
+      if (Number.isFinite(node.playerStart?.cam)) node.playerStart = window.SideScrollPlayerStart.clean({ ...node.playerStart, cam: node.playerStart.cam + to - z });
+      moveObjectToCorrectCollection(node); sortSceneCollections(); recordObjectEdit(node);
+      return true;
+    }
   });
   window.SideScrollSequenceHost = Object.freeze({
     frameShot: seqFrameShot,
