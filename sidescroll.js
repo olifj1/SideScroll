@@ -22990,6 +22990,8 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
     const motionLabel = interactionState
       ? (interactionState.type === 'pickup' ? 'PICK UP' : 'PUT DOWN')
       : (pushingObject ? `PUSH ${isWalking ? 'WALK' : 'IDLE'}` : (carriedObject ? `CARRY ${isWalking ? 'WALK' : 'IDLE'}` : baseMotionLabel));
+    // Where the player is, in the numbers Paths uses: x across, z depth (negative = away from the camera).
+    const whereLabel = `X ${(Math.round(character.x * 100) / 100 || 0).toFixed(2)} · Z ${(Math.round((character.z || 0) * 100) / 100 || 0).toFixed(2)}`;
     if (editMode) {
       const selectedDepth = selectionCycleInfo && selectedObject && selectionCycleInfo.objects.includes(selectedObject) && selectionCycleInfo.objects.length > 1
         ? ` · DEPTH ${selectionCycleInfo.objects.indexOf(selectedObject)+1}/${selectionCycleInfo.objects.length}` : '';
@@ -23005,7 +23007,7 @@ OK restores the draft. Cancel discards the recovery draft and opens the last sav
         ? `${biomeLabel} · ${motionLabel}${puzzleLabel}`
         : (debugDepth
           ? `Depth view · ${biomeLabel} · camera X ${camera.x.toFixed(1)}${puzzleLabel}`
-          : `${biomeLabel} · ${motionLabel} · camera X ${camera.x.toFixed(1)}${puzzleLabel}`));
+          : `${biomeLabel} · ${motionLabel} · ${whereLabel}${puzzleLabel}`));
     }
 
     updatePuzzleThoughts();

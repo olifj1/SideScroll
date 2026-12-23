@@ -5,6 +5,7 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 
 ## Unreleased
 
+- The status line at the top shows the player's **X and Z** (depth), in place of the camera's X.
 - **Paths: *Join them again* removed** (it bent the path). The warning stays and says which depth to set. Handle x / z now have a ± button too.
 - **Paths: a house's own routes now show real depths.** Points on an object's lines (and its pads) showed numbers measured from the object, so they couldn't be matched to the world's routes. They now show and take places in the world, with a ± button for negative numbers. Nothing saved changes.
 - **Warning when a moved house breaks a route.** An object's own lines (stairs) move with it, but the world's lines don't, so moving it in depth could leave a route she can't pick up. Paths shows this, and the editor says so when a move breaks a join. New `line-gaps.js`.
