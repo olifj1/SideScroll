@@ -5,6 +5,7 @@ Newest first. One or two lines per release. Detailed notes for 1.1.0–1.1.27 ar
 
 ## Unreleased
 
+- **Paths: a house's own routes now show real depths.** Points on an object's lines (and its pads) showed numbers measured from the object, so they couldn't be matched to the world's routes. They now show and take places in the world, with a ± button for negative numbers. Nothing saved changes.
 - **Join lines again after moving a house.** An object's own lines (stairs) move with it, but the world's lines don't, so moving it in depth could leave a route she can't pick up. Paths now shows this with a *Join them again* button, which moves the world line's end (keeping its curve) and the Player Start to match, and the editor says so when a move breaks a join. New `line-gaps.js`.
 - **Fix: scenery close behind a 3D character cut through its hair** (the back of the bob vanished in front of the wardrobe). What is behind the middle of a 3D body now only just goes behind it, whatever its real depth. Scenes with a 3D character get a finer (24-bit) depth buffer for this; Woodland's is unchanged.
 - Dressing screen: she stays the same size when clothes are swapped (the small grow / shrink bounce is gone).

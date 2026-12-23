@@ -161,6 +161,7 @@ mesh parts and skin are the character's own; abilities come from a shared list.
 
 ## Needs iPhone testing
 
+- **Real depths on a house's routes.** Paths → *Lines belong to* Home → a line: *Depth z* should be on the same scale as the world's routes (about −6 at the front door), and ± should flip it.
 - **Join lines again.** With the house moved forward: Paths → *⚠ HomePath doesn’t meet Home* → *Join them again*. She should walk out of the house and onto the route to the road, and back home again. A new game should still start in the bedroom.
 - **3D character in front of furniture.** Bob on, stand close in front of the wardrobe, on the dressing screen and walking past: no background should show through the hair, raincoat hood or ponytail, and nothing should flicker on her. She should still pass behind things in front of her.
 - **Dressing screen.** Game editor → Story, standing in the bedroom → *+ Dressing spot here* → Save. Open the game to play: *Get dressed* should appear there and not downstairs underneath. Try ‹ ›, 🎲, the colours (add some in Character Lab → 3D → Wardrobe) and ✓. Are the arrows big enough and clear of the notch? Close and reopen the app upstairs: she should still be upstairs in the same clothes. Delete save: back to the starting outfit.

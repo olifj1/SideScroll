@@ -67,6 +67,9 @@
   const go = (page, id = null) => { view.page = page; view.id = id; view.pt = 0; view.handle = false; tapping = null; render(); };
   // ---- points sit on the walkable surface ----
   const copyAt = () => view.owner ? nearestCopy(host.playerX()) : null; // object lines: the copy being edited
+  // An object's own lines are stored from the copy's floor point; the editor shows and takes them as places in the world
+  // (beside the copy being edited), so its ends can be matched to the world's lines by number.
+  const off = () => { const c = copyAt(); return { x: c ? c.x : 0, z: c ? c.z : 0 }; };
   // The world (x, z) of a point and what she would stand on there (world y, or null: nothing to stand on).
   function surfaceOf(p, fromY) {
     const c = copyAt(), x = p.x + (c ? c.x : 0), z = (p.z || 0) + (c ? c.z : 0);
@@ -87,6 +90,10 @@
     const input = el('input', { type: 'number', step: String(step), value: String(r2(value)), inputmode: 'decimal', style: 'width:76px' });
     input.addEventListener('change', () => { const v = Number(input.value); if (Number.isFinite(v)) onchange(v); });
     return input;
+  }
+  // A number that can be negative: the iPhone's decimal keypad has no minus sign, so ± flips it.
+  function signed(value, step, onchange) {
+    return row(num(value, step, onchange), btn('±', () => onchange(-r2(value))));
   }
   function text(value, max, onchange, placeholder = '') {
     const input = el('input', { type: 'text', value, maxlength: String(max), placeholder, style: 'min-width:0;flex:1' });
@@ -162,7 +169,7 @@
     const sel = el('select', {}, el('option', { value: '', text: 'The world (the flat path)', selected: !view.owner }),
       ...[...known].map(([k, label]) => el('option', { value: k, text: `${label}${data.objects?.[k] ? ' ●' : ''}`, selected: k === view.owner })));
     sel.addEventListener('change', () => { view.owner = sel.value; render(); });
-    const out = [...gapCards(), field('Lines belong to', sel), view.owner ? help('Object lines are set up once and appear on every copy of this object: x and depth are from the copy\'s floor point, height is above it. Stand near a copy to edit; 3D objects only.') : null, help('Lines take her between layers (depths): a path to a door, stairs, a road into the scene. She stays at the depth of the end she steps off. Pads are the places where Action walks her onto a line; a pad works on the layer of the line end it leads from.')];
+    const out = [...gapCards(), field('Lines belong to', sel), view.owner ? help('Object lines are set up once and appear on every copy of this object, and move with it. x and depth are shown as places in the world, beside the copy nearest the player, so they match the world\'s lines. Stand near a copy to edit; 3D objects only.') : null, help('Lines take her between layers (depths): a path to a door, stairs, a road into the scene. She stays at the depth of the end she steps off. Pads are the places where Action walks her onto a line; a pad works on the layer of the line end it leads from.')];
     out.push(row(el('h4', { text: 'Lines' }), btn('+ Line here', () => {
       const l = { id: newId('wl'), name: '', label: '', from: { x: r2(px), y: 0, z: 0 }, to: { x: r2(px + 4), y: 0, z: -3 }, camera: 'fixed', auto: false, exitFrom: false, exitTo: false };
       snap(l.from, host.playerY()); snap(l.to, host.playerY());
@@ -183,7 +190,7 @@
     else if (!bag().pads.length) out.push(help('No pads yet.'));
     for (const p of bag().pads) {
       const l = lineById(p.line);
-      out.push(btn(`${p.auto ? '⇢ by itself' : p.label} · x ${r2(p.x)} → ${l ? lineName(l) : '?'}`, () => go('pad', p.id), 'sidescroll-story-listbtn'));
+      out.push(btn(`${p.auto ? '⇢ by itself' : p.label} · x ${r2(p.x + off().x)} → ${l ? lineName(l) : '?'}`, () => go('pad', p.id), 'sidescroll-story-listbtn'));
     }
     return out;
   }
@@ -229,11 +236,12 @@
     const l = lineById(view.id), p = l && anchorsOf(l)[view.pt];
     if (!p) return null;
     const sign = view.handle ? handleSign(l, view.pt) : 1, name = pointName(l, view.pt);
-    const g = k => r2(view.handle ? (p['h' + k] || 0) : (p[k] || 0));
+    const g = k => r2(view.handle ? (p['h' + k] || 0) : (p[k] || 0) + off()[k]);
     return {
       readout: () => view.handle ? `${name} handle · x ${g('x')}  z ${g('z')}` : `${name} · x ${g('x')}  z ${g('z')}${surfaceOf(p).y === null ? '  · no ground' : ''}`,
       vText: mode => mode === 'xz' ? '↑ FURTHER · NEARER ↓' : l.route ? '↑ HIGHER · LOWER ↓' : 'HEIGHT FOLLOWS THE GROUND · USE X·DEPTH',
       groundText: view.handle ? 'STRAIGHTEN' : 'ON THE PATH',
+      // (depth 0 in the world, whatever depth the object stands at)
       apply(mx, my, mode) {
         const kx = view.handle ? 'hx' : 'x', kz = view.handle ? 'hz' : 'z';
         if (mx) p[kx] = r3((p[kx] || 0) + mx * sign);
@@ -244,7 +252,7 @@
       },
       commit() { tidyLine(l); snapLine(l); save(); },
       ground() { // a point back onto the path's depth; a handle straightened
-        if (view.handle) { delete p.hx; delete p.hy; delete p.hz; } else { p.z = 0; snap(p); }
+        if (view.handle) { delete p.hx; delete p.hy; delete p.hz; } else { p.z = r3(-off().z); snap(p); }
         tidyLine(l); save();
       }
     };
@@ -256,13 +264,13 @@
     const set = (key, v) => { p[key] = v; if ((key === 'x' || key === 'z') && !l.route) snap(p); tidyLine(l); save(); };
     const pick = (i, handle) => { view.pt = i; view.handle = handle; render(); host.syncPad(); };
     const chooser = row(...a.map((_, i) => btn(pointName(l, i), () => pick(i, false), i === view.pt ? 'active' : '')));
-    const name = pointName(l, view.pt), ground = surfaceOf(p);
+    const name = pointName(l, view.pt), ground = surfaceOf(p), o = off();
     return el('div', { class: 'sidescroll-story-group' },
       el('strong', { text: 'Points' }), chooser,
       row(btn('+ Add point', () => addPoint(l)), btn('Delete point', () => removePoint(l), 'danger')),
       row(btn('Move the point', () => pick(view.pt, false), !view.handle ? 'active' : ''), btn('Move its handle', () => pick(view.pt, true), view.handle ? 'active' : ''),
         btn('✛ Transform pad', () => { host.movePad(!host.movePadOpen()); render(); }, host.movePadOpen() ? 'active' : '')),
-      row(field('Across x', num(p.x, 0.5, v => set('x', v))), field('Depth z', num(p.z, 0.5, v => set('z', v)))),
+      row(field('Across x', signed(p.x + o.x, 0.5, v => set('x', r3(v - o.x)))), field('Depth z', signed((p.z || 0) + o.z, 0.5, v => set('z', r3(v - o.z))))),
       l.route ? row(field('Height y', num(p.y || 0, 0.25, v => set('y', v))), btn('Drop this point to the floor', () => { snap(p); save(); }), btn('Drop all', () => { snapLine(l); save(); })) : null,
       l.route ? help('A route keeps the heights you set (they only draw the path and measure its length); she always stands on the floor under her. Drop points to the floor to lay it over stairs or a ramp.') : help(ground.y === null ? `No ground under ${name.toLowerCase()}: she would fall here.` : `Height: on what she stands on there (${r2(p.y || 0)} m above the path).`),
       row(field('Handle x', num(p.hx || 0, 0.25, v => set('hx', v))), field('z', num(p.hz || 0, 0.25, v => set('hz', v)))),
@@ -317,8 +325,8 @@
       p.auto ? null : help('Like a railway switch: Action sets the route (the button shows ✓; press again, or walk out of the pad, to clear it). She keeps walking, and where she reaches the line end she is switched onto it. A wider pad lets her choose earlier.'),
       field('Puts her on', sel),
       field('At its', endSel),
-      (() => { const l = lineById(p.line); return l ? help(`This pad is on the layer at depth ${r2(l[p.end].z || 0)} m (where that end is): it only works while she is at that depth.`) : null; })(),
-      row(field('Pad centre x', num(p.x, 0.5, v => { p.x = v; save(); })), field('Half width', num(p.half, 0.25, v => { p.half = Math.max(0.2, v); save(); }))),
+      (() => { const l = lineById(p.line); return l ? help(`This pad is on the layer at depth ${r2((l[p.end].z || 0) + off().z)} m (where that end is): it only works while she is at that depth.`) : null; })(),
+      row(field('Pad centre x', signed(p.x + off().x, 0.5, v => { p.x = r3(v - off().x); save(); })), field('Half width', num(p.half, 0.25, v => { p.half = Math.max(0.2, v); save(); }))),
       window.SideScrollLogicKit ? window.SideScrollLogicKit.conditionField(p.condition || null, c => { if (c) p.condition = c; else delete p.condition; save(); }, { title: 'Only if', flags: host.flags(), editing: true }) : null,
       row(tapButton('Set pad by tap', x => { p.x = r2(toEdit(x)); save(); }), btn('Here', () => { p.x = r2(toEdit(host.playerX())); save(); }),
         btn('At the line end', () => { const l = lineById(p.line); if (l) { p.x = r2(l[p.end].x); save(); } })),
